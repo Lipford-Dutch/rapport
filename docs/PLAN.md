@@ -175,7 +175,8 @@ worktree. `Depends on` tells the orchestrator which milestones can run in parall
 | M7 | CLI record commands and MCP server | M2 | §3 row 14 |
 | M8 | Docker, deployment notes, backup and restore | M4, M5, M7 | §3 row 15 |
 
-M2 and M3 can run side by side; M5 and M7 beside M4.
+M2 and M3 can run side by side; M5 and M7 beside M4. Each milestone is a GitHub
+issue: M0 is #1 through M8 is #9.
 
 ## 8. Acceptance
 
@@ -207,7 +208,8 @@ Made by Keith on 2026-11-28:
 Still open:
 
 4. **Relationship to contractorcrm.** Separate products for now, as drafted?
-5. **Licence.** MIT as scaffolded; `contractorcrm` is AGPL.
+5. **Licence: MIT, decided by Keith on 2026-11-28.** He does not want to restrict
+   anything he does not have to. (`contractorcrm` is AGPL; no code is taken from it.)
 6. **Visibility.** The repo is private until Keith says to publish it.
 
 ## 10. Process
