@@ -210,6 +210,9 @@ Still open:
 4. **Relationship to contractorcrm.** Separate products for now, as drafted?
 5. **Licence: MIT, decided by Keith on 2026-11-28.** He does not want to restrict
    anything he does not have to. (`contractorcrm` is AGPL; no code is taken from it.)
+5a. **Home and copyright: Lipford-Dutch**, moved from Keith's personal account on
+   2026-11-28 before any code. Organisation members have write access by default.
+   The door is open to paid hosting or premium features later; the core stays MIT.
 6. **Visibility.** The repo is private until Keith says to publish it.
 
 ## 10. Process
