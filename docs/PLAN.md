@@ -3,8 +3,7 @@
 Status: **draft**, no code yet (2026-11-28). Written from the idea brief in
 `project-ideas/ideas/crm/` and a read of `contractorcrm`'s `AGENTS.md` and source
 tree. No other CRM and no dealership workflow has been studied yet; §2 and the
-auto-dealer pack wait on that research. Keith decided the shape (§9); the stack in
-§4 is a proposal he has not confirmed.
+auto-dealer pack wait on that research. Keith decided the shape and the stack (§9).
 
 ## 1. Goal
 
@@ -15,7 +14,7 @@ supplies what is specific to a line of work. A pack is a folder of plain files
 that anyone can write and share without touching code. The first pack is for auto
 dealers.
 
-It runs as one binary on localhost to start, and in Docker behind a subdomain
+It runs with one command on localhost to start, and in Docker behind a subdomain
 (Keith's own route is a Cloudflare Tunnel) for a team. v1 is done when every row
 marked **v1** in §3 works on Linux and macOS and `scripts/accept.sh` passes from a
 clean clone.
@@ -62,45 +61,49 @@ and `contractorcrm` for the data model Keith has already proven.
 
 ## 4. Architecture
 
-Proposed stack, not yet confirmed by Keith: **Go, SQLite and server-rendered HTML
-with htmx**. One binary serves everything, which keeps localhost use to a single
-command and the Docker image small, and it matches `penciled` and `on-cue` so the
-three share habits. The alternative worth naming is Rails 8, which is faster to
-build CRUD in but is a different toolchain from the rest of Keith's projects.
+**Ruby on Rails 8 with SQLite**, chosen by Keith; it is his first Rails project.
+Rails is used the way it ships: server-rendered views with Hotwire (Turbo and
+Stimulus) through import maps, so there is no Node toolchain; the built-in
+authentication generator for sign-in; Solid Queue, Solid Cache and Solid Cable on
+SQLite, so there is no Redis; Minitest; and the Dockerfile Rails generates. Follow
+Rails conventions over invention: an agent or a newcomer should find everything
+where Rails puts it.
 
 ```
-cmd/rapport/         main, flag parsing, command dispatch
-internal/core/       record types, validation, pipeline rules; no I/O
-internal/store/      SQLite: records, custom field values, activities, users
-internal/packs/      pack format, validation, install, export
-internal/search/     FTS5 index and queries
-internal/importer/   CSV mapping, preview, import, export
-internal/auth/       accounts, sessions, password hashing
-internal/web/        HTTP handlers and templates
-internal/mcpserver/  MCP tools over the same core calls as the web UI
+app/models/          records, custom fields, pipelines, saved views; the rules live here
+app/controllers/     one resourceful controller per record type
+app/views/           ERB with Turbo frames and streams
+app/javascript/      a few Stimulus controllers; no bundler
+lib/rapport/packs/   pack format: load, validate, install, export
+lib/rapport/importer/ CSV mapping, preview, import, export
+lib/rapport/mcp/     MCP tools over the same model calls as the web UI
+lib/tasks/           rake tasks behind bin/rapport
 packs/               the general pack and the auto-dealer pack
-testdata/            fixture data and goldens
+test/                models, controllers, system tests, fixtures, goldens
+bin/rapport          the command-line entry point
 ```
 
 Rules:
-- No trade-specific concept in `internal/`. A word like "vehicle" or "trade-in" may
-  appear only under `packs/` and in tests of pack loading.
-- `internal/store` alone imports `database/sql`.
-- The web UI, the CLI and the MCP server call the same functions; none reaches the
-  store directly.
-- The search index is a rebuildable cache; the records are the source of truth.
+- No trade-specific concept in `app/` or `lib/`. A word like "vehicle" or
+  "trade-in" may appear only under `packs/` and in tests of pack loading.
+- Business rules live in models and plain Ruby objects, never in controllers or
+  views. The web UI, `bin/rapport` and the MCP server call the same code.
+- SQLite is the only database, in development and in production. The search index
+  is a rebuildable cache; the records are the source of truth.
+- Stay on the Rails defaults. Adding a gem needs a reason written in this table.
 
 ### Dependencies and why
 
-Proposed; versions and fitness are unchecked until M0.
+To be pinned in M0; current versions are unchecked.
 
-| Module | Why |
+| Gem | Why |
 |---|---|
-| `modernc.org/sqlite` | SQLite without CGO, so one command cross-compiles |
-| `golang.org/x/crypto` | Password hashing |
-| `github.com/BurntSushi/toml` | Pack files |
-| `github.com/modelcontextprotocol/go-sdk` | MCP server |
-| htmx (one vendored JS file) | Partial page updates without a front-end build |
+| Rails 8 defaults (`sqlite3`, `puma`, `propshaft`, `importmap-rails`, `turbo-rails`, `stimulus-rails`, `solid_queue`, `solid_cache`, `solid_cable`, `bcrypt`) | The framework as generated |
+| `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
+| An MCP server gem | For `bin/rapport mcp`; which gem is decided in M7 after checking the official Ruby SDK |
+
+Pack files are YAML, which Ruby reads without a gem. CSV handling uses the `csv`
+gem.
 
 ## 5. Data model
 
@@ -112,14 +115,14 @@ Proposed; versions and fitness are unchecked until M0.
 - **Custom field**: a definition (record type, key, label, type, options) and
   values per record. Keys are stable; labels can change.
 - **Saved view**: record type, filters, sort, columns; versioned.
-- **Pack**: a folder identified by `name` and `version` in `pack.toml`:
+- **Pack**: a folder identified by `name` and `version` in `pack.yml`:
 
 ```
 packs/auto-dealer/
-  pack.toml          name, version, description
-  pipelines.toml     pipelines and their stages
-  fields.toml        custom fields per record type
-  views.toml         default saved views
+  pack.yml           name, version, description
+  pipelines.yml      pipelines and their stages
+  fields.yml         custom fields per record type
+  views.yml          default saved views
   templates/         message templates
   sample/            CSV sample data
 ```
@@ -127,22 +130,23 @@ packs/auto-dealer/
 ## 6. CLI and HTTP contract
 
 ```
-rapport serve                       run the web app
-rapport init <dir>                  create a data folder
-rapport user add|list|passwd
-rapport pack list|validate <dir>|install <dir>|export <dir>
-rapport import <type> <file.csv> [--map <file>] [--dry-run]
-rapport export <type> [--json|--csv]
-rapport contacts|companies|deals|tasks list [--json]
-rapport search <query> [--json]
-rapport backup <file> | restore <file>
-rapport mcp                         stdio MCP server
-rapport version
+bin/setup                              install gems, prepare the database
+bin/dev                                run the web app on localhost
+bin/rapport user add|list|passwd
+bin/rapport pack list|validate <dir>|install <dir>|export <dir>
+bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]
+bin/rapport export <type> [--json|--csv]
+bin/rapport contacts|companies|deals|tasks list [--json]
+bin/rapport search <query> [--json]
+bin/rapport backup <file> | restore <file>
+bin/rapport mcp                        stdio MCP server
+bin/rapport version
 ```
 
-The web routes are fixed in M1. Exit codes: 0 ok, 1 error, 2 usage, 3 not found,
-4 validation failed. Global flags: `--data <dir>`, `--json`. Config precedence:
-flag > env > file > default.
+Web routes are Rails resource routes, fixed in M1. Exit codes: 0 ok, 1 error,
+2 usage, 3 not found, 4 validation failed. Configuration is by environment
+variables and Rails credentials; `RAPPORT_DATA` sets where the database and
+uploaded files live.
 
 ## 7. Milestones
 
@@ -151,7 +155,7 @@ worktree. `Depends on` tells the orchestrator which milestones can run in parall
 
 | M | Deliverable | Depends on | Done when |
 |---|---|---|---|
-| M0 | Scaffold, CI on Linux and macOS, fixture data, `scripts/accept.sh` passing | – | `accept.sh` passes with `rapport version` |
+| M0 | `rails new` on SQLite, CI on Linux and macOS, fixtures, `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/rapport version` |
 | M1 | Store, sign-in, contacts and companies in the web UI | M0 | §3 rows 1–2 |
 | M2 | Deals and pipeline, activities, tasks | M1 | §3 rows 3–5 |
 | M3 | Custom fields and tags | M1 | §3 row 6 |
@@ -165,13 +169,13 @@ M2 and M3 can run side by side; M5 and M7 beside M4.
 
 ## 8. Acceptance
 
-`scripts/accept.sh` is the acceptance. It runs the gate (tests with the race
-detector, gofmt, vet, staticcheck), builds, seeds a scratch data folder from
-`testdata/`, diffs each read command's `--json` against `testdata/golden/`, then the
-live checks goldens cannot express: an invalid pack exits 4 and names the file and
-key, installing the auto-dealer pack then exporting it round-trips, importing the
-same CSV twice creates no duplicates, and an unauthenticated request to a record
-page is refused. A grep fails the script if a trade word appears under `internal/`.
+`scripts/accept.sh` is the acceptance. It runs the gate (RuboCop, Brakeman, the
+Minitest suite including system tests), prepares a scratch database from fixtures,
+diffs each read command's `--json` against `test/golden/`, then the live checks
+goldens cannot express: an invalid pack exits 4 and names the file and key,
+installing the auto-dealer pack then exporting it round-trips, importing the same
+CSV twice creates no duplicates, and an unauthenticated request to a record page is
+refused. A grep fails the script if a trade word appears under `app/` or `lib/`.
 
 ## 9. Decisions
 
@@ -184,10 +188,11 @@ Made by Keith on 2026-11-28:
    industry to test with, so the pack is built from published dealership sales
    processes and other open-source CRMs. It is to be labelled as untested with a
    real dealer until someone in the trade has used it.
+3. **Stack: Rails 8.** Keith has not built on Rails before and wants to. The plan
+   therefore stays close to Rails defaults so the conventions teach themselves.
 
 Still open:
 
-3. **Stack.** Go, SQLite and htmx as proposed in §4, or something else?
 4. **Relationship to contractorcrm.** Separate products for now, as drafted?
 5. **Licence.** MIT as scaffolded; `contractorcrm` is AGPL.
 6. **Visibility.** The repo is private until Keith says to publish it.
