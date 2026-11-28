@@ -1,10 +1,11 @@
 # rapport — Build Plan
 
-Status: **draft**, no code yet (2026-11-28). Written from the idea brief in
-`project-ideas/ideas/crm/`, a read of `contractorcrm`'s `AGENTS.md` and source
-tree, and the research in `docs/RESEARCH.md`, which says what was checked and what
+Status: **draft**, no code yet (2026-11-28). Written from the original idea brief,
+a read of `contractorcrm` (an earlier desktop CRM for contractors by one of the
+maintainers), and the research in `docs/RESEARCH.md`, which says what was checked and what
 was not. Everything in it about dealerships comes from vendor and training-company
-sources and is unreviewed by anyone in the trade. Keith decided the shape and the stack (§9).
+sources and is unreviewed by anyone in the trade. The shape and the stack are
+decided (§9).
 
 ## 1. Goal
 
@@ -16,7 +17,7 @@ that anyone can write and share without touching code. The first pack is for aut
 dealers.
 
 It runs with one command on localhost to start, and in Docker behind a subdomain
-(Keith's own route is a Cloudflare Tunnel) for a team. v1 is done when every row
+(the maintainers' own route is a Cloudflare Tunnel) for a team. v1 is done when every row
 marked **v1** in §3 works on Linux and macOS and `scripts/accept.sh` passes from a
 clean clone.
 
@@ -27,7 +28,7 @@ licence file before copying anything.
 
 | Source | Copy | Skip |
 |---|---|---|
-| `contractorcrm` (Keith's) | Record types, typed custom fields, saved views, CSV import with stable external ids, FTS5 search | Desktop shell, contractor hand-off to jobs and quotes, single-user assumption |
+| `contractorcrm` (a maintainer's earlier desktop CRM) | Record types, typed custom fields, saved views, CSV import with stable external ids, FTS5 search | Desktop shell, contractor hand-off to jobs and quotes, single-user assumption |
 | Fat Free CRM | A maintained Rails CRM (v0.28.0, April 2026): read how it lays out models, custom fields and plugins in Rails before M1 | It has no pack idea; do not fork it |
 | Twenty | Installable apps that define objects, fields and views: the closest thing to a pack | Packs as code; NestJS, React, Postgres and Redis |
 | EspoCRM | A free Real Estate extension shows an industry add-on people actually install | Extensions as PHP code |
@@ -39,7 +40,7 @@ with no code. That is the gap rapport is aimed at.
 
 ## 3. Feature matrix
 
-**v1** = in scope now. **Later** = after v1. **Drop** = deliberately never.
+**v1** = in scope now. **Later** = not in v1, and not ruled out. **Drop** = deliberately never.
 
 | # | Feature | Decision | Milestone | Notes |
 |---|---|---|---|---|
@@ -65,13 +66,13 @@ with no code. That is the gap rapport is aimed at.
 | 20 | Inventory (vehicles in stock) as a pack-defined record type | Later | | Needs packs to define new record types, not only fields |
 | 20a | Lead import from a structured file with a pack-supplied mapping | Later | | Dealers receive leads as ADF XML by email. The core would read XML or JSON by a mapping file the pack ships, so no dealership code enters the core |
 | 20b | Storing credit applications, Social Security numbers or ID scans | Drop | | Holding that data brings the FTC Safeguards Rule's security obligations onto whoever hosts it. The pack records a financing status, never the application |
-| 21 | Sending marketing email or SMS | Drop | | Needs a paid service |
-| 22 | Hosted service, billing | Drop | | |
+| 21 | Sending marketing email or SMS | Later | | Needs a paid service, so not in v1 |
+| 22 | A hosted or managed service, billing | Later | | Not ruled out. The licence lets anyone offer one |
+| 23 | A native mobile or desktop app | Later | | Not ruled out |
 
 ## 4. Architecture
 
-**Ruby on Rails 8 with SQLite**, chosen by Keith; it is his first Rails project.
-Start on the current 8.1 line (8.1.4.1 as of 2026-11-28).
+**Ruby on Rails 8 with SQLite.** Start on the current 8.1 line (8.1.4.1 as of 2026-11-28).
 Rails is used the way it ships: server-rendered views with Hotwire (Turbo and
 Stimulus) through import maps, so there is no Node toolchain; the built-in
 authentication generator for sign-in; Solid Queue, Solid Cache and Solid Cable on
@@ -161,7 +162,7 @@ uploaded files live.
 ## 7. Milestones
 
 Each milestone is one GitHub issue, one branch, one PR, one worker thread in its own
-worktree. `Depends on` tells the orchestrator which milestones can run in parallel.
+worktree. `Depends on` shows which milestones can run in parallel.
 
 | M | Deliverable | Depends on | Done when |
 |---|---|---|---|
@@ -190,39 +191,36 @@ refused. A grep fails the script if a trade word appears under `app/` or `lib/`.
 
 ## 9. Decisions
 
-Made by Keith on 2026-11-28:
+Decided on 2026-11-28:
 
 1. **Web app, not desktop.** Simple and localhost-first to get going; Docker to a
    subdomain through a Cloudflare Tunnel is the intended deployment. Because of this
    little `contractorcrm` code carries over; its data model and ideas do.
-2. **First pack: auto dealers, from public research.** Keith has nobody in the
-   industry to test with, so the pack is built from published dealership sales
+2. **First pack: auto dealers, from public research.** Nobody on the project works
+   in that industry, so the pack is built from published dealership sales
    processes and other open-source CRMs. It is to be labelled as untested with a
    real dealer until someone in the trade has used it. `docs/RESEARCH.md` §4, §5
    and §7 hold the starting material for M6: a ten-stage pipeline, a field list
    that follows the ADF lead format, consent fields for calls and texts, and
    follow-up schedules for unsold and sold customers.
-3. **Stack: Rails 8.** Keith has not built on Rails before and wants to. The plan
-   therefore stays close to Rails defaults so the conventions teach themselves.
+3. **Stack: Rails 8.** The plan stays close to Rails defaults so that someone new
+   to Rails finds everything where Rails puts it.
+4. **Licence: MIT, copyright Lipford-Dutch.** Nothing is restricted that does not
+   have to be. (`contractorcrm` is AGPL; no code is taken from it.) The door is
+   open to paid hosting or premium features later; the core stays MIT.
 
 Still open:
 
-4. **Relationship to contractorcrm.** Separate products for now, as drafted?
-5. **Licence: MIT, decided by Keith on 2026-11-28.** He does not want to restrict
-   anything he does not have to. (`contractorcrm` is AGPL; no code is taken from it.)
-5a. **Home and copyright: Lipford-Dutch**, moved from Keith's personal account on
-   2026-11-28 before any code. Organisation members have write access by default.
-   The door is open to paid hosting or premium features later; the core stays MIT.
-6. **Visibility.** The repo is private until Keith says to publish it.
+5. **Relationship to contractorcrm.** Separate products for now, as drafted?
+6. **Visibility.** The repo is private until the maintainers publish it.
 
 ## 10. Process
 
-- One milestone per worker thread (`worker-brief`), draft PR, orchestrator reads the
-  full diff and reruns `scripts/accept.sh`, `pr-stress` when the diff touches its
-  table, then `gh pr ready` and squash merge.
-- Before the tag: `skeptic-review` on main from a fresh session per platform; one
-  labelled issue per confirmed bug.
-- Release through `ship`.
-- Tracking: GitHub issues are the truth; the Basecamp card for this repo has one
-  step per milestone.
-- The orchestrator writes the worklog entry after each merge; workers report only.
+- One milestone per worker session in its own worktree, delivered as a draft PR. A
+  maintainer reads the full diff and reruns `scripts/accept.sh` before the PR is
+  marked ready and squash-merged.
+- A diff that touches input handling, concurrency, permissions or stored data gets
+  a short edge-case test pass from someone who did not write it.
+- Before a release tag: a sceptical review of main from a fresh session on each
+  shipping platform, one labelled issue per confirmed bug, each fixed with a test.
+- GitHub issues are the record of what is planned and what is done.
