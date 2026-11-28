@@ -1,9 +1,10 @@
 # rapport — Build Plan
 
 Status: **draft**, no code yet (2026-11-28). Written from the idea brief in
-`project-ideas/ideas/crm/` and a read of `contractorcrm`'s `AGENTS.md` and source
-tree. No other CRM and no dealership workflow has been studied yet; §2 and the
-auto-dealer pack wait on that research. Keith decided the shape and the stack (§9).
+`project-ideas/ideas/crm/`, a read of `contractorcrm`'s `AGENTS.md` and source
+tree, and the research in `docs/RESEARCH.md`, which says what was checked and what
+was not. Everything in it about dealerships comes from vendor and training-company
+sources and is unreviewed by anyone in the trade. Keith decided the shape and the stack (§9).
 
 ## 1. Goal
 
@@ -21,14 +22,20 @@ clean clone.
 
 ## 2. Inspirations and what to skip
 
-To be filled by a research pass before M1. Candidates to study: Twenty, EspoCRM and
-SuiteCRM (open-source CRMs), HubSpot and Salesforce (the products being replaced),
-and `contractorcrm` for the data model Keith has already proven.
+From `docs/RESEARCH.md`. Licences in that file are unchecked; read each project's
+licence file before copying anything.
 
 | Source | Copy | Skip |
 |---|---|---|
 | `contractorcrm` (Keith's) | Record types, typed custom fields, saved views, CSV import with stable external ids, FTS5 search | Desktop shell, contractor hand-off to jobs and quotes, single-user assumption |
-| _others not yet studied_ | | |
+| Fat Free CRM | A maintained Rails CRM (v0.28.0, April 2026): read how it lays out models, custom fields and plugins in Rails before M1 | It has no pack idea; do not fork it |
+| Twenty | Installable apps that define objects, fields and views: the closest thing to a pack | Packs as code; NestJS, React, Postgres and Redis |
+| EspoCRM | A free Real Estate extension shows an industry add-on people actually install | Extensions as PHP code |
+| SuiteCRM, Krayin | Typed custom attributes on every record type | Module installers |
+| HubSpot, Salesforce | The plain sales pipeline most people expect, for the general pack | Per-seat pricing, everything else |
+
+No CRM found ships a car-dealership pack, and none defines a pack as plain files
+with no code. That is the gap rapport is aimed at.
 
 ## 3. Feature matrix
 
@@ -56,12 +63,15 @@ and `contractorcrm` for the data model Keith has already proven.
 | 18 | Import from HubSpot and Salesforce exports | Later | | |
 | 19 | Reports and dashboards | Later | | |
 | 20 | Inventory (vehicles in stock) as a pack-defined record type | Later | | Needs packs to define new record types, not only fields |
+| 20a | Lead import from a structured file with a pack-supplied mapping | Later | | Dealers receive leads as ADF XML by email. The core would read XML or JSON by a mapping file the pack ships, so no dealership code enters the core |
+| 20b | Storing credit applications, Social Security numbers or ID scans | Drop | | Holding that data brings the FTC Safeguards Rule's security obligations onto whoever hosts it. The pack records a financing status, never the application |
 | 21 | Sending marketing email or SMS | Drop | | Needs a paid service |
 | 22 | Hosted service, billing | Drop | | |
 
 ## 4. Architecture
 
 **Ruby on Rails 8 with SQLite**, chosen by Keith; it is his first Rails project.
+Start on the current 8.1 line (8.1.4.1 as of 2026-11-28).
 Rails is used the way it ships: server-rendered views with Hotwire (Turbo and
 Stimulus) through import maps, so there is no Node toolchain; the built-in
 authentication generator for sign-in; Solid Queue, Solid Cache and Solid Cable on
@@ -100,7 +110,7 @@ To be pinned in M0; current versions are unchecked.
 |---|---|
 | Rails 8 defaults (`sqlite3`, `puma`, `propshaft`, `importmap-rails`, `turbo-rails`, `stimulus-rails`, `solid_queue`, `solid_cache`, `solid_cable`, `bcrypt`) | The framework as generated |
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
-| An MCP server gem | For `bin/rapport mcp`; which gem is decided in M7 after checking the official Ruby SDK |
+| `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0 as of 2026-11-28), for `bin/rapport mcp` |
 
 Pack files are YAML, which Ruby reads without a gem. CSV handling uses the `csv`
 gem.
@@ -187,7 +197,10 @@ Made by Keith on 2026-11-28:
 2. **First pack: auto dealers, from public research.** Keith has nobody in the
    industry to test with, so the pack is built from published dealership sales
    processes and other open-source CRMs. It is to be labelled as untested with a
-   real dealer until someone in the trade has used it.
+   real dealer until someone in the trade has used it. `docs/RESEARCH.md` §4, §5
+   and §7 hold the starting material for M6: a ten-stage pipeline, a field list
+   that follows the ADF lead format, consent fields for calls and texts, and
+   follow-up schedules for unsold and sold customers.
 3. **Stack: Rails 8.** Keith has not built on Rails before and wants to. The plan
    therefore stays close to Rails defaults so the conventions teach themselves.
 
