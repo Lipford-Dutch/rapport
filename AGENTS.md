@@ -21,6 +21,7 @@ bash scripts/accept.sh   # the acceptance; passes once M0 lands (needs the gener
 
 ## Pointers
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
+- `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - Prior art: `contractorcrm`, an earlier desktop CRM for contractors by one of
   the maintainers (Tauri, Rust and TypeScript, SQLite, AGPL). Take the data model
