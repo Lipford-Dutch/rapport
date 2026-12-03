@@ -1,0 +1,33 @@
+<% content_for :title, "Create owner account" %>
+
+<h1 class="auth-card__title">Create owner account</h1>
+<p class="muted">Set up the first account for this workspace.</p>
+
+<%= render "shared/form_errors", record: @user %>
+
+<%= form_with model: @user, url: setup_path, class: "form form--narrow" do |form| %>
+  <div class="field">
+    <%= form.label :name, "Name" %>
+    <%= form.text_field :name, required: true, autofocus: true, autocomplete: "name", class: "input" %>
+  </div>
+
+  <div class="field">
+    <%= form.label :email_address, "Email address" %>
+    <%= form.email_field :email_address, required: true, autocomplete: "username", class: "input" %>
+  </div>
+
+  <div class="field">
+    <%= form.label :password, "Password" %>
+    <%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+    <p class="hint">At least 8 characters.</p>
+  </div>
+
+  <div class="field">
+    <%= form.label :password_confirmation, "Confirm password" %>
+    <%= form.password_field :password_confirmation, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+  </div>
+
+  <div class="actions">
+    <%= form.submit "Create owner account", class: "button button--primary" %>
+  </div>
+<% end %>

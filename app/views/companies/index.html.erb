@@ -1,0 +1,70 @@
+<% content_for :title, "Companies" %>
+<% content_for :shortcut_create_path, new_company_path %>
+<% base_params = { archived: (@show_archived ? "1" : nil), sort: @sort, dir: @direction }.compact %>
+
+<%= render "shared/page_heading", title: "Companies" do %>
+  <%= link_to new_company_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a company</span>
+  <% end %>
+<% end %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Company views">
+    <%= link_to "Active", companies_path(sort: @sort, dir: @direction), "aria-current": (@show_archived ? nil : "page") %>
+    <%= link_to "Archived", companies_path(archived: "1", sort: @sort, dir: @direction), "aria-current": (@show_archived ? "page" : nil) %>
+  </nav>
+
+  <span class="view-bar__count"><%= pluralize(@page.total_count, "company") %></span>
+</div>
+
+<% if @companies.any? %>
+  <div class="table-wrap">
+    <table class="table table--responsive">
+      <thead>
+        <tr>
+          <th scope="col" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Name", "name", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("website", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Website", "website", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("phone", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Phone", "phone", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @companies.each do |company| %>
+          <tr>
+            <td data-label="Name">
+              <%= link_to company, class: "table__name" do %>
+                <%= avatar(company.name, kind: :company) %>
+                <span><%= company.name %></span>
+              <% end %>
+            </td>
+            <td data-label="Website"><%= external_link(company.website) %></td>
+            <td data-label="Phone"><%= display_value(company.phone) %></td>
+            <td data-label="Updated"><%= format_date(company.updated_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= render "shared/pagination", page: @page, base_params: base_params %>
+<% else %>
+  <div class="empty">
+    <% if @show_archived %>
+      <p>No archived companies.</p>
+    <% else %>
+      <p>No companies yet.</p>
+      <div class="empty__actions">
+        <%= link_to "Add a company", new_company_path, class: "button button--primary" %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

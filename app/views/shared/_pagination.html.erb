@@ -1,0 +1,16 @@
+<% if page.multiple_pages? %>
+  <nav class="pagination" aria-label="Pagination">
+    <p class="pagination__summary">
+      Showing <%= page.from %>–<%= page.to %> of <%= page.total_count %>
+    </p>
+    <div class="pagination__links">
+      <% if page.prev_page %>
+        <%= link_to "Previous", base_params.merge(page: page.prev_page), class: "button" %>
+      <% end %>
+      <span class="meta num">Page <%= page.number %> of <%= page.total_pages %></span>
+      <% if page.next_page %>
+        <%= link_to "Next", base_params.merge(page: page.next_page), class: "button" %>
+      <% end %>
+    </div>
+  </nav>
+<% end %>

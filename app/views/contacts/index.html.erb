@@ -1,0 +1,84 @@
+<% content_for :title, "Contacts" %>
+<% content_for :shortcut_create_path, new_contact_path %>
+<% base_params = { archived: (@show_archived ? "1" : nil), sort: @sort, dir: @direction }.compact %>
+
+<%= render "shared/page_heading", title: "Contacts" do %>
+  <%= link_to new_contact_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a contact</span>
+  <% end %>
+<% end %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Contact views">
+    <%= link_to "Active", contacts_path(sort: @sort, dir: @direction), "aria-current": (@show_archived ? nil : "page") %>
+    <%= link_to "Archived", contacts_path(archived: "1", sort: @sort, dir: @direction), "aria-current": (@show_archived ? "page" : nil) %>
+  </nav>
+
+  <span class="view-bar__count"><%= pluralize(@page.total_count, "contact") %></span>
+</div>
+
+<% if @contacts.any? %>
+  <div class="table-wrap">
+    <table class="table table--responsive">
+      <thead>
+        <tr>
+          <th scope="col" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Name", "name", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("company", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Company", "company", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("title", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Title", "title", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("email", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Email", "email", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("phone", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Phone", "phone", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @contacts.each do |contact| %>
+          <tr>
+            <td data-label="Name">
+              <%= link_to contact, class: "table__name" do %>
+                <%= avatar(contact.full_name) %>
+                <span><%= contact.full_name %></span>
+              <% end %>
+            </td>
+            <td data-label="Company">
+              <% if contact.company %>
+                <%= link_to contact.company.name, contact.company %>
+              <% else %>
+                <span class="muted">None</span>
+              <% end %>
+            </td>
+            <td data-label="Title"><%= display_value(contact.title) %></td>
+            <td data-label="Email"><%= display_value(contact.email) %></td>
+            <td data-label="Phone"><%= display_value(contact.phone) %></td>
+            <td data-label="Updated"><%= format_date(contact.updated_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= render "shared/pagination", page: @page, base_params: base_params %>
+<% else %>
+  <div class="empty">
+    <% if @show_archived %>
+      <p>No archived contacts.</p>
+    <% else %>
+      <p>No contacts yet.</p>
+      <div class="empty__actions">
+        <%= link_to "Add a contact", new_contact_path, class: "button button--primary" %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

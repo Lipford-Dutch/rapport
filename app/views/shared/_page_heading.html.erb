@@ -1,0 +1,27 @@
+<div>
+  <% if local_assigns[:breadcrumb].present? %>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <%= breadcrumb %>
+    </nav>
+  <% end %>
+
+  <div class="page-heading">
+    <div>
+      <div class="page-heading__id">
+        <%= local_assigns[:avatar_html] if local_assigns[:avatar_html].present? %>
+        <div>
+          <h1><%= title %></h1>
+          <% if local_assigns[:subtitle].present? %>
+            <p class="page-heading__sub"><%= subtitle %></p>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <% if block_given? %>
+      <div class="actions">
+        <%= yield %>
+      </div>
+    <% end %>
+  </div>
+</div>

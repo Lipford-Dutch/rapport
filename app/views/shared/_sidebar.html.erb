@@ -1,0 +1,54 @@
+<aside class="sidebar" aria-label="Sidebar" data-drawer-target="sidebar">
+  <%= link_to root_path, class: "sidebar__brand" do %>
+    <%= rapport_mark %>
+    <span>rapport</span>
+  <% end %>
+
+  <nav class="nav-group" aria-label="Primary">
+    <ul class="nav">
+      <% primary_navigation_items.each do |item| %>
+        <li>
+          <%= link_to item.path, "aria-current": (nav_item_current?(item) ? "page" : nil) do %>
+            <%= icon(item.icon) %>
+            <span><%= item.label %></span>
+            <% unless item.count.nil? %>
+              <span class="nav__count"><%= item.count %></span>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </nav>
+
+  <% if current_user&.owner? %>
+    <nav class="nav-group" aria-label="Workspace">
+      <p class="nav__heading">Workspace</p>
+      <ul class="nav">
+        <li>
+          <%= link_to users_path, "aria-current": (controller_name == "users" ? "page" : nil) do %>
+            <%= icon("settings") %>
+            <span>Users</span>
+          <% end %>
+        </li>
+      </ul>
+    </nav>
+  <% end %>
+
+  <div class="sidebar__foot">
+    <div class="segmented theme-switcher" role="group" aria-label="Theme" data-controller="theme">
+      <button type="button" data-theme-target="option" data-theme-value="light" data-action="click->theme#select" aria-pressed="false">Light</button>
+      <button type="button" data-theme-target="option" data-theme-value="dark" data-action="click->theme#select" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-target="option" data-theme-value="system" data-action="click->theme#select" aria-pressed="true">System</button>
+    </div>
+
+    <% if current_user %>
+      <div class="sidebar__member">
+        <%= avatar(current_user.name) %>
+        <span class="sidebar__member-name" title="<%= current_user.email_address %>"><%= current_user.name %></span>
+        <%= button_to session_path, method: :delete, class: "button button--quiet button--icon sidebar__signout", aria: { label: "Sign out" }, title: "Sign out" do %>
+          <%= icon("log-out") %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</aside>

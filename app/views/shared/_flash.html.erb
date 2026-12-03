@@ -1,0 +1,13 @@
+<% if flash[:notice].present? %>
+  <div class="flash" role="status">
+    <%= icon("check") %>
+    <span><%= flash[:notice] %></span>
+  </div>
+<% end %>
+
+<% if flash[:alert].present? %>
+  <div class="flash flash--alert" role="alert">
+    <%= icon("circle-alert") %>
+    <span><%= flash[:alert] %></span>
+  </div>
+<% end %>

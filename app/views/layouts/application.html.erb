@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <title><%= content_for(:title) || "rapport" %></title>
+    <title><%= content_for(:title) ? "#{content_for(:title)} · rapport" : "rapport" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,12 +17,44 @@
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-    <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
-  <body>
-    <%= yield %>
+  <body
+    data-controller="shortcuts drawer"
+    data-shortcuts-routes-value="<%= keyboard_shortcut_routes(create_path: content_for(:shortcut_create_path)).to_json %>"
+    data-action="keydown.esc@window->drawer#keydown"
+  >
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header class="mobile-bar">
+      <button
+        type="button"
+        class="button button--quiet button--icon"
+        aria-label="Open navigation"
+        aria-expanded="false"
+        data-drawer-target="toggle"
+        data-action="click->drawer#toggle"
+      >
+        <%= icon("list") %>
+      </button>
+      <span class="mobile-bar__title"><%= content_for(:title) || "rapport" %></span>
+      <% if content_for?(:shortcut_create_path) %>
+        <%= link_to content_for(:shortcut_create_path), class: "button button--primary button--icon", aria: { label: "Add" } do %>
+          <%= icon("plus") %>
+        <% end %>
+      <% end %>
+    </header>
+
+    <div class="shell">
+      <div class="sidebar-backdrop" data-drawer-target="backdrop" data-action="click->drawer#close"></div>
+      <%= render "shared/sidebar" %>
+
+      <main id="main" class="main" tabindex="-1">
+        <%= render "shared/flash" %>
+        <%= yield %>
+      </main>
+    </div>
   </body>
 </html>

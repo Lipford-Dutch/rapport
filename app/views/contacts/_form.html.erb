@@ -1,0 +1,53 @@
+<%= render "shared/form_errors", record: contact %>
+
+<%= form_with model: contact, class: "form" do |form| %>
+  <div class="form-section">
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :first_name, "First name" %>
+        <%= form.text_field :first_name, required: true, autofocus: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :last_name, "Last name" %>
+        <%= form.text_field :last_name, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :email, "Email" %>
+        <%= form.email_field :email, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :phone, "Phone" %>
+        <%= form.telephone_field :phone, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :title, "Title" %>
+        <%= form.text_field :title, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :company_id, "Company" %>
+        <%= form.collection_select :company_id, companies, :id, :name, { include_blank: "None" }, { class: "input" } %>
+      </div>
+
+      <div class="field">
+        <%= form.label :external_id, "External ID" %>
+        <%= form.text_field :external_id, class: "input mono" %>
+        <p class="hint">Optional unique identifier for imports.</p>
+      </div>
+
+      <div class="field form-grid__full">
+        <%= form.label :notes, "Notes" %>
+        <%= form.text_area :notes, rows: 4, class: "input" %>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <%= form.submit class: "button button--primary" %>
+    <%= link_to "Cancel", contact.persisted? ? contact : contacts_path, class: "button" %>
+  </div>
+<% end %>

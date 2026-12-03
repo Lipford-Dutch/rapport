@@ -1,0 +1,99 @@
+<% content_for :title, @contact.full_name %>
+<% content_for :shortcut_create_path, new_contact_path %>
+
+<% subtitle_parts = [ @contact.title, @contact.company&.name ].compact_blank %>
+<% breadcrumb = safe_join([ link_to("Contacts", contacts_path), " / ", @contact.full_name ]) %>
+
+<%= render "shared/page_heading",
+  title: @contact.full_name,
+  subtitle: subtitle_parts.join(" · ").presence,
+  breadcrumb: breadcrumb,
+  avatar_html: avatar(@contact.full_name, size: :lg) do %>
+  <% if @contact.archived? %>
+    <span class="chip chip--attention">Archived</span>
+  <% end %>
+  <%= link_to edit_contact_path(@contact), class: "button" do %>
+    <%= icon("pencil") %>
+    <span>Edit</span>
+  <% end %>
+  <details class="menu">
+    <summary class="button button--icon" aria-label="More actions">
+      <%= icon("ellipsis") %>
+    </summary>
+    <div class="menu__list">
+      <% if @contact.archived? %>
+        <%= button_to restore_contact_path(@contact), method: :patch, class: "menu__item" do %>
+          <%= icon("history") %>
+          <span>Restore</span>
+        <% end %>
+      <% else %>
+        <%= button_to archive_contact_path(@contact), method: :patch, class: "menu__item menu__item--danger" do %>
+          <%= icon("archive") %>
+          <span>Archive</span>
+        <% end %>
+      <% end %>
+    </div>
+  </details>
+<% end %>
+
+<% rail_content = capture do %>
+  <section class="fact-group" aria-labelledby="contact-details-heading">
+    <div class="fact-group__head">
+      <h2 id="contact-details-heading" class="fact-group__title">Details</h2>
+    </div>
+    <dl class="facts">
+      <dt>Email</dt>
+      <dd>
+        <% if @contact.email.present? %>
+          <%= mail_to @contact.email %>
+        <% else %>
+          <span class="muted">None</span>
+        <% end %>
+      </dd>
+
+      <dt>Phone</dt>
+      <dd><%= display_value(@contact.phone) %></dd>
+
+      <dt>Title</dt>
+      <dd><%= display_value(@contact.title) %></dd>
+
+      <dt>Company</dt>
+      <dd>
+        <% if @contact.company %>
+          <%= link_to @contact.company.name, @contact.company %>
+        <% else %>
+          <span class="muted">None</span>
+        <% end %>
+      </dd>
+
+      <% if @contact.external_id.present? %>
+        <dt>External ID</dt>
+        <dd class="mono"><%= @contact.external_id %></dd>
+      <% end %>
+
+      <dt>Created</dt>
+      <dd><%= format_date(@contact.created_at) %></dd>
+
+      <dt>Updated</dt>
+      <dd><%= format_date(@contact.updated_at) %></dd>
+
+      <% if @contact.archived? %>
+        <dt>Archived</dt>
+        <dd><%= format_date(@contact.archived_at) %></dd>
+      <% end %>
+    </dl>
+  </section>
+<% end %>
+
+<%= render "shared/detail_layout", rail: rail_content do %>
+  <section class="fact-group" aria-labelledby="contact-notes-heading">
+    <div class="fact-group__head">
+      <h2 id="contact-notes-heading" class="fact-group__title">Notes</h2>
+    </div>
+    <% if @contact.notes.present? %>
+      <p class="notes-body"><%= @contact.notes %></p>
+    <% else %>
+      <p class="muted">None</p>
+    <% end %>
+  </section>
+<% end %>

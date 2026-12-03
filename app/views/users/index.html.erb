@@ -1,0 +1,108 @@
+<% content_for :title, "Users" %>
+
+<%= render "shared/page_heading", title: "Users", subtitle: "Manage team accounts, passwords, and access." %>
+
+<section class="fact-group" aria-labelledby="users-list-heading">
+  <div class="fact-group__head">
+    <h2 id="users-list-heading" class="fact-group__title">Team</h2>
+    <span class="view-bar__count"><%= pluralize(@users.size, "user") %></span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table table--responsive">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Role</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @users.each do |user| %>
+          <tr>
+            <td data-label="Name">
+              <span class="table__name">
+                <%= avatar(user.name) %>
+                <span><%= user.name %></span>
+              </span>
+            </td>
+            <td data-label="Email"><%= user.email_address %></td>
+            <td data-label="Role"><%= user.role.capitalize %></td>
+            <td data-label="Status">
+              <% if user.active? %>
+                <span>Active</span>
+              <% else %>
+                <span class="chip chip--lost">Deactivated</span>
+              <% end %>
+            </td>
+            <td data-label="Actions">
+              <div class="actions">
+                <details class="menu">
+                  <summary class="button">Reset password</summary>
+                  <div class="menu__list">
+                    <%= form_with url: reset_password_user_path(user), method: :patch, class: "form" do |form| %>
+                      <div class="field">
+                        <%= form.label :password, "New password", for: "user_#{user.id}_password" %>
+                        <%= form.password_field :password, id: "user_#{user.id}_password", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+                      </div>
+                      <div class="field">
+                        <%= form.label :password_confirmation, "Confirm", for: "user_#{user.id}_password_confirmation" %>
+                        <%= form.password_field :password_confirmation, id: "user_#{user.id}_password_confirmation", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+                      </div>
+                      <%= form.submit "Save password", class: "button button--primary" %>
+                    <% end %>
+                  </div>
+                </details>
+
+                <% unless user == current_user %>
+                  <% if user.active? %>
+                    <%= button_to "Deactivate", deactivate_user_path(user), method: :patch, class: "button button--danger" %>
+                  <% else %>
+                    <%= button_to "Reactivate", reactivate_user_path(user), method: :patch, class: "button" %>
+                  <% end %>
+                <% end %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="fact-group" aria-labelledby="add-member-heading">
+  <h2 id="add-member-heading" class="fact-group__title">Add a member</h2>
+
+  <%= render "shared/form_errors", record: @new_user %>
+
+  <%= form_with model: @new_user, url: users_path, class: "form" do |form| %>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :email_address, "Email address" %>
+        <%= form.email_field :email_address, required: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :password, "Password" %>
+        <%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+        <p class="hint">At least 8 characters.</p>
+      </div>
+
+      <div class="field">
+        <%= form.label :password_confirmation, "Confirm password" %>
+        <%= form.password_field :password_confirmation, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Add member", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
