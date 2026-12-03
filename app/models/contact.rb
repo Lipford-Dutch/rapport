@@ -1,0 +1,58 @@
+class Contact < ApplicationRecord
+  include Archivable
+
+  SORT_COLUMNS = %w[name email phone title company created_at updated_at].freeze
+  DEFAULT_SORT = "name"
+
+  belongs_to :company, optional: true
+
+  normalizes :first_name, with: ->(v) { v.strip }
+  normalizes :last_name, :phone, :title, :notes, :external_id, with: ->(v) { v.strip.presence }
+  normalizes :email, with: ->(v) { v.strip.downcase.presence }
+
+  validates :first_name, presence: true
+  validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
+  validates :external_id, uniqueness: true, allow_nil: true
+
+  scope :sorted_by, ->(column, direction = "asc") {
+    col = sort_column(column)
+    dir = sort_direction(direction).to_sym
+    case col
+    when "name"
+      order(arel_table[:last_name].send(dir), arel_table[:first_name].send(dir), id: :asc)
+    when "company"
+      left_outer_joins(:company).order(Company.arel_table[:name].send(dir), arel_table[:id].asc)
+    else
+      order(arel_table[col].send(dir), id: :asc)
+    end
+  }
+
+  def self.sort_column(column)
+    SORT_COLUMNS.include?(column.to_s) ? column.to_s : DEFAULT_SORT
+  end
+
+  def self.sort_direction(direction)
+    direction.to_s.downcase == "desc" ? "desc" : "asc"
+  end
+
+  def full_name
+    [ first_name, last_name ].compact_blank.join(" ")
+  end
+
+  def to_cli_hash
+    {
+      id: id,
+      external_id: external_id,
+      first_name: first_name,
+      last_name: last_name,
+      email: email,
+      phone: phone,
+      title: title,
+      notes: notes,
+      company_id: company_id,
+      archived_at: archived_at&.utc&.iso8601,
+      created_at: created_at.utc.iso8601,
+      updated_at: updated_at.utc.iso8601
+    }
+  end
+end

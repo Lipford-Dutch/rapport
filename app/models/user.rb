@@ -1,0 +1,70 @@
+class User < ApplicationRecord
+  ROLES = %w[owner member].freeze
+
+  has_secure_password
+  has_many :sessions, dependent: :destroy
+
+  normalizes :email_address, with: ->(e) { e.strip.downcase }
+  normalizes :name, with: ->(n) { n.strip }
+
+  validates :name, presence: true
+  validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates :role, inclusion: { in: ROLES }
+  validates :password, length: { minimum: 8 }, allow_nil: true
+
+  scope :active, -> { where(deactivated_at: nil) }
+  scope :deactivated, -> { where.not(deactivated_at: nil) }
+  scope :ordered, -> { order(:id) }
+
+  # Creates the first owner atomically; returns nil if any user already exists.
+  def self.create_initial_owner(attributes)
+    transaction do
+      return nil if exists?
+
+      create(attributes.to_h.merge(role: "owner"))
+    end
+  end
+
+  def owner?
+    role == "owner"
+  end
+
+  def member?
+    role == "member"
+  end
+
+  def active?
+    deactivated_at.nil?
+  end
+
+  def deactivated?
+    deactivated_at.present?
+  end
+
+  def deactivate!
+    transaction do
+      update!(deactivated_at: Time.current)
+      sessions.delete_all
+    end
+  end
+
+  def reactivate!
+    update!(deactivated_at: nil)
+  end
+
+  def reset_password(password:, password_confirmation: nil)
+    if password.blank?
+      errors.add(:password, :blank)
+      return false
+    end
+
+    attrs = { password: password }
+    attrs[:password_confirmation] = password_confirmation unless password_confirmation.nil?
+    transaction do
+      return false unless update(attrs)
+
+      sessions.delete_all
+      true
+    end
+  end
+end
