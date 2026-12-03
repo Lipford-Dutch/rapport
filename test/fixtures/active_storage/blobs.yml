@@ -1,0 +1,3 @@
+# One fixture to prove fixtures load; record fixtures arrive with the models in M1.
+welcome:
+  <%= ActiveStorage::FixtureSet.blob filename: "welcome.txt", service_name: "test" %>

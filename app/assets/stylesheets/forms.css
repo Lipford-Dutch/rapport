@@ -1,0 +1,27 @@
+/* Forms and grouped fields. From docs/design/components.css. */
+
+.form { display: grid; gap: var(--space-4); max-width: 680px; }
+.form--narrow { max-width: 420px; }
+.form-section { display: grid; gap: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.form-section:first-child { padding-top: 0; border-top: 0; }
+.form-section__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.form-section__title { font: var(--type-heading); letter-spacing: var(--tracking-heading); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.form-grid__full { grid-column: 1 / -1; }
+
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.field label { font: var(--type-meta); color: var(--ink); }
+.input { width: 100%; min-height: 34px; padding: 6px var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink); font: var(--type-body); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.input::placeholder { color: var(--ink-muted); opacity: 1; }
+.input:hover { border-color: var(--ink-muted); }
+.field--error .input { border-color: var(--danger); }
+.hint { font: var(--type-meta); color: var(--ink-muted); }
+.field--error .hint { color: var(--danger); }
+
+@media (max-width: 960px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .input { min-height: 44px; }
+}

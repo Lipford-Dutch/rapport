@@ -1,0 +1,20 @@
+/* Base: reset, type, links, focus, utilities, icons. From docs/design/components.css; colors come from tokens.css only. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-100); color: var(--ink); font: var(--type-body); }
+h1, h2, h3, p, dl, dd { margin: 0; }
+a { color: var(--brand); text-underline-offset: 2px; transition: color var(--duration-fast) var(--ease-out); }
+a:hover { color: var(--brand-hover); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.muted { color: var(--ink-muted); }
+.meta { font: var(--type-meta); color: var(--ink-muted); }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, monospace; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.icon { display: inline-block; width: 16px; height: 16px; flex: none; vertical-align: middle; }
+.icon--sm { width: 14px; height: 14px; }
+.icon--lg { width: 20px; height: 20px; }
+
+.kbd { display: inline-flex; align-items: center; padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-200); color: var(--ink-muted); font: var(--type-meta); }

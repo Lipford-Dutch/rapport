@@ -1,6 +1,7 @@
 # rapport — Build Plan
 
-Status: **draft**, no code yet (2026-11-28). Written from the original idea brief,
+Status: **draft**; M0 generated the Rails app on 2026-12-03 (issue #1).
+Written from the original idea brief,
 a read of `contractorcrm` (an earlier desktop CRM for contractors by one of the
 maintainers), and the research in `docs/RESEARCH.md`, which says what was checked and what
 was not. Everything in it about dealerships comes from vendor and training-company
@@ -105,13 +106,23 @@ Rules:
 
 ### Dependencies and why
 
-To be pinned in M0; current versions are unchecked.
+Pinned in M0 (2026-12-03) by `Gemfile.lock` on Ruby 3.4.13 (`.ruby-version`).
+The lock lists both `x86_64-linux` and `arm64-darwin`.
 
-| Gem | Why |
-|---|---|
-| Rails 8 defaults (`sqlite3`, `puma`, `propshaft`, `importmap-rails`, `turbo-rails`, `stimulus-rails`, `solid_queue`, `solid_cache`, `solid_cable`, `bcrypt`) | The framework as generated |
-| `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
-| `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0 as of 2026-11-28), for `bin/rapport mcp` |
+| Gem | Version | Why |
+|---|---|---|
+| `rails` | 8.1.4.1 | The framework |
+| `sqlite3` | 2.10.2 | The only database |
+| `puma` | 8.1.4 | Web server, as generated |
+| `propshaft` | 1.3.2 | Asset pipeline, as generated |
+| `importmap-rails`, `turbo-rails`, `stimulus-rails` | 2.2.3, 2.0.23, 1.3.4 | Hotwire with no Node |
+| `solid_queue`, `solid_cache`, `solid_cable` | 1.7.2, 1.0.10, 4.1.0 | Jobs, cache and cable on SQLite, no Redis |
+| `jbuilder`, `bootsnap`, `thruster`, `image_processing`, `tzinfo-data` | 2.15.1, 1.26.2, 0.1.28, 1.14.0, – | As generated: JSON views, boot cache, HTTP front for the Dockerfile, Active Storage variants, Windows zoneinfo |
+| `debug`, `web-console` | 1.11.1, 4.3.0 | Development, as generated |
+| `capybara`, `selenium-webdriver` | 3.40.0, 4.54.0 | System tests in headless Chrome, as generated |
+| `rubocop-rails-omakase`, `brakeman`, `bundler-audit` | 1.1.0, 8.1.1, 0.9.3 | Lint and security scans; all ship with a new Rails app |
+| `bcrypt` | M1 | Arrives with the authentication generator |
+| `mcp` | M7 | The official Ruby SDK for the Model Context Protocol (1.12.0 as of 2026-11-28), for `bin/rapport mcp` |
 
 Pack files are YAML, which Ruby reads without a gem. CSV handling uses the `csv`
 gem.

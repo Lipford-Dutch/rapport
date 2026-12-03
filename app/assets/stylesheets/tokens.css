@@ -1,0 +1,115 @@
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --surface-100: #fafaf8;
+  --surface-200: #f2f1ed;
+  --surface-300: #e6e4de;
+  --surface-hover: #eceae4;
+  --line: #dfddd6;
+  --line-strong: #827f77;
+  --ink: #1c1b18;
+  --ink-muted: #5c5a54;
+  --brand: #1b4d7a;
+  --brand-hover: #143b5e;
+  --on-brand: #ffffff;
+  --brand-tint: #e5eef6;
+  --agent: #4c518f;
+  --agent-tint: #ebecf7;
+  --attention: #855200;
+  --attention-tint: #fbf0d8;
+  --won: #1f683a;
+  --on-won: #ffffff;
+  --won-tint: #dff1e5;
+  --danger: #b42318;
+  --danger-hover: #911b12;
+  --on-danger: #ffffff;
+  --danger-tint: #fbe5e3;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-100: #141413;
+  --surface-200: #1c1c1a;
+  --surface-300: #262623;
+  --surface-hover: #232320;
+  --line: #32312d;
+  --line-strong: #6f6d66;
+  --ink: #eeede8;
+  --ink-muted: #a3a199;
+  --brand: #7cb4e8;
+  --brand-hover: #96c4ee;
+  --on-brand: #0d1b2a;
+  --brand-tint: #1a2b3c;
+  --agent: #a6aaf0;
+  --agent-tint: #23253e;
+  --attention: #e8b34a;
+  --attention-tint: #362a10;
+  --won: #68cc8a;
+  --on-won: #0c2314;
+  --won-tint: #182e20;
+  --danger: #f4746a;
+  --danger-hover: #f89088;
+  --on-danger: #2b0b08;
+  --danger-tint: #3a1d1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-100: #141413;
+    --surface-200: #1c1c1a;
+    --surface-300: #262623;
+    --surface-hover: #232320;
+    --line: #32312d;
+    --line-strong: #6f6d66;
+    --ink: #eeede8;
+    --ink-muted: #a3a199;
+    --brand: #7cb4e8;
+    --brand-hover: #96c4ee;
+    --on-brand: #0d1b2a;
+    --brand-tint: #1a2b3c;
+    --agent: #a6aaf0;
+    --agent-tint: #23253e;
+    --attention: #e8b34a;
+    --attention-tint: #362a10;
+    --won: #68cc8a;
+    --on-won: #0c2314;
+    --won-tint: #182e20;
+    --danger: #f4746a;
+    --danger-hover: #f89088;
+    --on-danger: #2b0b08;
+    --danger-tint: #3a1d1a;
+  }
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("HankenGrotesk-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+
+  --type-page-title: 600 24px/30px var(--font-sans);
+  --type-heading: 600 15px/22px var(--font-sans);
+  --type-body: 400 14px/20px var(--font-sans);
+  --type-meta: 500 13px/18px var(--font-sans);
+  --tracking-page-title: -0.025em;
+  --tracking-heading: -0.01em;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+
+  --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+  }
+}
