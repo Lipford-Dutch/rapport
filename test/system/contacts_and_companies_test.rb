@@ -1,0 +1,96 @@
+require "application_system_test_case"
+
+class ContactsAndCompaniesTest < ApplicationSystemTestCase
+  setup do
+    visit new_session_path
+    fill_in "Email address", with: users(:owner).email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Contacts"
+  end
+
+  test "full company and contact lifecycle: create, link, edit, archive, restore, sort" do
+    # Create a company
+    click_link "Companies"
+    assert_selector "h1", text: "Companies"
+    click_link "Add a company"
+
+    fill_in "Name", with: "Beacon Works"
+    fill_in "Website", with: "https://beacon.example"
+    fill_in "Phone", with: "555-0155"
+    fill_in "Address", with: "10 Pier St"
+    fill_in "Notes", with: "Key partner"
+    click_button "Create Company"
+
+    assert_selector "h1", text: "Beacon Works"
+    assert_text "https://beacon.example"
+
+    # Edit company
+    click_link "Edit"
+    fill_in "Phone", with: "555-0166"
+    click_button "Update Company"
+    assert_text "555-0166"
+
+    # Create a contact linked to the company
+    click_link "Contacts"
+    click_link "Add a contact"
+    fill_in "First name", with: "Avery"
+    fill_in "Last name", with: "Stone"
+    fill_in "Email", with: "avery@beacon.example"
+    fill_in "Phone", with: "555-0170"
+    fill_in "Title", with: "Manager"
+    select "Beacon Works", from: "Company"
+    fill_in "Notes", with: "Intro call scheduled."
+    click_button "Create Contact"
+
+    assert_selector "h1", text: "Avery Stone"
+    assert_link "Beacon Works"
+
+    # Edit contact
+    click_link "Edit"
+    fill_in "Title", with: "Senior Manager"
+    click_button "Update Contact"
+    assert_text "Senior Manager"
+
+    # Archive and restore contact
+    find("details.menu summary").click
+    click_button "Archive"
+    assert_selector ".chip", text: "Archived"
+
+    click_link "Contacts"
+    assert_no_link "Avery Stone"
+    click_link "Archived"
+    assert_link "Avery Stone"
+
+    click_link "Avery Stone"
+    find("details.menu summary").click
+    click_button "Restore"
+    assert_no_selector ".chip", text: "Archived"
+
+    # Archive and restore company
+    click_link "Beacon Works"
+    find("details.menu summary").click
+    click_button "Archive"
+    assert_selector ".chip", text: "Archived"
+
+    find("details.menu summary").click
+    click_button "Restore"
+    assert_no_selector ".chip", text: "Archived"
+
+    # Sort contacts by Name descending
+    click_link "Contacts"
+    click_link "Name"
+    assert_selector "th[aria-sort='descending']"
+  end
+
+  test "contacts pagination shows 50 per page and navigates to page 2" do
+    52.times do |i|
+      Contact.create!(first_name: format("Person%02d", i), last_name: format("Z%02d", i))
+    end
+
+    visit contacts_path
+    assert_selector "nav.pagination", text: "Page 1 of 2"
+    click_link "Next"
+    assert_selector "nav.pagination", text: "Page 2 of 2"
+  end
+end
