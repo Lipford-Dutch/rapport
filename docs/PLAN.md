@@ -123,8 +123,10 @@ gem.
   instead of duplicating.
 - **Pipeline** and **Stage**: defined by the installed pack; a deal belongs to one
   stage.
-- **Custom field**: a definition (record type, key, label, type, options) and
-  values per record. Keys are stable; labels can change.
+- **Custom field**: a definition (record type, key, label, type, options,
+  optional `group` in `fields.yml` so packs can group fields in forms and
+  detail rails) and values per record. Keys are stable; labels and groups can
+  change.
 - **Saved view**: record type, filters, sort, columns; versioned.
 - **Pack**: a folder identified by `name` and `version` in `pack.yml`:
 
@@ -166,12 +168,12 @@ worktree. `Depends on` shows which milestones can run in parallel.
 
 | M | Deliverable | Depends on | Done when |
 |---|---|---|---|
-| M0 | `rails new` on SQLite, CI on Linux and macOS, fixtures, `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/rapport version` |
-| M1 | Store, sign-in, contacts and companies in the web UI | M0 | §3 rows 1–2 |
-| M2 | Deals and pipeline, activities, tasks | M1 | §3 rows 3–5 |
-| M3 | Custom fields and tags | M1 | §3 row 6 |
-| M4 | Pack format, install and export, saved views, general pack | M2, M3 | §3 rows 7–9, 12 |
-| M5 | Search, CSV import and export | M1 | §3 rows 10–11 |
+| M0 | `rails new` on SQLite, CI on Linux and macOS, fixtures, `scripts/accept.sh` passing; install `tokens.css` (`docs/DESIGN.md` §7), Hanken Grotesk font, Lucide icons, logos, app icons (`docs/design/`), and base layout | – | `accept.sh` passes with `bin/rapport version` |
+| M1 | Store, sign-in & first-run owner setup, contacts and companies in the web UI (app shell, hairline tables, 2-column detail per `docs/DESIGN.md` §6) | M0 | §3 rows 1–2 |
+| M2 | Deals and pipeline, activities, tasks (scalable stage bar, open-stage deal board, pinned activity composer & timeline per `docs/DESIGN.md` §6) | M1 | §3 rows 3–5 |
+| M3 | Custom fields and tags (grouped custom fields & inline edit per `docs/DESIGN.md` §6) | M1 | §3 row 6 |
+| M4 | Pack format, install and export, saved views, general pack (pack pre-install preview & saved view tabs/filter chips per `docs/DESIGN.md` §6) | M2, M3 | §3 rows 7–9, 12 |
+| M5 | Search, CSV import and export (global `⌘K` / `/` search & 3-step CSV import stepper per `docs/DESIGN.md` §6) | M1 | §3 rows 10–11 |
 | M6 | Auto-dealer pack and sample data | M4, research | §3 row 13 |
 | M7 | CLI record commands and MCP server | M2 | §3 row 14 |
 | M8 | Docker, deployment notes, backup and restore | M4, M5, M7 | §3 row 15 |
