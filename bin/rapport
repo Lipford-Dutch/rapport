@@ -1,0 +1,5 @@
+#!/usr/bin/env ruby
+# rapport's command line. Commands live in lib/rapport/cli.rb.
+require_relative "../lib/rapport/cli"
+
+exit Rapport::CLI.new.run(ARGV)

@@ -1,0 +1,9 @@
+# Uploaded files live under Rapport::DataDir, next to the databases:
+# $RAPPORT_DATA when set, storage/ otherwise (lib/rapport/data_dir.rb).
+test:
+  service: Disk
+  root: <%= Rapport::DataDir.path("test_uploads") %>
+
+local:
+  service: Disk
+  root: <%= Rapport::DataDir.path %>
