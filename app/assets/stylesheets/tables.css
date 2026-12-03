@@ -22,8 +22,8 @@
 
 /* View bar and tabs */
 .view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.view-tabs { display: flex; gap: var(--space-4); width: 100%; margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); overflow-x: auto; }
-.view-tabs a { padding: var(--space-2) 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-muted); font: var(--type-body); font-weight: 600; text-decoration: none; white-space: nowrap; transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.view-tabs { display: flex; gap: var(--space-4); width: 100%; margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+.view-tabs a { padding: var(--space-2) 0; border-bottom: 2px solid transparent; color: var(--ink-muted); font: var(--type-body); font-weight: 600; text-decoration: none; white-space: nowrap; transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
 .view-tabs a:hover { color: var(--ink); }
 .view-tabs a[aria-current="page"] { border-bottom-color: var(--brand); color: var(--ink); }
 .view-bar__count { color: var(--ink-muted); font: var(--type-meta); font-variant-numeric: tabular-nums; }
