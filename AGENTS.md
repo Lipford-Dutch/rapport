@@ -9,19 +9,26 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-planned, no code yet. Last touched 2026-11-28. `docs/PLAN.md` is a draft: the
-shape and stack are decided (Rails 8 web app on SQLite, auto-dealer pack first)
-and researched (`docs/RESEARCH.md`); M0 has not happened. Issues #1 to #9 are M0
-to M8.
+M0 (#1), last touched 2026-12-03: a generated Rails 8.1 app on SQLite with
+a placeholder home page, the design tokens, font and icons, `bin/rapport version`,
+and CI on Linux and macOS running `scripts/accept.sh`. No CRM models or sign-in
+yet; those start at M1. `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands
 ```bash
-bash scripts/accept.sh   # the acceptance; passes once M0 lands (needs the generated Rails app)
+bin/setup                  # install gems, prepare the database, start bin/dev
+bin/dev                    # serve the app on http://localhost:3000
+bin/rails test             # unit, controller and helper tests
+bin/rails test:system      # browser tests in headless Chrome or Chromium
+bin/rapport version        # the CLI; commands live in lib/rapport/cli.rb
+bash scripts/accept.sh     # the acceptance: lint, Brakeman, all tests, CLI checks
 ```
+`RAPPORT_DATA` sets where databases and uploads live (default `storage/`).
 
 ## Pointers
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
+- `docs/RAILS.md` — where things live in this Rails app, for newcomers.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - Prior art: `contractorcrm`, an earlier desktop CRM for contractors by one of
   the maintainers (Tauri, Rust and TypeScript, SQLite, AGPL). Take the data model
