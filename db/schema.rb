@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_232829) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_233701) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -39,6 +39,61 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_232829) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "companies", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "website"
+    t.string "phone"
+    t.text "address"
+    t.text "notes"
+    t.string "external_id"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["archived_at"], name: "index_companies_on_archived_at"
+    t.index ["external_id"], name: "index_companies_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["name"], name: "index_companies_on_name"
+  end
+
+  create_table "contacts", force: :cascade do |t|
+    t.string "first_name", null: false
+    t.string "last_name"
+    t.string "email"
+    t.string "phone"
+    t.string "title"
+    t.text "notes"
+    t.integer "company_id"
+    t.string "external_id"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["archived_at"], name: "index_contacts_on_archived_at"
+    t.index ["company_id"], name: "index_contacts_on_company_id"
+    t.index ["external_id"], name: "index_contacts_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["last_name", "first_name"], name: "index_contacts_on_last_name_and_first_name"
+  end
+
+  create_table "sessions", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "ip_address"
+    t.string "user_agent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "email_address", null: false
+    t.string "password_digest", null: false
+    t.string "role", default: "member", null: false
+    t.datetime "deactivated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "contacts", "companies", on_delete: :nullify
+  add_foreign_key "sessions", "users"
 end

@@ -167,10 +167,30 @@ bin/rapport mcp                        stdio MCP server
 bin/rapport version
 ```
 
-Web routes are Rails resource routes, fixed in M1. Exit codes: 0 ok, 1 error,
-2 usage, 3 not found, 4 validation failed. Configuration is by environment
-variables and Rails credentials; `RAPPORT_DATA` sets where the database and
-uploaded files live.
+Web routes (fixed in M1):
+
+```
+GET  /                              contacts#index (root)
+GET  /setup, POST /setup            first-run owner setup (gone once a user exists)
+GET  /session/new                   sign-in form
+POST /session, DELETE /session      sign in / sign out
+GET  /users, POST /users            owner-only team management
+PATCH /users/:id/reset_password     owner-only password reset
+PATCH /users/:id/deactivate         owner-only member deactivation
+PATCH /users/:id/reactivate         owner-only member reactivation
+GET  /contacts, POST /contacts      list (?archived=1, ?sort=, ?dir=, ?page=) and create
+GET  /contacts/new, /contacts/:id, /contacts/:id/edit, PATCH /contacts/:id
+PATCH /contacts/:id/archive, /contacts/:id/restore
+GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?page=) and create
+GET  /companies/new, /companies/:id, /companies/:id/edit, PATCH /companies/:id
+PATCH /companies/:id/archive, /companies/:id/restore
+GET  /up, /manifest                 health check and web app manifest
+```
+
+Records are archived, never deleted; there are no `DELETE` routes for contacts
+or companies. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
+failed. Configuration is by environment variables and Rails credentials;
+`RAPPORT_DATA` sets where the database and uploaded files live.
 
 ## 7. Milestones
 

@@ -1,0 +1,13 @@
+<% if record.errors.any? %>
+  <div class="flash flash--alert" role="alert">
+    <%= icon("circle-alert") %>
+    <div>
+      <p><strong>Could not save:</strong></p>
+      <ul>
+        <% record.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  </div>
+<% end %>

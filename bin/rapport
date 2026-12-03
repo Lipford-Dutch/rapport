@@ -1,5 +1,7 @@
 #!/usr/bin/env ruby
-# rapport's command line. Commands live in lib/rapport/cli.rb.
+# rapport's command line. Commands live under lib/rapport/cli/.
+# Bundler first, so default gems (json) resolve to the versions in Gemfile.lock.
+require_relative "../config/boot"
 require_relative "../lib/rapport/cli"
 
 exit Rapport::CLI.new.run(ARGV)

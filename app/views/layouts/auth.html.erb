@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= content_for(:title) ? "#{content_for(:title)} · rapport" : "rapport" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="application-name" content="rapport">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= javascript_importmap_tags %>
+  </head>
+
+  <body data-controller="theme">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <main id="main" class="auth-shell" tabindex="-1">
+      <div class="auth-card">
+        <div class="auth-card__logo">
+          <%= image_tag "logo/rapport-logo.svg", alt: "rapport", class: "logo--light", width: 140, height: 32 %>
+          <%= image_tag "logo/rapport-logo-on-dark.svg", alt: "rapport", class: "logo--dark", width: 140, height: 32 %>
+        </div>
+        <%= render "shared/flash" %>
+        <%= yield %>
+      </div>
+    </main>
+  </body>
+</html>

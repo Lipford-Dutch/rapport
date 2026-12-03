@@ -1,8 +1,17 @@
 require "test_helper"
 require "open3"
+require "stringio"
+require Rails.root.join("lib/rapport/cli")
 
 class RapportCliTest < ActiveSupport::TestCase
   BIN = Rails.root.join("bin/rapport").to_s
+
+  def run_cli(argv, input: "")
+    out = StringIO.new
+    err = StringIO.new
+    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input)).run(argv)
+    [ out.string, err.string, code ]
+  end
 
   test "version prints the version and exits 0" do
     out, err, status = Open3.capture3(BIN, "version")
@@ -29,6 +38,73 @@ class RapportCliTest < ActiveSupport::TestCase
   test "help prints usage on stdout and exits 0" do
     out, _err, status = Open3.capture3(BIN, "help")
     assert_match "version", out
+    assert_match "user", out
+    assert_match "contacts", out
+    assert_match "companies", out
     assert_equal 0, status.exitstatus
+  end
+
+  test "user add creates a user reading password from stdin and rejects argv password" do
+    _out, err, code = run_cli(%w[user add --name Test --email t@example.com --password secret])
+    assert_equal Rapport::CLI::USAGE, code
+    assert_match "passwords cannot be passed as arguments", err
+
+    out, err, code = run_cli(
+      %w[user add --name Jamie --email jamie@example.com --role member],
+      input: "password123\n"
+    )
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_match "Created member jamie@example.com", out
+    assert User.find_by!(email_address: "jamie@example.com").authenticate("password123")
+  end
+
+  test "user add returns exit 4 on validation failure" do
+    _out, err, code = run_cli(
+      %w[user add --name Jamie --email owner@example.com],
+      input: "short\n"
+    )
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match "Email address has already been taken", err
+  end
+
+  test "user list prints users" do
+    out, err, code = run_cli(%w[user list])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_match "owner@example.com", out
+    assert_match "member@example.com", out
+  end
+
+  test "user passwd updates password, returns 3 on unknown user and 4 on invalid password" do
+    _out, err, code = run_cli(%w[user passwd missing@example.com], input: "newpassword123\n")
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match "user not found", err
+
+    _out, err, code = run_cli(%w[user passwd member@example.com], input: "short\n")
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match "Password is too short", err
+
+    out, err, code = run_cli(%w[user passwd member@example.com], input: "newpassword123\n")
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_match "Updated password", out
+    assert users(:member).reload.authenticate("newpassword123")
+  end
+
+  test "contacts list and companies list output stable JSON sorted by id" do
+    out, err, code = run_cli(%w[contacts list --json])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    rows = JSON.parse(out)
+    assert_equal [ 201, 202 ], rows.map { |r| r["id"] }
+    assert_equal File.read(Rails.root.join("test/golden/contacts_list.json")), out
+
+    out, err, code = run_cli(%w[companies list --json])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    rows = JSON.parse(out)
+    assert_equal [ 101, 102 ], rows.map { |r| r["id"] }
+    assert_equal File.read(Rails.root.join("test/golden/companies_list.json")), out
   end
 end

@@ -9,19 +9,26 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-M0 (#1), last touched 2026-12-03: a generated Rails 8.1 app on SQLite with
-a placeholder home page, the design tokens, font and icons, `bin/rapport version`,
-and CI on Linux and macOS running `scripts/accept.sh`. No CRM models or sign-in
-yet; those start at M1. `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
+M1 (#2), last touched 2026-12-03: sign-in (Rails 8 authentication), first-run
+owner setup, owner-only user management, contacts and companies (list with
+sorting, paging and Archived filter, detail, create, edit, archive and
+restore), the app shell with theme switcher and keyboard shortcuts, CLI
+`user` / `contacts` / `companies` commands pinned by goldens, and a live
+unauthenticated redirect check in `scripts/accept.sh`. Next up in parallel:
+M2 (deals, activities, tasks), M3 (custom fields, tags) and M5 (search, CSV).
+`docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands
 ```bash
-bin/setup                  # install gems, prepare the database, start bin/dev
-bin/dev                    # serve the app on http://localhost:3000
-bin/rails test             # unit, controller and helper tests
-bin/rails test:system      # browser tests in headless Chrome or Chromium
-bin/rapport version        # the CLI; commands live in lib/rapport/cli.rb
-bash scripts/accept.sh     # the acceptance: lint, Brakeman, all tests, CLI checks
+bin/setup                            # install gems, prepare the database, start bin/dev
+bin/dev                              # serve the app on http://localhost:3000
+bin/rails test                       # unit, controller, CLI and helper tests
+bin/rails test:system                # browser tests in headless Chrome or Chromium
+bin/rapport version                  # the CLI; commands live under lib/rapport/cli/
+bin/rapport user add|list|passwd     # manage local user accounts
+bin/rapport contacts list [--json]   # list active contacts
+bin/rapport companies list [--json]  # list active companies
+bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests, goldens, live checks
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).
 

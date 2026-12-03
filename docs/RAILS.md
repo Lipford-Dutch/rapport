@@ -8,19 +8,19 @@ Rails 8.1 app used the way Rails ships, so the
 
 | Path | What is there |
 |---|---|
-| `app/models/` | Records and their rules. Business logic goes here or in plain Ruby objects, never in controllers or views. |
+| `app/models/` | Records and their rules (`User`, `Session`, `Contact`, `Company`, `Page`, and shared concerns like `Archivable`). Business logic goes here or in plain Ruby objects, never in controllers or views. |
 | `app/controllers/` | One controller per resource; thin, they call models. |
-| `app/views/` | ERB templates. `layouts/application.html.erb` is the page frame. |
-| `app/helpers/` | View helpers, such as `icon` in `icons_helper.rb`. |
+| `app/views/` | ERB templates. `layouts/application.html.erb` is the app shell, `layouts/auth.html.erb` is for sign-in and setup, and `shared/` holds reusable shell, heading, table, and detail partials. |
+| `app/helpers/` | View helpers, such as `icon` (`icons_helper.rb`), sidebar navigation (`navigation_helper.rb`), avatars, dates, and sorting (`application_helper.rb`). |
 | `app/assets/stylesheets/` | Plain CSS, no build step. `tokens.css` holds every color, size and font token; other files use only its variables. |
-| `app/assets/fonts/`, `app/assets/images/icons/` | Hanken Grotesk and the Lucide icons, each with its licence. |
+| `app/assets/fonts/`, `app/assets/images/` | Hanken Grotesk, Lucide icons (`icons/`), and rapport logos (`logo/`), each with its licence. |
 | `app/javascript/` | Stimulus controllers, loaded through import maps (`config/importmap.rb`). No Node. |
 | `config/routes.rb` | Every URL the app answers. |
 | `config/database.yml`, `config/storage.yml` | Databases and uploads; both sit under `RAPPORT_DATA` (`lib/rapport/data_dir.rb`). |
 | `db/migrate/`, `db/schema.rb` | Schema changes and the schema they produce. |
-| `lib/rapport/` | Code that is not a web concern: the CLI dispatcher (`cli.rb`) and the version (`version.rb`). |
-| `bin/rapport` | The command line; add a command in `lib/rapport/cli.rb`. |
-| `test/` | Minitest: `models/`, `controllers/`, `helpers/`, `lib/`, `system/` (headless Chrome) and `fixtures/`. |
+| `lib/rapport/` | Code that is not a web concern: the CLI dispatcher (`cli.rb`), one file per CLI command (`cli/*.rb`), `data_dir.rb`, and `version.rb`. |
+| `bin/rapport` | The command line; add a command by adding a file under `lib/rapport/cli/`. |
+| `test/` | Minitest: `models/`, `controllers/`, `helpers/`, `lib/`, `system/` (headless Chrome), `fixtures/`, and `golden/` JSON snapshots. |
 | `storage/` | Databases and uploads when `RAPPORT_DATA` is unset. Ignored by git. |
 
 ## Where the data goes

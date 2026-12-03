@@ -1,9 +1,12 @@
+require "io/console"
+require "json"
+require "optparse"
 require_relative "version"
 
 module Rapport
-  # The bin/rapport dispatcher. Each command is a name, a one-line summary and
-  # a callable taking (args, cli) and returning an exit code. Commands that need
-  # the database boot Rails themselves with CLI#boot_rails; `version` does not.
+  # The bin/rapport dispatcher. Each command lives in its own file under
+  # lib/rapport/cli/ and registers with CLI.command(name, summary) { |args, cli| ... }.
+  # Commands that need the database call cli.boot_rails; `version` and `help` do not.
   class CLI
     OK = 0
     ERROR = 1
@@ -19,21 +22,12 @@ module Rapport
       COMMANDS[name] = Command.new(name, summary, action)
     end
 
-    command "version", "Print the version" do |_args, cli|
-      cli.out.puts "rapport #{Rapport::VERSION}"
-      OK
-    end
+    attr_reader :out, :err, :input
 
-    command "help", "Show this help" do |_args, cli|
-      cli.out.puts cli.usage
-      OK
-    end
-
-    attr_reader :out, :err
-
-    def initialize(out: $stdout, err: $stderr)
+    def initialize(out: $stdout, err: $stderr, input: $stdin)
       @out = out
       @err = err
+      @input = input
     end
 
     def run(argv)
@@ -48,8 +42,8 @@ module Rapport
     end
 
     def usage
-      width = COMMANDS.keys.map(&:length).max
-      lines = COMMANDS.values.map { |c| "  #{c.name.ljust(width)}  #{c.summary}" }
+      width = COMMANDS.keys.map(&:length).max || 0
+      lines = COMMANDS.values.sort_by(&:name).map { |c| "  #{c.name.ljust(width)}  #{c.summary}" }
       [ "Usage: bin/rapport <command> [options]", "", "Commands:", *lines ].join("\n")
     end
 
@@ -57,11 +51,23 @@ module Rapport
       require File.expand_path("../../config/environment", __dir__)
     end
 
-    private
-      def usage_error(message)
-        err.puts "rapport: #{message}" if message
-        err.puts usage
-        USAGE
+    def read_password(prompt = "Password: ")
+      if input.respond_to?(:tty?) && input.tty? && input.respond_to?(:noecho)
+        err.print(prompt)
+        password = input.noecho(&:gets)
+        err.puts
+      else
+        password = input.gets
       end
+      password&.chomp.to_s
+    end
+
+    def usage_error(message = nil, text: usage)
+      err.puts "rapport: #{message}" if message
+      err.puts text if text
+      USAGE
+    end
   end
 end
+
+Dir[File.expand_path("cli/*.rb", __dir__)].sort.each { |file| require file }

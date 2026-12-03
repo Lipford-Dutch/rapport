@@ -1,0 +1,27 @@
+owner:
+  id: 1
+  name: Alex Rivera
+  email_address: owner@example.com
+  password_digest: <%= BCrypt::Password.create("password123") %>
+  role: owner
+  created_at: 2026-01-10 09:00:00 UTC
+  updated_at: 2026-01-10 09:00:00 UTC
+
+member:
+  id: 2
+  name: Sam Chen
+  email_address: member@example.com
+  password_digest: <%= BCrypt::Password.create("password123") %>
+  role: member
+  created_at: 2026-01-11 10:30:00 UTC
+  updated_at: 2026-01-11 10:30:00 UTC
+
+deactivated_member:
+  id: 3
+  name: Pat Morgan
+  email_address: inactive@example.com
+  password_digest: <%= BCrypt::Password.create("password123") %>
+  role: member
+  deactivated_at: 2026-01-12 14:00:00 UTC
+  created_at: 2026-01-11 11:00:00 UTC
+  updated_at: 2026-01-12 14:00:00 UTC

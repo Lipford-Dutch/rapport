@@ -1,0 +1,124 @@
+<% content_for :title, @company.name %>
+<% content_for :shortcut_create_path, new_company_path %>
+
+<% breadcrumb = safe_join([ link_to("Companies", companies_path), " / ", @company.name ]) %>
+
+<%= render "shared/page_heading",
+  title: @company.name,
+  breadcrumb: breadcrumb,
+  avatar_html: avatar(@company.name, kind: :company, size: :lg) do %>
+  <% if @company.archived? %>
+    <span class="chip chip--attention">Archived</span>
+  <% end %>
+  <%= link_to edit_company_path(@company), class: "button" do %>
+    <%= icon("pencil") %>
+    <span>Edit</span>
+  <% end %>
+  <details class="menu">
+    <summary class="button button--icon" aria-label="More actions">
+      <%= icon("ellipsis") %>
+    </summary>
+    <div class="menu__list">
+      <% if @company.archived? %>
+        <%= button_to restore_company_path(@company), method: :patch, class: "menu__item" do %>
+          <%= icon("history") %>
+          <span>Restore</span>
+        <% end %>
+      <% else %>
+        <%= button_to archive_company_path(@company), method: :patch, class: "menu__item menu__item--danger" do %>
+          <%= icon("archive") %>
+          <span>Archive</span>
+        <% end %>
+      <% end %>
+    </div>
+  </details>
+<% end %>
+
+<% rail_content = capture do %>
+  <section class="fact-group" aria-labelledby="company-details-heading">
+    <div class="fact-group__head">
+      <h2 id="company-details-heading" class="fact-group__title">Details</h2>
+    </div>
+    <dl class="facts">
+      <dt>Website</dt>
+      <dd><%= external_link(@company.website) %></dd>
+
+      <dt>Phone</dt>
+      <dd><%= display_value(@company.phone) %></dd>
+
+      <dt>Address</dt>
+      <dd><%= display_value(@company.address) %></dd>
+
+      <% if @company.external_id.present? %>
+        <dt>External ID</dt>
+        <dd class="mono"><%= @company.external_id %></dd>
+      <% end %>
+
+      <dt>Created</dt>
+      <dd><%= format_date(@company.created_at) %></dd>
+
+      <dt>Updated</dt>
+      <dd><%= format_date(@company.updated_at) %></dd>
+
+      <% if @company.archived? %>
+        <dt>Archived</dt>
+        <dd><%= format_date(@company.archived_at) %></dd>
+      <% end %>
+    </dl>
+  </section>
+<% end %>
+
+<%= render "shared/detail_layout", rail: rail_content do %>
+  <section class="fact-group" aria-labelledby="company-notes-heading">
+    <div class="fact-group__head">
+      <h2 id="company-notes-heading" class="fact-group__title">Notes</h2>
+    </div>
+    <% if @company.notes.present? %>
+      <p class="notes-body"><%= @company.notes %></p>
+    <% else %>
+      <p class="muted">None</p>
+    <% end %>
+  </section>
+
+  <section class="fact-group" aria-labelledby="company-contacts-heading">
+    <div class="fact-group__head">
+      <h2 id="company-contacts-heading" class="fact-group__title">Contacts</h2>
+      <%= link_to new_contact_path(company_id: @company.id), class: "button" do %>
+        <%= icon("plus") %>
+        <span>Add a contact</span>
+      <% end %>
+    </div>
+
+    <% if @contacts.any? %>
+      <div class="table-wrap">
+        <table class="table table--responsive">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Title</th>
+              <th scope="col">Email</th>
+              <th scope="col">Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @contacts.each do |contact| %>
+              <tr>
+                <td data-label="Name">
+                  <%= link_to contact, class: "table__name" do %>
+                    <%= avatar(contact.full_name) %>
+                    <span><%= contact.full_name %></span>
+                  <% end %>
+                </td>
+                <td data-label="Title"><%= display_value(contact.title) %></td>
+                <td data-label="Email"><%= display_value(contact.email) %></td>
+                <td data-label="Phone"><%= display_value(contact.phone) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="muted">No contacts linked to this company.</p>
+    <% end %>
+  </section>
+<% end %>

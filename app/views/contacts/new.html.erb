@@ -1,0 +1,7 @@
+<% content_for :title, "Add a contact" %>
+
+<%= render "shared/page_heading",
+  title: "Add a contact",
+  breadcrumb: safe_join([ link_to("Contacts", contacts_path), " / Add a contact" ]) %>
+
+<%= render "form", contact: @contact, companies: @companies %>
