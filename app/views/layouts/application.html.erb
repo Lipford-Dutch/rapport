@@ -23,7 +23,7 @@
 
   <body
     data-controller="shortcuts drawer"
-    data-shortcuts-routes-value="<%= keyboard_shortcut_routes(create_path: content_for(:shortcut_create_path)).to_json %>"
+    data-shortcut-routes="<%= keyboard_shortcut_routes(create_path: content_for(:shortcut_create_path)).to_json %>"
     data-action="keydown.esc@window->drawer#keydown"
   >
     <a class="skip-link" href="#main">Skip to main content</a>
