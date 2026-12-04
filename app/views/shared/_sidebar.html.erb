@@ -20,6 +20,34 @@
     </ul>
   </nav>
 
+  <% sidebar_views = sidebar_saved_views %>
+  <% if sidebar_views.any? %>
+    <nav class="nav-group" aria-label="Saved views">
+      <p class="nav__heading">Saved views</p>
+      <ul class="nav">
+        <% sidebar_views.each do |sv| %>
+          <li>
+            <%= link_to saved_view_list_path(sv), "aria-current": (params[:saved_view] == sv.key && controller_name == sv.record_type.tableize ? "page" : nil) do %>
+              <%= icon("bookmark") %>
+              <span><%= sv.name %></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </nav>
+  <% end %>
+
+  <nav class="nav-group" aria-label="Resources">
+    <ul class="nav">
+      <li>
+        <%= link_to templates_path, "aria-current": (controller_name == "message_templates" ? "page" : nil) do %>
+          <%= icon("message-square") %>
+          <span>Templates</span>
+        <% end %>
+      </li>
+    </ul>
+  </nav>
+
   <% if current_user&.owner? %>
     <nav class="nav-group" aria-label="Workspace">
       <p class="nav__heading">Workspace</p>
@@ -36,11 +64,24 @@
             <span>Custom fields</span>
           <% end %>
         </li>
+        <li>
+          <%= link_to packs_path, "aria-current": (controller_name == "packs" ? "page" : nil) do %>
+            <%= icon("package") %>
+            <span>Packs</span>
+          <% end %>
+        </li>
       </ul>
     </nav>
   <% end %>
 
   <div class="sidebar__foot">
+    <% if (pack = current_installed_pack) %>
+      <div class="sidebar__pack" title="Installed pack">
+        <%= icon("package", size: :sm) %>
+        <span><%= pack.name %></span>
+        <span class="sidebar__pack-version">v<%= pack.version %></span>
+      </div>
+    <% end %>
     <div class="segmented theme-switcher" role="group" aria-label="Theme" data-controller="theme">
       <button type="button" data-theme-target="option" data-theme-value="light" data-action="click->theme#select" aria-pressed="false">Light</button>
       <button type="button" data-theme-target="option" data-theme-value="dark" data-action="click->theme#select" aria-pressed="false">Dark</button>

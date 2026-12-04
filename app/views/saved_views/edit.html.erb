@@ -1,0 +1,4 @@
+<% content_for :title, "Edit #{@saved_view.name}" %>
+
+<%= render "shared/page_heading", title: "Edit #{@saved_view.name}", subtitle: "#{@saved_view.record_type.pluralize} view" %>
+<%= render "form", saved_view: @saved_view %>

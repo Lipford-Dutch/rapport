@@ -1,0 +1,5 @@
+---
+name: bad-select-options
+version: 1.0.0
+description: Select field missing options.
+format: 1

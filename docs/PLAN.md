@@ -167,7 +167,7 @@ bin/rapport mcp                        stdio MCP server
 bin/rapport version
 ```
 
-Web routes (M1, M2, M3):
+Web routes (M1, M2, M3, M4):
 
 ```
 GET  /                              contacts#index (root)
@@ -182,6 +182,10 @@ GET  /custom_fields, POST /custom_fields               owner-only custom field d
 GET  /custom_fields/:id/edit, PATCH /custom_fields/:id owner-only field edit (key is read-only)
 PATCH /custom_fields/:id/move_up, /move_down           owner-only field reorder
 PATCH /custom_fields/:id/retire, /restore              owner-only retire (keeps values) and restore
+GET  /packs, POST /packs/install                       owner-only packs admin with pre-install preview and install
+GET  /saved_views/new, POST /saved_views               create a saved view (members and owners)
+GET  /saved_views/:id/edit, PATCH /saved_views/:id     edit a saved view (including pack-shipped views)
+GET  /templates                                        read-only message templates with copy button
 GET  /contacts, POST /contacts      list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /contacts/new, /contacts/:id, /contacts/:id/edit, PATCH /contacts/:id
 PATCH /contacts/:id/archive, /contacts/:id/restore

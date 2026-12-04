@@ -1,5 +1,5 @@
 class Current < ActiveSupport::CurrentAttributes
-  attribute :session, :custom_fields_cache
+  attribute :session, :custom_fields_cache, :saved_views_cache
   delegate :user, to: :session, allow_nil: true
 
   def self.custom_fields_for(record_type)
@@ -9,5 +9,13 @@ class Current < ActiveSupport::CurrentAttributes
 
   def self.clear_custom_fields_cache
     self.custom_fields_cache = nil
+  end
+
+  def self.saved_views
+    self.saved_views_cache ||= SavedView.ordered.to_a
+  end
+
+  def self.saved_views_for(record_type)
+    saved_views.select { |v| v.record_type == record_type.to_s }
   end
 end

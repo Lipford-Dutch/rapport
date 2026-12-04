@@ -1,0 +1,27 @@
+---
+contact:
+- key: source
+  label: Source
+  type: select
+  options:
+  - Referral
+  - Website
+  - Inbound
+  - Outbound
+  - Other
+  group: Lead details
+company:
+- key: size
+  label: Company size
+  type: select
+  options:
+  - 1-10
+  - 11-50
+  - 51-200
+  - 200+
+  group: Profile
+deal:
+- key: expected_close_on
+  label: Expected close
+  type: date
+  group: Forecast

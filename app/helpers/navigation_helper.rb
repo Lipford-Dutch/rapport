@@ -3,13 +3,19 @@ module NavigationHelper
 
   # Single source of truth for sidebar navigation. Later milestones add items here.
   def primary_navigation_items
-    @primary_navigation_items ||= [
+    @primary_navigation_items ||= begin
+      today = Task.connection.quote(Date.current)
+      open_tasks_count, due_tasks_count = Task.open.pick(
+        Arel.sql("COUNT(*)"),
+        Arel.sql("COALESCE(SUM(CASE WHEN due_on <= #{today} THEN 1 ELSE 0 END), 0)")
+      )
+      [
       NavItem.new(
         key: :attention,
         label: "Needs attention",
         path: needs_attention_path,
         icon: "circle-alert",
-        count: Task.needs_attention(Date.current).count + Deal.without_next_task.count,
+        count: due_tasks_count.to_i + Deal.without_next_task.count,
         shortcut: "g a",
         controllers: %w[needs_attention]
       ),
@@ -45,15 +51,26 @@ module NavigationHelper
         label: "Tasks",
         path: tasks_path,
         icon: "list-checks",
-        count: Task.open.count,
+        count: open_tasks_count.to_i,
         shortcut: "g t",
         controllers: %w[tasks]
       )
-    ]
+      ]
+    end
   end
 
   def nav_item_current?(item)
     item.controllers.include?(controller_name)
+  end
+
+  def sidebar_saved_views
+    Current.saved_views
+  end
+
+  def current_installed_pack
+    return @current_installed_pack if defined?(@current_installed_pack)
+
+    @current_installed_pack = InstalledPack.latest
   end
 
   def keyboard_shortcut_routes(create_path: nil)

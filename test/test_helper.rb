@@ -8,8 +8,13 @@ module ActiveSupport
     # Run tests in parallel with specified workers
     parallelize(workers: :number_of_processors)
 
-    # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
-    fixtures :all
+    # Setup all DB fixtures in test/fixtures/*.yml (excluding files/ and packs/).
+    fixture_root = Rails.root.join("test/fixtures").to_s
+    fixture_names = Dir["#{fixture_root}/**/*.yml"]
+      .reject { |f| f.start_with?("#{fixture_root}/files/", "#{fixture_root}/packs/") }
+      .map { |f| f.delete_prefix("#{fixture_root}/").delete_suffix(".yml") }
+      .sort
+    fixtures(*fixture_names)
 
     # Removes every user, and first the records that must have an owner, for first-run tests.
     def delete_all_users

@@ -1,0 +1,4 @@
+external_id,name,website,phone,address,custom.size,tags
+gen-co-1,Alder & Pine Studio,https://alderpine.example,555-0140,"120 Oak St, Portland, OR",1-10,design
+gen-co-2,Redwood Logistics,https://redwoodlogistics.example,555-0141,"44 Harbor Way, Seattle, WA",51-200,enterprise
+gen-co-3,Birch Creek Coffee,https://birchcreek.example,555-0142,"8 Main St, Eugene, OR",11-50,retail

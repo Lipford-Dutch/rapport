@@ -1,0 +1,146 @@
+module Rapport
+  module Packs
+    # Applies a validated Pack inside one transaction. Additive and idempotent:
+    # creates missing rows by key, updates labels/groups/positions/stage names,
+    # never deletes anything, and never changes a custom field's type or key.
+    class Installer
+      Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?)
+
+      def self.install(dir, sample: false, force: false, owner: nil)
+        new(dir, sample: sample, force: force, owner: owner).install
+      end
+
+      def initialize(dir, sample: false, force: false, owner: nil)
+        @dir = dir
+        @sample = sample
+        @force = force
+        @owner = owner
+      end
+
+      def install
+        pack = Loader.load(@dir)
+        errors = Validator.validate(pack, check_db: true)
+        return failure(pack, errors) if errors.any?
+
+        existing = InstalledPack.find_by(name: pack.name)
+        if existing
+          existing_ver = existing.semver
+          new_ver = Gem::Version.new(pack.version)
+
+          if new_ver < existing_ver && !@force
+            return failure(pack, [ "pack.yml: version: cannot downgrade #{pack.name} from #{existing.version} to #{pack.version} without --force" ])
+          end
+
+          if new_ver == existing_ver && !@force
+            ActiveRecord::Base.transaction { SampleLoader.load(pack, owner: @owner) } if @sample
+            return Result.new(success?: true, pack: pack, installed_pack: existing, errors: [], unchanged?: !@sample)
+          end
+        end
+
+        installed = nil
+        ActiveRecord::Base.transaction do
+          install_pipelines(pack)
+          install_fields(pack)
+          Current.clear_custom_fields_cache
+          install_views(pack)
+          install_templates(pack)
+          installed = record_installation(pack, existing)
+          SampleLoader.load(pack, owner: @owner) if @sample
+        end
+
+        Current.clear_custom_fields_cache
+        Result.new(success?: true, pack: pack, installed_pack: installed, errors: [], unchanged?: false)
+      rescue ActiveRecord::RecordInvalid => e
+        Current.clear_custom_fields_cache
+        failure(pack, [ e.message ])
+      end
+
+      private
+        def failure(pack, errors)
+          Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false)
+        end
+
+        def install_pipelines(pack)
+          Array(pack.pipelines).each_with_index do |pdata, p_idx|
+            pipeline = Pipeline.find_or_initialize_by(key: pdata["key"])
+            pipeline.name = pdata["name"]
+            pipeline.position = p_idx
+            pipeline.save! if pipeline.new_record? || pipeline.changed?
+
+            Array(pdata["stages"]).each_with_index do |sdata, s_idx|
+              stage = pipeline.stages.find_or_initialize_by(key: sdata["key"])
+              stage.name = sdata["name"]
+              stage.position = s_idx
+              stage.save! if stage.new_record? || stage.changed?
+            end
+          end
+        end
+
+        def install_fields(pack)
+          return unless pack.fields.is_a?(Hash)
+
+          pack.fields.each do |type_key, list|
+            record_type = Schema::RECORD_TYPE_MAP[type_key.to_s]
+            next unless record_type
+
+            Array(list).each_with_index do |fdata, idx|
+              field = CustomField.find_or_initialize_by(record_type: record_type, key: fdata["key"])
+              field.field_type = fdata["type"] if field.new_record?
+              field.label = fdata["label"]
+              field.options = fdata["type"] == "select" ? Array(fdata["options"]) : []
+              field.required = fdata["required"] == true
+              field.group_name = fdata["group"]
+              field.position = idx
+              field.pack_name = pack.name
+              field.save! if field.new_record? || field.changed?
+            end
+          end
+        end
+
+        def install_views(pack)
+          return unless pack.views.is_a?(Hash)
+
+          pack.views.each do |type_key, list|
+            record_type = Schema::RECORD_TYPE_MAP[type_key.to_s]
+            next unless record_type
+
+            Array(list).each_with_index do |vdata, idx|
+              view = SavedView.find_or_initialize_by(record_type: record_type, key: vdata["key"])
+              view.name = vdata["name"]
+              view.position = idx
+              view.pack_name = pack.name
+              if view.new_record?
+                view.filters = Array(vdata["filters"])
+                view.sort = vdata["sort"].is_a?(Hash) ? vdata["sort"] : {}
+                view.columns = Array(vdata["columns"])
+              end
+              view.save! if view.new_record? || view.changed?
+            end
+          end
+        end
+
+        def install_templates(pack)
+          Array(pack.templates).each do |tdata|
+            tpl = MessageTemplate.find_or_initialize_by(key: tdata["key"])
+            tpl.name = tdata["front"]["name"]
+            tpl.kind = tdata["front"]["kind"]
+            tpl.body = tdata["body"]
+            tpl.pack_name = pack.name
+            tpl.save! if tpl.new_record? || tpl.changed?
+          end
+        end
+
+        def record_installation(pack, existing)
+          record = existing || InstalledPack.new(name: pack.name)
+          record.version = pack.version
+          record.description = pack.description
+          record.source_note = pack.source_note
+          if record.new_record? || record.changed?
+            record.installed_at = Time.current
+            record.save!
+          end
+          record
+        end
+    end
+  end
+end

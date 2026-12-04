@@ -1,0 +1,157 @@
+<% content_for :title, "Packs" %>
+
+<%= render "shared/page_heading", title: "Packs", subtitle: "Install industry packs to add pipelines, custom fields, saved views, and message templates." %>
+
+<section class="form-section" aria-labelledby="installed-packs-heading">
+  <div class="form-section__head">
+    <h2 id="installed-packs-heading" class="form-section__title">Installed packs</h2>
+  </div>
+
+  <% if @installed_packs.any? %>
+    <div class="pack-list">
+      <% @installed_packs.each do |installed| %>
+        <article class="pack">
+          <div class="pack__head">
+            <%= icon("package") %>
+            <h3><%= installed.name %></h3>
+            <span class="meta num">v<%= installed.version %></span>
+            <span class="chip chip--won">Installed</span>
+          </div>
+          <% if installed.description.present? %>
+            <p class="muted"><%= installed.description %></p>
+          <% end %>
+          <% if installed.source_note.present? %>
+            <p class="pack__note"><%= installed.source_note %></p>
+          <% end %>
+          <p class="meta">Installed <%= format_date(installed.installed_at) %></p>
+        </article>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="muted">No packs installed yet.</p>
+  <% end %>
+</section>
+
+<section class="form-section" aria-labelledby="available-packs-heading">
+  <div class="form-section__head">
+    <h2 id="available-packs-heading" class="form-section__title">Available packs</h2>
+  </div>
+
+  <% if @available_packs.any? %>
+    <div class="pack-list">
+      <% @available_packs.each do |pack| %>
+        <% installed = @installed_by_name[pack.name] %>
+        <article class="pack">
+          <div class="pack__head">
+            <%= icon("package") %>
+            <h3><%= pack.name %></h3>
+            <span class="meta num">v<%= pack.version %></span>
+            <% if installed && installed.version == pack.version %>
+              <span class="chip chip--won">Installed</span>
+            <% elsif installed %>
+              <span class="chip chip--attention">Update available (v<%= installed.version %> &rarr; v<%= pack.version %>)</span>
+            <% end %>
+          </div>
+
+          <p class="muted"><%= pack.description %></p>
+
+          <div class="pack__counts">
+            <span><%= pluralize(Array(pack.pipelines).size, "pipeline") %> (<%= pluralize(pack.stage_count, "stage") %>)</span>
+            <span><%= pluralize(pack.field_count, "custom field") %></span>
+            <span><%= pluralize(pack.view_count, "saved view") %></span>
+            <span><%= pluralize(pack.template_count, "template") %></span>
+            <% if pack.sample_count.positive? %>
+              <span><%= pluralize(pack.sample_count, "sample record") %></span>
+            <% end %>
+          </div>
+
+          <% if pack.source_note.present? %>
+            <p class="pack__note"><%= pack.source_note %></p>
+          <% end %>
+
+          <details class="pack__preview">
+            <summary>
+              <%= icon("chevron-right", size: :sm) %>
+              <span>Preview what this pack adds</span>
+            </summary>
+            <div class="pack__preview-body">
+              <% if Array(pack.pipelines).any? %>
+                <div>
+                  <p class="meta">Pipelines and stages</p>
+                  <ul class="pack__preview-list">
+                    <% pack.pipelines.each do |p| %>
+                      <li><strong><%= p["name"] %></strong>: <%= Array(p["stages"]).map { |s| s["name"] }.join(" → ") %></li>
+                    <% end %>
+                  </ul>
+                </div>
+              <% end %>
+
+              <% if pack.fields.is_a?(Hash) && pack.fields.any? %>
+                <div>
+                  <p class="meta">Custom fields</p>
+                  <ul class="pack__preview-list">
+                    <% pack.fields.each do |type_key, list| %>
+                      <% Array(list).each do |f| %>
+                        <li><%= type_key.capitalize %>: <strong><%= f["label"] %></strong> (<%= f["type"] %><%= ", #{f['group']}" if f["group"].present? %>)</li>
+                      <% end %>
+                    <% end %>
+                  </ul>
+                </div>
+              <% end %>
+
+              <% if pack.views.is_a?(Hash) && pack.views.any? %>
+                <div>
+                  <p class="meta">Saved views</p>
+                  <ul class="pack__preview-list">
+                    <% pack.views.each do |type_key, list| %>
+                      <% Array(list).each do |v| %>
+                        <li><%= type_key.capitalize %>: <strong><%= v["name"] %></strong></li>
+                      <% end %>
+                    <% end %>
+                  </ul>
+                </div>
+              <% end %>
+
+              <% if Array(pack.templates).any? %>
+                <div>
+                  <p class="meta">Message templates</p>
+                  <ul class="pack__preview-list">
+                    <% pack.templates.each do |t| %>
+                      <li><strong><%= t["front"]["name"] %></strong> (<%= t["front"]["kind"] %>)</li>
+                    <% end %>
+                  </ul>
+                </div>
+              <% end %>
+
+              <% if pack.sample_count.positive? %>
+                <div>
+                  <p class="meta">Sample data (opt-in)</p>
+                  <ul class="pack__preview-list">
+                    <% pack.samples.each do |filename, entry| %>
+                      <li><%= filename %>: <%= pluralize(Array(entry["rows"]).size, "row") %></li>
+                    <% end %>
+                  </ul>
+                </div>
+              <% end %>
+            </div>
+          </details>
+
+          <%= form_with url: install_packs_path, method: :post, class: "pack__actions" do %>
+            <%= hidden_field_tag :name, pack.name %>
+            <% if pack.sample_count.positive? %>
+              <label class="columns-form__option">
+                <%= check_box_tag :sample, "1", false, id: "sample_#{pack.name}" %>
+                <span>Load sample data (<%= pluralize(pack.sample_count, "record") %>)</span>
+              </label>
+            <% else %>
+              <span></span>
+            <% end %>
+            <%= submit_tag(installed ? "Reinstall / update" : "Install pack", class: "button button--primary") %>
+          <% end %>
+        </article>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="muted">No packs found under <code>packs/</code>.</p>
+  <% end %>
+</section>

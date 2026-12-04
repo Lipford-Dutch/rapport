@@ -11,14 +11,19 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to setup_path
   end
 
-  test "creates initial owner and signs them in" do
+  test "creates initial owner, installs selected pack, and signs them in" do
     delete_all_users
+    InstalledPack.delete_all
 
     get setup_path
     assert_response :success
+    assert_match "Starter pack", response.body
+    assert_match "general", response.body
 
     assert_difference -> { User.count }, 1 do
       post setup_path, params: {
+        pack_name: "general",
+        load_sample: "1",
         user: {
           name: "First Owner",
           email_address: "owner@startup.example",
@@ -32,6 +37,8 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
     owner = User.last
     assert owner.owner?
     assert_equal "owner@startup.example", owner.email_address
+    assert InstalledPack.exists?(name: "general", version: "1.0.0")
+    assert Contact.exists?(external_id: "gen-c-1")
   end
 
   test "setup is inaccessible once a user exists" do

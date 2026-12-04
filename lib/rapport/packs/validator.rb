@@ -1,0 +1,228 @@
+module Rapport
+  module Packs
+    # Validates a loaded Pack and returns every error at once, each naming the
+    # file and key path (e.g. "fields.yml: contact[2].type: must be one of ...").
+    class Validator
+      def self.validate(pack, check_db: false)
+        new(pack, check_db: check_db).validate
+      end
+
+      def initialize(pack, check_db: false)
+        @pack = pack
+        @check_db = check_db
+        @errors = Array(pack.load_errors).dup
+        @pack_field_keys = Hash.new { |h, k| h[k] = [] }
+      end
+
+      def validate
+        validate_meta
+        validate_pipelines unless @pack.pipelines.nil?
+        validate_fields unless @pack.fields.nil?
+        ContentValidator.new(@pack, @pack_field_keys, @errors).validate
+        @errors
+      end
+
+      private
+        def add_error(file, path, message)
+          prefix = path.present? ? "#{file}: #{path}" : file
+          @errors << "#{prefix}: #{message}"
+        end
+
+        def check_unknown_keys(file, path, hash, allowed)
+          (hash.keys.map(&:to_s) - allowed).each do |extra|
+            key_path = path.present? ? "#{path}.#{extra}" : extra
+            add_error(file, key_path, "unknown key")
+          end
+        end
+
+        def validate_meta
+          meta = @pack.meta
+          return if meta.nil?
+
+          unless meta.is_a?(Hash)
+            add_error("pack.yml", nil, "must be a YAML mapping")
+            return
+          end
+
+          check_unknown_keys("pack.yml", nil, meta, Schema::PACK_KEYS)
+
+          name = meta["name"]
+          if !name.is_a?(String) || !Schema::NAME_FORMAT.match?(name)
+            add_error("pack.yml", "name", "must be lowercase kebab-case (e.g. my-pack)")
+          end
+
+          version = meta["version"]
+          if !version.is_a?(String) || !Schema::VERSION_FORMAT.match?(version)
+            add_error("pack.yml", "version", "must be semantic MAJOR.MINOR.PATCH (e.g. 1.0.0)")
+          end
+
+          desc = meta["description"]
+          if !desc.is_a?(String) || desc.strip.empty?
+            add_error("pack.yml", "description", "is required and must be a non-empty string")
+          end
+
+          if meta["format"] != Schema::FORMAT_VERSION
+            add_error("pack.yml", "format", "must be #{Schema::FORMAT_VERSION}")
+          end
+
+          if meta.key?("source_note") && !meta["source_note"].is_a?(String)
+            add_error("pack.yml", "source_note", "must be a string")
+          end
+        end
+
+        def validate_pipelines
+          list = @pack.pipelines
+          unless list.is_a?(Array)
+            add_error("pipelines.yml", nil, "must be a YAML list")
+            return
+          end
+
+          seen_pipelines = {}
+          list.each_with_index do |pipeline, i|
+            validate_pipeline_entry(pipeline, i, seen_pipelines)
+          end
+        end
+
+        def validate_pipeline_entry(pipeline, idx, seen_pipelines)
+          p_path = "[#{idx}]"
+          unless pipeline.is_a?(Hash)
+            add_error("pipelines.yml", p_path, "must be a mapping")
+            return
+          end
+
+          check_unknown_keys("pipelines.yml", p_path, pipeline, Schema::PIPELINE_KEYS)
+
+          pkey = pipeline["key"]
+          if !pkey.is_a?(String) || !Schema::PIPELINE_KEY_FORMAT.match?(pkey)
+            add_error("pipelines.yml", "#{p_path}.key", "must use lowercase letters, numbers, hyphens, or underscores")
+          elsif seen_pipelines[pkey]
+            add_error("pipelines.yml", "#{p_path}.key", "duplicate pipeline key #{pkey.inspect}")
+          else
+            seen_pipelines[pkey] = true
+          end
+
+          if !pipeline["name"].is_a?(String) || pipeline["name"].strip.empty?
+            add_error("pipelines.yml", "#{p_path}.name", "is required and must be a non-empty string")
+          end
+
+          stages = pipeline["stages"]
+          if !stages.is_a?(Array) || stages.empty?
+            add_error("pipelines.yml", "#{p_path}.stages", "must be a non-empty list")
+            return
+          end
+
+          seen_stages = {}
+          stages.each_with_index do |stage, j|
+            s_path = "#{p_path}.stages[#{j}]"
+            unless stage.is_a?(Hash)
+              add_error("pipelines.yml", s_path, "must be a mapping")
+              next
+            end
+
+            check_unknown_keys("pipelines.yml", s_path, stage, Schema::STAGE_KEYS)
+            skey = stage["key"]
+            if !skey.is_a?(String) || !Schema::PIPELINE_KEY_FORMAT.match?(skey)
+              add_error("pipelines.yml", "#{s_path}.key", "must use lowercase letters, numbers, hyphens, or underscores")
+            elsif seen_stages[skey]
+              add_error("pipelines.yml", "#{s_path}.key", "duplicate stage key #{skey.inspect}")
+            else
+              seen_stages[skey] = true
+            end
+
+            if !stage["name"].is_a?(String) || stage["name"].strip.empty?
+              add_error("pipelines.yml", "#{s_path}.name", "is required and must be a non-empty string")
+            end
+          end
+        end
+
+        def validate_fields
+          data = @pack.fields
+          unless data.is_a?(Hash)
+            add_error("fields.yml", nil, "must be a YAML mapping keyed by record type")
+            return
+          end
+
+          data.each do |type_key, list|
+            record_type = Schema::RECORD_TYPE_MAP[type_key.to_s]
+            unless record_type
+              add_error("fields.yml", type_key.to_s, "must be one of #{Schema::RECORD_TYPE_MAP.keys.join(', ')}")
+              next
+            end
+
+            unless list.is_a?(Array)
+              add_error("fields.yml", type_key.to_s, "must be a list of fields")
+              next
+            end
+
+            seen = {}
+            list.each_with_index do |field, idx|
+              validate_field_entry(type_key.to_s, record_type, field, idx, seen)
+            end
+          end
+        end
+
+        def validate_field_entry(type_key, record_type, field, idx, seen)
+          path = "#{type_key}[#{idx}]"
+          unless field.is_a?(Hash)
+            add_error("fields.yml", path, "must be a mapping")
+            return
+          end
+
+          check_unknown_keys("fields.yml", path, field, Schema::FIELD_KEYS)
+
+          fkey = field["key"]
+          if !fkey.is_a?(String) || !Schema::FIELD_KEY_FORMAT.match?(fkey)
+            add_error("fields.yml", "#{path}.key", "must use lowercase letters, numbers, and underscores, starting with a letter")
+          elsif seen[fkey]
+            add_error("fields.yml", "#{path}.key", "duplicate field key #{fkey.inspect}")
+          else
+            seen[fkey] = true
+            @pack_field_keys[record_type] << fkey
+          end
+
+          if !field["label"].is_a?(String) || field["label"].strip.empty?
+            add_error("fields.yml", "#{path}.label", "is required and must be a non-empty string")
+          end
+
+          ftype = field["type"]
+          unless ftype.is_a?(String) && CustomField::FIELD_TYPES.include?(ftype)
+            add_error("fields.yml", "#{path}.type", "must be one of #{CustomField::FIELD_TYPES.join(', ')}")
+          end
+
+          validate_field_options(path, field, ftype)
+
+          if field.key?("required") && ![ true, false ].include?(field["required"])
+            add_error("fields.yml", "#{path}.required", "must be true or false")
+          end
+
+          if field.key?("group") && !field["group"].nil? && (!field["group"].is_a?(String) || field["group"].strip.empty?)
+            add_error("fields.yml", "#{path}.group", "must be a non-empty string")
+          end
+
+          validate_field_against_db(path, record_type, fkey, ftype) if @check_db && fkey.is_a?(String) && ftype.is_a?(String)
+        end
+
+        def validate_field_options(path, field, ftype)
+          if ftype == "select"
+            opts = field["options"]
+            if !opts.is_a?(Array) || opts.empty? || opts.any? { |o| !o.is_a?(String) || o.strip.empty? }
+              add_error("fields.yml", "#{path}.options", "must be a non-empty list of strings for select fields")
+            end
+          elsif field.key?("options") && !field["options"].nil? && field["options"] != []
+            add_error("fields.yml", "#{path}.options", "is only allowed when type is select")
+          end
+        end
+
+        def validate_field_against_db(path, record_type, fkey, ftype)
+          existing = CustomField.find_by(record_type: record_type, key: fkey)
+          return unless existing && existing.field_type != ftype
+
+          add_error(
+            "fields.yml",
+            "#{path}.type",
+            "cannot change existing field #{fkey.inspect} from #{existing.field_type.inspect} to #{ftype.inspect}"
+          )
+        end
+    end
+  end
+end

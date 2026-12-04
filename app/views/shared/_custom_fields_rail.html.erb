@@ -2,6 +2,13 @@
   <section class="fact-group" aria-labelledby="custom-group-<%= idx %>-heading">
     <div class="fact-group__head">
       <h2 id="custom-group-<%= idx %>-heading" class="fact-group__title"><%= group_name || "Custom fields" %></h2>
+      <% pack_names = fields.filter_map(&:pack_name).uniq %>
+      <% if pack_names.size == 1 %>
+        <span class="from-pack" title="From <%= pack_names.first %> pack">
+          <%= icon("package", size: :sm) %>
+          <span><%= pack_names.first %></span>
+        </span>
+      <% end %>
     </div>
     <dl class="facts">
       <% fields.each do |field| %>

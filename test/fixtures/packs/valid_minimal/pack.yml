@@ -1,0 +1,5 @@
+---
+name: minimal-pack
+version: 1.0.0
+description: A minimal valid pack with only pack.yml.
+format: 1

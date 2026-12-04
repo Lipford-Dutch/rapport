@@ -1,0 +1,250 @@
+# Writing a rapport pack
+
+A **pack** is a folder of plain YAML, Markdown, and CSV files that shapes rapport
+for a specific line of work. A pack supplies pipelines and stages, custom fields,
+default saved views, read-only message templates, and optional sample data.
+Packs are pure data: they never execute code, and they never change styles or
+icons.
+
+## Folder layout
+
+Only `pack.yml` is required. Every other file and subfolder is optional.
+
+```text
+my-pack/
+  pack.yml           # required: name, version, description, format, optional source_note
+  pipelines.yml      # optional: pipelines and their ordered stages
+  fields.yml         # optional: typed custom fields per record type
+  views.yml          # optional: default saved views per record type
+  templates/         # optional: .md or .txt message templates with YAML front matter
+  sample/            # optional: CSV sample data (companies.csv, contacts.csv, deals.csv)
+```
+
+Security and size limits enforced by the loader:
+
+- YAML is parsed with `YAML.safe_load` (no aliases, no symbols, no Ruby objects).
+- Symlinks and paths that escape the pack folder are rejected.
+- Individual files are bounded to 1 MiB, and a pack may contain at most 100 files.
+
+## `pack.yml`
+
+Required metadata for the pack:
+
+| Key | Required | Format / rules |
+|---|---|---|
+| `name` | yes | Lowercase kebab-case (`a-z`, `0-9`, `-`, starting with a letter), e.g. `general` |
+| `version` | yes | Semantic `MAJOR.MINOR.PATCH`, e.g. `1.0.0` |
+| `description` | yes | Non-empty one-line summary shown in the pack picker and admin page |
+| `format` | yes | Integer `1` |
+| `source_note` | no | Optional string displayed on an attention banner (used for research-built packs) |
+
+## `pipelines.yml`
+
+A YAML list of pipelines. Each pipeline is matched by its stable `key`, and its
+stages are matched by `key` within that pipeline. Won and lost are deal statuses,
+never stages.
+
+| Key | Required | Rules |
+|---|---|---|
+| `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`). Use `default` to extend the default pipeline. |
+| `name` | yes | Display name |
+| `stages` | yes | Non-empty ordered list of stage mappings |
+
+Each stage mapping has:
+
+| Key | Required | Rules |
+|---|---|---|
+| `key` | yes | Unique within the pipeline (`a-z`, `0-9`, `_`, `-`) |
+| `name` | yes | Display name |
+
+## `fields.yml`
+
+A YAML mapping keyed by record type: `contact`, `company`, or `deal`. Each
+record type holds a list of custom field definitions matched by `(record_type, key)`.
+
+| Key | Required | Rules |
+|---|---|---|
+| `key` | yes | Unique per record type (`a-z`, `0-9`, `_`, starting with a letter). Immutable once created. |
+| `label` | yes | Display label shown in forms, tables, and detail rails |
+| `type` | yes | One of `text`, `number`, `date`, `select`. Immutable once created. |
+| `options` | if `select` | Non-empty list of strings (only allowed when `type` is `select`) |
+| `required` | no | `true` or `false` (default `false`) |
+| `group` | no | Optional section heading to group fields in forms and detail rails |
+
+## `views.yml`
+
+A YAML mapping keyed by record type: `contact`, `company`, or `deal`. Each
+record type holds a list of saved views matched by `(record_type, key)`.
+
+| Key | Required | Rules |
+|---|---|---|
+| `key` | yes | Unique per record type (`a-z`, `0-9`, `_`, `-`) |
+| `name` | yes | Tab and sidebar label |
+| `filters` | no | List of filter mappings (`field`, `op`, and `value` unless valueless) |
+| `sort` | no | Mapping with `field` and `direction` (`asc` or `desc`) |
+| `columns` | no | List of core columns or `custom.<key>` references |
+
+### Filter fields and operators
+
+- `field`: a core column for the record type, `tag`, or `custom.<key>` (referencing
+  a field defined in this pack's `fields.yml` or an existing active custom field).
+  - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`
+  - `company` core fields: `name`, `website`, `phone`, `address`, `created_at`, `updated_at`
+  - `deal` core fields: `name`, `status`, `stage`, `value`, `owner`, `contact`, `company`, `closed_at`, `created_at`, `updated_at`
+- `op`: one of `eq`, `not_eq`, `contains`, `gt`, `lt`, `is_empty`, `is_present`.
+- `value`: required for `eq`, `not_eq`, `contains`, `gt`, `lt`; omitted for `is_empty` and `is_present`.
+
+### Sort fields
+
+- `field`: a core sort column (`contact`: `name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`;
+  `company`: `name`, `website`, `phone`, `created_at`, `updated_at`;
+  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `closed_at`, `updated_at`) or `custom.<key>`.
+- `direction`: `asc` or `desc`.
+
+## `templates/`
+
+One `.md` or `.txt` file per message template. The filename without extension is
+the template's stable key (`a-z`, `0-9`, `_`, `-`). Each file starts with YAML
+front matter delimited by `---`:
+
+| Key | Required | Rules |
+|---|---|---|
+| `name` | yes | Display name on the Templates page |
+| `kind` | yes | One of `email`, `message`, `call`, `note` |
+
+The text after the closing `---` is the template body (must be non-empty).
+
+## `sample/`
+
+Optional CSV files loaded only when the user opts in (`--sample` in the CLI or
+the sample checkbox in the UI): `companies.csv`, `contacts.csv`, and `deals.csv`.
+
+- Every CSV must include an `external_id` column with a non-blank value on every
+  row so loading sample data twice never creates duplicates.
+- Custom field columns use the header `custom.<key>`.
+- Tags use a comma-separated `tags` column.
+- `contacts.csv` links to companies via `company_external_id`.
+- `deals.csv` links via `contact_external_id`, `company_external_id`, `pipeline_key`, and `stage_key`.
+
+## Install rules
+
+Installing a pack is **additive**, **idempotent**, and **transactional**:
+
+1. Every file is validated before anything is written; any error stops the install.
+2. Everything runs in one database transaction: a failure mid-install rolls everything back.
+3. Missing pipelines, stages, custom fields, saved views, and templates are created by key.
+4. Existing labels, groups, positions, and stage names are updated to match the pack.
+5. Nothing is ever deleted: existing stages, fields, views, templates, and user records are untouched.
+6. Changing an existing custom field's `type` or `key` is refused with a validation error.
+7. Installing the same version twice is a no-op (no row's `updated_at` changes).
+8. Upgrading to a newer semantic version adds new items and updates labels/positions.
+9. Downgrading to an older version is refused unless `--force` is passed.
+
+## Worked example
+
+Create a folder `packs/studio/` with these files:
+
+`packs/studio/pack.yml`:
+
+```yaml
+---
+name: studio
+version: 1.0.0
+description: Design studio pipeline and intake fields.
+format: 1
+```
+
+`packs/studio/pipelines.yml`:
+
+```yaml
+---
+- key: default
+  name: Project pipeline
+  stages:
+  - key: inquiry
+    name: Inquiry
+  - key: scoped
+    name: Scoped
+  - key: proposal
+    name: Proposal
+```
+
+`packs/studio/fields.yml`:
+
+```yaml
+---
+contact:
+- key: referral_partner
+  label: Referral partner
+  type: text
+  group: Intake
+deal:
+- key: scope_size
+  label: Scope size
+  type: select
+  options:
+  - Small
+  - Medium
+  - Large
+  required: true
+  group: Project
+```
+
+`packs/studio/views.yml`:
+
+```yaml
+---
+deal:
+- key: large_projects
+  name: Large projects
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: custom.scope_size
+    op: eq
+    value: Large
+  sort:
+    field: value
+    direction: desc
+  columns:
+  - name
+  - contact
+  - stage
+  - value
+  - custom.scope_size
+```
+
+`packs/studio/templates/kickoff.md`:
+
+```markdown
+---
+name: Kickoff check-in
+kind: email
+---
+
+Hi {{contact_name}},
+
+Excited to get started on your project. Here is our agenda for the kickoff call.
+```
+
+## Validating, installing, exporting, and sharing
+
+```bash
+# Check every file and key; exits 0 if valid, 4 with every error if invalid
+bin/rapport pack validate packs/studio
+
+# List installed packs and packs found under packs/
+bin/rapport pack list
+
+# Install a pack (add --sample to load sample CSVs; --force to allow downgrade)
+bin/rapport pack install packs/studio
+bin/rapport pack install packs/studio --sample
+
+# Export your current setup as a canonical pack folder
+bin/rapport pack export ./my-exported-pack
+```
+
+To share a pack, distribute the folder (for example as a git repository or zip
+archive). Drop any pack folder under `packs/` and it appears automatically in
+`bin/rapport pack list`, the first-run setup picker, and the owner Packs page.

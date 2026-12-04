@@ -3,6 +3,14 @@
 # Bash 3.2 compatible (macOS).
 set -eu
 
+# Trade-specific terms that must never appear under app/ or lib/.
+# M6: extend this list if the auto-dealer pack introduces additional trade terms.
+TRADE_WORDS="vehicle|dealer|dealership|trade-in|VIN|test drive"
+
+# Packs checked for validate + empty-DB install -> export round-trip.
+# M6: add packs/auto-dealer to this list.
+ROUNDTRIP_PACKS="packs/general"
+
 cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
 server_pid=""
@@ -38,7 +46,10 @@ else
 fi
 
 echo "== core stays trade-free"
-# M4 onward: fail if a trade word from packs/ appears under app/ or lib/.
+if grep -rnwiE "$TRADE_WORDS" app lib; then
+  echo "trade word found under app/ or lib/" >&2
+  exit 1
+fi
 
 echo "== goldens"
 bin/rails db:fixtures:load
@@ -49,6 +60,47 @@ check_golden deals_list bin/rapport deals list --json
 check_golden tasks_list bin/rapport tasks list --json
 
 echo "== live checks"
+# Invalid pack must exit 4 and name the file and key.
+set +e
+invalid_out="$(bin/rapport pack validate test/fixtures/packs/invalid_field_type 2>&1)"
+invalid_code="$?"
+set -e
+if [ "$invalid_code" -ne 4 ]; then
+  echo "expected exit 4 for invalid_field_type, got $invalid_code" >&2
+  echo "$invalid_out" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$invalid_out" | grep -q "fields.yml: contact\[0\]\.type:"; then
+  echo "expected invalid pack output to name file and key, got:" >&2
+  echo "$invalid_out" >&2
+  exit 1
+fi
+
+# Install each shipped pack into an empty scratch database, export, and diff the four YAML files.
+for pack_dir in $ROUNDTRIP_PACKS; do
+  pack_slug="$(basename "$pack_dir")"
+  bin/rapport pack validate "$pack_dir"
+  rt_data="$scratch/rt_data_$pack_slug"
+  rt_export="$scratch/rt_export_$pack_slug"
+  rt_src="$scratch/rt_src_$pack_slug"
+  rt_dst="$scratch/rt_dst_$pack_slug"
+  mkdir -p "$rt_data" "$rt_src" "$rt_dst"
+
+  RAPPORT_DATA="$rt_data" bin/rails db:test:prepare
+  RAPPORT_DATA="$rt_data" bin/rapport pack install "$pack_dir"
+  RAPPORT_DATA="$rt_data" bin/rapport pack export "$rt_export"
+
+  for yml in pack.yml pipelines.yml fields.yml views.yml; do
+    if [ -f "$pack_dir/$yml" ]; then
+      cp "$pack_dir/$yml" "$rt_src/$yml"
+    fi
+    if [ -f "$rt_export/$yml" ]; then
+      cp "$rt_export/$yml" "$rt_dst/$yml"
+    fi
+  done
+  diff -r "$rt_src" "$rt_dst"
+done
+
 port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"
 bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" > "$scratch/server.log" 2>&1 &
 server_pid="$!"

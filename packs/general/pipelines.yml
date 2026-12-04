@@ -1,0 +1,12 @@
+---
+- key: default
+  name: Sales pipeline
+  stages:
+  - key: lead
+    name: Lead
+  - key: qualified
+    name: Qualified
+  - key: proposal
+    name: Proposal
+  - key: negotiation
+    name: Negotiation

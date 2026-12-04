@@ -1,0 +1,178 @@
+module Rapport
+  module Views
+    # Turns a SavedView (or ad-hoc filter/sort params) into an ActiveRecord relation
+    # using strict per-record-type allow-lists and parameterized SQL.
+    class Query
+      CORE_FILTER_FIELDS = {
+        "Contact" => {
+          "first_name" => { type: :text, label: "First name" },
+          "last_name" => { type: :text, label: "Last name" },
+          "email" => { type: :text, label: "Email" },
+          "phone" => { type: :text, label: "Phone" },
+          "title" => { type: :text, label: "Title" },
+          "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
+          "created_at" => { type: :datetime, label: "Created" },
+          "updated_at" => { type: :datetime, label: "Updated" }
+        },
+        "Company" => {
+          "name" => { type: :text, label: "Name" },
+          "website" => { type: :text, label: "Website" },
+          "phone" => { type: :text, label: "Phone" },
+          "address" => { type: :text, label: "Address" },
+          "created_at" => { type: :datetime, label: "Created" },
+          "updated_at" => { type: :datetime, label: "Updated" }
+        },
+        "Deal" => {
+          "name" => { type: :text, label: "Name" },
+          "status" => { type: :text, label: "Status" },
+          "stage" => { type: :association, assoc: :stage, column: :key, label: "Stage" },
+          "value" => { type: :number, label: "Value" },
+          "owner" => { type: :association, assoc: :owner, column: :name, label: "Owner" },
+          "contact" => { type: :contact_name, label: "Contact" },
+          "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
+          "closed_at" => { type: :datetime, label: "Closed" },
+          "created_at" => { type: :datetime, label: "Created" },
+          "updated_at" => { type: :datetime, label: "Updated" }
+        }
+      }.freeze
+
+      CORE_SORT_FIELDS = {
+        "Contact" => Contact::SORT_COLUMNS,
+        "Company" => Company::SORT_COLUMNS,
+        "Deal" => Deal::SORT_COLUMNS
+      }.freeze
+
+      CORE_COLUMNS = {
+        "Contact" => %w[name company title email phone tags updated_at],
+        "Company" => %w[name website phone address tags updated_at],
+        "Deal" => %w[name contact stage value owner tags closed_at updated_at]
+      }.freeze
+
+      OP_LABELS = {
+        "eq" => "is",
+        "not_eq" => "is not",
+        "contains" => "contains",
+        "gt" => "is greater than",
+        "lt" => "is less than",
+        "is_empty" => "is empty",
+        "is_present" => "is present"
+      }.freeze
+
+      def self.model_for(record_type)
+        case record_type.to_s
+        when "Contact" then Contact
+        when "Company" then Company
+        when "Deal" then Deal
+        else raise ArgumentError, "Unknown record_type: #{record_type}"
+        end
+      end
+
+      def self.valid_filter_field?(record_type, field, extra_custom_keys: [])
+        name = field.to_s
+        return true if name == "tag"
+        return true if CORE_FILTER_FIELDS.dig(record_type.to_s, name)
+
+        valid_custom_field_ref?(record_type, name, extra_custom_keys: extra_custom_keys)
+      end
+
+      def self.valid_sort_field?(record_type, field, extra_custom_keys: [])
+        name = field.to_s
+        return true if Array(CORE_SORT_FIELDS[record_type.to_s]).include?(name)
+
+        valid_custom_field_ref?(record_type, name, extra_custom_keys: extra_custom_keys)
+      end
+
+      def self.valid_column?(record_type, col, extra_custom_keys: [])
+        name = col.to_s
+        return true if Array(CORE_COLUMNS[record_type.to_s]).include?(name)
+
+        valid_custom_field_ref?(record_type, name, extra_custom_keys: extra_custom_keys)
+      end
+
+      def self.valid_custom_field_ref?(record_type, ref, extra_custom_keys: [])
+        key = extract_custom_key(ref)
+        return false unless key && CustomField::KEY_FORMAT.match?(key)
+        return true if extra_custom_keys.include?(key)
+
+        CustomField.active_for(record_type).any? { |f| f.key == key }
+      end
+
+      def self.extract_custom_key(ref)
+        str = ref.to_s
+        return str.delete_prefix("custom.") if str.start_with?("custom.")
+        return str.delete_prefix("custom:") if str.start_with?("custom:")
+
+        nil
+      end
+
+      def self.filter_fields_for(record_type)
+        core = CORE_FILTER_FIELDS.fetch(record_type.to_s, {}).map { |k, meta| [ meta[:label], k ] }
+        core << [ "Tag", "tag" ]
+        custom = CustomField.active_for(record_type).map { |f| [ f.label, "custom.#{f.key}" ] }
+        core + custom
+      end
+
+      def self.field_label(record_type, field)
+        name = field.to_s
+        return "Tag" if name == "tag"
+        if (meta = CORE_FILTER_FIELDS.dig(record_type.to_s, name))
+          return meta[:label]
+        end
+        if (key = extract_custom_key(name))
+          cf = CustomField.find_cached(record_type, key)
+          return cf ? cf.label : key.humanize
+        end
+        name.humanize
+      end
+
+      def self.filter_phrase(record_type, filter)
+        field_name = field_label(record_type, filter["field"])
+        op_label = OP_LABELS[filter["op"]] || filter["op"]
+        if SavedView::VALUELESS_OPS.include?(filter["op"])
+          "#{field_name} #{op_label}"
+        else
+          "#{field_name} #{op_label} #{filter['value']}"
+        end
+      end
+
+      def initialize(record_type:, base_scope: nil, filters: [], sort: nil)
+        @record_type = record_type.to_s
+        @model = self.class.model_for(@record_type)
+        @base_scope = base_scope || @model.active
+        @filters = Array(filters)
+        @sort = sort
+      end
+
+      def self.from_view(view, base_scope: nil)
+        new(
+          record_type: view.record_type,
+          base_scope: base_scope,
+          filters: view.filter_list,
+          sort: view.sort
+        )
+      end
+
+      def relation
+        scope = @base_scope
+        applier = FilterApplier.new(@model, @record_type)
+        @filters.each do |filter|
+          scope = applier.apply(scope, filter)
+        end
+        apply_sort(scope)
+      end
+
+      private
+        def apply_sort(scope)
+          return scope unless @sort.is_a?(Hash) && @sort["field"].present?
+
+          field = @sort["field"].to_s
+          dir = @sort["direction"].to_s == "desc" ? "desc" : "asc"
+          if (key = self.class.extract_custom_key(field))
+            scope.order_by_custom(key, dir)
+          else
+            scope.sorted_by(field, dir)
+          end
+        end
+    end
+  end
+end

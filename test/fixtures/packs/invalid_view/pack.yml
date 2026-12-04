@@ -1,0 +1,5 @@
+---
+name: bad-view
+version: 1.0.0
+description: View with invalid filter field, op, and sort direction.
+format: 1

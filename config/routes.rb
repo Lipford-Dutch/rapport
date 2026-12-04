@@ -24,6 +24,15 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :packs, only: :index do
+    collection do
+      post :install
+    end
+  end
+
+  resources :saved_views, only: %i[ new create edit update ]
+  resources :templates, only: :index, controller: "message_templates"
+
   get "attention" => "needs_attention#show", as: :needs_attention
 
   # Activities and tasks logged from a contact, company or deal page.

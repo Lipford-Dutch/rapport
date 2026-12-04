@@ -1,0 +1,101 @@
+require "test_helper"
+require "tmpdir"
+require "fileutils"
+
+class PacksLoaderValidatorTest < ActiveSupport::TestCase
+  FIXTURES = Rails.root.join("test/fixtures/packs")
+
+  test "general pack and valid_minimal pass validation" do
+    [ Rails.root.join("packs/general"), FIXTURES.join("valid_minimal") ].each do |dir|
+      pack = Rapport::Packs::Loader.load(dir)
+      assert_empty Rapport::Packs::Validator.validate(pack), "Expected #{dir} to be valid"
+    end
+  end
+
+  test "missing directory and missing pack.yml fail validation" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("does_not_exist"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert_equal 1, errors.size
+    assert_match "does not exist", errors.first
+
+    Dir.mktmpdir do |dir|
+      empty_pack = Rapport::Packs::Loader.load(dir)
+      errs = Rapport::Packs::Validator.validate(empty_pack)
+      assert_includes errs, "pack.yml: file is required"
+    end
+  end
+
+  test "invalid_meta reports all errors at once" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_meta"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert errors.any? { |e| e.include?("pack.yml: name:") }
+    assert errors.any? { |e| e.include?("pack.yml: version:") }
+    assert errors.any? { |e| e.include?("pack.yml: description:") }
+    assert errors.any? { |e| e.include?("pack.yml: format:") }
+    assert errors.any? { |e| e.include?("pack.yml: extra_key: unknown key") }
+  end
+
+  test "invalid_field_type names file and key path" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_field_type"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert_includes errors, "fields.yml: contact[0].type: must be one of text, number, date, select"
+  end
+
+  test "invalid_select_options requires non-empty options" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_select_options"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert errors.any? { |e| e.include?("fields.yml: contact[0].options:") }
+  end
+
+  test "invalid_pipeline reports duplicate stage keys and empty stages" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_pipeline"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert errors.any? { |e| e.include?("pipelines.yml: [0].stages[1].key: duplicate stage key") }
+    assert errors.any? { |e| e.include?("pipelines.yml: [1].stages: must be a non-empty list") }
+  end
+
+  test "invalid_view reports unknown field, invalid op, and invalid sort direction" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_view"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert errors.any? { |e| e.include?("views.yml: contact[0].filters[0].field:") }
+    assert errors.any? { |e| e.include?("views.yml: contact[0].filters[0].op:") }
+    assert errors.any? { |e| e.include?("views.yml: contact[0].sort.direction:") }
+  end
+
+  test "invalid_template reports bad kind" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_template"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert errors.any? { |e| e.include?("templates/fax_note.md: kind:") }
+  end
+
+  test "invalid_sample reports missing external_id column" do
+    pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_sample"))
+    errors = Rapport::Packs::Validator.validate(pack)
+    assert errors.any? { |e| e.include?("sample/contacts.csv: external_id:") }
+  end
+
+  test "loader rejects symlinks and YAML aliases or Ruby objects" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: link-test\nversion: 1.0.0\ndescription: Test\nformat: 1\n")
+      File.symlink("/etc/hosts", File.join(dir, "fields.yml"))
+
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("symlinks are not allowed") }
+    end
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nbase: &b\n  x: 1\nname: *b\n")
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("pack.yml: invalid YAML") }
+    end
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "--- !ruby/object:Object {}\n")
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("pack.yml: invalid YAML") }
+    end
+  end
+end

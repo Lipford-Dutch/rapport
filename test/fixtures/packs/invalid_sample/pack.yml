@@ -1,0 +1,5 @@
+---
+name: bad-sample
+version: 1.0.0
+description: Sample CSV missing external_id column.
+format: 1

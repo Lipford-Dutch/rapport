@@ -1,0 +1,73 @@
+---
+contact:
+- key: referrals
+  name: Referrals
+  filters:
+  - field: custom.source
+    op: eq
+    value: Referral
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - company
+  - email
+  - custom.source
+  - updated_at
+- key: with_email
+  name: With email
+  filters:
+  - field: email
+    op: is_present
+  sort:
+    field: updated_at
+    direction: desc
+company:
+- key: small_teams
+  name: Small teams
+  filters:
+  - field: custom.size
+    op: eq
+    value: 1-10
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - website
+  - phone
+  - custom.size
+  - updated_at
+deal:
+- key: high_value
+  name: High value
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: value
+    op: gt
+    value: '5000'
+  sort:
+    field: value
+    direction: desc
+  columns:
+  - name
+  - contact
+  - stage
+  - value
+  - owner
+  - custom.expected_close_on
+- key: in_proposal
+  name: In proposal
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: stage
+    op: eq
+    value: proposal
+  sort:
+    field: updated_at
+    direction: desc
