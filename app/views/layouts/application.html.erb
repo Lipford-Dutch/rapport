@@ -22,9 +22,10 @@
   </head>
 
   <body
-    data-controller="shortcuts drawer"
+    data-controller="shortcuts drawer search"
     data-shortcut-routes="<%= keyboard_shortcut_routes(create_path: content_for(:shortcut_create_path)).to_json %>"
-    data-action="keydown.esc@window->drawer#keydown"
+    data-search-url-value="<%= search_path %>"
+    data-action="keydown.esc@window->drawer#keydown shortcuts:search->search#open turbo:before-cache@document->search#close"
   >
     <a class="skip-link" href="#main">Skip to main content</a>
 
@@ -40,6 +41,9 @@
         <%= icon("list") %>
       </button>
       <span class="mobile-bar__title"><%= content_for(:title) || "rapport" %></span>
+      <%= link_to search_path, class: "button button--quiet button--icon", aria: { label: "Search" }, data: { action: "search#open" } do %>
+        <%= icon("search") %>
+      <% end %>
       <% if content_for?(:shortcut_create_path) %>
         <%= link_to content_for(:shortcut_create_path), class: "button button--primary button--icon", aria: { label: "Add" } do %>
           <%= icon("plus") %>
@@ -56,5 +60,7 @@
         <%= yield %>
       </main>
     </div>
+
+    <%= render "shared/search_dialog" %>
   </body>
 </html>

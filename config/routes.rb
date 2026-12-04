@@ -34,6 +34,7 @@ Rails.application.routes.draw do
   resources :templates, only: :index, controller: "message_templates"
 
   get "attention" => "needs_attention#show", as: :needs_attention
+  get "search" => "search#show", as: :search
 
   # Activities and tasks logged from a contact, company or deal page.
   concern :trackable do

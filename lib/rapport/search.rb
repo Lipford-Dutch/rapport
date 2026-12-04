@@ -77,6 +77,11 @@ module Rapport
       count
     end
 
+    # Fills an empty index when records exist, such as after a restore.
+    def ensure_built!
+      rebuild! if count.zero? && (Contact.exists? || Company.exists?)
+    end
+
     def count
       connection.uncached { connection.select_value("SELECT count(*) FROM search_entries").to_i }
     end

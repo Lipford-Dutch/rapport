@@ -1,0 +1,52 @@
+require "application_system_test_case"
+
+class SearchTest < ApplicationSystemTestCase
+  setup do
+    Rapport::Search.rebuild!
+    visit new_session_path
+    fill_in "Email address", with: users(:owner).email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Contacts"
+  end
+
+  test "slash opens search, results load as you type, arrows and enter open one" do
+    find("body").send_keys("/")
+    assert_selector "dialog.search-dialog[open]"
+    assert_equal "global-search", page.evaluate_script("document.activeElement.id")
+
+    fill_in "global-search", with: "pricing"
+    within("dialog.search-dialog") do
+      assert_selector ".search-group__title", text: "Activities"
+      assert_selector "a.search-result", text: "Call · Jordan Ellis"
+    end
+
+    find("#global-search").send_keys(:down)
+    assert_equal "Call · Jordan Ellis", page.evaluate_script("document.activeElement.querySelector('.search-result__title span').textContent").strip
+    page.driver.browser.action.send_keys(:enter).perform
+
+    assert_selector "h1", text: "Jordan Ellis"
+    assert_no_selector "dialog.search-dialog[open]"
+  end
+
+  test "control k opens search from inside a field and enter shows the full page" do
+    visit new_contact_path
+    find_field("First name").send_keys([ :control, "k" ])
+    assert_selector "dialog.search-dialog[open]"
+
+    fill_in "global-search", with: "Harbor"
+    within("dialog.search-dialog") { assert_selector "a.search-result", text: "Harbor Books" }
+    find("#global-search").send_keys(:enter)
+
+    assert_selector "h1", text: "Search"
+    assert_selector ".search-group__title", text: "Companies"
+    assert_field "q", with: "Harbor"
+  end
+
+  test "the sidebar trigger opens search and escape closes it" do
+    find("a.sidebar__search").click
+    assert_selector "dialog.search-dialog[open]"
+    find("#global-search").send_keys(:escape)
+    assert_no_selector "dialog.search-dialog[open]"
+  end
+end

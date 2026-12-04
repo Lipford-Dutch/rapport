@@ -3,6 +3,8 @@ import { Controller } from "@hotwired/stimulus"
 // Global keyboard shortcuts (c, g c, g o, and keys added by later milestones).
 // Each page's routes are in data-shortcut-routes on <body>: a JSON object
 // mapping key sequences ("c", "g c", "g o") to paths, read at key time.
+// "/" and Ctrl K (Cmd K) fire shortcuts:search on the current <body>, which
+// opens the search dialog.
 //
 // Turbo swaps <body> on every visit, so this controller disconnects and
 // reconnects each time. The window listener is therefore installed once and
@@ -32,8 +34,20 @@ export default class extends Controller {
   }
 
   handleKeydown(event) {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.defaultPrevented) return
+    if (this.searchChord(event)) {
+      event.preventDefault()
+      this.openSearch()
+      return
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     if (this.typingInField(event.target)) return
+
+    if (event.key === "/" && !this.prefix) {
+      event.preventDefault()
+      this.openSearch()
+      return
+    }
 
     const key = event.key.toLowerCase()
     const routes = this.routes()
@@ -58,6 +72,15 @@ export default class extends Controller {
       event.preventDefault()
       this.visit(routes[key])
     }
+  }
+
+  searchChord(event) {
+    return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k"
+  }
+
+  // Dispatched on the live <body>: this listener outlives the controller that installed it.
+  openSearch() {
+    document.body.dispatchEvent(new CustomEvent("shortcuts:search", { bubbles: true }))
   }
 
   hasPrefix(key, routes) {
