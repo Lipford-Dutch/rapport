@@ -1,0 +1,63 @@
+require "application_system_test_case"
+
+class ImportTest < ApplicationSystemTestCase
+  setup do
+    visit new_session_path
+    fill_in "Email address", with: users(:owner).email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Contacts"
+  end
+
+  test "imports contacts through the three steps" do
+    click_link "Import"
+    assert_selector "h1", text: "Import CSV"
+    assert_selector ".stepper__step[aria-current=step]", text: "Upload"
+    choose "Contacts"
+    attach_file "CSV file", file_fixture("contacts.csv")
+    click_button "Upload and map columns"
+
+    assert_selector "h1", text: "Map columns"
+    assert_selector ".stepper__step[aria-current=step]", text: "Map columns"
+    assert_selector ".chip--key", text: "Duplicate key", count: 1
+    within(".import-mapping__fields") { assert_text "Riley" }
+
+    # Changing a column updates the sample preview and the duplicate-key mark live.
+    select "Notes", from: "Title"
+    within(".import-mapping__fields") { assert_selector "dt", text: "Notes" }
+    select "Skip this column", from: "External ID"
+    assert_no_selector ".chip--key", text: "Duplicate key"
+    assert_text "every row creates a new record"
+    select "External ID", from: "External ID"
+    assert_selector ".chip--key", text: "Duplicate key", count: 1
+
+    click_button "Check rows"
+    assert_selector "h1", text: "Check and import"
+    within(".import-counts") do
+      assert_text "To create\n3"
+      assert_text "To update\n1"
+    end
+
+    click_button "Import 4 contacts"
+    assert_selector "h1", text: "Import finished"
+    assert_text "3 created, 1 updated, 0 skipped with errors."
+    assert_equal "Founder", Contact.find_by!(external_id: "cont-1001").notes
+
+    click_link "View contacts"
+    assert_selector "a.table__name", text: "Riley Quinn"
+  end
+
+  test "rows with errors are shown by line before importing" do
+    visit new_import_path(record_type: "Contact")
+    attach_file "CSV file", file_fixture("contacts_bad.csv")
+    click_button "Upload and map columns"
+    click_button "Check rows"
+
+    within(".import-errors") do
+      assert_text "5 rows with errors"
+      assert_selector "tr", text: "4 Renewal date must be a valid date (YYYY-MM-DD)"
+    end
+    click_button "Import 1 contact"
+    assert_text "1 created, 0 updated, 5 skipped with errors."
+  end
+end

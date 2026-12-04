@@ -24,6 +24,16 @@
 <% end %>
 
 <div class="view-bar__end">
+  <% if local_assigns[:import_type] %>
+    <%= link_to new_import_path(record_type: import_type), class: "button" do %>
+      <%= icon("upload", size: :sm) %>
+      <span>Import</span>
+    <% end %>
+  <% end %>
+  <%= link_to list_path.call(base_params.merge(format: "csv")), class: "button", download: "", data: { turbo: false } do %>
+    <%= icon("download", size: :sm) %>
+    <span>Export</span>
+  <% end %>
   <details class="menu">
     <summary class="button">
       <%= icon("list-filter", size: :sm) %>

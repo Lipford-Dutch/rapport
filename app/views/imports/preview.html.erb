@@ -1,0 +1,21 @@
+<% content_for :title, "Check and import" %>
+<% ready = @report.created + @report.updated %>
+
+<%= render "shared/page_heading", title: "Check and import", subtitle: "#{@upload.filename} · nothing has been written yet" %>
+<%= render "imports/stepper", current: 3 %>
+
+<dl class="import-counts">
+  <div><dt>To create</dt><dd class="num"><%= @report.created %></dd></div>
+  <div><dt>To update</dt><dd class="num"><%= @report.updated %></dd></div>
+  <div class="<%= "import-counts--errors" if @report.failed.positive? %>"><dt>Skipped with errors</dt><dd class="num"><%= @report.failed %></dd></div>
+</dl>
+
+<%= render "imports/errors", report: @report %>
+
+<div class="actions">
+  <% if ready.positive? %>
+    <%= button_to "Import #{pluralize(ready, @upload.record_type.downcase)}", run_import_path, class: "button button--primary", form: { data: { turbo: false } } %>
+  <% end %>
+  <%= link_to "Back to mapping", mapping_import_path, class: "button" %>
+  <%= button_to "Cancel", import_path, method: :delete, class: "button button--quiet" %>
+</div>

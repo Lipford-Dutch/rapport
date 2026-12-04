@@ -1,0 +1,15 @@
+<% content_for :title, "Import finished" %>
+
+<%= render "shared/page_heading", title: "Import finished", subtitle: @filename %>
+
+<div class="flash" role="status">
+  <%= icon("check") %>
+  <span><%= "#{@report.created} created, #{@report.updated} updated, #{@report.failed} skipped with errors." %></span>
+</div>
+
+<%= render "imports/errors", report: @report %>
+
+<div class="actions">
+  <%= link_to "View #{@record_type.pluralize.downcase}", list_path_for(@record_type), class: "button button--primary" %>
+  <%= link_to "Import another file", new_import_path(record_type: @record_type), class: "button" %>
+</div>

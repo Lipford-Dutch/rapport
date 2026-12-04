@@ -19,7 +19,7 @@
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "company") %></span>
-  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { companies_path(p) } %>
+  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { companies_path(p) }, import_type: "Company" %>
 </div>
 
 <% if @companies.any? %>
@@ -83,6 +83,7 @@
       <p>No companies yet.</p>
       <div class="empty__actions">
         <%= link_to "Add a company", new_company_path, class: "button button--primary" %>
+        <%= link_to "Import CSV", new_import_path(record_type: "Company"), class: "button" %>
       </div>
     <% end %>
   </div>

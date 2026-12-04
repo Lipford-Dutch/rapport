@@ -1,0 +1,142 @@
+require "test_helper"
+
+class ImportsControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as(users(:member)) }
+
+  teardown do
+    Rapport::Importer::Upload.find(token)&.destroy if @cleanup
+    FileUtils.rm_f(@written) if @written
+  end
+
+  def upload(name = "contacts.csv", record_type: "Contact", content: nil)
+    @cleanup = true
+    file = if content
+      path = Rails.root.join("tmp", "import-test-#{SecureRandom.hex(4)}-#{name}")
+      File.binwrite(path, content)
+      @written = path
+      Rack::Test::UploadedFile.new(path, "text/csv", true)
+    else
+      fixture_file_upload(name, "text/csv")
+    end
+    post import_path, params: { record_type: record_type, file: file }
+  end
+
+  def token
+    session[:import_token]
+  end
+
+  test "walks upload, mapping, preview and run" do
+    get new_import_path(record_type: "Contact")
+    assert_response :success
+    assert_select "ol.stepper li[aria-current=step]", /Upload/
+
+    upload
+    assert_redirected_to mapping_import_path
+    assert Rapport::Importer::Upload.find(token)
+
+    get mapping_import_path
+    assert_response :success
+    assert_select "select#columns_0 option[selected][value=external_id]"
+    assert_select ".chip--key:not([hidden])", count: 1
+    assert_select ".import-mapping__fields dd", text: "Riley"
+
+    columns = { "0" => "external_id", "1" => "first_name", "2" => "last_name", "3" => "email", "6" => "company", "7" => "tags", "8" => "custom.account_tier" }
+    patch mapping_import_path, params: { columns: columns }
+    assert_redirected_to preview_import_path
+
+    assert_no_difference -> { Contact.count } do
+      get preview_import_path
+    end
+    assert_select ".import-counts dd", text: "3"
+    assert_select "form[action=?] button", run_import_path, text: "Import 4 contacts"
+
+    upload_dir = Rapport::Importer::Upload.find(token).dir
+    assert_difference -> { Contact.count }, 3 do
+      post run_import_path
+    end
+    assert_response :success
+    assert_select ".flash", /3 created, 1 updated, 0 skipped/
+    assert_nil Contact.find_by!(external_id: "cont-1001").phone, "an unmapped column is not imported"
+    assert_not upload_dir.exist?
+    assert_nil token
+  end
+
+  test "bad rows are listed by line in the preview" do
+    upload("contacts_bad.csv")
+    get preview_import_path
+    assert_select ".import-errors tbody tr", 5
+    assert_select ".import-errors td", text: "Account tier is not included in the list"
+  end
+
+  test "a mapping that uses a field twice is refused" do
+    upload
+    patch mapping_import_path, params: { columns: { "0" => "first_name", "1" => "first_name" } }
+    assert_response :unprocessable_entity
+    assert_select ".flash--alert", /2 columns map to first_name/
+  end
+
+  test "rejects a file that is not UTF-8 CSV or is too large" do
+    upload("latin.csv", content: "Name\nJos\xE9\n".b)
+    assert_response :unprocessable_entity
+    assert_select ".flash--alert", /not UTF-8/
+    assert_nil token
+
+    post import_path, params: { record_type: "Contact" }
+    assert_response :unprocessable_entity
+    assert_select ".flash--alert", /Choose a CSV file/
+
+    upload("big.csv", content: "a" * (Rapport::Importer::CsvFile::MAX_BYTES + 1))
+    assert_select ".flash--alert", /larger than 10 MB/
+  end
+
+  test "imports companies and deals" do
+    upload("companies.csv", record_type: "Company", content: "External ID,Name,Region\nco-1,Kestrel Labs,West\n")
+    post run_import_path
+    assert_equal "West", Company.find_by!(external_id: "co-1").custom_values["region"]
+
+    upload("deals.csv", record_type: "Deal", content: "External ID,Name,Contact external id,Amount\nd-1,Kestrel pilot,cont-maya,900\n")
+    post run_import_path
+    assert_equal users(:member), Deal.find_by!(external_id: "d-1").owner, "the member importing owns new deals"
+  end
+
+  test "steps without an upload go back to the start, and cancel cleans up" do
+    get mapping_import_path
+    assert_redirected_to new_import_path
+
+    upload
+    dir = Rapport::Importer::Upload.find(token).dir
+    delete import_path
+    assert_redirected_to contacts_path
+    assert_not dir.exist?
+  end
+
+  test "lists export as CSV with the current filter, sort and columns" do
+    get contacts_path(format: :csv, sort: "name", dir: "desc", cols: [ "account_tier" ])
+    assert_response :success
+    assert_equal "text/csv; charset=utf-8", response.media_type + "; charset=" + response.charset
+    assert_match(/attachment; filename="contacts-\d{4}-\d{2}-\d{2}.csv"/, response.headers["Content-Disposition"])
+    rows = CSV.parse(response.body, headers: true)
+    assert_equal %w[Patel Ellis], rows.map { |r| r["last_name"] }
+    assert_equal "custom.account_tier", rows.headers.last
+
+    get contacts_path(format: :csv, tag: "wholesale")
+    assert_equal %w[201], CSV.parse(response.body, headers: true).map { |r| r["id"] }
+
+    get companies_path(format: :csv, archived: "1")
+    assert_equal %w[103], CSV.parse(response.body, headers: true).map { |r| r["id"] }
+
+    get deals_path(format: :csv, view: "won")
+    assert_equal %w[302], CSV.parse(response.body, headers: true).map { |r| r["id"] }
+
+    get tasks_path(format: :csv, view: "open")
+    assert_equal Task.open.ordered.pluck(:id).map(&:to_s), CSV.parse(response.body, headers: true).map { |r| r["id"] }
+  end
+
+  test "list pages show Export and Import controls" do
+    get contacts_path(tag: "vip")
+    export = css_select("a[download]").find { |a| a.text.strip == "Export" }
+    assert_equal "/contacts.csv", URI(export["href"]).path
+    assert_includes URI(export["href"]).query, "tag=vip"
+    assert_select "a[href=?]", new_import_path(record_type: "Contact"), text: "Import"
+  end
+end

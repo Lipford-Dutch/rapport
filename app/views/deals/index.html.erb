@@ -25,7 +25,7 @@
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "deal") %></span>
-  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { deals_path(p) } %>
+  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { deals_path(p) }, import_type: "Deal" %>
 </div>
 
 <% if @deals.any? %>

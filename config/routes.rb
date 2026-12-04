@@ -36,6 +36,14 @@ Rails.application.routes.draw do
   get "attention" => "needs_attention#show", as: :needs_attention
   get "search" => "search#show", as: :search
 
+  # The CSV import stepper: upload, map columns, dry run and confirm.
+  resource :import, only: %i[ new create destroy ] do
+    get :mapping
+    patch :mapping, action: :update_mapping
+    get :preview
+    post :run
+  end
+
   # Activities and tasks logged from a contact, company or deal page.
   concern :trackable do
     resources :activities, only: :create

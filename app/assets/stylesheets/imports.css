@@ -1,0 +1,44 @@
+/* CSV import stepper, column mapping and dry-run counts. Stepper from docs/design/components.css. */
+
+.stepper { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: 0 0 var(--space-4); list-style: none; border-bottom: 1px solid var(--line); }
+.stepper__step { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font: var(--type-meta); white-space: nowrap; }
+.stepper__num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--surface-300); color: var(--ink-muted); font: var(--type-meta); font-weight: 600; font-variant-numeric: tabular-nums; }
+.stepper__step.is-done .stepper__num { background: var(--brand-tint); color: var(--brand); }
+.stepper__step[aria-current="step"] { color: var(--ink); font-weight: 600; }
+.stepper__step[aria-current="step"] .stepper__num { background: var(--brand); color: var(--on-brand); }
+.stepper__sep { flex: 1; min-width: var(--space-3); height: 1px; background: var(--line); }
+
+.import-types { margin: 0; padding: 0; border: 0; }
+.import-types legend { margin-bottom: var(--space-1); font: var(--type-meta); color: var(--ink); }
+.import-types__option { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-4); font: var(--type-body); }
+
+.import-mapping { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-6); align-items: start; }
+.import-mapping__columns th[scope="row"] { font-weight: 600; color: var(--ink); }
+.import-mapping__samples { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--ink-muted); }
+.import-mapping__target { display: flex; align-items: center; gap: var(--space-2); min-width: 240px; }
+.chip--key { flex: none; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--brand-tint); color: var(--brand); font: var(--type-meta); font-weight: 600; display: inline-flex; align-items: center; }
+.chip--key[hidden] { display: none; }
+.import-mapping__preview { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); padding-left: var(--space-4); border-left: 1px solid var(--line); }
+.import-mapping__fields { display: grid; gap: var(--space-2); }
+.import-mapping__fields div { display: grid; gap: 2px; }
+.import-mapping__fields dt { font: var(--type-meta); color: var(--ink-muted); }
+.import-mapping__fields dd { overflow-wrap: anywhere; }
+.import-mapping__actions { grid-column: 1 / -1; }
+
+.import-counts { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.import-counts div { display: grid; gap: var(--space-1); }
+.import-counts dt { font: var(--type-meta); color: var(--ink-muted); }
+.import-counts dd { font: var(--type-page-title); letter-spacing: var(--tracking-page-title); }
+.import-counts--errors dd { color: var(--danger); }
+.import-errors { display: grid; gap: var(--space-3); }
+
+@media (max-width: 960px) {
+  .import-mapping { grid-template-columns: minmax(0, 1fr); }
+  .import-mapping__preview { position: static; padding: var(--space-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 640px) {
+  .stepper__step span:last-child { display: none; }
+  .stepper__step[aria-current="step"] span:last-child { display: inline; }
+  .import-mapping__target { min-width: 0; flex-wrap: wrap; }
+}
