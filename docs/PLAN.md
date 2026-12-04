@@ -167,7 +167,7 @@ bin/rapport deals list [--pipeline <key>] [--view <key> [--as <email>]]   @me in
 bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
 bin/rapport tasks complete <id>
 bin/rapport search <query> [--json]
-bin/rapport backup <file> | restore <file>
+bin/rapport backup <file> [--force] | restore <file|-> [--force]
 bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]   stdio MCP server
 bin/rapport version
 ```
@@ -222,7 +222,12 @@ Records are archived, never deleted; there are no `DELETE` routes for contacts,
 companies, deals, activities or tasks. Won and lost are a deal's status, never
 stages; a deal's stage moves, wins, losses and reopenings are activities of
 kind `note` with `system_entry` set. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
-failed. Configuration is by environment variables and Rails credentials;
+failed. `restore` exits 1 when it refuses to replace data without `--force`
+(or while the server runs), 3 for a missing file and 4 for a damaged or altered
+archive. Configuration is by environment variables (no credentials file):
+`SECRET_KEY_BASE` (required in production), `RAPPORT_HOSTS`,
+`RAPPORT_TIME_ZONE`, `RAPPORT_ASSUME_SSL`, and for Docker `RAPPORT_PORT` and
+`TUNNEL_TOKEN` (`.env.example`, `docs/DEPLOY.md`);
 `RAPPORT_DATA` sets where the database and uploaded files live.
 
 ## 7. Milestones
