@@ -25,6 +25,8 @@ trap cleanup EXIT
 
 # Isolate everything that could touch real user data.
 export RAILS_ENV=test RAPPORT_DATA="$scratch/data"
+# Goldens and dates must not depend on the zone of the machine running this.
+export RAPPORT_TIME_ZONE=UTC
 mkdir -p "$RAPPORT_DATA"
 
 check_golden() {
@@ -176,6 +178,116 @@ if [ "$first" != "$second" ]; then
   exit 1
 fi
 echo "import twice: $first contacts both times"
+
+stop_server() {
+  if [ -n "$server_pid" ]; then
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+    server_pid=""
+  fi
+}
+
+# Waits for /up on the given port; prints the log and fails if it never answers.
+wait_for_up() {
+  i=0
+  while [ "$i" -lt 120 ]; do
+    if curl -sf "http://127.0.0.1:$1/up" > /dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.5
+    i=$((i + 1))
+  done
+  echo "server on port $1 failed to start:" >&2
+  cat "$2" >&2
+  exit 1
+}
+
+echo "== backup and restore"
+stop_server
+first_name() {
+  bin/rapport contacts show "$1" --json | ruby -rjson -e 'puts JSON.parse($stdin.read).fetch("first_name")'
+}
+contact_id="$(bin/rapport contacts list --json | ruby -rjson -e 'puts JSON.parse($stdin.read).first.fetch("id")')"
+earlier="$(first_name "$contact_id")"
+bin/rapport backup "$scratch/backup.tar.gz"
+bin/rapport contacts update "$contact_id" --as owner@example.com --set first_name=Overwritten > /dev/null
+set +e
+bin/rapport restore "$scratch/backup.tar.gz" 2> "$scratch/restore.err"
+refused_code="$?"
+set -e
+if [ "$refused_code" -ne 1 ] || [ "$(first_name "$contact_id")" != "Overwritten" ]; then
+  echo "expected restore without --force to exit 1 and change nothing, got $refused_code" >&2
+  cat "$scratch/restore.err" >&2
+  exit 1
+fi
+bin/rapport restore "$scratch/backup.tar.gz" --force
+if [ "$(first_name "$contact_id")" != "$earlier" ]; then
+  echo "expected first name $earlier after restore, got $(first_name "$contact_id")" >&2
+  exit 1
+fi
+if ! bin/rapport search "$earlier" --json | grep -q "\"record_id\": $contact_id"; then
+  echo "search does not find $earlier after restore" >&2
+  exit 1
+fi
+echo "restore: contact $contact_id is $earlier again and search finds it"
+
+echo "== production settings"
+prod_data="$scratch/prod_data"
+set +e
+secret_out="$(RAILS_ENV=production RAPPORT_DATA="$prod_data" SECRET_KEY_BASE="" bin/rails runner 'puts 1' 2>&1)"
+secret_code="$?"
+set -e
+if [ "$secret_code" -eq 0 ] || ! printf '%s\n' "$secret_out" | grep -q "SECRET_KEY_BASE is not set. Make one with"; then
+  echo "expected production to refuse to boot without SECRET_KEY_BASE, got exit $secret_code:" >&2
+  echo "$secret_out" >&2
+  exit 1
+fi
+
+prod_run() {
+  RAILS_ENV=production RAPPORT_DATA="$prod_data" RAPPORT_HOSTS=crm.example.test \
+    SECRET_KEY_BASE="$(printf 'accept%.0s' 1 2 3 4 5 6 7 8)" "$@"
+}
+prod_run bin/rails db:prepare > /dev/null
+printf 'accept-owner-1\n' | prod_run bin/rapport user add --name Owner --email owner@example.test --role owner > /dev/null
+prod_port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"
+prod_run bin/rails server -b 127.0.0.1 -p "$prod_port" -P "$scratch/prod.pid" > "$scratch/prod.log" 2>&1 &
+server_pid="$!"
+wait_for_up "$prod_port" "$scratch/prod.log"
+prod_url="http://127.0.0.1:$prod_port"
+
+host_status="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example.test' "$prod_url/session/new")"
+if [ "$host_status" != "403" ]; then
+  echo "expected 403 for a Host not in RAPPORT_HOSTS, got $host_status" >&2
+  exit 1
+fi
+
+curl -s -D "$scratch/prod.headers" -H 'Host: crm.example.test' "$prod_url/session/new" > "$scratch/prod.html"
+if ! grep -qi '^strict-transport-security: max-age=' "$scratch/prod.headers" ||
+   ! grep -i '^set-cookie: _rapport_session' "$scratch/prod.headers" | grep -i 'secure' | grep -i 'httponly' | grep -qi 'samesite=lax'; then
+  echo "expected HSTS and a secure, HttpOnly, SameSite=Lax session cookie, got:" >&2
+  cat "$scratch/prod.headers" >&2
+  exit 1
+fi
+
+# The cookie is Secure, so curl would not send it back over plain HTTP; pass it by hand.
+session_cookie="$(grep -i '^set-cookie: _rapport_session=' "$scratch/prod.headers" | sed 's/^[^:]*: //; s/;.*//' | tr -d '\r')"
+token="$(sed -n 's/.*name="authenticity_token" value="\([^"]*\)".*/\1/p' "$scratch/prod.html" | head -n 1)"
+codes=""
+n=0
+while [ "$n" -lt 11 ]; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $session_cookie" -H 'Host: crm.example.test' \
+    --data-urlencode "authenticity_token=$token" -d email_address=nobody@example.test -d password=wrong-password \
+    "$prod_url/session")"
+  codes="$codes $code"
+  n=$((n + 1))
+done
+if [ "$codes" != " 302 302 302 302 302 302 302 302 302 302 429" ]; then
+  echo "expected ten 302s then 429 from sign-in on Solid Cache, got:$codes" >&2
+  tail -n 40 "$scratch/prod.log" >&2
+  exit 1
+fi
+stop_server
+echo "production: SECRET_KEY_BASE required, Host allow-list, HSTS and cookie flags, sign-in limit 429"
 
 ruby -ropen3 -rjson -e '
   stdin, stdout, stderr, wait_thr = Open3.popen3("bin/rapport", "mcp", "--read-only")

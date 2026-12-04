@@ -1,0 +1,104 @@
+require "test_helper"
+require "json"
+require "tmpdir"
+
+# The whole cycle through bin/rapport in child processes against a scratch
+# install: back up, change data, restore, and find the earlier data by search.
+class BackupCliTest < ActiveSupport::TestCase
+  DEADLINE = 120
+
+  setup do
+    @dir = Dir.mktmpdir("rapport-backup-cli")
+    @env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => File.join(@dir, "data"), "CI" => nil }
+  end
+  teardown { FileUtils.rm_rf(@dir) }
+
+  # Runs a command with a deadline; the child is always reaped.
+  def run_child(*command, stdin: File::NULL)
+    out_path = File.join(@dir, "out")
+    err_path = File.join(@dir, "err")
+    pid = Process.spawn(@env, *command, chdir: Rails.root.to_s, out: out_path, err: err_path, in: stdin, pgroup: true)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DEADLINE
+    status = nil
+    until (status = Process.wait2(pid, Process::WNOHANG)&.last)
+      flunk "#{command.join(' ')} ran past #{DEADLINE}s" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+    end
+    [ File.read(out_path), File.read(err_path), status.exitstatus ]
+  ensure
+    if pid && status.nil?
+      Process.kill("KILL", -pid) rescue nil
+      Process.wait(pid) rescue nil
+    end
+  end
+
+  def rails_runner(code)
+    out, err, code_ = run_child("bin/rails", "runner", code)
+    assert_equal 0, code_, err
+    out
+  end
+
+  def state
+    JSON.parse(rails_runner(<<~RUBY).lines.last)
+      puts({ contacts: Contact.order(:id).pluck(:first_name), deals: Deal.order(:id).pluck(:name),
+             pipelines: Pipeline.order(:key).map { |p| [ p.key, p.pack_name, p.archived_at.present?, p.position ] },
+             search: Rapport::Search.query("Quillfeather").map { |r| [ r.record_type, r.title ] } }.to_json)
+    RUBY
+  end
+
+  test "back up, change, restore with --force, and search finds the earlier data" do
+    _out, err, code = run_child("bin/rails", "db:prepare")
+    assert_equal 0, code, err
+    rails_runner(<<~RUBY)
+      owner = User.create!(name: "Owner", email_address: "owner@example.com", password: "secret-pass-1", role: "owner")
+      contact = Contact.create!(first_name: "Avery", last_name: "Quillfeather")
+      stage = Stage.order(:pipeline_id, :position).first
+      Deal.create!(name: "Quillfeather renewal", contact: contact, owner: owner, pipeline: stage.pipeline, stage: stage)
+      spare = Pipeline.create!(key: "spare", name: "Spare", pack_name: "general", position: 5)
+      spare.make_primary!
+      Pipeline.find_by!(key: "spare").update!(archived_at: Time.utc(2026, 12, 1))
+    RUBY
+    archive = File.join(@dir, "backup.tar.gz")
+    out, err, code = run_child("bin/rapport", "backup", archive)
+    assert_equal 0, code, err
+    assert_match "to #{archive}", out
+    before = state
+
+    rails_runner(<<~RUBY)
+      Contact.find_by!(last_name: "Quillfeather").update!(first_name: "Morgan")
+      Pipeline.find_by!(key: "spare").update!(archived_at: nil, pack_name: "other")
+      deal = Deal.first
+      Deal.create!(name: "Second deal", contact: deal.contact, owner: deal.owner, pipeline: deal.pipeline, stage: deal.stage)
+    RUBY
+    changed = state
+    assert_includes changed["contacts"], "Morgan"
+    assert_includes before["pipelines"], [ "spare", "general", true, 0 ], "pack_name, archived_at and position are in the backup"
+
+    out, err, code = run_child("bin/rapport", "restore", archive)
+    assert_equal [ 1, "" ], [ code, out ]
+    assert_match "pass --force", err
+    assert_equal changed, state, "a refused restore changes nothing"
+
+    out, err, code = run_child("bin/rapport", "restore", archive, "--force")
+    assert_equal 0, code, err
+    safety = out[/Safety copy of the earlier data: (\S+)/, 1]
+    assert safety && File.file?(safety), out
+    restored = state
+    assert_equal before, restored
+    assert_includes restored["search"], [ "Contact", "Avery Quillfeather" ]
+    refute_includes restored["deals"], "Second deal"
+
+    _out, err, code = run_child("bin/rapport", "restore", "-", "--force", stdin: safety)
+    assert_equal 0, code, err
+    assert_equal changed, state, "the safety copy, read from standard input, brings back the data it saved"
+    assert_empty Dir.glob(".restore-*", base: @env["RAPPORT_DATA"])
+  end
+
+  test "exit codes: missing file 3, bad archive 4, usage 2" do
+    assert_equal 3, run_child("bin/rapport", "restore", File.join(@dir, "missing.tar.gz")).last
+    File.write(File.join(@dir, "bad.tar.gz"), "not a backup")
+    _out, err, code = run_child("bin/rapport", "restore", File.join(@dir, "bad.tar.gz"), "--force")
+    assert_equal 4, code, err
+    assert_equal 2, run_child("bin/rapport", "backup").last
+  end
+end

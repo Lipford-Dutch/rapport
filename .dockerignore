@@ -10,8 +10,8 @@
 # Ignore all environment files.
 /.env*
 
-# Ignore all default key files.
-/config/master.key
+# Ignore all key files; secrets come from the environment.
+/config/*.key
 /config/credentials/*.key
 
 # Ignore all logfiles and tempfiles.
@@ -45,3 +45,9 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+/compose.yml
+
+# Ignore tests, docs and scripts; the image runs the app.
+/test/
+/docs/
+/scripts/

@@ -1,7 +1,9 @@
 # rapport — Build Plan
 
-Status: **draft**; M0 generated the Rails app on 2026-12-03 (issue #1).
-Written from the original idea brief,
+Status: **v1 feature-complete, not tagged** (2026-12-03): M0 to M8 are done
+and every v1 row in §3 passes `scripts/accept.sh` on Linux and macOS; the
+version is 0.1.0 and `CHANGELOG.md` lists what it contains. Written from the
+original idea brief,
 a read of `contractorcrm` (an earlier desktop CRM for contractors by one of the
 maintainers), and the research in `docs/RESEARCH.md`, which says what was checked and what
 was not. Everything in it about dealerships comes from vendor and training-company
@@ -167,7 +169,7 @@ bin/rapport deals list [--pipeline <key>] [--view <key> [--as <email>]]   @me in
 bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
 bin/rapport tasks complete <id>
 bin/rapport search <query> [--json]
-bin/rapport backup <file> | restore <file>
+bin/rapport backup <file> [--force] | restore <file|-> [--force]
 bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]   stdio MCP server
 bin/rapport version
 ```
@@ -222,7 +224,12 @@ Records are archived, never deleted; there are no `DELETE` routes for contacts,
 companies, deals, activities or tasks. Won and lost are a deal's status, never
 stages; a deal's stage moves, wins, losses and reopenings are activities of
 kind `note` with `system_entry` set. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
-failed. Configuration is by environment variables and Rails credentials;
+failed. `restore` exits 1 when it refuses to replace data without `--force`
+(or while the server runs), 3 for a missing file and 4 for a damaged or altered
+archive. Configuration is by environment variables (no credentials file):
+`SECRET_KEY_BASE` (required in production), `RAPPORT_HOSTS`,
+`RAPPORT_TIME_ZONE`, `RAPPORT_ASSUME_SSL`, and for Docker `RAPPORT_PORT` and
+`TUNNEL_TOKEN` (`.env.example`, `docs/DEPLOY.md`);
 `RAPPORT_DATA` sets where the database and uploaded files live.
 
 ## 7. Milestones
@@ -230,17 +237,17 @@ failed. Configuration is by environment variables and Rails credentials;
 Each milestone is one GitHub issue, one branch, one PR, one worker thread in its own
 worktree. `Depends on` shows which milestones can run in parallel.
 
-| M | Deliverable | Depends on | Done when |
-|---|---|---|---|
-| M0 | `rails new` on SQLite, CI on Linux and macOS, fixtures, `scripts/accept.sh` passing; install `tokens.css` (`docs/DESIGN.md` §7), Hanken Grotesk font, Lucide icons, logos, app icons (`docs/design/`), and base layout | – | `accept.sh` passes with `bin/rapport version` |
-| M1 | Store, sign-in & first-run owner setup, contacts and companies in the web UI (app shell, hairline tables, 2-column detail per `docs/DESIGN.md` §6) | M0 | §3 rows 1–2 |
-| M2 | Deals and pipeline, activities, tasks (scalable stage bar, open-stage deal board, pinned activity composer & timeline per `docs/DESIGN.md` §6) | M1 | §3 rows 3–5 |
-| M3 | Custom fields and tags (grouped custom fields & inline edit per `docs/DESIGN.md` §6) | M1 | §3 row 6 |
-| M4 | Pack format, install and export, saved views, general pack (pack pre-install preview & saved view tabs/filter chips per `docs/DESIGN.md` §6) | M2, M3 | §3 rows 7–9, 12 |
-| M5 | Search, CSV import and export (global `⌘K` / `/` search & 3-step CSV import stepper per `docs/DESIGN.md` §6) | M1 | §3 rows 10–11 |
-| M6 | Auto-dealer pack and sample data | M4, research | §3 row 13 |
-| M7 | CLI record commands and MCP server | M2 | §3 row 14 |
-| M8 | Docker, deployment notes, backup and restore | M4, M5, M7 | §3 row 15 |
+| M | Deliverable | Depends on | Done when | Status |
+|---|---|---|---|---|
+| M0 | `rails new` on SQLite, CI on Linux and macOS, fixtures, `scripts/accept.sh` passing; install `tokens.css` (`docs/DESIGN.md` §7), Hanken Grotesk font, Lucide icons, logos, app icons (`docs/design/`), and base layout | – | `accept.sh` passes with `bin/rapport version` | Done (#14) |
+| M1 | Store, sign-in & first-run owner setup, contacts and companies in the web UI (app shell, hairline tables, 2-column detail per `docs/DESIGN.md` §6) | M0 | §3 rows 1–2 | Done (#15) |
+| M2 | Deals and pipeline, activities, tasks (scalable stage bar, open-stage deal board, pinned activity composer & timeline per `docs/DESIGN.md` §6) | M1 | §3 rows 3–5 | Done (#17) |
+| M3 | Custom fields and tags (grouped custom fields & inline edit per `docs/DESIGN.md` §6) | M1 | §3 row 6 | Done (#16) |
+| M4 | Pack format, install and export, saved views, general pack (pack pre-install preview & saved view tabs/filter chips per `docs/DESIGN.md` §6) | M2, M3 | §3 rows 7–9, 12 | Done (#18) |
+| M5 | Search, CSV import and export (global `⌘K` / `/` search & 3-step CSV import stepper per `docs/DESIGN.md` §6) | M1 | §3 rows 10–11 | Done (#19) |
+| M6 | Auto-dealer pack and sample data | M4, research | §3 row 13 | Done (#22) |
+| M7 | CLI record commands and MCP server | M2 | §3 row 14 | Done (#21) |
+| M8 | Docker, deployment notes, backup and restore | M4, M5, M7 | §3 row 15 | Done (#24) |
 
 M2 and M3 can run side by side; M5 and M7 beside M4. Each milestone is a GitHub
 issue: M0 is #1 through M8 is #9.
@@ -252,8 +259,10 @@ Minitest suite including system tests), prepares a scratch database from fixture
 diffs each read command's `--json` against `test/golden/`, then the live checks
 goldens cannot express: an invalid pack exits 4 and names the file and key,
 installing the auto-dealer pack then exporting it round-trips, importing the same
-CSV twice creates no duplicates, and an unauthenticated request to a record page is
-refused. A grep fails the script if a trade word appears under `app/` or `lib/`.
+CSV twice creates no duplicates, an unauthenticated request to a record page is
+refused, a backup restored with `--force` brings back an earlier value, and a
+production server needs `SECRET_KEY_BASE`, refuses a foreign Host, sets secure
+cookies and limits sign-in attempts. A grep fails the script if a trade word appears under `app/` or `lib/`.
 
 ## 9. Decisions
 

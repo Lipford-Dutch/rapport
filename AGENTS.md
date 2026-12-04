@@ -9,6 +9,22 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
+v1 feature-complete, not tagged (2026-12-03): M0 to M8 are done, every v1 row
+in `docs/PLAN.md` §3 passes `scripts/accept.sh`, the version stays 0.1.0 and
+`CHANGELOG.md` has its unreleased entry. No tag, release or image has been
+published; the maintainers decide when.
+
+M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
+`lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
+database, the Active Storage blobs and a checksummed `manifest.json`; restore
+verifies everything in a staging folder before touching data, refuses without
+`--force`, writes a `pre-restore-<time>.tar.gz` safety copy, migrates and
+rebuilds search); production settings from the environment through
+`Rapport::Settings` (`SECRET_KEY_BASE` required, `RAPPORT_HOSTS`,
+`RAPPORT_TIME_ZONE`, `RAPPORT_ASSUME_SSL`, no credentials file); the Dockerfile
+with `RAPPORT_DATA=/data`, `compose.yml` with an optional Cloudflare Tunnel
+profile, `.env.example`, `docs/DEPLOY.md` and a README for visitors.
+
 M6 (#7), last touched 2026-12-03: `packs/auto-dealer/`, the first industry
 pack, built from published sources and not yet used by a dealership: its own
 ten-stage pipeline (`road_to_the_sale`), 38 grouped fields following the ADF
@@ -24,8 +40,7 @@ setup archives the unused general pipeline); archiving a pipeline (refused with
 open deals); `@me` and `@today` in view filters (`Rapport::Views::Tokens`);
 `status`, `lost_reason`, `closed_on` on deal imports and samples; lost reason,
 status and closing date as view fields; `deals list --pipeline`, `list_records`
-`pipeline`, stage keys resolved in the deal's own pipeline. Next up: M8
-(deployment, backup/restore).
+`pipeline`, stage keys resolved in the deal's own pipeline.
 
 M7 (#8), last touched 2026-12-03: shared `Rapport::Records` service layer for
 contacts, companies, deals, tasks, and activities (with strict attribute and
@@ -55,9 +70,15 @@ bin/rapport search <query> [--json]  # search records (--rebuild refills the ind
 bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]   # contacts, companies or deals
 bin/rapport export <type> [--csv|--json] [--all|--view <key>]    # contacts, companies, deals or tasks
 bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]  # stdio MCP server
+bin/rapport backup <file.tar.gz> [--force]          # snapshot of the database and uploads, safe while running
+bin/rapport restore <file.tar.gz|-> [--force]       # stop the app first; --force writes a safety copy
+docker compose up -d --build                         # the app in Docker on 127.0.0.1:3000 (see docs/DEPLOY.md)
 bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests, goldens, live checks
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).
+`RAPPORT_TIME_ZONE` sets "today" for due dates (default `TZ`, else UTC); in
+production `SECRET_KEY_BASE` is required and `RAPPORT_HOSTS`,
+`RAPPORT_ASSUME_SSL` are read (`.env.example`, `docs/DEPLOY.md`).
 
 ## Pointers
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
@@ -66,6 +87,8 @@ bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests
 - `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
 - `docs/RAILS.md` — where things live in this Rails app, for newcomers.
 - `docs/IMPORT.md` — CSV shape, the map file, `external_id`, limits, export escaping.
+- `docs/MCP.md` — the stdio MCP server, its tools, and connecting agents.
+- `docs/DEPLOY.md` — Docker, Cloudflare Tunnel, reverse proxies, updating, backup and restore.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - Prior art: `contractorcrm`, an earlier desktop CRM for contractors by one of
   the maintainers (Tauri, Rust and TypeScript, SQLite, AGPL). Take the data model
