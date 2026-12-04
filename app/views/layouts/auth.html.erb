@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="application-name" content="rapport">
+    <%# No cached previews: a record page must never flash its earlier state (and tests must never act on a page about to be swapped). %>
+    <meta name="turbo-cache-control" content="no-preview">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
