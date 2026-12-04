@@ -52,16 +52,14 @@ module Rapport
     # Writes the rows for many records at once (an import indexes each batch so).
     def index_all(records)
       connection.transaction do
-        records.each_slice(200) do |slice|
-          remove_rowids(slice.map { |r| rowid_for(r) })
-          rows = slice.select { |r| indexable?(r) }
-          next if rows.empty?
+        records.each do |record|
+          remove_rowid(rowid_for(record))
+          next unless indexable?(record)
 
-          placeholders = Array.new(rows.size, "(?, ?, ?, ?, ?)").join(", ")
-          binds = rows.flat_map { |r| [ rowid_for(r), r.class.name, r.id, r.search_title.to_s, r.search_body.to_s ] }
           connection.exec_query(
-            "INSERT INTO search_entries (rowid, record_type, record_id, title, body) VALUES #{placeholders}",
-            "Search Index", binds
+            "INSERT INTO search_entries (rowid, record_type, record_id, title, body) VALUES (?, ?, ?, ?, ?)",
+            "Search Index",
+            [ rowid_for(record), record.class.name, record.id, record.search_title.to_s, record.search_body.to_s ]
           )
         end
       end
@@ -69,13 +67,12 @@ module Rapport
     end
 
     def remove(record)
-      remove_rowids([ rowid_for(record) ])
+      remove_rowid(rowid_for(record))
       connection.clear_query_cache
     end
 
-    def remove_rowids(rowids)
-      placeholders = Array.new(rowids.size, "?").join(", ")
-      connection.exec_query("DELETE FROM search_entries WHERE rowid IN (#{placeholders})", "Search Remove", rowids)
+    def remove_rowid(rowid)
+      connection.exec_query("DELETE FROM search_entries WHERE rowid = ?", "Search Remove", [ rowid ])
     end
 
     # Skips per-record indexing inside the block; the caller indexes in bulk.

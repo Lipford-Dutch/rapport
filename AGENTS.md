@@ -9,7 +9,15 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-M4 (#5), last touched 2026-12-03: pack format (`pack.yml`, `pipelines.yml`,
+M5 (#6), last touched 2026-12-03: full-text search over contacts, companies,
+deals and activities in one SQLite FTS5 table kept in step by the `Searchable`
+concern and rebuildable (`Rapport::Search`); a search dialog on every page (`/`,
+`Ctrl K` / `⌘K`) and a `/search` results page; CSV import for contacts,
+companies and deals through `lib/rapport/importer/` (mapping, preview, runner,
+matched by `external_id`) as a 3-step web stepper and `bin/rapport import`;
+CSV export of every list and `bin/rapport export`. See `docs/IMPORT.md`.
+
+M4 (#5): pack format (`pack.yml`, `pipelines.yml`,
 `fields.yml`, `views.yml`, `templates/`, `sample/`), loader, validator,
 transactional additive/idempotent installer, canonical byte-for-byte exporter,
 and `bin/rapport pack list|validate|install|export`; saved views (`SavedView`,
@@ -18,8 +26,7 @@ view tabs, removable filter chips, Save/Edit view UI, sidebar Saved views);
 read-only message templates page with copy buttons; the `packs/general/` default
 pack installed on `bin/setup` and first-run setup; first-run pack picker,
 owner-only Packs admin page with pre-install preview, sidebar pack footer, and
-`docs/PACKS.md`. Built on M1 (#2), M2 (#3), and M3 (#4). Next up: M5 (search,
-CSV), M6 (auto-dealer pack), M7 (CLI record commands, MCP).
+`docs/PACKS.md`. Built on M1 (#2), M2 (#3), and M3 (#4). Next up: M6 (auto-dealer pack), M7 (CLI record commands, MCP).
 `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands
@@ -35,6 +42,9 @@ bin/rapport contacts list [--json]   # list active contacts
 bin/rapport companies list [--json]  # list active companies
 bin/rapport deals list [--json]      # list active deals (--all adds archived)
 bin/rapport tasks list [--json]      # list open tasks (--all adds done)
+bin/rapport search <query> [--json]  # search records (--rebuild refills the index)
+bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]   # contacts, companies or deals
+bin/rapport export <type> [--csv|--json] [--all]                  # contacts, companies, deals or tasks
 bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests, goldens, live checks
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).
@@ -44,6 +54,7 @@ bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests
 - `docs/PACKS.md` — pack format reference, every key, install rules, worked example, and CLI workflow.
 - `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
 - `docs/RAILS.md` — where things live in this Rails app, for newcomers.
+- `docs/IMPORT.md` — CSV shape, the map file, `external_id`, limits, export escaping.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - Prior art: `contractorcrm`, an earlier desktop CRM for contractors by one of
   the maintainers (Tauri, Rust and TypeScript, SQLite, AGPL). Take the data model

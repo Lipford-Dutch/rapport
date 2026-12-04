@@ -1,0 +1,20 @@
+[
+  {
+    "record_type": "Deal",
+    "record_id": 301,
+    "title": "Northstar renewal",
+    "snippet": "Northstar renewal",
+    "archived": false,
+    "subject_type": null,
+    "subject_id": null
+  },
+  {
+    "record_type": "Activity",
+    "record_id": 501,
+    "title": "Call",
+    "snippet": "Intro call; wants pricing for the renewal.",
+    "archived": false,
+    "subject_type": "Contact",
+    "subject_id": 201
+  }
+]
