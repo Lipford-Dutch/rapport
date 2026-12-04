@@ -1,0 +1,33 @@
+# Search
+
+Search finds contacts, companies, deals and activities from any page.
+
+## Opening it
+
+- Click **Search** at the top of the sidebar, or the search button on a
+  phone.
+- Or press ++slash++, or ++ctrl+k++ (++cmd+k++ on a Mac), anywhere that you
+  are not typing in a field.
+
+A search box opens over the page. Results show as you type, grouped by
+type, up to five of each. Use ++arrow-down++ and ++arrow-up++ to move through
+them and ++enter++ to open one. ++esc++, or a click outside the box, closes
+it.
+
+Press ++enter++ in the box itself to open the full results page, which shows
+more.
+
+## What it matches
+
+- Every word you type must appear in the record. The last word matches as the
+  start of a word, so `ald` finds "Alder & Pine" while you are still typing.
+- It looks in names, emails, phone numbers, titles, notes, custom field
+  values and tags, and in the text of activities.
+- Archived records are found too, and marked **Archived**.
+- An activity opens the contact, company or deal it was logged on, at that
+  entry of the timeline.
+
+Tasks are not searched; find them on the [Tasks](tasks.md) page.
+
+The command line has the same search: `bin/rapport search <words>`. See
+[Command line](../reference/command-line.md#search).

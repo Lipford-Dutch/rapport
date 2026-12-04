@@ -5,6 +5,8 @@ companies, deals in a pipeline, activities and tasks, run on your own machine
 with SQLite and nothing else to install. The core knows nothing about any trade; a pack of
 plain files shapes it to one.
 
+Documentation: <https://rapport.kodade.com/docs/> (built from [docs/](docs/)).
+
 ![The deal board with the auto-dealer pack's invented sample store: ten pipeline stages from Lead received onward, each with its deals](docs/images/deal-board.png)
 
 ## Industry packs

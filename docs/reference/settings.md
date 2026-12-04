@@ -1,0 +1,47 @@
+# Settings
+
+rapport needs no settings to start on your own computer. The few it has are
+environment variables, read when the app starts. There are no settings pages
+in the app beyond the owner's **Users**, **Custom fields** and **Packs**.
+
+With Docker, put them in a file named `.env` beside `compose.yml` (copy
+`.env.example`), one per line, and run `docker compose up -d` again. See
+[Install](../DEPLOY.md#2-get-the-code-and-write-env). On your own computer,
+set them in the shell that runs `bin/dev` or `bin/rapport`.
+
+A setting rapport cannot use stops it from starting, with a sentence that
+says which and why: a missing or short `SECRET_KEY_BASE`, or a time zone it
+does not know.
+
+## rapport's own
+
+| Variable | Default | What it does |
+|---|---|---|
+| `RAPPORT_DATA` | `storage/` in the rapport folder | The folder for every database and uploaded file. In the Docker image it is `/data`, the `rapport-data` volume. Point it somewhere else to keep data apart from the code, or to try things on a scratch copy. |
+| `RAPPORT_TIME_ZONE` | `TZ` if set, else UTC | The zone for "today": due dates, Overdue, Needs attention and `@today` in views. An IANA name such as `America/Chicago`, or a Rails name such as `Central Time (US & Canada)`. Times are stored in UTC either way. |
+| `RAPPORT_USER` | unset | For `bin/rapport` and the MCP server: the email of the member to act as, the same as `--as`. |
+
+## Production only
+
+These are read when rapport runs in production, as it does in Docker.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SECRET_KEY_BASE` | none: required | Signs sessions and cookies. At least 32 characters; make one with `openssl rand -hex 64`. Keep it private. |
+| `RAPPORT_HOSTS` | any host | The host names the app answers to, comma-separated, such as `crm.example.com`. A leading dot (`.example.com`) allows subdomains. A request for any other host is refused with error 403. The health check at `/up` answers to any host. |
+| `RAPPORT_ASSUME_SSL` | `true` | `true` behind a tunnel or proxy that serves HTTPS: plain HTTP is sent to HTTPS, cookies are marked secure. `false` (or `0`, `no`, `off`) only for a plain-HTTP trial on localhost. |
+
+## Docker compose only
+
+| Variable | Default | What it does |
+|---|---|---|
+| `RAPPORT_PORT` | `3000` | The port on `127.0.0.1` where the container listens on this machine. |
+| `TUNNEL_TOKEN` | unset | The Cloudflare Tunnel token, for `docker compose --profile tunnel up -d`. See [Install](../DEPLOY.md#4-https-through-a-cloudflare-tunnel). |
+
+## Rails settings
+
+rapport is a standard Rails app, so the usual Rails and Puma variables also
+apply, such as `RAILS_LOG_LEVEL` (default `info` in production),
+`RAILS_MAX_THREADS` (default 3 web threads) and `PORT` (the port Puma
+listens on, default 3000). The Docker image sets `SOLID_QUEUE_IN_PUMA=1` so background jobs run
+inside the web server. Most installs never change these.

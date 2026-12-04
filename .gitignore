@@ -29,3 +29,7 @@
 
 # Ignore key files for decrypting credentials and more.
 /config/*.key
+
+# The docs site, built by mkdocs (AGENTS.md, Commands).
+/site/
+/.venv-docs/

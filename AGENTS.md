@@ -74,6 +74,9 @@ bin/rapport backup <file.tar.gz> [--force]          # snapshot of the database a
 bin/rapport restore <file.tar.gz|-> [--force]       # stop the app first; --force writes a safety copy
 docker compose up -d --build                         # the app in Docker on 127.0.0.1:3000 (see docs/DEPLOY.md)
 bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests, goldens, live checks
+python3 -m venv .venv-docs && .venv-docs/bin/pip install -r docs/requirements.txt   # once: MkDocs for the docs site
+.venv-docs/bin/mkdocs serve          # preview the docs site (mkdocs.yml, docs/) on http://127.0.0.1:8000
+.venv-docs/bin/mkdocs build --strict # build it into site/ as CI does (.github/workflows/docs.yml)
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).
 `RAPPORT_TIME_ZONE` sets "today" for due dates (default `TZ`, else UTC); in
@@ -81,6 +84,7 @@ production `SECRET_KEY_BASE` is required and `RAPPORT_HOSTS`,
 `RAPPORT_ASSUME_SSL` are read (`.env.example`, `docs/DEPLOY.md`).
 
 ## Pointers
+- `mkdocs.yml`, `docs/` — the documentation site served at https://rapport.kodade.com/docs/; new user pages go in `docs/getting-started/`, `docs/guide/`, `docs/packs/` and `docs/reference/`, screenshots in `docs/assets/screens/`.
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/PACKS.md` — pack format reference, every key, install rules, worked example, and CLI workflow.
 - `packs/auto-dealer/` — the auto-dealer pack; its `README.md`, `SOURCES.md` and `PROPOSALS.md`.

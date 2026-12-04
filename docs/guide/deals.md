@@ -1,0 +1,86 @@
+# Deals and pipelines
+
+A **deal** is a sale you are working on. It has a name, a contact (and so,
+usually, a company), a value, an owner, and a **stage** in a **pipeline**:
+the ordered steps a sale goes through. The general pack's pipeline has four
+stages: Lead, Qualified, Proposal, Negotiation.
+
+**Won** and **lost** are not stages. They are how a deal ends, so a deal can
+be won from any stage, and a lost deal keeps the stage it reached.
+
+## The board
+
+**Deals**, then **Board**, shows the open deals of one pipeline as columns,
+one per stage, with the number of deals and their total value at the top of
+each.
+
+![The deal board of the general pack's sample data: Lead and Proposal empty, one deal in Qualified, two in Negotiation, each card with the deal name, contact, value and owner](../assets/screens/deal-board.png)
+
+Move a deal to another stage in either of two ways:
+
+- **Drag** its card to another column.
+- Open the card's **...** menu, pick the stage under **Move to**, and press
+  **Move**. This works from the keyboard and on a touch screen.
+
+On a narrow screen the board shows one stage at a time; the **Stage** list
+above it picks which.
+
+**List** switches to the table of deals, and **Board** back.
+
+## The list
+
+The deals list has tabs for **Open**, **Won**, **Lost** and **Archived**
+deals, then any [saved views](saved-views.md). It has the same Import,
+Export, Filter, Tag, Columns and Save view buttons as the
+[contact list](contacts-and-companies.md#the-lists).
+
+## Adding a deal
+
+Press **Add a deal** on the board or the list, on a contact's or company's
+page, or press ++c++. A deal needs a **Name** and a **Contact**. The
+**Company** fills in from the contact's company when left empty. Pick the
+**Value**, the **Owner** (the member responsible) and the **Stage**; the
+deal goes in the pipeline you are looking at.
+
+## A deal's page
+
+![A deal's page: the stage bar shows stage 4 of 4, Negotiation, with a Move list, Mark as won and Mark as lost; below are open tasks, the activity box and timeline entries for two stage moves](../assets/screens/deal-stage-bar.png)
+
+The **Stage** bar at the top shows how far the deal has come ("Stage 4 of 4 ·
+Negotiation"). Under it:
+
+- **Move**: pick any stage of the deal's pipeline and press **Move**.
+- **Advance to** *next stage*: one step forward. It is not shown at the last
+  stage.
+- **Mark as won**.
+- **Mark as lost**: asks for a **Reason**, which is required. The reason shows
+  on the deal and in the **Lost** tab.
+
+A won or lost deal shows its outcome and date instead, with **Reopen** to put
+it back in play at the stage it had.
+
+Each move, win, loss and reopening is written to the deal's
+[timeline](activities.md) with who did it and when, such as "Moved from
+Proposal to Negotiation".
+
+The left column has the deal's **Details** (value, status, contact, company,
+owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
+click a value to change it in place.
+
+## More than one pipeline
+
+A pack can add its own pipeline. When there is more than one, the board, the
+deals list and the new-deal form show a **tab per pipeline**, and each deal
+stays in the pipeline it was made in.
+
+The **main pipeline** is the one the board and new deals open on. Owners
+manage pipelines on the **Packs** page, under **Pipelines**:
+
+- The main pipeline is marked **Main**. Installing a pack with **Make this
+  the main pipeline** ticked moves that pack's pipeline to the front.
+- **Archive** hides a pipeline you do not use from the tabs and forms. It is
+  refused while the pipeline still has open deals. Its won and lost deals
+  stay readable through **Won and lost deals**, and **Restore** brings the
+  pipeline back.
+
+See [Installing a pack](../packs/installing.md).
