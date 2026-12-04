@@ -1,19 +1,22 @@
 <% content_for :title, "Deal board" %>
-<% content_for :shortcut_create_path, new_deal_path %>
+<% content_for :shortcut_create_path, new_deal_path(pipeline_param) %>
 
 <%= render "shared/page_heading",
   title: "Deal board",
   subtitle: @pipeline.name,
   breadcrumb: safe_join([ link_to("Deals", deals_path), " / Board" ]) do %>
-  <%= link_to deals_path, class: "button" do %>
+  <%= link_to deals_path(pipeline_param), class: "button" do %>
     <%= icon("list") %>
     <span>List</span>
   <% end %>
-  <%= link_to new_deal_path, class: "button button--primary" do %>
+  <%= link_to new_deal_path(pipeline_param), class: "button button--primary" do %>
     <%= icon("plus") %>
     <span>Add a deal</span>
   <% end %>
 <% end %>
+
+<%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
+  path: ->(key) { deal_board_path(pipeline: key) }, form_url: deal_board_path, hidden: {} %>
 
 <% active_column = @columns.find { |column| column.count.positive? } || @columns.first %>
 <div class="board-wrap" data-controller="board">

@@ -39,6 +39,7 @@
             <span>
               <strong><%= pack.name %></strong> <span class="meta num">v<%= pack.version %></span><br>
               <span class="meta"><%= pack.description %></span>
+              <% if pack.source_note.present? %><br><span class="meta"><%= pack.source_note %></span><% end %>
             </span>
           </label>
         <% end %>

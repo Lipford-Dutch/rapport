@@ -37,7 +37,7 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
     owner = User.last
     assert owner.owner?
     assert_equal "owner@startup.example", owner.email_address
-    assert InstalledPack.exists?(name: "general", version: "1.0.0")
+    assert InstalledPack.exists?(name: "general", version: "1.1.0")
     assert Contact.exists?(external_id: "gen-c-1")
   end
 
@@ -87,5 +87,18 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, results.compact.count(&:persisted?)
     assert_equal 1, results.count(&:nil?)
     assert_equal 1, User.count
+  end
+
+  test "choosing a pack with its own pipeline at first run makes it the main one and archives the unused default" do
+    delete_all_users
+    InstalledPack.delete_all
+    Deal.delete_all
+    pipelines(:long).destroy!
+
+    post setup_path, params: { pack_name: "auto-dealer", user: { name: "First Owner", email_address: "owner@store.example",
+      password: "password123", password_confirmation: "password123" } }
+    assert_redirected_to root_path
+    assert_equal "road_to_the_sale", Pipeline.current.key
+    assert pipelines(:default).reload.archived?
   end
 end

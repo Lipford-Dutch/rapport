@@ -29,7 +29,8 @@ module Rapport
           "pipeline" => "Pipeline (key or name)", "stage" => "Stage (key or name)",
           "contact_external_id" => "Contact (by external ID)", "contact_email" => "Contact (by email)",
           "company" => "Company (by name)", "company_external_id" => "Company (by external ID)",
-          "owner_email" => "Owner (by email)", "tags" => "Tags"
+          "owner_email" => "Owner (by email)", "status" => "Status (open, won or lost)",
+          "lost_reason" => "Lost reason", "closed_on" => "Closed on", "tags" => "Tags"
         }
       }.freeze
 
@@ -45,7 +46,8 @@ module Rapport
         "url" => "website", "web" => "website", "site" => "website", "tag" => "tags", "labels" => "tags",
         "deal" => "name", "deal_name" => "name", "amount" => "value",
         "owner" => "owner_email", "contact" => "contact_email", "street" => "address", "pipeline_stage" => "stage",
-        "stage_key" => "stage", "pipeline_key" => "pipeline"
+        "stage_key" => "stage", "pipeline_key" => "pipeline", "closed_at" => "closed_on", "closed_date" => "closed_on",
+        "outcome" => "status", "reason" => "lost_reason"
       }.freeze
 
       attr_reader :record_type, :columns

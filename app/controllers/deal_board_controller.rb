@@ -1,8 +1,10 @@
-# The open-stage board for the current pipeline. A move answers with Turbo
-# Streams that re-render the two columns involved.
+# The open-stage board for one pipeline (?pipeline=<key>, the primary one by
+# default). A move answers with Turbo Streams that re-render the two columns involved.
 class DealBoardController < ApplicationController
+  include PipelineSelectable
+
   def show
-    @pipeline = Pipeline.current
+    select_pipeline
     board = DealBoard.new(@pipeline)
     @stages = board.stages
     @columns = board.columns
@@ -30,7 +32,7 @@ class DealBoardController < ApplicationController
     respond_to do |format|
       format.turbo_stream { render status: (@alert ? :unprocessable_entity : :ok) }
       format.html do
-        redirect_to deal_board_path, **(@alert ? { alert: @alert } : { notice: "Moved #{deal.name} to #{to.name}." }), status: :see_other
+        redirect_to deal_board_path(pipeline_param(deal.pipeline)), **(@alert ? { alert: @alert } : { notice: "Moved #{deal.name} to #{to.name}." }), status: :see_other
       end
     end
   end

@@ -1,0 +1,24 @@
+---
+- key: road_to_the_sale
+  name: Road to the sale
+  stages:
+  - key: lead_received
+    name: Lead received
+  - key: contact_attempted
+    name: Contact attempted
+  - key: conversation
+    name: Conversation
+  - key: appointment_set
+    name: Appointment set
+  - key: appointment_shown
+    name: Appointment shown
+  - key: demo_drive
+    name: Demo drive
+  - key: write_up
+    name: Write-up
+  - key: negotiation
+    name: Negotiation
+  - key: finance_office
+    name: Finance office
+  - key: pending_delivery
+    name: Pending delivery

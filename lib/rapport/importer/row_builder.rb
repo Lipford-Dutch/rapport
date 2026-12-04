@@ -5,7 +5,8 @@ module Rapport
     # field as it is. Problems finding linked records come back as messages;
     # the caller runs the model's validations.
     class RowBuilder
-      Built = Data.define(:record, :action, :messages)
+      # outcome: a DealOutcome to apply once the deal is saved, or nil.
+      Built = Data.define(:record, :action, :messages, :outcome)
 
       MODELS = { "Contact" => Contact, "Company" => Company, "Deal" => Deal }.freeze
       ATTRIBUTES = {
@@ -47,12 +48,19 @@ module Rapport
         assign_custom(record, row)
         tags = cell(row, "tags")
         record.tag_list = tags.split(/[;,]/) if tags
+        outcome = nil
         case record
         when Contact then link_contact(record, row, messages)
-        when Deal then link_deal(record, row, messages)
+        when Deal
+          link_deal(record, row, messages)
+          outcome = read_outcome(record, row, messages)
         end
 
-        Built.new(record: record, action: action, messages: messages)
+        Built.new(record: record, action: action, messages: messages, outcome: outcome)
+      end
+
+      def user
+        @user
       end
 
       private
@@ -162,7 +170,15 @@ module Rapport
         end
 
         def default_pipeline
-          @default_pipeline ||= Pipeline.ordered.includes(:stages).first
+          @default_pipeline ||= Pipeline.current
+        end
+
+        # Like the stage, an existing deal's outcome is left alone when move_deals is false.
+        def read_outcome(deal, row, messages)
+          return nil if deal.persisted? && !@move_deals
+
+          DealOutcome.read(status: cell(row, "status"), reason: cell(row, "lost_reason"),
+            closed_on: cell(row, "closed_on"), deal: deal, messages: messages)
         end
 
         def find_company(row, messages)

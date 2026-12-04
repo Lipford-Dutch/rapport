@@ -170,8 +170,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
 
     assert_text "#strategic"
 
-    visit deals_path
-    assert_link "Northstar renewal"
+    visit deals_path(pipeline: "long")
     assert_link "Harbor catalog project"
 
     find("summary", text: "Tag").click
@@ -185,6 +184,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
 
     find("a[aria-label='Remove tag filter']").click
     assert_no_selector ".chip--filter"
-    assert_link "Northstar renewal"
+    assert_selector ".pipeline-tabs a[aria-current='page']", text: "Long pipeline"
+    assert_link "Harbor catalog project"
   end
 end

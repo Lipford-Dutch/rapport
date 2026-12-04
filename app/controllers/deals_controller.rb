@@ -2,6 +2,7 @@ class DealsController < ApplicationController
   include InlineEditable
   include RecordListable
   include CsvStreaming
+  include PipelineSelectable
 
   VIEWS = %w[open won lost archived].freeze
   INLINE_FIELDS = {
@@ -13,11 +14,13 @@ class DealsController < ApplicationController
   }.freeze
 
   before_action :set_deal, only: %i[ show edit update archive restore ]
-  before_action :set_form_options, only: %i[ new edit ]
+  before_action :set_form_options, only: %i[ edit ]
 
   def index
     prepare_list_options(Deal)
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
+    select_pipeline(saved_view_pipeline_key || params[:pipeline], allow_archived: true)
+    @outcome_columns = (@active_saved_view&.column_list || []) & %w[status lost_reason closed_at]
 
     scope =
       if @active_saved_view
@@ -27,7 +30,7 @@ class DealsController < ApplicationController
       else
         Deal.active.where(status: @view)
       end
-    scope = apply_list_filters(scope.includes(:contact, :company, :owner, :stage, :tags))
+    scope = apply_list_filters(scope.where(pipeline: @pipeline).includes(:contact, :company, :owner, :stage, :tags))
     return stream_csv(list_export(Deal, scope), "deals-#{@view}") if request.format.csv?
 
     @page = Page.paginate(scope, page: params[:page])
@@ -41,12 +44,14 @@ class DealsController < ApplicationController
   end
 
   def new
+    select_pipeline
     @deal = Deal.new(
       contact_id: params[:contact_id],
       company_id: params[:company_id],
       owner: Current.user,
-      stage: Pipeline.current.stages.first
+      stage: @pipeline.stages.first
     )
+    set_form_options
   end
 
   def create
@@ -107,7 +112,14 @@ class DealsController < ApplicationController
       @contacts = Contact.active.or(Contact.where(id: deal&.contact_id)).sorted_by("name")
       @companies = Company.active.or(Company.where(id: deal&.company_id)).order(:name, :id)
       @owners = User.active.or(User.where(id: deal&.owner_id)).order(:name, :id)
-      @stages = (deal&.pipeline || Pipeline.current).stages
+      @pipelines ||= Pipeline.active.ordered.to_a
+      @pipeline = deal&.pipeline || deal&.stage&.pipeline || @pipeline || Pipeline.current
+      @stages = @pipeline.stages
+    end
+
+    # A saved view that names a pipeline (pipeline is ...) shows that pipeline.
+    def saved_view_pipeline_key
+      @active_saved_view&.filter_list&.find { |f| f["field"] == "pipeline" && f["op"] == "eq" }&.dig("value")
     end
 
     def deal_params

@@ -39,6 +39,6 @@ class SetupController < ApplicationController
       pack = Rapport::Packs::Catalog.find(chosen) || Rapport::Packs::Catalog.find("general")
       return unless pack
 
-      Rapport::Packs::Installer.install(pack.dir, sample: params[:load_sample] == "1", owner: owner)
+      Rapport::Packs::FirstRun.install(pack, sample: params[:load_sample] == "1", owner: owner)
     end
 end

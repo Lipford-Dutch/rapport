@@ -1,0 +1,12 @@
+external_id,name,website,phone,address,custom.relationship,tags
+ad-co-01,Bramblewood Landscaping,https://bramblewoodlandsca.example,555-0100,"10 Orchard Lane, Fernhollow",Fleet customer,fleet
+ad-co-02,Quillfeather Courier,https://quillfeathercourie.example,555-0101,"17 Orchard Lane, Fernhollow",Fleet customer,fleet
+ad-co-03,Fernhollow Plumbing Co.,https://fernhollowplumbing.example,555-0102,"24 Orchard Lane, Fernhollow",Fleet customer,fleet
+ad-co-04,Hollyhock Party Rentals,https://hollyhockpartyrent.example,555-0103,"31 Orchard Lane, Fernhollow",Fleet customer,fleet
+ad-co-05,Thistledown Collision Repair,https://thistledowncollisi.example,555-0104,"38 Orchard Lane, Fernhollow",Body shop,partner
+ad-co-06,Fernhollow Community Credit Union,https://fernhollowcommunit.example,555-0105,"45 Orchard Lane, Fernhollow",Lender,lender
+ad-co-07,Larkspur Valley Savings,https://larkspurvalleysavi.example,555-0106,"52 Orchard Lane, Fernhollow",Lender,lender
+ad-co-08,Mossgate Finance Cooperative,https://mossgatefinancecoo.example,555-0107,"59 Orchard Lane, Fernhollow",Lender,lender
+ad-co-09,Copperpine Detailing,https://copperpinedetailin.example,555-0108,"66 Orchard Lane, Fernhollow",Vendor,partner
+ad-co-10,Fernhollow Parks Department,https://fernhollowparksdep.example,555-0109,"73 Orchard Lane, Fernhollow",Fleet customer,fleet
+ad-co-11,Wrenfield Catering,https://wrenfieldcatering.example,555-0110,"80 Orchard Lane, Fernhollow",Fleet customer,fleet

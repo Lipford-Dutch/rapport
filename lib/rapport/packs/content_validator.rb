@@ -104,8 +104,17 @@ module Rapport
               add_error("views.yml", "#{fp}.op", "must be one of #{SavedView::OPS.join(', ')}")
             elsif !SavedView::VALUELESS_OPS.include?(op) && f["value"].to_s.strip.empty?
               add_error("views.yml", "#{fp}.value", "is required for op #{op.inspect}")
+            elsif (token_error = Views::Tokens.error(record_type, f["field"], op, f["value"], custom_type: pack_field_type(record_type)))
+              add_error("views.yml", "#{fp}.value", token_error)
             end
           end
+        end
+
+        # The type of a custom field this pack defines, by key.
+        def pack_field_type(record_type)
+          type_key = Schema::RECORD_TYPE_MAP.key(record_type)
+          fields = @pack.fields.is_a?(Hash) ? Array(@pack.fields[type_key]) : []
+          ->(key) { fields.find { |f| f.is_a?(Hash) && f["key"] == key }&.dig("type") }
         end
 
         def validate_view_sort(path, record_type, sort, extra)

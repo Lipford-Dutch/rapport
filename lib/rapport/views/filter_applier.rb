@@ -2,9 +2,11 @@ module Rapport
   module Views
     # Applies individual validated filter hashes to an ActiveRecord relation.
     class FilterApplier
-      def initialize(model, record_type)
+      def initialize(model, record_type, user: nil, notes: [])
         @model = model
         @record_type = record_type.to_s
+        @user = user
+        @notes = notes
       end
 
       def apply(scope, filter)
@@ -14,6 +16,7 @@ module Rapport
         op = filter["op"].to_s
         value = filter["value"]
         return scope unless SavedView::OPS.include?(op)
+        return apply_token(scope, field, op, value) if Tokens.me?(value) || Tokens.today?(value)
 
         if field == "tag"
           apply_tag(scope, op, value)
@@ -27,6 +30,30 @@ module Rapport
       end
 
       private
+        # @me and @today; a token used where it cannot work matches nothing.
+        def apply_token(scope, field, op, value)
+          return scope.none if Tokens.error(@record_type, field, op, value)
+
+          if Tokens.me?(value)
+            return scope.none.tap { @notes << Tokens::NO_USER_NOTE unless @notes.include?(Tokens::NO_USER_NOTE) } unless @user
+
+            op == "eq" ? scope.where(owner_id: @user.id) : scope.where.not(owner_id: @user.id)
+          elsif (key = Query.extract_custom_key(field))
+            apply_custom(scope, key, op, Tokens.today.iso8601)
+          else
+            apply_today(scope, @model.arel_table[field], op)
+          end
+        end
+
+        def apply_today(scope, attr, op)
+          day = Tokens.today
+          case op
+          when "eq" then scope.where(attr.between(day.beginning_of_day..day.end_of_day))
+          when "lt" then scope.where(attr.lt(day.beginning_of_day))
+          else scope.where(attr.gt(day.end_of_day))
+          end
+        end
+
         def apply_tag(scope, op, value)
           norm = Tag.normalize_name(value)
           case op

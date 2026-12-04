@@ -65,7 +65,7 @@ module Rapport
         end
 
         def build_pipelines
-          Pipeline.ordered.includes(:stages).map do |pipeline|
+          Pipeline.active.ordered.includes(:stages).map do |pipeline|
             {
               "key" => pipeline.key,
               "name" => pipeline.name,

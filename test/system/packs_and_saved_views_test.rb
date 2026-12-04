@@ -13,14 +13,18 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
   test "owner previews and installs pack, uses saved views and templates" do
     visit packs_path
     assert_text "Available packs"
-    find("summary", text: "Preview what this pack adds").click
-    assert_text "Sales pipeline"
-    assert_text "Lead → Qualified → Proposal → Negotiation"
+    within(find("article.pack", text: "Plain sales pipeline")) do
+      summary = find("summary", text: "Preview what this pack adds")
+      scroll_to(summary, align: :center)
+      summary.click
+      assert_text "Sales pipeline"
+      assert_text "Lead → Qualified → Proposal → Negotiation"
 
-    check "Load sample data"
-    click_button "Install pack"
-    assert_text "Installed general 1.0.0."
-    assert_selector ".sidebar__pack", text: /general.*v1\.0\.0/m
+      check "Load sample data"
+      click_button "Install pack"
+    end
+    assert_text "Installed general 1.1.0."
+    assert_selector ".sidebar__pack", text: /general.*v1\.1\.0/m
 
     # Saved view tab and filter chip on Contacts
     visit contacts_path
@@ -71,7 +75,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
 
     # Edit a two-filter pack view (High value on Deals), changing only its name
     visit deals_path
-    within(".view-tabs") { click_link "High value" }
+    within(".view-bar .view-tabs") { click_link "High value" }
     assert_selector ".chip--filter", text: "Status is open"
     assert_selector ".chip--filter", text: /Value is greater than/
 

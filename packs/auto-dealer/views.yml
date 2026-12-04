@@ -1,0 +1,269 @@
+---
+contact:
+- key: ok_to_text
+  name: OK to text
+  filters:
+  - field: custom.text_consent
+    op: eq
+    value: 'yes'
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - phone
+  - custom.text_consent
+  - custom.text_consent_on
+  - custom.text_consent_source
+- key: no_call_consent
+  name: Do not call
+  filters:
+  - field: custom.call_consent
+    op: eq
+    value: 'no'
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - phone
+  - custom.call_consent
+  - custom.call_consent_on
+  - custom.call_consent_source
+- key: consent_not_recorded
+  name: Text consent not recorded
+  filters:
+  - field: custom.text_consent
+    op: is_empty
+  sort:
+    field: updated_at
+    direction: desc
+  columns:
+  - name
+  - phone
+  - email
+  - custom.preferred_contact
+  - updated_at
+company:
+- key: fleet_customers
+  name: Fleet customers
+  filters:
+  - field: custom.relationship
+    op: eq
+    value: Fleet customer
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - phone
+  - website
+  - custom.relationship
+- key: lenders
+  name: Lenders
+  filters:
+  - field: custom.relationship
+    op: eq
+    value: Lender
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - phone
+  - website
+  - custom.relationship
+deal:
+- key: my_open_deals
+  name: My open deals
+  filters:
+  - field: owner
+    op: eq
+    value: "@me"
+  - field: status
+    op: eq
+    value: open
+  sort:
+    field: stage
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - value
+  - custom.vehicle_model
+  - custom.next_follow_up_on
+- key: appointments_today
+  name: Appointments today
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: custom.appointment_on
+    op: eq
+    value: "@today"
+  sort:
+    field: name
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - custom.appointment_status
+  - owner
+- key: follow_up_today
+  name: Follow-up due today
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: custom.next_follow_up_on
+    op: eq
+    value: "@today"
+  sort:
+    field: stage
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - custom.follow_up_step
+  - owner
+- key: follow_up_overdue
+  name: Follow-up overdue
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: custom.next_follow_up_on
+    op: lt
+    value: "@today"
+  sort:
+    field: custom.next_follow_up_on
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - custom.follow_up_step
+  - custom.next_follow_up_on
+  - owner
+- key: missed_appointments
+  name: Missed appointments
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: custom.appointment_status
+    op: eq
+    value: Missed
+  sort:
+    field: updated_at
+    direction: asc
+  columns:
+  - name
+  - contact
+  - custom.appointment_on
+  - custom.next_follow_up_on
+  - owner
+- key: appointments
+  name: All appointments
+  filters:
+  - field: status
+    op: eq
+    value: open
+  - field: custom.appointment_on
+    op: is_present
+  sort:
+    field: custom.appointment_on
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - custom.appointment_on
+  - custom.appointment_status
+  - owner
+- key: open_by_stage
+  name: Open by stage
+  filters:
+  - field: status
+    op: eq
+    value: open
+  sort:
+    field: stage
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - custom.vehicle_model
+  - value
+  - owner
+  - updated_at
+- key: stale
+  name: Stale deals
+  filters:
+  - field: status
+    op: eq
+    value: open
+  sort:
+    field: updated_at
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - owner
+  - custom.next_follow_up_on
+  - updated_at
+- key: by_lead_source
+  name: By lead source
+  filters:
+  - field: status
+    op: eq
+    value: open
+  sort:
+    field: custom.lead_source
+    direction: asc
+  columns:
+  - name
+  - contact
+  - stage
+  - custom.lead_source
+  - custom.lead_provider
+  - value
+- key: lost_with_reasons
+  name: Lost, with reasons
+  filters:
+  - field: status
+    op: eq
+    value: lost
+  sort:
+    field: closed_at
+    direction: desc
+  columns:
+  - name
+  - contact
+  - owner
+  - lost_reason
+  - custom.lead_source
+  - closed_at
+- key: sold_follow_up
+  name: 'Sold: follow-up due'
+  filters:
+  - field: status
+    op: eq
+    value: won
+  - field: custom.next_follow_up_on
+    op: is_present
+  sort:
+    field: custom.next_follow_up_on
+    direction: asc
+  columns:
+  - name
+  - contact
+  - custom.delivered_on
+  - custom.follow_up_step
+  - custom.next_follow_up_on
+  - owner

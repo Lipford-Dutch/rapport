@@ -50,3 +50,34 @@ class DealBoardControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 end
+
+class DealBoardPipelinesTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as(users(:owner)) }
+
+  test "with two pipelines the board shows tabs and a phone select, keeps the choice in the URL, and shows that pipeline's stages" do
+    get deal_board_path
+    assert_select ".pipeline-tabs a[aria-current='page']", text: "Sales pipeline"
+    assert_select ".pipeline-tabs a[href='#{deal_board_path(pipeline: 'long')}']", text: "Long pipeline"
+    assert_select "select#pipeline-picker option[selected]", text: "Sales pipeline"
+    assert_select ".board-column", count: 4
+
+    get deal_board_path(pipeline: "long")
+    assert_select ".board-column", count: 12
+    assert_select ".page-heading a[href='#{new_deal_path(pipeline: 'long')}']"
+
+    get deal_board_path(pipeline: "nope")
+    assert_select ".board-column", count: 4
+  end
+
+  test "with one active pipeline there are no tabs" do
+    deals(:long_deal).win!(by: users(:owner))
+    pipelines(:long).archive!
+    get deal_board_path
+    assert_select ".pipeline-switch", count: 0
+  end
+
+  test "a move from another pipeline's board returns to that board" do
+    patch deal_board_move_path(deals(:long_deal)), params: { stage_id: stages(:long_2).id }
+    assert_redirected_to deal_board_path(pipeline: "long")
+  end
+end

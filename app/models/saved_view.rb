@@ -122,6 +122,9 @@ class SavedView < ApplicationRecord
         if OPS.include?(op) && !VALUELESS_OPS.include?(op) && filter["value"].blank?
           errors.add(:filters, "entry #{idx + 1} requires a value for #{op}")
         end
+        if (token_error = Rapport::Views::Tokens.error(record_type, field, op, filter["value"]))
+          errors.add(:filters, "entry #{idx + 1}: #{token_error}")
+        end
       end
     end
 

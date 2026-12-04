@@ -9,8 +9,8 @@ module Rapport
 
       module_function
 
-      def build
-        [ search_tool, list_records_tool, get_record_tool, describe_fields_tool ]
+      def build(actor: nil)
+        [ search_tool, list_records_tool(actor), get_record_tool, describe_fields_tool ]
       end
 
       def search_tool
@@ -33,7 +33,8 @@ module Rapport
         end
       end
 
-      def list_records_tool
+      # actor: who @me means in a saved view.
+      def list_records_tool(actor = nil)
         MCP::Tool.define(
           name: "list_records",
           description: "List CRM records of one type. Bounded by limit (default 50, max 200) and offset; archived records and completed tasks are excluded unless include_all is true.",
@@ -44,24 +45,27 @@ module Rapport
               include_all: { type: "boolean", description: "Include archived records (or completed tasks)." },
               limit: { type: "integer", description: "Max records to return (default 50, max 200)." },
               offset: { type: "integer", description: "Number of records to skip (default 0)." },
-              view: { type: "string", description: "Optional saved view key (contacts, companies, deals)." },
+              view: { type: "string", description: "Optional saved view key (contacts, companies, deals). In a view, @me means the acting member." },
+              pipeline: { type: "string", description: "Optional pipeline key; lists only that pipeline's deals." },
               subject_type: { type: "string", enum: %w[contact company deal], description: "Filter activities by subject type." },
               subject_id: { type: "integer", description: "Filter activities by subject id." }
             },
             required: [ "type" ]
           }
-        ) do |type:, include_all: false, limit: nil, offset: 0, view: nil, subject_type: nil, subject_id: nil, server_context: nil|
+        ) do |type:, include_all: false, limit: nil, offset: 0, view: nil, pipeline: nil, subject_type: nil, subject_id: nil, server_context: nil|
           Server.safely do
-            records = Rapport::Records.list(
+            result = Rapport::Records.list_result(
               type,
               include_all: include_all,
               limit: limit,
               offset: offset,
               view: view,
+              pipeline: pipeline,
               subject_type: subject_type,
-              subject_id: subject_id
+              subject_id: subject_id,
+              actor: actor
             )
-            Server.json_response(records)
+            Server.json_response(result.notes.any? ? { records: result.rows, notes: result.notes } : result.rows)
           end
         end
       end
@@ -103,11 +107,12 @@ module Rapport
           Server.safely do
             payload = {
               custom_fields: Rapport::Records.describe_fields(record_type),
-              pipelines: Pipeline.includes(:stages).ordered.map do |p|
+              pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
                 {
                   id: p.id,
                   key: p.key,
                   name: p.name,
+                  primary: index.zero?,
                   stages: p.stages.map { |s| { id: s.id, key: s.key, name: s.name, position: s.position } }
                 }
               end

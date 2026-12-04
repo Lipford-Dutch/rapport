@@ -6,15 +6,17 @@ module Rapport
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?)
 
-      def self.install(dir, sample: false, force: false, owner: nil)
-        new(dir, sample: sample, force: force, owner: owner).install
+      # primary: true makes the pack's first pipeline the primary one.
+      def self.install(dir, sample: false, force: false, owner: nil, primary: false)
+        new(dir, sample: sample, force: force, owner: owner, primary: primary).install
       end
 
-      def initialize(dir, sample: false, force: false, owner: nil)
+      def initialize(dir, sample: false, force: false, owner: nil, primary: false)
         @dir = dir
         @sample = sample
         @force = force
         @owner = owner
+        @primary = primary
       end
 
       def install
@@ -32,8 +34,12 @@ module Rapport
           end
 
           if new_ver == existing_ver && !@force
-            ActiveRecord::Base.transaction { SampleLoader.load(pack, owner: @owner) } if @sample
-            return Result.new(success?: true, pack: pack, installed_pack: existing, errors: [], unchanged?: !@sample)
+            moved = false
+            ActiveRecord::Base.transaction do
+              moved = make_primary(pack)
+              SampleLoader.load(pack, owner: @owner) if @sample
+            end
+            return Result.new(success?: true, pack: pack, installed_pack: existing, errors: [], unchanged?: !@sample && !moved)
           end
         end
 
@@ -45,6 +51,7 @@ module Rapport
           install_views(pack)
           install_templates(pack)
           installed = record_installation(pack, existing)
+          make_primary(pack)
           SampleLoader.load(pack, owner: @owner) if @sample
         end
 
@@ -60,11 +67,29 @@ module Rapport
           Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false)
         end
 
+        # True when the pack's first pipeline was not already the primary one.
+        def make_primary(pack)
+          key = Array(pack.pipelines).first&.dig("key")
+          pipeline = key && Pipeline.find_by(key: key)
+          return false if !@primary || pipeline.nil? || pipeline.primary?
+
+          pipeline.restore! if pipeline.archived?
+          pipeline.make_primary!
+          true
+        end
+
+        # A pipeline belongs to the pack that installed it. A new one goes after
+        # the others; an existing one keeps its place (see Pipeline#make_primary!).
         def install_pipelines(pack)
-          Array(pack.pipelines).each_with_index do |pdata, p_idx|
+          next_position = (Pipeline.maximum(:position) || -1) + 1
+          Array(pack.pipelines).each do |pdata|
             pipeline = Pipeline.find_or_initialize_by(key: pdata["key"])
             pipeline.name = pdata["name"]
-            pipeline.position = p_idx
+            pipeline.pack_name ||= pack.name
+            if pipeline.new_record?
+              pipeline.position = next_position
+              next_position += 1
+            end
             pipeline.save! if pipeline.new_record? || pipeline.changed?
 
             Array(pdata["stages"]).each_with_index do |sdata, s_idx|
