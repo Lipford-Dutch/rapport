@@ -214,6 +214,21 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert_equal [ "default" ], Pipeline.active.pluck(:key)
   end
 
+  test "sample deals without any member are refused, and nothing is installed" do
+    Task.delete_all
+    Activity.delete_all
+    Deal.delete_all
+    Session.delete_all
+    User.delete_all
+    InstalledPack.where(name: "general").delete_all
+
+    result = Rapport::Packs::Installer.install(Rails.root.join("packs/general"), sample: true)
+
+    assert_not result.success?
+    assert_match(/sample deals need a member/, result.errors.join)
+    assert_not InstalledPack.exists?(name: "general")
+  end
+
   test "sample data loads idempotently by external_id" do
     result = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, owner: users(:owner))
     assert result.success?, result.errors.join("\n")

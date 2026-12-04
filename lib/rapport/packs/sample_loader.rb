@@ -27,7 +27,8 @@ module Rapport
         ORDER.each do |filename, key|
           entry = @pack.samples[filename]
           next unless entry
-          next if key == :deals && @owner.nil?
+          # A deal needs an owner; say so rather than leave the deals out without a word.
+          raise Error, "#{entry['file']}: sample deals need a member to own them; add one (bin/rapport user add) and install with --sample again" if key == :deals && @owner.nil?
 
           counts[key] = load_file(entry, Schema::SAMPLE_FILE_MAP.fetch(filename))
         end
