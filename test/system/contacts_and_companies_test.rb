@@ -14,6 +14,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     click_link "Companies"
     assert_selector "h1", text: "Companies"
     click_link "Add a company"
+    assert_selector "h1", text: "Add a company"
 
     fill_in "Name", with: "Beacon Works"
     fill_in "Website", with: "https://beacon.example"
@@ -33,7 +34,9 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
 
     # Create a contact linked to the company
     click_link "Contacts"
+    assert_selector "h1", text: "Contacts"
     click_link "Add a contact"
+    assert_selector "h1", text: "Add a contact"
     fill_in "First name", with: "Avery"
     fill_in "Last name", with: "Stone"
     fill_in "Email", with: "avery@beacon.example"
@@ -63,12 +66,14 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     assert_link "Avery Stone"
 
     click_link "Avery Stone"
+    assert_selector "h1", text: "Avery Stone"
     find("details.menu summary").click
     click_button "Restore"
     assert_no_selector ".chip", text: "Archived"
 
     # Archive and restore company
     click_link "Beacon Works"
+    assert_selector "h1", text: "Beacon Works"
     find("details.menu summary").click
     click_button "Archive"
     assert_selector ".chip", text: "Archived"
