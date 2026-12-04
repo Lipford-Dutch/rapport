@@ -124,4 +124,25 @@ class ContactsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.table__name", text: /Jordan Ellis/
     assert_select "a.table__name", text: /Maya Patel/, count: 0
   end
+
+  test "shows and preserves stale select option on record page and edit form" do
+    custom_fields(:contact_tier).update!(options: %w[Standard Enterprise])
+    contact = contacts(:jordan)
+
+    get contact_path(contact)
+    assert_response :success
+    assert_select "dd", text: /Preferred \(no longer an option\)/
+
+    get edit_contact_path(contact)
+    assert_response :success
+    assert_select "select[name='contact[custom_fields][account_tier]'] option[selected='selected'][value='Preferred']",
+      text: "Preferred (no longer an option)"
+
+    patch contact_path(contact), params: {
+      contact: { phone: "555-7777", custom_fields: { account_tier: "Preferred" } }
+    }
+    assert_redirected_to contact_path(contact)
+    assert_equal "555-7777", contact.reload.phone
+    assert_equal "Preferred", contact.custom_value(:account_tier)
+  end
 end

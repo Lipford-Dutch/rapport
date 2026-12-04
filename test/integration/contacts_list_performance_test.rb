@@ -64,6 +64,24 @@ class ContactsListPerformanceTest < ActionDispatch::IntegrationTest
       assert_response :success
     end
     assert_operator sort_queries, :<=, 15, "Expected bounded query count on custom-column sort, got #{sort_queries}"
+
+    custom_fields(:contact_source).update!(required: true)
+    error_queries = count_queries do
+      post contacts_path, params: {
+        contact: {
+          first_name: "Invalid",
+          custom_fields: {
+            referral_source: "",
+            priority_score: "not-a-number",
+            renewal_date: "not-a-date",
+            account_tier: "InvalidTier",
+            region_code: "R1"
+          }
+        }
+      }
+      assert_response :unprocessable_entity
+    end
+    assert_operator error_queries, :<=, 10, "Expected bounded query count on validation-error re-render, got #{error_queries}"
   end
 
   private

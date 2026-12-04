@@ -18,6 +18,12 @@ module CustomFieldsHelper
       format_calendar_date(value)
     when "number"
       tag.span(value.to_s, class: "num")
+    when "select"
+      if Array(field.options).include?(value.to_s)
+        value.to_s
+      else
+        safe_join([ value.to_s, " ", tag.span("(no longer an option)", class: "muted") ])
+      end
     else
       value.to_s
     end
@@ -28,25 +34,30 @@ module CustomFieldsHelper
     input_name = "#{param_prefix}[custom_fields][#{field.key}]"
     input_id = "#{param_prefix}_custom_fields_#{field.key}"
     raw = record.raw_custom_value(field.key)
+    html_required = field.required? && (record.new_record? || raw.present?)
 
     case field.field_type
     when "number"
-      number_field_tag(input_name, raw, id: input_id, step: "any", required: field.required?, autofocus: autofocus, class: "input num")
+      number_field_tag(input_name, raw, id: input_id, step: "any", required: html_required, autofocus: autofocus, class: "input num")
     when "date"
-      date_field_tag(input_name, raw, id: input_id, required: field.required?, autofocus: autofocus, class: "input num")
+      date_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input num")
     when "select"
-      blank_label = field.required? ? "Select..." : "None"
+      blank_label = html_required ? "Select..." : "None"
+      choices = Array(field.options).map { |opt| [ opt, opt ] }
+      if raw.present? && !Array(field.options).include?(raw.to_s)
+        choices.unshift([ "#{raw} (no longer an option)", raw.to_s ])
+      end
       select_tag(
         input_name,
-        options_for_select(field.options, raw),
+        options_for_select(choices, raw.to_s),
         id: input_id,
         include_blank: blank_label,
-        required: field.required?,
+        required: html_required,
         autofocus: autofocus,
         class: "input"
       )
     else
-      text_field_tag(input_name, raw, id: input_id, required: field.required?, autofocus: autofocus, class: "input")
+      text_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input")
     end
   end
 

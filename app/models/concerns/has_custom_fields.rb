@@ -28,18 +28,18 @@ module HasCustomFields
 
   class_methods do
     def active_custom_fields
-      CustomField.for_record_type(name).active.ordered
+      CustomField.active_for(name)
     end
 
     def active_custom_field(key)
       key_str = key.to_s
       return nil unless CustomField::KEY_FORMAT.match?(key_str)
 
-      CustomField.for_record_type(name).active.find_by(key: key_str)
+      active_custom_fields.find { |f| f.key == key_str }
     end
 
     def active_custom_field_keys
-      active_custom_fields.pluck(:key)
+      active_custom_fields.map(&:key)
     end
 
     def custom_sort_key(column)
@@ -54,7 +54,7 @@ module HasCustomFields
       attr_name = attr.to_s
       if attr_name.start_with?("custom_")
         key = attr_name.delete_prefix("custom_")
-        field = CustomField.for_record_type(name).find_by(key: key)
+        field = CustomField.find_cached(name, key)
         return field.label if field
       end
       super
@@ -99,7 +99,7 @@ module HasCustomFields
     raw = raw_custom_value(key)
     return nil if raw.nil? || (raw.is_a?(String) && raw.strip.empty?)
 
-    definition = field || CustomField.for_record_type(self.class.name).find_by(key: key.to_s)
+    definition = field || CustomField.find_cached(self.class.name, key)
     return raw unless definition
 
     case definition.field_type
@@ -128,11 +128,21 @@ module HasCustomFields
   private
     def validate_and_normalize_custom_values
       values = custom_values_hash.dup
+      previous = custom_values_was.is_a?(Hash) ? custom_values_was.stringify_keys : {}
       changed = false
 
       self.class.active_custom_fields.each do |field|
         raw = values[field.key]
-        if raw.nil? || (raw.is_a?(String) && raw.strip.empty?)
+        raw_blank = custom_value_blank?(raw)
+
+        if persisted?
+          prev = previous[field.key]
+          prev_blank = custom_value_blank?(prev)
+          next if raw_blank && prev_blank
+          next if !raw_blank && !prev_blank && raw == prev
+        end
+
+        if raw_blank
           if values.key?(field.key)
             values.delete(field.key)
             changed = true
@@ -151,6 +161,10 @@ module HasCustomFields
       end
 
       self.custom_values = values if changed || !custom_values.is_a?(Hash)
+    end
+
+    def custom_value_blank?(value)
+      value.nil? || (value.is_a?(String) && value.strip.empty?)
     end
 
     def coerce_custom_value(field, raw)

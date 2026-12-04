@@ -9,6 +9,8 @@ class CustomField < ApplicationRecord
 
   before_validation :normalize_options
   before_create :assign_default_position
+  after_save :clear_custom_fields_cache
+  after_destroy :clear_custom_fields_cache
 
   validates :record_type, inclusion: { in: RECORD_TYPES }
   validates :key,
@@ -29,8 +31,21 @@ class CustomField < ApplicationRecord
     RECORD_TYPES.include?(type.to_s) ? type.to_s : RECORD_TYPES.first
   end
 
+  def self.all_for(record_type)
+    Current.custom_fields_for(record_type)
+  end
+
+  def self.active_for(record_type)
+    all_for(record_type).select(&:active?)
+  end
+
+  def self.find_cached(record_type, key)
+    key_str = key.to_s
+    all_for(record_type).find { |f| f.key == key_str }
+  end
+
   def self.grouped_active_for(record_type)
-    fields = for_record_type(record_type).active.ordered.to_a
+    fields = active_for(record_type)
     ungrouped, grouped = fields.partition { |f| f.group_name.blank? }
 
     sections = []
@@ -110,6 +125,11 @@ class CustomField < ApplicationRecord
         ordered_fields.each_with_index do |field, pos|
           field.update_column(:position, pos) if field.position != pos
         end
+        clear_custom_fields_cache
       end
+    end
+
+    def clear_custom_fields_cache
+      Current.clear_custom_fields_cache
     end
 end

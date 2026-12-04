@@ -55,6 +55,61 @@ class HasCustomFieldsTest < ActiveSupport::TestCase
     assert contact.valid?
   end
 
+  test "adding a required field allows archiving, restoring, and editing unrelated fields on existing records" do
+    existing = contacts(:maya)
+    CustomField.create!(
+      record_type: "Contact",
+      key: "must_have",
+      label: "Must have",
+      field_type: "text",
+      required: true
+    )
+
+    existing.archive!
+    assert existing.reload.archived?
+
+    existing.restore!
+    assert existing.reload.active?
+
+    existing.update!(phone: "555-9999")
+    assert_equal "555-9999", existing.reload.phone
+
+    # Creating a new record without the required field is still refused
+    fresh = Contact.new(first_name: "Fresh")
+    assert_not fresh.valid?
+    assert_includes fresh.errors[:custom_must_have], "can't be blank"
+
+    # Editing the required field itself to blank after it has a value is refused
+    existing.update!(custom_fields: { must_have: "Provided" })
+    existing.custom_fields = { must_have: "" }
+    assert_not existing.valid?
+    assert_includes existing.errors[:custom_must_have], "can't be blank"
+  end
+
+  test "removing a select option keeps existing records saveable until that field is changed" do
+    tier = custom_fields(:contact_tier)
+    contact = contacts(:jordan)
+    assert_equal "Preferred", contact.custom_value(:account_tier)
+
+    tier.update!(options: %w[Standard Enterprise])
+
+    contact.update!(phone: "555-8888")
+    assert_equal "555-8888", contact.reload.phone
+    assert_equal "Preferred", contact.custom_value(:account_tier)
+
+    contact.archive!
+    contact.restore!
+    assert_equal "Preferred", contact.reload.custom_value(:account_tier)
+
+    contact.custom_fields = { account_tier: "Unknown" }
+    assert_not contact.valid?
+    assert_includes contact.errors[:custom_account_tier], "is not included in the list"
+
+    contact.custom_fields = { account_tier: "Enterprise" }
+    assert contact.save
+    assert_equal "Enterprise", contact.reload.custom_value(:account_tier)
+  end
+
   test "retiring a field hides it from validation and keeps stored values across saves and restore" do
     field = custom_fields(:contact_source)
     contact = contacts(:jordan)
