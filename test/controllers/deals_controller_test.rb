@@ -120,4 +120,51 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to deal_path(deal)
     assert_not deal.reload.archived?
   end
+
+  test "board move endpoint succeeds on a deal lacking a newly-added required custom field" do
+    deal = deals(:renewal)
+    CustomField.create!(
+      record_type: "Deal",
+      key: "approval_ref",
+      label: "Approval ref",
+      field_type: "text",
+      required: true
+    )
+
+    patch deal_board_move_path(deal), params: { stage_id: stages(:proposal).id }
+    assert_redirected_to deal_board_path
+    assert_equal stages(:proposal), deal.reload.stage
+  end
+
+  test "supports custom fields, tags, inline edit, custom columns, sorting, and tag filter across tabs" do
+    deal = deals(:renewal)
+
+    get edit_deal_path(deal, field: "custom:deal_priority")
+    assert_response :success
+    assert_select "turbo-frame[id='inline_custom:deal_priority_deal_#{deal.id}']"
+
+    patch deal_path(deal), params: {
+      inline_field: "custom:deal_priority",
+      deal: { custom_fields: { deal_priority: "InvalidPriority" } }
+    }
+    assert_response :unprocessable_entity
+
+    patch deal_path(deal), params: {
+      inline_field: "custom:deal_priority",
+      deal: { custom_fields: { deal_priority: "Urgent" } }
+    }
+    assert_redirected_to deal_path(deal)
+    assert_equal "Urgent", deal.reload.custom_value(:deal_priority)
+
+    get deals_path(view: "open", cols: [ "deal_priority" ], sort: "custom:deal_priority", dir: "desc", tag: "vip")
+    assert_response :success
+    assert_select ".chip--filter", text: /Tag is vip/
+    assert_select "th", text: /Priority/
+    assert_select "a.table__name", text: "Northstar renewal"
+    assert_select "a.table__name", text: "Harbor catalog project", count: 0
+
+    get deals_path(view: "won", cols: [ "deal_priority" ], tag: "vip")
+    assert_response :success
+    assert_select ".chip--filter", text: /Tag is vip/
+  end
 end

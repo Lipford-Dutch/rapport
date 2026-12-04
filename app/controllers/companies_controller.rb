@@ -1,12 +1,21 @@
 class CompaniesController < ApplicationController
+  include InlineEditable
+  include RecordListable
+
+  INLINE_FIELDS = {
+    "website" => { kind: :url, label: "Website" },
+    "phone" => { kind: :tel, label: "Phone" },
+    "address" => { kind: :textarea, label: "Address" },
+    "tag_list" => { kind: :text, label: "Tags", placeholder: "partner, regional" }
+  }.freeze
+
   before_action :set_company, only: %i[ show edit update archive restore ]
 
   def index
-    @show_archived = params[:archived] == "1"
-    @sort = Company.sort_column(params[:sort])
-    @direction = Company.sort_direction(params[:dir])
+    prepare_list_options(Company)
 
-    scope = (@show_archived ? Company.archived : Company.active).sorted_by(@sort, @direction)
+    scope = (@show_archived ? Company.archived : Company.active).includes(:tags)
+    scope = apply_list_filters(scope)
     @page = Page.paginate(scope, page: params[:page])
     @companies = @page.records
   end
@@ -29,12 +38,15 @@ class CompaniesController < ApplicationController
   end
 
   def edit
+    render_inline_edit_if_requested(@company, allowed_fields: INLINE_FIELDS)
   end
 
   def update
     if @company.update(company_params)
       redirect_to @company, notice: "Company updated."
     else
+      return if render_inline_error_if_requested(@company, allowed_fields: INLINE_FIELDS)
+
       render :edit, status: :unprocessable_entity
     end
   end
@@ -51,10 +63,13 @@ class CompaniesController < ApplicationController
 
   private
     def set_company
-      @company = Company.find(params[:id])
+      @company = Company.includes(:tags).find(params[:id])
     end
 
     def company_params
-      params.require(:company).permit(:name, :website, :phone, :address, :external_id, :notes)
+      params.require(:company).permit(
+        :name, :website, :phone, :address, :external_id, :notes, :tag_list,
+        custom_fields: Company.active_custom_field_keys
+      )
     end
 end

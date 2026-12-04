@@ -41,8 +41,12 @@
         <%= form.text_field :external_id, class: "input mono" %>
         <p class="hint">Optional unique identifier for imports.</p>
       </div>
+
+      <%= render "shared/tags_form_field", form: form, record: deal %>
     </div>
   </div>
+
+  <%= render "shared/custom_fields_form", form: form, record: deal %>
 
   <div class="actions">
     <%= form.submit class: "button button--primary" %>

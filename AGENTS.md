@@ -9,15 +9,16 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-M2 (#3), last touched 2026-12-03: deals in a pipeline (list with Open, Won,
-Lost and Archived tabs, detail with the stage bar, create, edit, archive,
-won and lost with a reason), the open-stage board with drag and a card menu
-moving deals by Turbo Stream, activities on contacts, companies and deals as
-one timeline with a pinned composer, tasks with Open and Done tabs and
-complete or reopen by checkbox, the Needs attention page, and CLI `deals` /
-`tasks` commands pinned by goldens. Built on M1 (#2): sign-in, first-run
-owner setup, users, contacts and companies, the app shell. Next up: M3
-(custom fields, tags), M5 (search, CSV), then M4 (packs, saved views).
+M3 (#4), last touched 2026-12-03: typed custom fields (`text`, `number`, `date`,
+`select`, optional groups, immutable keys, retire/restore preserving values) and
+polymorphic tags behind `HasCustomFields` and `Taggable` concerns on contacts,
+companies, and deals; grouped custom fields and Turbo Frame inline edit in
+record detail rails; list Columns control, custom-column sorting, and tag filter
+chips; owner-only custom fields admin page (`/custom_fields`); CLI `contacts`,
+`companies`, and `deals` JSON output extended with `custom` and `tags` keys.
+Built on M1 (#2) and M2 (#3): sign-in, users, contacts, companies, deals and
+pipeline board, activities, tasks, Needs attention. Next up: M4 (packs, saved
+views), M5 (search, CSV).
 `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands

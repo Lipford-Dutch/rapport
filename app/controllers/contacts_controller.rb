@@ -1,12 +1,22 @@
 class ContactsController < ApplicationController
+  include InlineEditable
+  include RecordListable
+
+  INLINE_FIELDS = {
+    "email" => { kind: :email, label: "Email" },
+    "phone" => { kind: :tel, label: "Phone" },
+    "title" => { kind: :text, label: "Title" },
+    "company_id" => { kind: :select_company, label: "Company" },
+    "tag_list" => { kind: :text, label: "Tags", placeholder: "vip, wholesale" }
+  }.freeze
+
   before_action :set_contact, only: %i[ show edit update archive restore ]
 
   def index
-    @show_archived = params[:archived] == "1"
-    @sort = Contact.sort_column(params[:sort])
-    @direction = Contact.sort_direction(params[:dir])
+    prepare_list_options(Contact)
 
-    scope = (@show_archived ? Contact.archived : Contact.active).includes(:company).sorted_by(@sort, @direction)
+    scope = (@show_archived ? Contact.archived : Contact.active).includes(:company, :tags)
+    scope = apply_list_filters(scope)
     @page = Page.paginate(scope, page: params[:page])
     @contacts = @page.records
   end
@@ -31,6 +41,7 @@ class ContactsController < ApplicationController
 
   def edit
     @companies = available_companies(@contact)
+    render_inline_edit_if_requested(@contact, allowed_fields: INLINE_FIELDS, companies: @companies)
   end
 
   def update
@@ -38,6 +49,8 @@ class ContactsController < ApplicationController
       redirect_to @contact, notice: "Contact updated."
     else
       @companies = available_companies(@contact)
+      return if render_inline_error_if_requested(@contact, allowed_fields: INLINE_FIELDS, companies: @companies)
+
       render :edit, status: :unprocessable_entity
     end
   end
@@ -54,7 +67,7 @@ class ContactsController < ApplicationController
 
   private
     def set_contact
-      @contact = Contact.includes(:company).find(params[:id])
+      @contact = Contact.includes(:company, :tags).find(params[:id])
     end
 
     def available_companies(contact)
@@ -65,7 +78,8 @@ class ContactsController < ApplicationController
 
     def contact_params
       params.require(:contact).permit(
-        :first_name, :last_name, :email, :phone, :title, :company_id, :external_id, :notes
+        :first_name, :last_name, :email, :phone, :title, :company_id, :external_id, :notes, :tag_list,
+        custom_fields: Contact.active_custom_field_keys
       )
     end
 end

@@ -25,6 +25,22 @@
 .facts dt { color: var(--ink-muted); font: var(--type-meta); }
 .facts dd { min-width: 0; overflow-wrap: anywhere; }
 
+.inline-field { display: block; width: 100%; padding: 2px var(--space-1); margin: -2px calc(var(--space-1) * -1); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: var(--type-body); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.inline-field:hover { background: var(--surface-hover); border-color: var(--line); color: var(--ink); }
+.inline-field--empty { color: var(--ink-muted); }
+
+.inline-field-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.inline-field-row__trigger { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-sm); color: var(--ink-muted); text-decoration: none; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.inline-field-row__trigger:hover { background: var(--surface-hover); color: var(--ink); }
+
+.inline-edit { display: grid; gap: var(--space-2); }
+.inline-edit__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.tag { color: var(--ink-muted); font: var(--type-meta); white-space: nowrap; }
+.tag--link { text-decoration: none; }
+.tag--link:hover { color: var(--brand-hover); text-decoration: underline; }
+
 .notes-body { white-space: pre-wrap; max-width: 65ch; }
 
 .inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -33,4 +49,9 @@
 @media (max-width: 960px) {
   .detail-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .detail-rail { position: static; padding: var(--space-4) 0; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+@media (max-width: 640px) {
+  .inline-field { min-height: 44px; display: flex; align-items: center; }
+  .inline-field-row__trigger { width: 44px; height: 44px; }
 }

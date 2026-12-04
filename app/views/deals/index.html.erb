@@ -1,6 +1,6 @@
 <% content_for :title, "Deals" %>
 <% content_for :shortcut_create_path, new_deal_path %>
-<% base_params = { view: @view, sort: @sort, dir: @direction } %>
+<% base_params = { view: @view, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence }.compact %>
 <% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
 
 <%= render "shared/page_heading", title: "Deals" do %>
@@ -17,11 +17,12 @@
 <div class="view-bar">
   <nav class="view-tabs" aria-label="Deal views">
     <% DealsController::VIEWS.each do |view| %>
-      <%= link_to view.capitalize, deals_path(view: view, sort: @sort, dir: @direction), "aria-current": (@view == view ? "page" : nil) %>
+      <%= link_to view.capitalize, deals_path(base_params.merge(view: view)), "aria-current": (@view == view ? "page" : nil) %>
     <% end %>
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "deal") %></span>
+  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { deals_path(p) } %>
 </div>
 
 <% if @deals.any? %>
@@ -40,6 +41,12 @@
           <th scope="col" aria-sort="<%= aria_sort_for("owner", current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link "Owner", "owner", **sort_args %>
           </th>
+          <th scope="col">Tags</th>
+          <% @selected_custom_fields.each do |field| %>
+            <th scope="col" aria-sort="<%= aria_sort_for("custom:#{field.key}", current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link field.label, "custom:#{field.key}", **sort_args %>
+            </th>
+          <% end %>
           <% date_column = %w[won lost].include?(@view) ? %w[Closed closed_at] : %w[Updated updated_at] %>
           <th scope="col" aria-sort="<%= aria_sort_for(date_column.last, current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link date_column.first, date_column.last, **sort_args %>
@@ -56,6 +63,10 @@
             <td data-label="Stage"><%= deal_state(deal) %></td>
             <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
             <td data-label="Owner"><%= deal.owner.name %></td>
+            <td data-label="Tags"><%= render_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>
+            <% @selected_custom_fields.each do |field| %>
+              <td data-label="<%= field.label %>"><%= format_custom_value(deal, field) %></td>
+            <% end %>
             <td data-label="<%= date_column.first %>"><%= format_date(deal.public_send(date_column.last)) %></td>
           </tr>
         <% end %>
@@ -66,7 +77,12 @@
   <%= render "shared/pagination", page: @page, base_params: base_params %>
 <% else %>
   <div class="empty">
-    <% if @view == "open" %>
+    <% if @tag_filter.present? %>
+      <p>No <%= @view %> deals tagged #<%= @tag_filter %>.</p>
+      <div class="empty__actions">
+        <%= link_to "Clear filter", deals_path(base_params.except(:tag)), class: "button" %>
+      </div>
+    <% elsif @view == "open" %>
       <p>No open deals.</p>
       <div class="empty__actions">
         <%= link_to "Add a deal", new_deal_path, class: "button button--primary" %>

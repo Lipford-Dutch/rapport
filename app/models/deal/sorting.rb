@@ -9,22 +9,30 @@ module Deal::Sorting
     scope :sorted_by, ->(column, direction = "desc") {
       col = sort_column(column)
       dir = sort_direction(direction).to_sym
-      case col
-      when "contact"
-        joins(:contact).order(Contact.arel_table[:last_name].send(dir), Contact.arel_table[:first_name].send(dir), arel_table[:id].asc)
-      when "stage"
-        joins(:stage).order(Stage.arel_table[:position].send(dir), arel_table[:id].asc)
-      when "owner"
-        joins(:owner).order(User.arel_table[:name].send(dir), arel_table[:id].asc)
+      if (key = custom_sort_key(col))
+        order_by_custom(key, dir)
       else
-        order(arel_table[col].send(dir), arel_table[:id].asc)
+        case col
+        when "contact"
+          joins(:contact).order(Contact.arel_table[:last_name].send(dir), Contact.arel_table[:first_name].send(dir), arel_table[:id].asc)
+        when "stage"
+          joins(:stage).order(Stage.arel_table[:position].send(dir), arel_table[:id].asc)
+        when "owner"
+          joins(:owner).order(User.arel_table[:name].send(dir), arel_table[:id].asc)
+        else
+          order(arel_table[col].send(dir), arel_table[:id].asc)
+        end
       end
     }
   end
 
   class_methods do
     def sort_column(column)
-      SORT_COLUMNS.include?(column.to_s) ? column.to_s : DEFAULT_SORT
+      col = column.to_s
+      return col if SORT_COLUMNS.include?(col)
+      return "custom:#{custom_sort_key(col)}" if custom_sort_key(col)
+
+      DEFAULT_SORT
     end
 
     def sort_direction(direction)

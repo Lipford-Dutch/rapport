@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_002125) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -64,6 +64,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "custom_values", default: {}, null: false
     t.index ["archived_at"], name: "index_companies_on_archived_at"
     t.index ["external_id"], name: "index_companies_on_external_id", unique: true, where: "external_id IS NOT NULL"
     t.index ["name"], name: "index_companies_on_name"
@@ -81,10 +82,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "custom_values", default: {}, null: false
     t.index ["archived_at"], name: "index_contacts_on_archived_at"
     t.index ["company_id"], name: "index_contacts_on_company_id"
     t.index ["external_id"], name: "index_contacts_on_external_id", unique: true, where: "external_id IS NOT NULL"
     t.index ["last_name", "first_name"], name: "index_contacts_on_last_name_and_first_name"
+  end
+
+  create_table "custom_fields", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.string "key", null: false
+    t.string "label", null: false
+    t.string "field_type", null: false
+    t.json "options", default: [], null: false
+    t.boolean "required", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.string "group_name"
+    t.datetime "retired_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["record_type", "key"], name: "index_custom_fields_on_record_type_and_key", unique: true
+    t.index ["record_type", "retired_at", "position"], name: "index_custom_fields_on_record_type_and_retired_at_and_position"
   end
 
   create_table "deals", force: :cascade do |t|
@@ -102,6 +120,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "custom_values", default: {}, null: false
     t.index ["company_id"], name: "index_deals_on_company_id"
     t.index ["contact_id"], name: "index_deals_on_contact_id"
     t.index ["external_id"], name: "index_deals_on_external_id", unique: true, where: "external_id IS NOT NULL"
@@ -140,6 +159,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
     t.index ["pipeline_id", "position"], name: "index_stages_on_pipeline_id_and_position"
   end
 
+  create_table "taggings", force: :cascade do |t|
+    t.integer "tag_id", null: false
+    t.string "taggable_type", null: false
+    t.integer "taggable_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["tag_id", "taggable_type", "taggable_id"], name: "index_taggings_on_tag_id_and_taggable_type_and_taggable_id", unique: true
+    t.index ["tag_id"], name: "index_taggings_on_tag_id"
+    t.index ["taggable_type", "taggable_id"], name: "index_taggings_on_taggable_type_and_taggable_id"
+  end
+
+  create_table "tags", force: :cascade do |t|
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_tags_on_name", unique: true
+  end
+
   create_table "tasks", force: :cascade do |t|
     t.string "title", null: false
     t.date "due_on", null: false
@@ -176,5 +212,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
   add_foreign_key "deals", "users", column: "owner_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "stages", "pipelines"
+  add_foreign_key "taggings", "tags"
   add_foreign_key "tasks", "users", column: "owner_id"
 end

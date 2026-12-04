@@ -15,6 +15,15 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :custom_fields, only: %i[ index create edit update ] do
+    member do
+      patch :move_up
+      patch :move_down
+      patch :retire
+      patch :restore
+    end
+  end
+
   get "attention" => "needs_attention#show", as: :needs_attention
 
   # Activities and tasks logged from a contact, company or deal page.

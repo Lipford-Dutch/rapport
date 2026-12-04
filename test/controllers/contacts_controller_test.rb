@@ -79,4 +79,70 @@ class ContactsControllerTest < ActionDispatch::IntegrationTest
       Rails.application.routes.recognize_path("/contacts/#{contacts(:jordan).id}", method: :delete)
     end
   end
+
+  test "rejects bad values for each custom field type and missing required text" do
+    custom_fields(:contact_source).update!(required: true)
+    contact = contacts(:jordan)
+
+    patch contact_path(contact), params: { contact: { custom_fields: { referral_source: "" } } }
+    assert_response :unprocessable_entity
+
+    patch contact_path(contact), params: { contact: { custom_fields: { priority_score: "abc" } } }
+    assert_response :unprocessable_entity
+
+    patch contact_path(contact), params: { contact: { custom_fields: { renewal_date: "2026-02-30" } } }
+    assert_response :unprocessable_entity
+
+    patch contact_path(contact), params: { contact: { custom_fields: { account_tier: "Unknown" } } }
+    assert_response :unprocessable_entity
+  end
+
+  test "supports inline edit for built-in and custom fields, custom columns, sorting, and tag filter" do
+    contact = contacts(:jordan)
+
+    get edit_contact_path(contact, field: "custom:priority_score")
+    assert_response :success
+    assert_select "turbo-frame[id='inline_custom:priority_score_contact_#{contact.id}']"
+
+    patch contact_path(contact), params: {
+      inline_field: "custom:priority_score",
+      contact: { custom_fields: { priority_score: "not-a-number" } }
+    }
+    assert_response :unprocessable_entity
+
+    patch contact_path(contact), params: {
+      inline_field: "custom:priority_score",
+      contact: { custom_fields: { priority_score: "92" } }
+    }
+    assert_redirected_to contact_path(contact)
+    assert_equal 92, contact.reload.custom_value(:priority_score)
+
+    get contacts_path(cols: [ "priority_score" ], sort: "custom:priority_score", dir: "desc", tag: "vip")
+    assert_response :success
+    assert_select ".chip--filter", text: /Tag is vip/
+    assert_select "th", text: /Priority score/
+    assert_select "a.table__name", text: /Jordan Ellis/
+    assert_select "a.table__name", text: /Maya Patel/, count: 0
+  end
+
+  test "shows and preserves stale select option on record page and edit form" do
+    custom_fields(:contact_tier).update!(options: %w[Standard Enterprise])
+    contact = contacts(:jordan)
+
+    get contact_path(contact)
+    assert_response :success
+    assert_select "dd", text: /Preferred \(no longer an option\)/
+
+    get edit_contact_path(contact)
+    assert_response :success
+    assert_select "select[name='contact[custom_fields][account_tier]'] option[selected='selected'][value='Preferred']",
+      text: "Preferred (no longer an option)"
+
+    patch contact_path(contact), params: {
+      contact: { phone: "555-7777", custom_fields: { account_tier: "Preferred" } }
+    }
+    assert_redirected_to contact_path(contact)
+    assert_equal "555-7777", contact.reload.phone
+    assert_equal "Preferred", contact.custom_value(:account_tier)
+  end
 end

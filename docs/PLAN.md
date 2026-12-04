@@ -167,7 +167,7 @@ bin/rapport mcp                        stdio MCP server
 bin/rapport version
 ```
 
-Web routes (M1, M2):
+Web routes (M1, M2, M3):
 
 ```
 GET  /                              contacts#index (root)
@@ -178,13 +178,17 @@ GET  /users, POST /users            owner-only team management
 PATCH /users/:id/reset_password     owner-only password reset
 PATCH /users/:id/deactivate         owner-only member deactivation
 PATCH /users/:id/reactivate         owner-only member reactivation
-GET  /contacts, POST /contacts      list (?archived=1, ?sort=, ?dir=, ?page=) and create
+GET  /custom_fields, POST /custom_fields               owner-only custom field definitions (?record_type=)
+GET  /custom_fields/:id/edit, PATCH /custom_fields/:id owner-only field edit (key is read-only)
+PATCH /custom_fields/:id/move_up, /move_down           owner-only field reorder
+PATCH /custom_fields/:id/retire, /restore              owner-only retire (keeps values) and restore
+GET  /contacts, POST /contacts      list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /contacts/new, /contacts/:id, /contacts/:id/edit, PATCH /contacts/:id
 PATCH /contacts/:id/archive, /contacts/:id/restore
-GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?page=) and create
+GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /companies/new, /companies/:id, /companies/:id/edit, PATCH /companies/:id
 PATCH /companies/:id/archive, /companies/:id/restore
-GET  /deals, POST /deals            list (?view=open|won|lost|archived, ?sort=, ?dir=, ?page=) and create
+GET  /deals, POST /deals            list (?view=open|won|lost|archived, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /deals/new, /deals/:id, /deals/:id/edit, PATCH /deals/:id
 PATCH /deals/:id/archive, /deals/:id/restore
 PATCH /deals/:id/move (stage_id), /advance, /win, /lose (lost_reason), /reopen

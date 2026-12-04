@@ -37,7 +37,7 @@ module Rapport
 
         cli.boot_rails
         scope = include_all ? Contact.all : Contact.active
-        contacts = scope.includes(:company).order(:id)
+        contacts = scope.includes(:company, :tags).order(:id)
 
         if json
           cli.out.puts JSON.pretty_generate(contacts.map(&:to_cli_hash))

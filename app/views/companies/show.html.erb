@@ -41,13 +41,25 @@
     </div>
     <dl class="facts">
       <dt>Website</dt>
-      <dd><%= external_link(@company.website) %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @company, field_key: "website", label: "Website", linked: true, empty: @company.website.blank? do %>
+          <%= external_link(@company.website) %>
+        <% end %>
+      </dd>
 
       <dt>Phone</dt>
-      <dd><%= display_value(@company.phone) %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @company, field_key: "phone", label: "Phone", empty: @company.phone.blank? do %>
+          <%= @company.phone %>
+        <% end %>
+      </dd>
 
       <dt>Address</dt>
-      <dd><%= display_value(@company.address) %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @company, field_key: "address", label: "Address", empty: @company.address.blank? do %>
+          <%= @company.address %>
+        <% end %>
+      </dd>
 
       <% if @company.external_id.present? %>
         <dt>External ID</dt>
@@ -66,6 +78,9 @@
       <% end %>
     </dl>
   </section>
+
+  <%= render "shared/tags_rail", record: @company, tag_path: ->(name) { companies_path(tag: name) } %>
+  <%= render "shared/custom_fields_rail", record: @company %>
 <% end %>
 
 <%= render "shared/detail_layout", rail: rail_content do %>

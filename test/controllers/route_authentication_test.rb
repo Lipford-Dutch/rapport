@@ -14,7 +14,8 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
   SAMPLE_IDS = {
     "contacts" => 201,
     "companies" => 101,
-    "users" => 2
+    "users" => 2,
+    "custom_fields" => 301
   }.freeze
 
   test "every non-public route redirects unauthenticated requests to sign-in" do

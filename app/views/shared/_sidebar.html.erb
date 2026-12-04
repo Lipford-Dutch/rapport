@@ -30,6 +30,12 @@
             <span>Users</span>
           <% end %>
         </li>
+        <li>
+          <%= link_to custom_fields_path, "aria-current": (controller_name == "custom_fields" ? "page" : nil) do %>
+            <%= icon("type") %>
+            <span>Custom fields</span>
+          <% end %>
+        </li>
       </ul>
     </nav>
   <% end %>

@@ -39,7 +39,7 @@ module Rapport
 
         cli.boot_rails
         scope = include_all ? Deal.all : Deal.active
-        deals = scope.includes(:contact, :stage).order(:id)
+        deals = scope.includes(:contact, :stage, :tags).order(:id)
 
         if json
           cli.out.puts JSON.pretty_generate(deals.map(&:to_cli_hash))

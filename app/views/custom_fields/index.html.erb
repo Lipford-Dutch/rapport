@@ -1,0 +1,144 @@
+<% content_for :title, "Custom fields" %>
+
+<%= render "shared/page_heading",
+  title: "Custom fields",
+  subtitle: "Define typed fields per record type. Keys never change once created." %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Record types">
+    <% CustomField::RECORD_TYPES.each do |type| %>
+      <%= link_to type.pluralize, custom_fields_path(record_type: type), "aria-current": (@record_type == type ? "page" : nil) %>
+    <% end %>
+  </nav>
+</div>
+
+<section class="fact-group" aria-labelledby="active-fields-heading">
+  <div class="fact-group__head">
+    <h2 id="active-fields-heading" class="fact-group__title">Active fields</h2>
+    <span class="view-bar__count"><%= pluralize(@active_fields.size, "field") %></span>
+  </div>
+
+  <% if @active_fields.any? %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Label</th>
+            <th scope="col">Key</th>
+            <th scope="col">Type</th>
+            <th scope="col">Group</th>
+            <th scope="col">Required</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @active_fields.each_with_index do |field, index| %>
+            <tr>
+              <td data-label="Label"><strong><%= field.label %></strong></td>
+              <td data-label="Key" class="mono"><%= field.key %></td>
+              <td data-label="Type"><%= field.field_type.capitalize %></td>
+              <td data-label="Group"><%= display_value(field.group_name) %></td>
+              <td data-label="Required"><%= field.required? ? "Yes" : "No" %></td>
+              <td data-label="Actions">
+                <div class="actions">
+                  <%= button_to "Up", move_up_custom_field_path(field), method: :patch, class: "button button--quiet", disabled: index.zero? %>
+                  <%= button_to "Down", move_down_custom_field_path(field), method: :patch, class: "button button--quiet", disabled: index == @active_fields.size - 1 %>
+                  <%= link_to "Edit", edit_custom_field_path(field), class: "button" %>
+                  <%= button_to "Retire", retire_custom_field_path(field), method: :patch, class: "button button--danger" %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">No active custom fields for <%= @record_type.pluralize.downcase %> yet.</p>
+  <% end %>
+</section>
+
+<% if @retired_fields.any? %>
+  <section class="fact-group" aria-labelledby="retired-fields-heading">
+    <div class="fact-group__head">
+      <h2 id="retired-fields-heading" class="fact-group__title">Retired fields</h2>
+      <span class="view-bar__count"><%= pluralize(@retired_fields.size, "field") %></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Label</th>
+            <th scope="col">Key</th>
+            <th scope="col">Type</th>
+            <th scope="col">Group</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @retired_fields.each do |field| %>
+            <tr>
+              <td data-label="Label"><%= field.label %></td>
+              <td data-label="Key" class="mono"><%= field.key %></td>
+              <td data-label="Type"><%= field.field_type.capitalize %></td>
+              <td data-label="Group"><%= display_value(field.group_name) %></td>
+              <td data-label="Actions">
+                <%= button_to "Restore", restore_custom_field_path(field), method: :patch, class: "button" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% end %>
+
+<section class="fact-group" aria-labelledby="add-field-heading">
+  <h2 id="add-field-heading" class="fact-group__title">Add a field</h2>
+
+  <%= render "shared/form_errors", record: @new_field %>
+
+  <%= form_with model: @new_field, url: custom_fields_path, class: "form" do |form| %>
+    <%= form.hidden_field :record_type, value: @record_type %>
+
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :label, "Label" %>
+        <%= form.text_field :label, required: true, class: "input", placeholder: "Referral source" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :key, "Key" %>
+        <%= form.text_field :key, required: true, class: "input mono", placeholder: "referral_source" %>
+        <p class="hint">Lowercase snake case. Cannot be changed once created.</p>
+      </div>
+
+      <div class="field">
+        <%= form.label :field_type, "Type" %>
+        <%= form.select :field_type, CustomField::FIELD_TYPES.map { |t| [ t.capitalize, t ] }, {}, { class: "input" } %>
+      </div>
+
+      <div class="field">
+        <%= form.label :group_name, "Group" %>
+        <%= form.text_field :group_name, class: "input", placeholder: "Optional section heading" %>
+      </div>
+
+      <div class="field form-grid__full">
+        <%= form.label :options_text, "Select options" %>
+        <%= form.text_area :options_text, rows: 3, class: "input", placeholder: "Standard\nPreferred\nEnterprise" %>
+        <p class="hint">One choice per line. Required when type is Select.</p>
+      </div>
+
+      <div class="field form-grid__full">
+        <label class="columns-form__option">
+          <%= form.check_box :required %>
+          <span>Required on save</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Add field", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>

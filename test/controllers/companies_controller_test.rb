@@ -75,4 +75,28 @@ class CompaniesControllerTest < ActionDispatch::IntegrationTest
       Rails.application.routes.recognize_path("/companies/#{companies(:northstar).id}", method: :delete)
     end
   end
+
+  test "supports custom fields, tags, inline edit, custom columns, and tag filter" do
+    company = companies(:northstar)
+
+    patch company_path(company), params: { company: { custom_fields: { region: "InvalidRegion" } } }
+    assert_response :unprocessable_entity
+
+    get edit_company_path(company, field: "custom:region")
+    assert_response :success
+
+    patch company_path(company), params: {
+      inline_field: "custom:region",
+      company: { custom_fields: { region: "Central" } }
+    }
+    assert_redirected_to company_path(company)
+    assert_equal "Central", company.reload.custom_value(:region)
+
+    get companies_path(cols: [ "region" ], sort: "custom:region", dir: "asc", tag: "partner")
+    assert_response :success
+    assert_select ".chip--filter", text: /Tag is partner/
+    assert_select "th", text: /Region/
+    assert_select "a.table__name", text: /Northstar Supply/
+    assert_select "a.table__name", text: /Harbor Books/, count: 0
+  end
 end
