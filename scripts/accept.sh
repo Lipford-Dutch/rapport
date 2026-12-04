@@ -45,6 +45,8 @@ bin/rails db:fixtures:load
 bin/rapport version
 check_golden contacts_list bin/rapport contacts list --json
 check_golden companies_list bin/rapport companies list --json
+check_golden deals_list bin/rapport deals list --json
+check_golden tasks_list bin/rapport tasks list --json
 
 echo "== live checks"
 port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"

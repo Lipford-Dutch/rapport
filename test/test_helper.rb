@@ -11,6 +11,13 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
-    # Add more helper methods to be used by all tests here...
+    # Removes every user, and first the records that must have an owner, for first-run tests.
+    def delete_all_users
+      Activity.delete_all
+      Task.delete_all
+      Deal.delete_all
+      Session.delete_all
+      User.delete_all
+    end
   end
 end

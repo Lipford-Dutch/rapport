@@ -1,0 +1,123 @@
+require "test_helper"
+
+class DealsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    sign_in_as(users(:member))
+  end
+
+  test "index shows open deals by default and filters by tab" do
+    get deals_path
+    assert_response :success
+    assert_select "a.table__name", text: "Northstar renewal"
+    assert_select "a.table__name", text: "Harbor spring order", count: 0
+    assert_select "a.table__name", text: "Cedar Mill expansion", count: 0
+
+    { "won" => "Harbor spring order", "lost" => "Northstar pilot", "archived" => "Cedar Mill expansion" }.each do |view, name|
+      get deals_path(view: view)
+      assert_response :success
+      assert_select "a.table__name", text: name
+      assert_select "a.table__name", text: "Northstar renewal", count: 0
+    end
+    assert_select ".chip--lost", count: 0
+
+    get deals_path(view: "lost")
+    assert_select ".chip--lost", text: /Lost/
+  end
+
+  test "index sorts by allow-listed columns and ignores the rest" do
+    get deals_path(sort: "value", dir: "asc")
+    assert_response :success
+    assert_select "th[aria-sort='ascending'] a", text: /Value/
+    names = css_select("a.table__name").map(&:text)
+    assert_equal [ "Northstar renewal", "Harbor catalog project" ], names
+
+    get deals_path(sort: "id; drop table deals", dir: "sideways", view: "nope")
+    assert_response :success
+  end
+
+  test "index pages at 50" do
+    52.times { |i| Deal.create!(name: format("Bulk %02d", i), contact: contacts(:maya), owner: users(:owner), stage: stages(:lead)) }
+    get deals_path
+    assert_select "a.table__name", count: 50
+    get deals_path(page: 2)
+    assert_select "a.table__name", count: 4
+  end
+
+  test "show renders the stage bar, tasks and timeline" do
+    get deal_path(deals(:renewal))
+    assert_response :success
+    assert_select "h1", "Northstar renewal"
+    assert_select ".stage-track__step", 4
+    assert_select ".stage-track__step.is-passed", 1
+    assert_select ".stage-track__step[aria-current='step']", 1
+    assert_select "button", text: /Advance to Proposal/
+    assert_select "button", text: /Mark as won/
+    assert_select "#tasks_task_401", 0
+    assert_select "#task_401"
+    assert_select "#activity_502 .agent-meta", text: /Agent · Sam Chen/
+  end
+
+  test "the stage bar scales to a 12-stage pipeline" do
+    get deal_path(deals(:long_deal))
+    assert_response :success
+    assert_select ".stage-track__step", 12
+    assert_select ".stage-track__step.is-passed", 2
+    assert_select ".stage-track__step[aria-current='step']", 1
+    assert_select ".stage-track__step[aria-current='step'] .sr-only", text: /Step 3/
+    assert_select "select[name='stage_id'] option", 12
+    assert_select "button", text: /Advance to Step 4/
+    assert_select ".stage-bar .meta", text: /Stage 3 of 12/
+  end
+
+  test "a won deal shows its outcome and a reopen action, not the stage controls" do
+    get deal_path(deals(:spring_order))
+    assert_select ".stage-bar--won"
+    assert_select ".stage-bar .chip--won"
+    assert_select "button", text: /Reopen/
+    assert_select "button", text: /Advance/, count: 0
+
+    get deal_path(deals(:pilot))
+    assert_select ".stage-bar--lost .stage-bar__outcome", text: /Chose another supplier/
+  end
+
+  test "new, create, edit, update" do
+    get new_deal_path(contact_id: contacts(:maya).id)
+    assert_response :success
+    assert_select "select[name='deal[contact_id]'] option[selected][value='202']"
+
+    assert_difference -> { Deal.count }, 1 do
+      post deals_path, params: { deal: { name: "Harbor reprint", contact_id: 202, value: "2500.75", owner_id: 2, stage_id: stages(:proposal).id } }
+    end
+    deal = Deal.order(:id).last
+    assert_redirected_to deal_path(deal)
+    assert_equal companies(:harbor), deal.company
+    assert_equal BigDecimal("2500.75"), deal.value
+
+    get edit_deal_path(deal)
+    assert_response :success
+    patch deal_path(deal), params: { deal: { name: "Harbor reprint, phase 2", stage_id: stages(:lead).id } }
+    assert_redirected_to deal_path(deal)
+    assert_equal "Harbor reprint, phase 2", deal.reload.name
+    assert_equal stages(:proposal), deal.stage, "edit does not move stages"
+  end
+
+  test "create and update re-render with errors" do
+    assert_no_difference -> { Deal.count } do
+      post deals_path, params: { deal: { name: "", contact_id: 202, stage_id: stages(:lead).id } }
+    end
+    assert_response :unprocessable_entity
+
+    patch deal_path(deals(:renewal)), params: { deal: { value: "-5" } }
+    assert_response :unprocessable_entity
+  end
+
+  test "archive and restore" do
+    deal = deals(:renewal)
+    patch archive_deal_path(deal)
+    assert_redirected_to deal_path(deal)
+    assert deal.reload.archived?
+    patch restore_deal_path(deal)
+    assert_redirected_to deal_path(deal)
+    assert_not deal.reload.archived?
+  end
+end

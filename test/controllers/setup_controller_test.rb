@@ -2,8 +2,7 @@ require "test_helper"
 
 class SetupControllerTest < ActionDispatch::IntegrationTest
   test "redirects every page to setup when no users exist" do
-    Session.delete_all
-    User.delete_all
+    delete_all_users
 
     get contacts_path
     assert_redirected_to setup_path
@@ -13,8 +12,7 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "creates initial owner and signs them in" do
-    Session.delete_all
-    User.delete_all
+    delete_all_users
 
     get setup_path
     assert_response :success
@@ -55,8 +53,7 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
 
   test "two simultaneous setup submissions create only one owner" do
     # Disable transactional test wrapping for true cross-thread DB visibility.
-    Session.delete_all
-    User.delete_all
+    delete_all_users
 
     barrier = Queue.new
     results = []

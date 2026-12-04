@@ -1,0 +1,48 @@
+call_jordan:
+  id: 401
+  title: Call Jordan about the renewal
+  due_on: 2026-02-01
+  owner_id: 1
+  subject_type: Deal
+  subject_id: 301
+  created_at: 2026-01-18 10:00:00 UTC
+  updated_at: 2026-01-18 10:00:00 UTC
+
+send_quote:
+  id: 402
+  title: Send a quote to Maya
+  due_on: 2026-02-10
+  owner_id: 2
+  subject_type: Contact
+  subject_id: 202
+  created_at: 2026-01-19 10:00:00 UTC
+  updated_at: 2026-01-19 10:00:00 UTC
+
+kickoff:
+  id: 403
+  title: Book the kickoff
+  due_on: 2026-01-20
+  owner_id: 2
+  subject_type: Deal
+  subject_id: 302
+  completed_at: 2026-01-19 16:00:00 UTC
+  created_at: 2026-01-17 10:00:00 UTC
+  updated_at: 2026-01-19 16:00:00 UTC
+
+quarterly_review:
+  id: 404
+  title: Quarterly review
+  due_on: 2026-03-01
+  owner_id: 1
+  subject_type: Company
+  subject_id: 102
+  created_at: 2026-01-20 10:00:00 UTC
+  updated_at: 2026-01-20 10:00:00 UTC
+
+price_list:
+  id: 405
+  title: Update the price list
+  due_on: 2026-02-15
+  owner_id: 1
+  created_at: 2026-01-20 11:00:00 UTC
+  updated_at: 2026-01-20 11:00:00 UTC

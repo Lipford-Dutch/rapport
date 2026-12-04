@@ -1,0 +1,7 @@
+<% content_for :title, "Edit #{@deal.name}" %>
+
+<%= render "shared/page_heading",
+  title: "Edit #{@deal.name}",
+  breadcrumb: safe_join([ link_to("Deals", deals_path), " / ", link_to(@deal.name, @deal), " / Edit" ]) %>
+
+<%= render "form", deal: @deal, contacts: @contacts, companies: @companies, owners: @owners, stages: @stages %>

@@ -15,17 +15,47 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :contacts, except: :destroy do
+  get "attention" => "needs_attention#show", as: :needs_attention
+
+  # Activities and tasks logged from a contact, company or deal page.
+  concern :trackable do
+    resources :activities, only: :create
+    resources :tasks, only: :create
+  end
+
+  resources :contacts, except: :destroy, concerns: :trackable do
     member do
       patch :archive
       patch :restore
     end
   end
 
-  resources :companies, except: :destroy do
+  resources :companies, except: :destroy, concerns: :trackable do
     member do
       patch :archive
       patch :restore
+    end
+  end
+
+  get "deals/board" => "deal_board#show", as: :deal_board
+  patch "deals/board/:id" => "deal_board#update", as: :deal_board_move
+
+  resources :deals, except: :destroy, concerns: :trackable do
+    member do
+      patch :archive
+      patch :restore
+      patch :move, to: "deal_progress#move"
+      patch :advance, to: "deal_progress#advance"
+      patch :win, to: "deal_progress#win"
+      patch :lose, to: "deal_progress#lose"
+      patch :reopen, to: "deal_progress#reopen"
+    end
+  end
+
+  resources :tasks, only: %i[ index new create ] do
+    member do
+      patch :complete
+      patch :reopen
     end
   end
 

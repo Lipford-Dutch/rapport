@@ -167,7 +167,7 @@ bin/rapport mcp                        stdio MCP server
 bin/rapport version
 ```
 
-Web routes (fixed in M1):
+Web routes (M1, M2):
 
 ```
 GET  /                              contacts#index (root)
@@ -184,11 +184,24 @@ PATCH /contacts/:id/archive, /contacts/:id/restore
 GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?page=) and create
 GET  /companies/new, /companies/:id, /companies/:id/edit, PATCH /companies/:id
 PATCH /companies/:id/archive, /companies/:id/restore
+GET  /deals, POST /deals            list (?view=open|won|lost|archived, ?sort=, ?dir=, ?page=) and create
+GET  /deals/new, /deals/:id, /deals/:id/edit, PATCH /deals/:id
+PATCH /deals/:id/archive, /deals/:id/restore
+PATCH /deals/:id/move (stage_id), /advance, /win, /lose (lost_reason), /reopen
+GET  /deals/board                   open-stage board of the first pipeline
+PATCH /deals/board/:id (stage_id)   move from the board; answers with Turbo Streams
+POST /contacts/:id/activities, /companies/:id/activities, /deals/:id/activities
+POST /contacts/:id/tasks, /companies/:id/tasks, /deals/:id/tasks
+GET  /tasks, POST /tasks, GET /tasks/new   list (?view=open|done, ?page=) and create
+PATCH /tasks/:id/complete, /tasks/:id/reopen
+GET  /attention                     needs attention: overdue and due-today tasks, deals with no open task
 GET  /up, /manifest                 health check and web app manifest
 ```
 
-Records are archived, never deleted; there are no `DELETE` routes for contacts
-or companies. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
+Records are archived, never deleted; there are no `DELETE` routes for contacts,
+companies, deals, activities or tasks. Won and lost are a deal's status, never
+stages; a deal's stage moves, wins, losses and reopenings are activities of
+kind `note` with `system_entry` set. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
 failed. Configuration is by environment variables and Rails credentials;
 `RAPPORT_DATA` sets where the database and uploaded files live.
 

@@ -1,0 +1,21 @@
+<section id="<%= dom_id(column.stage, :column) %>"
+         class="board-column<%= " is-active-stage" if local_assigns[:active] %>"
+         aria-labelledby="<%= dom_id(column.stage, :column_heading) %>"
+         data-board-target="column"
+         data-stage-id="<%= column.stage.id %>"
+         data-action="dragover->board#dragover dragleave->board#dragleave drop->board#drop">
+  <header class="board-column__head">
+    <h2 id="<%= dom_id(column.stage, :column_heading) %>"><%= column.stage.name %></h2>
+    <span class="board-column__stats">
+      <span class="board-column__count"><%= pluralize(column.count, "deal") %></span>
+      <span class="board-column__total"><%= number_to_currency(column.total) %></span>
+    </span>
+  </header>
+  <% if column.deals.any? %>
+    <ul class="deal-list">
+      <%= render partial: "deal_board/card", collection: column.deals, as: :deal, locals: { stages: stages } %>
+    </ul>
+  <% else %>
+    <p class="board-column__empty">No deals in this stage.</p>
+  <% end %>
+</section>

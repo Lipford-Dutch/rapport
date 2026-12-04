@@ -1,0 +1,15 @@
+<%= form_with model: task, url: url, class: "inline-form task-form" do |form| %>
+  <div class="field task-form__title">
+    <%= form.label :title, "Task" %>
+    <%= form.text_field :title, class: "input", required: true, placeholder: "What needs doing?" %>
+  </div>
+  <div class="field">
+    <%= form.label :due_on, "Due" %>
+    <%= form.date_field :due_on, class: "input", required: true %>
+  </div>
+  <div class="field">
+    <%= form.label :owner_id, "Owner" %>
+    <%= form.collection_select :owner_id, User.active.order(:name, :id), :id, :name, {}, { class: "input" } %>
+  </div>
+  <%= form.submit "Add a task", class: "button" %>
+<% end %>

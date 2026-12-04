@@ -1,0 +1,61 @@
+# Something a member has to do by a date, optionally about a contact, company or deal.
+class Task < ApplicationRecord
+  SUBJECT_TYPES = %w[Contact Company Deal].freeze
+
+  belongs_to :owner, class_name: "User"
+  belongs_to :subject, polymorphic: true, optional: true
+
+  normalizes :title, with: ->(v) { v.strip }
+
+  validates :title, presence: true
+  validates :due_on, presence: true
+  validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
+
+  scope :open, -> { where(completed_at: nil) }
+  scope :done, -> { where.not(completed_at: nil) }
+  scope :ordered, -> { order(:due_on, :id) }
+  scope :overdue, ->(today) { open.where(due_on: ...today) }
+  scope :due_on_day, ->(today) { open.where(due_on: today) }
+  # Open tasks that are overdue or due today.
+  scope :needs_attention, ->(today) { open.where(due_on: ..today) }
+
+  def done?
+    completed_at.present?
+  end
+
+  def complete!
+    update!(completed_at: Time.current) unless done?
+    self
+  end
+
+  def reopen!
+    update!(completed_at: nil) if done?
+    self
+  end
+
+  def overdue?(today)
+    !done? && due_on < today
+  end
+
+  def due_today?(today)
+    !done? && due_on == today
+  end
+
+  def days_overdue(today)
+    (today - due_on).to_i
+  end
+
+  def to_cli_hash
+    {
+      id: id,
+      title: title,
+      due_on: due_on.iso8601,
+      owner_id: owner_id,
+      subject_type: subject_type,
+      subject_id: subject_id,
+      completed_at: completed_at&.utc&.iso8601,
+      created_at: created_at.utc.iso8601,
+      updated_at: updated_at.utc.iso8601
+    }
+  end
+end

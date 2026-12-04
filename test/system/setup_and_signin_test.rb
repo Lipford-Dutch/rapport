@@ -2,8 +2,7 @@ require "application_system_test_case"
 
 class SetupAndSigninTest < ApplicationSystemTestCase
   test "first-run setup creates owner, locks setup, signs out and signs back in" do
-    Session.delete_all
-    User.delete_all
+    delete_all_users
 
     visit root_path
     assert_selector "h1", text: "Create owner account"

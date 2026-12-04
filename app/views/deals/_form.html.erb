@@ -1,0 +1,51 @@
+<%= render "shared/form_errors", record: deal %>
+
+<%= form_with model: deal, class: "form" do |form| %>
+  <div class="form-section">
+    <div class="form-grid">
+      <div class="field form-grid__full">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, autofocus: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :contact_id, "Contact" %>
+        <%= form.collection_select :contact_id, contacts, :id, :full_name, { include_blank: "Choose a contact" }, { class: "input", required: true } %>
+      </div>
+
+      <div class="field">
+        <%= form.label :company_id, "Company" %>
+        <%= form.collection_select :company_id, companies, :id, :name, { include_blank: "None" }, { class: "input" } %>
+        <p class="hint">Left empty, a new deal takes the contact's company.</p>
+      </div>
+
+      <div class="field">
+        <%= form.label :value, "Value" %>
+        <%= form.number_field :value, step: "0.01", min: 0, class: "input num" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :owner_id, "Owner" %>
+        <%= form.collection_select :owner_id, owners, :id, :name, {}, { class: "input" } %>
+      </div>
+
+      <% unless deal.persisted? %>
+        <div class="field">
+          <%= form.label :stage_id, "Stage" %>
+          <%= form.collection_select :stage_id, stages, :id, :name, {}, { class: "input" } %>
+        </div>
+      <% end %>
+
+      <div class="field">
+        <%= form.label :external_id, "External ID" %>
+        <%= form.text_field :external_id, class: "input mono" %>
+        <p class="hint">Optional unique identifier for imports.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <%= form.submit class: "button button--primary" %>
+    <%= link_to "Cancel", deal.persisted? ? deal : deals_path, class: "button" %>
+  </div>
+<% end %>

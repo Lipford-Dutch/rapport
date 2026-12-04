@@ -9,13 +9,15 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-M1 (#2), last touched 2026-12-03: sign-in (Rails 8 authentication), first-run
-owner setup, owner-only user management, contacts and companies (list with
-sorting, paging and Archived filter, detail, create, edit, archive and
-restore), the app shell with theme switcher and keyboard shortcuts, CLI
-`user` / `contacts` / `companies` commands pinned by goldens, and a live
-unauthenticated redirect check in `scripts/accept.sh`. Next up in parallel:
-M2 (deals, activities, tasks), M3 (custom fields, tags) and M5 (search, CSV).
+M2 (#3), last touched 2026-12-03: deals in a pipeline (list with Open, Won,
+Lost and Archived tabs, detail with the stage bar, create, edit, archive,
+won and lost with a reason), the open-stage board with drag and a card menu
+moving deals by Turbo Stream, activities on contacts, companies and deals as
+one timeline with a pinned composer, tasks with Open and Done tabs and
+complete or reopen by checkbox, the Needs attention page, and CLI `deals` /
+`tasks` commands pinned by goldens. Built on M1 (#2): sign-in, first-run
+owner setup, users, contacts and companies, the app shell. Next up: M3
+(custom fields, tags), M5 (search, CSV), then M4 (packs, saved views).
 `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands
@@ -28,6 +30,8 @@ bin/rapport version                  # the CLI; commands live under lib/rapport/
 bin/rapport user add|list|passwd     # manage local user accounts
 bin/rapport contacts list [--json]   # list active contacts
 bin/rapport companies list [--json]  # list active companies
+bin/rapport deals list [--json]      # list active deals (--all adds archived)
+bin/rapport tasks list [--json]      # list open tasks (--all adds done)
 bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests, goldens, live checks
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).

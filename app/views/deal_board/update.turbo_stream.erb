@@ -1,0 +1,8 @@
+<% @columns.each do |column| %>
+  <%= turbo_stream.replace dom_id(column.stage, :column), partial: "deal_board/column", locals: { column: column, stages: @stages } %>
+<% end %>
+<%= turbo_stream.update "board_status" do %>
+  <% if @alert %>
+    <div class="flash flash--alert" role="alert"><%= icon("circle-alert") %><span><%= @alert %></span></div>
+  <% end %>
+<% end %>

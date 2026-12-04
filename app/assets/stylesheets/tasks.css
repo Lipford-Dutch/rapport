@@ -1,0 +1,31 @@
+/* Hairline-first tasks and the quick-add form. From docs/design/components.css. */
+
+.tasks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); background: var(--surface-100); }
+.task { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); transition: background-color var(--duration-fast) var(--ease-out); }
+.task:hover { background: var(--surface-hover); }
+.task__toggle { display: contents; }
+.task__check { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); background: transparent; color: var(--on-brand); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.task__check .icon { width: 14px; height: 14px; stroke-width: 3; visibility: hidden; }
+.task--done .task__check { border-color: var(--brand); background: var(--brand); }
+.task--done .task__check .icon { visibility: visible; }
+.task__title { flex: 1; min-width: 0; }
+.task--done .task__title { color: var(--ink-muted); text-decoration: line-through; }
+.task__about { color: var(--ink-muted); }
+.task__meta { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font: var(--type-meta); }
+.task__owner { display: inline-flex; }
+
+.task-form { align-items: flex-end; }
+.task-form .field { min-width: 0; }
+.task-form__title { flex: 1 1 240px; }
+.task-form__title .input { width: 100%; }
+
+@media (max-width: 640px) {
+  .task { min-height: 44px; }
+  .task__title { flex-basis: calc(100% - 18px - var(--space-3)); }
+  .task__about, .task__meta { margin-left: calc(18px + var(--space-3)); }
+  .task__about + .task__meta { margin-left: 0; }
+  .task__check { position: relative; }
+  .task__check::after { content: ""; position: absolute; inset: -13px; }
+  .task-form .field { flex: 1 1 100%; }
+  .task-form .input { width: 100%; }
+}

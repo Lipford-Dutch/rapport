@@ -1,0 +1,15 @@
+<section class="fact-group" aria-labelledby="<%= dom_id(subject, :tasks_heading) %>">
+  <div class="fact-group__head">
+    <h2 id="<%= dom_id(subject, :tasks_heading) %>" class="fact-group__title">Open tasks</h2>
+  </div>
+  <% if tasks.any? %>
+    <ul class="tasks">
+      <%= render partial: "tasks/task", collection: tasks, locals: { today: Date.current, context: subject } %>
+    </ul>
+  <% else %>
+    <p class="muted">No open tasks.</p>
+  <% end %>
+  <%= render "tasks/quick_form",
+    task: Task.new(owner: Current.user, due_on: Date.current),
+    url: polymorphic_path([ subject, :tasks ]) %>
+</section>
