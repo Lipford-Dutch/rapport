@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-04)
 
 The first version: every feature marked v1 in `docs/PLAN.md` §3, each passing
-`scripts/accept.sh` on Linux and macOS. Not tagged or released yet.
+`scripts/accept.sh` on Linux and macOS. An early release: it is new, no team
+has used it for real work yet, and bugs are expected. Keep backups.
 
 1. Sign-in with local accounts; the first run creates the owner, and the owner
    manages members (add, reset password, deactivate).

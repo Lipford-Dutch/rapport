@@ -9,10 +9,11 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v1 feature-complete, not tagged (2026-12-03): M0 to M8 are done, every v1 row
-in `docs/PLAN.md` §3 passes `scripts/accept.sh`, the version stays 0.1.0 and
-`CHANGELOG.md` has its unreleased entry. No tag, release or image has been
-published; the maintainers decide when.
+v0.1.0 released 2026-12-04 as an early release (tag `v0.1.0`, a GitHub
+pre-release, no published image): M0 to M8 are done and every v1 row in
+`docs/PLAN.md` §3 passes `scripts/accept.sh`. It is new and expected to have
+bugs; the sceptical review of main that `docs/PLAN.md` §10 asks for before a
+tag was not run for this one, so fixes come as they are found.
 
 M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
 `lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
@@ -94,9 +95,6 @@ production `SECRET_KEY_BASE` is required and `RAPPORT_HOSTS`,
 - `docs/MCP.md` — the stdio MCP server, its tools, and connecting agents.
 - `docs/DEPLOY.md` — Docker, Cloudflare Tunnel, reverse proxies, updating, backup and restore.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
-- Prior art: `contractorcrm`, an earlier desktop CRM for contractors by one of
-  the maintainers (Tauri, Rust and TypeScript, SQLite, AGPL). Take the data model
-  and ideas, not the code.
 
 ## Conventions & Gotchas
 - Nothing in the build or at runtime may need a paid service.
