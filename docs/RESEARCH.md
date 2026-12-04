@@ -16,9 +16,9 @@ follow the link before relying on it. Prices, limits and version numbers go stal
 
 - Every licence in section 1: GitHub's API reported no detected licence for these repositories, so read each licence file.
 - HubSpot and Salesforce prices and limits.
-- Everything about dealerships (sections 3 to 7). The sources are vendor blogs and sales-training companies, which have something to sell. Nobody who works in a dealership has reviewed the stage list, the fields or the cadences.
-- The ADF specification's status and the example XML.
-- The legal summaries in section 8. They are a pointer to the FTC and FCC pages, not legal advice, and the FCC dates in particular need reading at the source.
+- Section 3 and section 6 beyond the ADF specification itself. Sections 4, 5 and 7 were re-read against their sources on 2026-12-03 for M6; corrections are marked below and the details are in `packs/auto-dealer/SOURCES.md`. The sources are still vendor blogs and sales-training companies, which have something to sell, and nobody who works in a dealership has reviewed the stage list, the fields or the cadences.
+- The example XML in section 6. (The ADF 1.0 PDF itself was read on 2026-12-03.)
+- The legal summaries in section 8 are a pointer, not legal advice. On 2026-12-03 the rule text (16 CFR Part 314 and 47 CFR §64.1200 on eCFR) and the two FCC documents were read; the FTC and FCC web pages refused automated fetches and were not.
 - The Rails details beyond the version number: `create_virtual_table`, the authentication generator's contents and the Dockerfile notes.
 
 ---
@@ -58,20 +58,23 @@ Main commercial products repeatedly named in 2026 dealer-industry comparisons: *
 Published “road to sale” / funnel language (dealer-training and CRM-adjacent blogs, bias: trainers sell process discipline):
 
 - BDC/internet: lead received → contact attempted → conversation → **appointment set** → **appointment shown** ([Alan Ram / Proactive Training, 18 Oct 2026](https://proactivetrainingsolutions.com/sell-more-cars-alan-rams-funnel-stage-coaching-framework/); [Pinnacle BDC curriculum, 1 Oct 2026](https://pinnaclesalesandmail.com/bdc-training/bdc-training-curriculum/)).
-- Floor: meet and greet → needs assessment → vehicle selection → walkaround → **demo drive** → trade appraisal → **write-up** → desk/negotiation → **F&I** → **delivery** → follow-up ([LeadLocate “road to sale”](https://leadlocate.com/sales-leads/what-is-the-road-to-sale); [VendorMotive deal walkthrough, 13 Apr 2026](https://www.vendormotive.com/insights/how-a-car-deal-works)).
+- Floor: meet and greet → needs assessment → vehicle selection → walkaround → **demo drive** → trade appraisal → **write-up** → negotiation → **finance office** → **delivery** → follow-up (the VendorMotive page refused automated fetches on 2026-12-03 and was not re-read) ([LeadLocate “road to sale”](https://leadlocate.com/sales-leads/what-is-the-road-to-sale); [VendorMotive deal walkthrough, 13 Apr 2026](https://www.vendormotive.com/insights/how-a-car-deal-works)).
 
-**Recommended pipeline stages** (new and used; names dealers actually use):
+**Recommended pipeline stages** (new and used). *Corrected 2026-12-03:* the first
+draft counted Sold and Lost as stages, but in rapport won and lost are deal
+statuses, and the sources list write-up, negotiation and the finance office as
+separate steps (LeadLocate). The ten open stages the auto-dealer pack uses:
 
-1. New Lead  
-2. Attempted Contact  
-3. Engaged / Working  
-4. Appointment Set  
-5. Appointment Shown  
-6. Demo / Vehicle Selected  
-7. Write-Up / Desking  
-8. F&I / Pending Delivery  
-9. Sold / Delivered  
-10. Lost (Unsold) — and a parallel post-sale track for CSI / first service rather than a deal stage
+1. Lead received  
+2. Contact attempted  
+3. Conversation  
+4. Appointment set  
+5. Appointment shown  
+6. Demo drive  
+7. Write-up  
+8. Negotiation  
+9. Finance office  
+10. Pending delivery — then won (delivered) or lost (unsold, with a reason); the post-sale track is a follow-up schedule, not a stage
 
 Same stage list works for new and used; use a **Vehicle status** field (New / Used / CPO) instead of separate pipelines unless reporting requires a split.
 
@@ -82,7 +85,7 @@ Grounded in ADF 1.0 categories and dealer CRM mapping ([ADF spec PDF](https://ad
 | Field | Type | Options / notes |
 | --- | --- | --- |
 | Vehicle interest | single-select | Buy, Lease, Trade-in, Test drive |
-| Vehicle status | single-select | New, Used, Certified |
+| Vehicle status | single-select | New, Used (ADF 1.0 has only these two; *corrected 2026-12-03*). Certified pre-owned is a sales term, not an ADF value |
 | Year of interest | number | |
 | Make | text | |
 | Model | text | |
@@ -99,7 +102,7 @@ Grounded in ADF 1.0 categories and dealer CRM mapping ([ADF spec PDF](https://ad
 | BDC agent | user ref | |
 | Preferred contact | single-select | Call, Text, Email |
 | Financing interest | single-select | Cash, Finance, Lease, Unsure |
-| Credit application status | single-select | Not started, Submitted, Approved, Declined |
+| ~~Credit application status~~ | | *Dropped 2026-12-03:* the pack keeps one financing status (not discussed, cash, outside lender, submitted elsewhere, approved, declined) and never refers to an application held in the CRM (PLAN §3 row 20b) |
 | Appointment at | date/time | |
 | Timeframe to buy | single-select | Today, This week, This month, 30–90 days, Just researching |
 | Comments | text | shopper free text |
@@ -142,24 +145,26 @@ Minimal example (structure from the spec / common practice):
 
 **Unsold lead** (BDC/CRM vendor and training blogs — bias toward more touches):
 
-- Days 0–2: immediate multi-channel (call + text + email), often within minutes of lead ([Pinnacle](https://pinnaclesalesandmail.com/complete-roadmap-to-starting-bdc-from-scratch/); [BDC.AI, 31 May 2026](https://www.bdc.ai/research/ai-dealer-follow-up-sequence-2026)).
+- Days 0–2: immediate multi-channel (call + text + email), often within minutes of lead ([Pinnacle](https://pinnaclesalesandmail.com/complete-roadmap-to-starting-bdc-from-scratch/) gives the under-five-minute response but no day-by-day schedule; [BDC.AI, 31 May 2026](https://www.bdc.ai/research/ai-dealer-follow-up-sequence-2026) gives touches on days 0, 2, 3, 5, 7, 10, 14 and 21).
 - Days 3–14: continued appointment asks; ~8–12 touches over ~14–21 days is a common “active” band ([BDC.AI](https://www.bdc.ai/research/ai-dealer-follow-up-sequence-2026); [LeadLocate nurturing](https://leadlocate.com/sales-leads/automotive-lead-nurturing)).
-- Days 15–90: weekly then biweekly value touches (inventory, incentive, trade); many sources urge **90-day** nurture because a large share of internet buyers take 30–90 days ([Customer Traac, 14 Apr 2026](https://customertraac.com/blog/the-90-day-buyer-follow-up-cadence); [Foureyes / DealershipGuy, 25 Aug 2025](https://news.dealershipguy.com/p/the-day-4-cliff-dealers-are-losing-sales-by-ending-lead-follow-up-too-soon-study-2025-08-25)).
+- Days 15–90: weekly then biweekly value touches (inventory, incentive, trade); vendor sources urge a **90-day** nurture ([Customer Traac, 14 Apr 2026](https://customertraac.com/blog/the-90-day-buyer-follow-up-cadence), which cites no data for it). *Corrected 2026-12-03:* the [Foureyes study reported by DealershipGuy, 25 Aug 2025](https://news.dealershipguy.com/p/the-day-4-cliff-dealers-are-losing-sales-by-ending-lead-follow-up-too-soon-study-2025-08-25) covers only 30 days: 73.3% of sales in days 0–3, close rates falling from 12.4% to 1.0% by days 15–30. It supports front-loading, not 90 days.
 
 **Sold customer, first 90 days** ([Dealer1 Solutions post-sale checklist, 16 Apr 2026](https://www.dealer1solutions.com/blog/post-sale-follow-up-checklist-that-actually-works-a-90-day-roadmap-for-customer-)):
 
-- Day 1: thank-you / delivery check-in call  
+- Day 1: thank-you text and email  
+- Days 3–5: a check-in call from a person (*added 2026-12-03*)  
 - Day 7: short CSI/NPS survey  
 - Day 30: first-service scheduling offer  
+- Day 60: relationship call, not a sales call (*added 2026-12-03*)  
 - Day 90: loyalty / long-term service relationship handoff  
 
 Stop or pause on explicit opt-out or “bought elsewhere.”
 
 ## 8. US rules a dealership CRM must be aware of
 
-**FTC Safeguards Rule.** Dealers that finance, arrange financing, or lease vehicles (leases >90 days) are “financial institutions” under the Gramm-Leach-Bliley Act and must maintain a written information security program protecting customer information (risk assessment, access controls, encryption, MFA, training, vendor oversight, incident response, etc.). Official dealer FAQs: [Automobile Dealers and the FTC’s Safeguards Rule FAQs](https://www.ftc.gov/business-guidance/resources/automobile-dealers-ftcs-safeguards-rule-frequently-asked-questions) (FTC staff, published 16 Jun 2025); general explainer [FTC Safeguards Rule: What Your Business Needs to Know](https://www.ftc.gov/business-guidance/resources/ftc-safeguards-rule-what-your-business-needs-know). A self-hosted CRM holding SSNs, credit apps, and IDs is in scope for those safeguards and for service-provider oversight when hosted for the dealer.
+**FTC Safeguards Rule.** Dealers that finance, arrange financing, or lease vehicles (leases >90 days; the lease example is in 16 CFR §314.2(h)(2)(ii), read 2026-12-03) are “financial institutions” under the Gramm-Leach-Bliley Act and must maintain a written information security program protecting customer information (risk assessment, access controls, encryption, MFA, training, vendor oversight, incident response, etc.). Official dealer FAQs: [Automobile Dealers and the FTC’s Safeguards Rule FAQs](https://www.ftc.gov/business-guidance/resources/automobile-dealers-ftcs-safeguards-rule-frequently-asked-questions) (FTC staff, published 16 Jun 2025); general explainer [FTC Safeguards Rule: What Your Business Needs to Know](https://www.ftc.gov/business-guidance/resources/ftc-safeguards-rule-what-your-business-needs-know). A self-hosted CRM holding SSNs, credit apps, and IDs is in scope for those safeguards and for service-provider oversight when hosted for the dealer.
 
-**TCPA consent for calls and texts.** Under the Telephone Consumer Protection Act and FCC rules, autodialed or prerecorded/artificial-voice calls and autodialed texts to wireless numbers generally need prior consent; **telemarketing** autodialed/prerecorded calls and robotexts need **prior express written consent** that identifies the seller, authorizes automated marketing, and names the number ([FCC robocalls rules for callers](https://www.fcc.gov/robocalls-rules-callers); [Stop Unwanted Robocalls and Texts](https://www.fcc.gov/consumers/guides/stop-unwanted-robocalls-and-texts); 47 CFR §64.1200). One-to-one consent limits (one seller per written consent for marketing robocalls/texts) took effect 27 Jan 2025 ([FCC FAQ DOC-408396](https://docs.fcc.gov/public/attachments/DOC-408396A1.txt)). A dealership CRM should store consent status, channel, timestamp, and honor opt-outs promptly (FCC opt-out revisions effective 25 Nov 2026, [FCC 26-67](https://docs.fcc.gov/public/attachments/FCC-26-67A1.txt)).
+**TCPA consent for calls and texts.** Under the Telephone Consumer Protection Act and FCC rules, autodialed or prerecorded/artificial-voice calls and autodialed texts to wireless numbers generally need prior consent; **telemarketing** autodialed/prerecorded calls and robotexts need **prior express written consent** that identifies the seller, authorizes automated marketing, and names the number ([FCC robocalls rules for callers](https://www.fcc.gov/robocalls-rules-callers); [Stop Unwanted Robocalls and Texts](https://www.fcc.gov/consumers/guides/stop-unwanted-robocalls-and-texts); 47 CFR §64.1200). One-to-one consent limits (one seller per written consent for marketing robocalls/texts) took effect 27 Jan 2025 ([FCC FAQ DOC-408396](https://docs.fcc.gov/public/attachments/DOC-408396A1.txt)). A dealership CRM should store consent status, channel, timestamp, and honor opt-outs promptly: 47 CFR §64.1200(a)(10)–(11) lists "stop", "quit", "end", "revoke", "opt out", "cancel" and "unsubscribe" and requires honouring a revocation within ten business days. [FCC 26-67](https://docs.fcc.gov/public/attachments/FCC-26-67A1.txt) (adopted 30 Sep 2026) revises the revocation rules; *corrected 2026-12-03:* it takes effect 30 days after Federal Register publication, not on a fixed 25 Nov 2026 date, and the publication date was not checked.
 
 ## 9. Rails specifics
 
