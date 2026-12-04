@@ -1,20 +1,31 @@
 name: CI
 
+# Linux runs on every pull request and push to main. macOS runs by hand only
+# (Actions > CI > Run workflow): the hosted macOS runners often queue for a
+# long time, and the app deploys to Linux. Docs changes are not skipped:
+# tests read docs/DEPLOY.md and docs/PACKS.md.
 on:
   pull_request:
   push:
     branches: [ main ]
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going for the old one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  RUBOCOP_CACHE_ROOT: tmp/rubocop
 
 jobs:
-  accept:
-    name: accept (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, macos-latest ]
-    runs-on: ${{ matrix.os }}
-    env:
-      RUBOCOP_CACHE_ROOT: tmp/rubocop
+  linux:
+    name: accept (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -31,6 +42,32 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screenshots-${{ matrix.os }}
+          name: screenshots-linux
+          path: tmp/screenshots
+          if-no-files-found: ignore
+
+  macos:
+    name: accept (macos-latest)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Run the acceptance
+        run: bash scripts/accept.sh
+
+      - name: Keep screenshots from failed system tests
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots-macos
           path: tmp/screenshots
           if-no-files-found: ignore
