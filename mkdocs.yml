@@ -1,0 +1,123 @@
+# The documentation site, built from docs/ with MkDocs and the Material theme.
+# Preview: pip install -r docs/requirements.txt && mkdocs serve
+# The check CI runs: mkdocs build --strict (.github/workflows/docs.yml).
+site_name: rapport
+site_description: A self-hosted, open-source web CRM for any small business.
+site_url: https://rapport.kodade.com/docs/
+repo_url: https://github.com/Lipford-Dutch/rapport
+repo_name: Lipford-Dutch/rapport
+edit_uri: edit/main/docs/
+docs_dir: docs
+copyright: rapport is MIT licensed.
+
+theme:
+  name: material
+  # Hanken Grotesk is self-hosted in docs/assets/fonts (extra.css): no Google Fonts request.
+  font: false
+  logo: assets/rapport-mark-white.svg
+  favicon: assets/favicon.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.action.edit
+    - content.code.copy
+
+extra_css:
+  - stylesheets/extra.css
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+# Fail --strict on broken anchors and odd links too, not only missing pages.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+# Only for building the site, not a page of it. docs/design/ holds the raw
+# design assets the app copies from; docs/images/ is the README's screenshot.
+exclude_docs: |
+  requirements.txt
+  /design/
+  /images/
+
+# The planning documents stay in the repo and are built, but are not in the
+# navigation: they are for the people building rapport, not for its users.
+not_in_nav: |
+  /PLAN.md
+  /RESEARCH.md
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install: DEPLOY.md
+      - First run: getting-started/first-run.md
+      - Updating: getting-started/updating.md
+      - Backup and restore: getting-started/backup.md
+  - User guide:
+      - guide/index.md
+      - Contacts and companies: guide/contacts-and-companies.md
+      - Deals and pipelines: guide/deals.md
+      - Activities and the timeline: guide/activities.md
+      - Tasks: guide/tasks.md
+      - Custom fields and tags: guide/custom-fields-and-tags.md
+      - Saved views and filters: guide/saved-views.md
+      - Search: guide/search.md
+      - Import and export: guide/import-export.md
+      - CSV reference: IMPORT.md
+      - Keyboard shortcuts: guide/keyboard.md
+      - Members and roles: guide/members.md
+  - Packs:
+      - packs/index.md
+      - Installing a pack: packs/installing.md
+      - Pack format reference: PACKS.md
+      - The auto-dealer pack: packs/auto-dealer.md
+  - Agents and the command line:
+      - Command line: reference/command-line.md
+      - MCP: MCP.md
+  - Reference:
+      - Settings: reference/settings.md
+      - Changelog: reference/changelog.md
+      - License: reference/license.md
+  - Project:
+      - Design: DESIGN.md
+      - Rails notes: RAILS.md

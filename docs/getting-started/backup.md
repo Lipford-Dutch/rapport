@@ -1,0 +1,91 @@
+# Backup and restore
+
+A backup is one `.tar.gz` file. It holds a consistent snapshot of the
+database (safe to take while the app runs), every uploaded file, and a
+`manifest.json` with checksums. The cache, queue and cable databases are
+left out; a restore makes them again, empty.
+
+Backups are not encrypted: they hold every record in the CRM. Keep them where
+only you can read them, such as an encrypted disk or another machine you
+control, and keep more than one.
+
+## Back up
+
+On your own computer, from the rapport folder:
+
+```sh
+mkdir -p ~/rapport-backups
+bin/rapport backup ~/rapport-backups/rapport-2026-12-03.tar.gz
+```
+
+The folder must exist. The backup refuses to replace a file that is already
+there unless you add `--force`. It reads the data from `RAPPORT_DATA`, or `storage/` when that is not set
+(see [Settings](../reference/settings.md)).
+
+With Docker, back up inside the container and copy the file out:
+
+```sh
+docker compose exec rapport bin/rapport backup /rails/tmp/rapport-backup.tar.gz
+docker compose cp rapport:/rails/tmp/rapport-backup.tar.gz ./rapport-backup.tar.gz
+docker compose exec rapport rm /rails/tmp/rapport-backup.tar.gz
+```
+
+### Every night
+
+A crontab line (`crontab -e` on the host) that takes a backup at 2:15 each
+night. `%` must be escaped in a crontab; change `/srv/rapport` and
+`/srv/rapport-backups` to your own folders:
+
+```
+15 2 * * * cd /srv/rapport && docker compose exec -T rapport bin/rapport backup /rails/tmp/nightly.tar.gz --force && docker compose cp rapport:/rails/tmp/nightly.tar.gz /srv/rapport-backups/rapport-$(date +\%F).tar.gz
+```
+
+Old files are not deleted for you.
+
+## Restore
+
+Stop the app first. Then, on your own computer:
+
+```sh
+bin/rapport restore ~/rapport-backups/rapport-2026-12-03.tar.gz --force
+```
+
+With Docker, read the file from the host on standard input:
+
+```sh
+docker compose stop rapport
+docker compose run --rm -T rapport bin/rapport restore - --force < rapport-backup.tar.gz
+docker compose start rapport
+```
+
+What a restore does:
+
+1. It checks the whole archive first: the manifest, every checksum, the file
+   names, and the database's integrity. A damaged or changed file is refused
+   (exit code 4) and nothing is touched. So is a backup from a newer version
+   of rapport: update first.
+2. Without `--force` it refuses to replace data that is already there (exit
+   code 1). A new install already has a database, so a restore into it needs
+   `--force` too.
+3. With `--force` it first writes a safety copy of the current data,
+   `pre-restore-<time>.tar.gz`, next to the database, and prints its name.
+4. It puts the backup's database and files in place, runs any migrations, and
+   rebuilds the search index.
+
+Outside Docker, the restore also refuses while the app's server is running
+(it checks the server's pid file), unless you pass `--force`.
+
+## Try it
+
+Now and then, restore a backup into a scratch folder to check that it
+works:
+
+```sh
+RAPPORT_DATA=~/rapport-check bin/rails db:prepare
+RAPPORT_DATA=~/rapport-check bin/rapport restore ~/rapport-backups/rapport-2026-12-03.tar.gz --force
+RAPPORT_DATA=~/rapport-check bin/rapport contacts list
+rm -rf ~/rapport-check
+```
+
+`RAPPORT_DATA` points every command at the scratch folder, so your real data
+is not touched.

@@ -1,0 +1,56 @@
+# Members and roles
+
+Everyone who uses rapport signs in with their own email address and password.
+Each account has one of two roles.
+
+| Role | Can |
+|---|---|
+| **Owner** | Everything a member can, plus manage **Users**, **Custom fields** and **Packs** (including pipelines) under **Workspace** in the sidebar. |
+| **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; make and edit saved views; use templates and search. |
+
+The first account, made at [first run](../getting-started/first-run.md), is
+an owner.
+
+## Adding a member
+
+Owners open **Workspace**, **Users**, and fill in **Add a member**: **Name**,
+**Email address**, a **Password** of at least 8 characters, and **Confirm
+password**. Press **Add member**, then give the person their email and
+password.
+
+A member added here is always a member. To add another owner, use the
+command line on the computer rapport runs on:
+
+```sh
+bin/rapport user add --name "Pat Lee" --email pat@example.com --role owner
+```
+
+It asks for the password; passwords are never typed as part of the command.
+`bin/rapport user list` lists every account.
+
+## Passwords
+
+There is no "forgot password" email. An owner resets a member's password on
+the **Users** page: **Reset password**, type the new one twice, **Save
+password**. From the command line, `bin/rapport user passwd <email>` does the
+same, for any account.
+
+## Deactivating
+
+**Deactivate** on the **Users** page stops someone signing in and signs them
+out everywhere at once. Their records, tasks and timeline entries stay, under
+their name. **Reactivate** lets them back in. You cannot deactivate your own
+account.
+
+## Signing in
+
+The sign-in page asks for the email address and password. After ten tries
+from one address within three minutes it says "Too many sign-in attempts";
+wait a few minutes and try again.
+
+## Agents
+
+Scripts and AI agents do not sign in. They work through the
+[command line](../reference/command-line.md) and the [MCP server](../MCP.md)
+on the computer rapport runs on, acting for a named member (`--as`). Whatever
+they write is recorded under that member, with the agent's name beside it.

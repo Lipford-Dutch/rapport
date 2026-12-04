@@ -1,0 +1,109 @@
+/* The docs site's tokens. The hex values mirror
+   app/assets/stylesheets/tokens.css (--brand, --surface-100, --surface-200,
+   --line, --ink, --ink-muted) so the documentation matches the app's
+   surfaces, type and brand blue in both light and dark schemes. Keep them in
+   step with tokens.css when it changes. */
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("../assets/fonts/HankenGrotesk-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --md-text-font: "Hanken Grotesk";
+  --md-code-font: ui-monospace;
+}
+
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #1b4d7a;
+  --md-primary-fg-color--light: #1b4d7a;
+  --md-primary-fg-color--dark: #143b5e;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #143b5e;
+  --md-typeset-a-color: #1b4d7a;
+  --md-default-bg-color: #fafaf8;
+  --md-default-fg-color: #1c1b18;
+  --md-default-fg-color--light: #5c5a54;
+  --md-code-bg-color: #f2f1ed;
+  --rapport-surface-0: #ffffff;
+  --rapport-surface-200: #f2f1ed;
+  --rapport-line: #dfddd6;
+  --rapport-shadow-card: 0 1px 3px rgba(28, 27, 24, 0.07), 0 1px 2px rgba(28, 27, 24, 0.04);
+}
+
+/* Dark: the header keeps the light brand blue with white text, as the
+   app's mark does; links use the dark scheme's --brand. */
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #1b4d7a;
+  --md-primary-fg-color--light: #1b4d7a;
+  --md-primary-fg-color--dark: #143b5e;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #96c4ee;
+  --md-typeset-a-color: #7cb4e8;
+  --md-default-bg-color: #141413;
+  --md-default-fg-color: #eeede8;
+  --md-default-fg-color--light: #a3a199;
+  --md-code-bg-color: #1c1c1a;
+  --md-footer-bg-color: #1c1c1a;
+  --md-footer-bg-color--dark: #141413;
+  --rapport-surface-0: #1c1c1a;
+  --rapport-surface-200: #1c1c1a;
+  --rapport-line: #32312d;
+  --rapport-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+/* Code: the app's system monospace stack. */
+.md-typeset code,
+.md-typeset kbd,
+.md-typeset pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Display headings with the app's tighter tracking. */
+.md-typeset h1 {
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset h2,
+.md-typeset h3 {
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+/* Framed screenshots, tables and callouts. */
+.md-typeset img {
+  border: 1px solid var(--rapport-line);
+  border-radius: 10px;
+  background: var(--rapport-surface-0);
+  box-shadow: var(--rapport-shadow-card);
+}
+
+.md-typeset table:not([class]) {
+  border: 1px solid var(--rapport-line);
+  border-radius: 6px;
+  background: var(--rapport-surface-0);
+  box-shadow: none;
+}
+
+.md-typeset table:not([class]) th {
+  background: var(--rapport-surface-200);
+  color: var(--md-default-fg-color--light);
+  font-weight: 600;
+}
+
+.md-header {
+  box-shadow: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.md-typeset .admonition,
+.md-typeset details {
+  border-radius: 6px;
+  background: var(--rapport-surface-0);
+  box-shadow: none;
+}
