@@ -1,0 +1,22 @@
+<%= form_with model: [ subject, activity ], id: dom_id(subject, :composer), class: "composer" do |form| %>
+  <% if activity.errors.any? %>
+    <p class="hint field--error" role="alert"><%= activity.errors.full_messages.to_sentence %></p>
+  <% end %>
+  <div class="composer__bar">
+    <fieldset class="segmented">
+      <legend class="sr-only">Kind</legend>
+      <% Activity::KINDS.each do |kind| %>
+        <label>
+          <%= form.radio_button :kind, kind, class: "sr-only" %>
+          <%= icon(ActivitiesHelper::KIND_ICONS[kind], size: :sm) %>
+          <span><%= activity_kind_label(kind) %></span>
+        </label>
+      <% end %>
+    </fieldset>
+  </div>
+  <%= form.label :body, "What happened", class: "sr-only" %>
+  <%= form.text_area :body, class: "input composer__input", required: true, placeholder: "What happened?" %>
+  <div class="composer__foot">
+    <%= form.submit "Log activity", class: "button" %>
+  </div>
+<% end %>

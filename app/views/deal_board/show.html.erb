@@ -1,0 +1,35 @@
+<% content_for :title, "Deal board" %>
+<% content_for :shortcut_create_path, new_deal_path %>
+
+<%= render "shared/page_heading",
+  title: "Deal board",
+  subtitle: @pipeline.name,
+  breadcrumb: safe_join([ link_to("Deals", deals_path), " / Board" ]) do %>
+  <%= link_to deals_path, class: "button" do %>
+    <%= icon("list") %>
+    <span>List</span>
+  <% end %>
+  <%= link_to new_deal_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a deal</span>
+  <% end %>
+<% end %>
+
+<div class="board-wrap" data-controller="board">
+  <div id="board_status" class="board-status" role="status" aria-live="polite"></div>
+
+  <div class="field board-stage-picker">
+    <label for="board-stage">Stage</label>
+    <select id="board-stage" class="input" data-board-target="picker" data-action="change->board#pick">
+      <% @columns.each do |column| %>
+        <option value="<%= column.stage.id %>"><%= column.stage.name %> (<%= column.count %>)</option>
+      <% end %>
+    </select>
+  </div>
+
+  <div class="board">
+    <% @columns.each_with_index do |column, index| %>
+      <%= render "deal_board/column", column: column, stages: @stages, active: index.zero? %>
+    <% end %>
+  </div>
+</div>

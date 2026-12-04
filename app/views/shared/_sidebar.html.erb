@@ -12,7 +12,7 @@
             <%= icon(item.icon) %>
             <span><%= item.label %></span>
             <% unless item.count.nil? %>
-              <span class="nav__count"><%= item.count %></span>
+              <span class="nav__count<%= " nav__count--attention" if item.key == :attention && item.count.positive? %>"><%= item.count %></span>
             <% end %>
           <% end %>
         </li>

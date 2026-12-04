@@ -1,0 +1,36 @@
+<% new_deal_params = subject.is_a?(Contact) ? { contact_id: subject.id } : { company_id: subject.id } %>
+<section class="fact-group" aria-labelledby="<%= dom_id(subject, :deals_heading) %>">
+  <div class="fact-group__head">
+    <h2 id="<%= dom_id(subject, :deals_heading) %>" class="fact-group__title">Deals</h2>
+    <%= link_to new_deal_path(new_deal_params), class: "button" do %>
+      <%= icon("plus") %>
+      <span>Add a deal</span>
+    <% end %>
+  </div>
+  <% if deals.any? %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Stage</th>
+            <th scope="col" class="table__end">Value</th>
+            <th scope="col">Owner</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% deals.each do |deal| %>
+            <tr>
+              <td data-label="Name"><%= link_to deal.name, deal, class: "table__name" %></td>
+              <td data-label="Stage"><%= deal_state(deal) %></td>
+              <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
+              <td data-label="Owner"><%= deal.owner.name %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">No deals yet.</p>
+  <% end %>
+</section>

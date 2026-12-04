@@ -1,0 +1,53 @@
+<% content_for :title, "Needs attention" %>
+
+<%= render "shared/page_heading", title: "Needs attention",
+  subtitle: "Tasks that are overdue or due today, and open deals with no open task." %>
+
+<section class="fact-group" aria-labelledby="attention-tasks-heading">
+  <div class="fact-group__head">
+    <h2 id="attention-tasks-heading" class="fact-group__title">Tasks</h2>
+    <span class="meta num"><%= pluralize(@tasks.size, "task") %></span>
+  </div>
+  <% if @tasks.any? %>
+    <ul class="tasks">
+      <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
+    </ul>
+  <% else %>
+    <p class="muted">Nothing overdue or due today.</p>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="attention-deals-heading">
+  <div class="fact-group__head">
+    <h2 id="attention-deals-heading" class="fact-group__title">Deals with no next task</h2>
+    <span class="meta num"><%= pluralize(@deals.size, "deal") %></span>
+  </div>
+  <% if @deals.any? %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Contact</th>
+            <th scope="col">Stage</th>
+            <th scope="col" class="table__end">Value</th>
+            <th scope="col">Owner</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @deals.each do |deal| %>
+            <tr>
+              <td data-label="Name"><%= link_to deal.name, deal, class: "table__name" %></td>
+              <td data-label="Contact"><%= link_to deal.contact.full_name, deal.contact %></td>
+              <td data-label="Stage"><%= deal_state(deal) %></td>
+              <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
+              <td data-label="Owner"><%= deal.owner.name %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">Every open deal has a next task.</p>
+  <% end %>
+</section>

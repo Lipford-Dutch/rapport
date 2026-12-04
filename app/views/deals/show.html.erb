@@ -1,0 +1,92 @@
+<% content_for :title, @deal.name %>
+<% content_for :shortcut_create_path, new_deal_path %>
+
+<%= render "shared/page_heading",
+  title: @deal.name,
+  subtitle: [ @deal.contact.full_name, @deal.company&.name ].compact.join(" · "),
+  breadcrumb: safe_join([ link_to("Deals", deals_path), " / ", @deal.name ]) do %>
+  <% if @deal.archived? %>
+    <span class="chip chip--attention">Archived</span>
+  <% end %>
+  <%= link_to edit_deal_path(@deal), class: "button" do %>
+    <%= icon("pencil") %>
+    <span>Edit</span>
+  <% end %>
+  <details class="menu">
+    <summary class="button button--icon" aria-label="More actions">
+      <%= icon("ellipsis") %>
+    </summary>
+    <div class="menu__list">
+      <% if @deal.archived? %>
+        <%= button_to restore_deal_path(@deal), method: :patch, class: "menu__item" do %>
+          <%= icon("history") %>
+          <span>Restore</span>
+        <% end %>
+      <% else %>
+        <%= button_to archive_deal_path(@deal), method: :patch, class: "menu__item menu__item--danger" do %>
+          <%= icon("archive") %>
+          <span>Archive</span>
+        <% end %>
+      <% end %>
+    </div>
+  </details>
+<% end %>
+
+<% rail_content = capture do %>
+  <section class="fact-group" aria-labelledby="deal-details-heading">
+    <div class="fact-group__head">
+      <h2 id="deal-details-heading" class="fact-group__title">Details</h2>
+    </div>
+    <dl class="facts">
+      <dt>Value</dt>
+      <dd><%= money(@deal.value) %></dd>
+
+      <dt>Status</dt>
+      <dd><%= deal_state(@deal) %></dd>
+
+      <% if @deal.lost? %>
+        <dt>Lost reason</dt>
+        <dd><%= @deal.lost_reason %></dd>
+      <% end %>
+
+      <% if @deal.closed? %>
+        <dt><%= @deal.won? ? "Won" : "Lost" %></dt>
+        <dd><%= format_date(@deal.closed_at) %></dd>
+      <% end %>
+
+      <dt>Contact</dt>
+      <dd><%= link_to @deal.contact.full_name, @deal.contact %></dd>
+
+      <dt>Company</dt>
+      <dd><%= @deal.company ? link_to(@deal.company.name, @deal.company) : tag.span("None", class: "muted") %></dd>
+
+      <dt>Owner</dt>
+      <dd><%= @deal.owner.name %></dd>
+
+      <dt>Pipeline</dt>
+      <dd><%= @deal.pipeline.name %></dd>
+
+      <% if @deal.external_id.present? %>
+        <dt>External ID</dt>
+        <dd class="mono"><%= @deal.external_id %></dd>
+      <% end %>
+
+      <dt>Created</dt>
+      <dd><%= format_date(@deal.created_at) %></dd>
+
+      <dt>Updated</dt>
+      <dd><%= format_date(@deal.updated_at) %></dd>
+
+      <% if @deal.archived? %>
+        <dt>Archived</dt>
+        <dd><%= format_date(@deal.archived_at) %></dd>
+      <% end %>
+    </dl>
+  </section>
+<% end %>
+
+<%= render "shared/detail_layout", rail: rail_content do %>
+  <%= render "stage_bar", deal: @deal, stages: @stages %>
+  <%= render "tasks/linked", subject: @deal, tasks: @tasks %>
+  <%= render "activities/timeline", subject: @deal, activities: @activities %>
+<% end %>

@@ -1,0 +1,50 @@
+/* Scalable stage bar, open-stage deal board and deal cards. From docs/design/components.css. */
+
+.stage-label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink); font: var(--type-body); white-space: nowrap; }
+.stage-label__dot { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--line-strong); flex: none; }
+
+.stage-bar { display: grid; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.stage-track { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.stage-track__step { position: relative; flex: 1; height: 6px; border-radius: var(--radius-sm); background: var(--surface-300); transition: background-color var(--duration-fast) var(--ease-out); }
+.stage-track__step.is-passed { background: var(--brand-tint); }
+.stage-track__step[aria-current="step"] { background: var(--brand); }
+.stage-bar--won .stage-track__step { background: var(--won); }
+.stage-bar--lost .stage-track__step { background: var(--danger); }
+
+.stage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.stage-controls__select { width: auto; min-width: 180px; }
+.stage-controls__outcomes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.stage-bar__outcome { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--ink-muted); font: var(--type-meta); }
+
+/* A disclosure panel holding a small form (lost reason, card move). */
+.menu__panel { min-width: 260px; gap: var(--space-2); padding: var(--space-3); }
+
+/* Open-stage deal board */
+.board-wrap { display: grid; gap: var(--space-3); min-width: 0; }
+.board-status:empty { display: none; }
+.board-stage-picker { display: none; }
+.board { display: flex; align-items: flex-start; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+.board-column { flex: none; width: 264px; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--surface-200); transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.board-column__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-1) var(--space-2); background: var(--surface-200); }
+.board-column__head h2 { font: var(--type-heading); letter-spacing: var(--tracking-heading); }
+.board-column__stats { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); color: var(--ink-muted); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.board-column__empty { padding: var(--space-2) var(--space-1); color: var(--ink-muted); font: var(--type-meta); }
+.board-column.is-drop-target { border-color: var(--brand); background: var(--brand-tint); }
+.board-column.is-drop-target .board-column__head { background: var(--brand-tint); }
+
+.deal-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.deal { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-100); cursor: grab; transition: border-color var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out); }
+.deal:hover { border-color: var(--line-strong); }
+.deal.is-dragging { opacity: 0.6; }
+.deal__name { color: var(--ink); font-weight: 600; text-decoration: none; }
+.deal__name:hover { color: var(--brand-hover); text-decoration: underline; }
+.deal__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.deal__amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .stage-controls__outcomes { margin-left: 0; }
+  .board-stage-picker { display: grid; }
+  .board { display: block; }
+  .board-column { width: 100%; }
+  .board-column:not(.is-active-stage) { display: none; }
+}

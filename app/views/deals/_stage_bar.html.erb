@@ -1,0 +1,72 @@
+<% current_index = stages.index(deal.stage) || 0 %>
+<% next_stage = stages[current_index + 1] %>
+<section id="stage_bar" class="stage-bar<%= " stage-bar--#{deal.status}" if deal.closed? %>" aria-labelledby="stage-heading">
+  <div class="fact-group__head">
+    <h2 id="stage-heading" class="fact-group__title">Stage</h2>
+    <span class="meta num">Stage <%= current_index + 1 %> of <%= stages.size %> · <%= deal.stage.name %></span>
+  </div>
+
+  <ol class="stage-track" aria-label="<%= deal.pipeline.name %> progress">
+    <% stages.each_with_index do |stage, index| %>
+      <% passed = index < current_index %>
+      <li class="stage-track__step<%= " is-passed" if passed %>"
+          title="<%= stage.name %>"
+          <%= tag.attributes("aria-current": ("step" if index == current_index)) %>>
+        <span class="sr-only"><%= stage.name %><%= " (passed)" if passed %><%= " (current)" if index == current_index %></span>
+      </li>
+    <% end %>
+  </ol>
+
+  <% if deal.open? %>
+    <div class="stage-controls">
+      <%= form_with url: move_deal_path(deal), method: :patch, class: "inline-form" do |form| %>
+        <%= form.label :stage_id, "Stage", class: "sr-only" %>
+        <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input stage-controls__select" %>
+        <%= form.submit "Move", class: "button" %>
+      <% end %>
+
+      <% if next_stage %>
+        <%= button_to advance_deal_path(deal), method: :patch, class: "button button--primary" do %>
+          <%= icon("chevron-right") %>
+          <span>Advance to <%= next_stage.name %></span>
+        <% end %>
+      <% end %>
+
+      <div class="stage-controls__outcomes">
+        <%= button_to win_deal_path(deal), method: :patch, class: "button" do %>
+          <%= icon("trophy") %>
+          <span>Mark as won</span>
+        <% end %>
+        <details class="menu">
+          <summary class="button button--danger">
+            <%= icon("circle-x") %>
+            <span>Mark as lost</span>
+          </summary>
+          <%= form_with url: lose_deal_path(deal), method: :patch, class: "menu__list menu__panel" do |form| %>
+            <div class="field">
+              <%= form.label :lost_reason, "Reason" %>
+              <%= form.text_field :lost_reason, class: "input", required: true %>
+            </div>
+            <%= form.submit "Mark as lost", class: "button button--danger-solid" %>
+          <% end %>
+        </details>
+      </div>
+    </div>
+  <% else %>
+    <div class="stage-controls">
+      <p class="stage-bar__outcome">
+        <%= deal_state(deal) %>
+        <% if deal.lost? %>
+          <span><%= deal.lost_reason %></span>
+        <% end %>
+        <span><%= format_date(deal.closed_at) %></span>
+      </p>
+      <div class="stage-controls__outcomes">
+        <%= button_to reopen_deal_path(deal), method: :patch, class: "button" do %>
+          <%= icon("history") %>
+          <span>Reopen</span>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</section>

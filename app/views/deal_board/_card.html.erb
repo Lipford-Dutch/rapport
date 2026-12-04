@@ -1,0 +1,26 @@
+<li id="<%= dom_id(deal, :card) %>"
+    class="deal"
+    draggable="true"
+    data-deal-id="<%= deal.id %>"
+    data-action="dragstart->board#dragstart dragend->board#dragend">
+  <%= link_to deal.name, deal, class: "deal__name" %>
+  <div class="deal__row">
+    <span class="muted"><%= deal.contact.full_name %></span>
+    <span class="deal__amount"><%= number_to_currency(deal.value) %></span>
+  </div>
+  <div class="deal__row">
+    <span class="meta"><%= deal.owner.name %></span>
+    <details class="menu">
+      <summary class="button button--quiet button--icon" aria-label="Move <%= deal.name %>">
+        <%= icon("ellipsis") %>
+      </summary>
+      <%= form_with url: deal_board_move_path(deal), method: :patch, class: "menu__list menu__panel", data: { board_move: true } do |form| %>
+        <div class="field">
+          <%= form.label :stage_id, "Move to", for: dom_id(deal, :move_stage) %>
+          <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input", id: dom_id(deal, :move_stage) %>
+        </div>
+        <%= form.submit "Move", class: "button" %>
+      <% end %>
+    </details>
+  </div>
+</li>

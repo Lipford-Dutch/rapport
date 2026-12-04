@@ -1,0 +1,26 @@
+<% content_for :title, "Add a task" %>
+
+<%= render "shared/page_heading",
+  title: "Add a task",
+  breadcrumb: safe_join([ link_to("Tasks", tasks_path), " / Add a task" ]) %>
+
+<%= render "shared/form_errors", record: @task %>
+
+<%= form_with model: @task, class: "form form--narrow" do |form| %>
+  <div class="field">
+    <%= form.label :title, "Title" %>
+    <%= form.text_field :title, class: "input", required: true, autofocus: true %>
+  </div>
+  <div class="field">
+    <%= form.label :due_on, "Due" %>
+    <%= form.date_field :due_on, class: "input", required: true %>
+  </div>
+  <div class="field">
+    <%= form.label :owner_id, "Owner" %>
+    <%= form.collection_select :owner_id, User.active.order(:name, :id), :id, :name, {}, { class: "input" } %>
+  </div>
+  <div class="actions">
+    <%= form.submit "Add a task", class: "button button--primary" %>
+    <%= link_to "Cancel", tasks_path, class: "button" %>
+  </div>
+<% end %>

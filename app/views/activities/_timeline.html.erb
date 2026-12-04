@@ -1,0 +1,14 @@
+<section class="activity-section" aria-labelledby="<%= dom_id(subject, :activity_heading) %>">
+  <div class="fact-group__head">
+    <h2 id="<%= dom_id(subject, :activity_heading) %>" class="fact-group__title">Activity</h2>
+  </div>
+
+  <%= render "activities/composer", subject: subject, activity: Activity.new(kind: "note") %>
+
+  <ol id="<%= dom_id(subject, :timeline) %>" class="timeline" aria-label="Timeline">
+    <%= render partial: "activities/activity", collection: activities %>
+  </ol>
+  <% if activities.none? %>
+    <p id="<%= dom_id(subject, :timeline_empty) %>" class="muted">No activity yet.</p>
+  <% end %>
+</section>

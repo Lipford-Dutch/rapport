@@ -1,0 +1,78 @@
+<% content_for :title, "Deals" %>
+<% content_for :shortcut_create_path, new_deal_path %>
+<% base_params = { view: @view, sort: @sort, dir: @direction } %>
+<% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
+
+<%= render "shared/page_heading", title: "Deals" do %>
+  <%= link_to deal_board_path, class: "button" do %>
+    <%= icon("square-kanban") %>
+    <span>Board</span>
+  <% end %>
+  <%= link_to new_deal_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a deal</span>
+  <% end %>
+<% end %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Deal views">
+    <% DealsController::VIEWS.each do |view| %>
+      <%= link_to view.capitalize, deals_path(view: view, sort: @sort, dir: @direction), "aria-current": (@view == view ? "page" : nil) %>
+    <% end %>
+  </nav>
+
+  <span class="view-bar__count"><%= pluralize(@page.total_count, "deal") %></span>
+</div>
+
+<% if @deals.any? %>
+  <div class="table-wrap">
+    <table class="table table--responsive">
+      <thead>
+        <tr>
+          <% [ %w[Name name], %w[Contact contact], %w[Stage stage] ].each do |label, column| %>
+            <th scope="col" aria-sort="<%= aria_sort_for(column, current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link label, column, **sort_args %>
+            </th>
+          <% end %>
+          <th scope="col" class="table__end" aria-sort="<%= aria_sort_for("value", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Value", "value", **sort_args %>
+          </th>
+          <th scope="col" aria-sort="<%= aria_sort_for("owner", current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link "Owner", "owner", **sort_args %>
+          </th>
+          <% date_column = %w[won lost].include?(@view) ? %w[Closed closed_at] : %w[Updated updated_at] %>
+          <th scope="col" aria-sort="<%= aria_sort_for(date_column.last, current_sort: @sort, current_dir: @direction) %>">
+            <%= sort_link date_column.first, date_column.last, **sort_args %>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @deals.each do |deal| %>
+          <tr>
+            <td data-label="Name">
+              <%= link_to deal.name, deal, class: "table__name" %>
+            </td>
+            <td data-label="Contact"><%= link_to deal.contact.full_name, deal.contact %></td>
+            <td data-label="Stage"><%= deal_state(deal) %></td>
+            <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
+            <td data-label="Owner"><%= deal.owner.name %></td>
+            <td data-label="<%= date_column.first %>"><%= format_date(deal.public_send(date_column.last)) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%= render "shared/pagination", page: @page, base_params: base_params %>
+<% else %>
+  <div class="empty">
+    <% if @view == "open" %>
+      <p>No open deals.</p>
+      <div class="empty__actions">
+        <%= link_to "Add a deal", new_deal_path, class: "button button--primary" %>
+      </div>
+    <% else %>
+      <p>No <%= @view %> deals.</p>
+    <% end %>
+  </div>
+<% end %>

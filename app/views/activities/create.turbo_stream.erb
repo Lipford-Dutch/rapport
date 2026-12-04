@@ -1,0 +1,7 @@
+<% if @activity.persisted? %>
+  <%= turbo_stream.prepend dom_id(@subject, :timeline), partial: "activities/activity", locals: { activity: @activity } %>
+  <%= turbo_stream.remove dom_id(@subject, :timeline_empty) %>
+  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: Activity.new(kind: @activity.kind) } %>
+<% else %>
+  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: @activity } %>
+<% end %>

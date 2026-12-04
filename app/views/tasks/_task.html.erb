@@ -1,0 +1,19 @@
+<li id="<%= dom_id(task) %>" class="task<%= " task--done" if task.done? %>">
+  <%= button_to (task.done? ? reopen_task_path(task) : complete_task_path(task)),
+        method: :patch,
+        class: "task__check",
+        form_class: "task__toggle",
+        role: "checkbox",
+        aria: { checked: task.done?, label: "Done: #{task.title}" } do %>
+    <%= icon("check") %>
+  <% end %>
+  <span class="task__title"><%= task.title %></span>
+  <% if task.subject %>
+    <%= link_to subject_name(task.subject), task.subject, class: "task__about" %>
+  <% end %>
+  <span class="task__meta">
+    <%= task_due_chip(task, today) %>
+    <%= task_due_date(task.due_on) %>
+    <span class="task__owner" title="<%= task.owner.name %>"><%= avatar(task.owner.name) %><span class="sr-only"><%= task.owner.name %></span></span>
+  </span>
+</li>

@@ -1,0 +1,34 @@
+<% content_for :title, "Tasks" %>
+<% content_for :shortcut_create_path, new_task_path %>
+
+<%= render "shared/page_heading", title: "Tasks" do %>
+  <%= link_to new_task_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a task</span>
+  <% end %>
+<% end %>
+
+<% if @view == "open" %>
+  <%= render "tasks/quick_form", task: Task.new(owner: Current.user, due_on: @today), url: tasks_path %>
+<% end %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Task views">
+    <% TasksController::VIEWS.each do |view| %>
+      <%= link_to view.capitalize, tasks_path(view: view), "aria-current": (@view == view ? "page" : nil) %>
+    <% end %>
+  </nav>
+
+  <span class="view-bar__count"><%= pluralize(@page.total_count, "task") %></span>
+</div>
+
+<% if @tasks.any? %>
+  <ul class="tasks" aria-label="<%= @view.capitalize %> tasks">
+    <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
+  </ul>
+  <%= render "shared/pagination", page: @page, base_params: { view: @view } %>
+<% else %>
+  <div class="empty">
+    <p><%= @view == "done" ? "No finished tasks yet." : "No open tasks." %></p>
+  </div>
+<% end %>

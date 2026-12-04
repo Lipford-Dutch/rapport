@@ -1,0 +1,34 @@
+/* Pinned activity composer and timeline. From docs/design/components.css. */
+
+.activity-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+
+.composer { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-200); }
+.composer__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.composer__input { min-height: 76px; resize: vertical; }
+.composer__foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+
+/* The kind switcher: radio buttons styled as a segmented control. */
+fieldset.segmented { margin: 0; min-inline-size: 0; }
+.segmented label { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-sm); color: var(--ink-muted); font: var(--type-meta); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.segmented label:hover { color: var(--ink); }
+.segmented label:has(input:checked) { background: var(--surface-100); color: var(--ink); font-weight: 600; }
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.timeline { display: grid; margin: 0; padding: 0; list-style: none; }
+.activity { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); padding-bottom: var(--space-4); }
+.activity::before { content: ""; position: absolute; left: 13.5px; top: 28px; bottom: 0; width: 1px; background: var(--line); }
+.activity:last-child { padding-bottom: 0; }
+.activity:last-child::before { display: none; }
+.activity__kind { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--surface-100); color: var(--ink-muted); }
+.activity__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.activity__author { font-weight: 600; }
+.activity__time { color: var(--ink-muted); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.activity__body { margin-top: var(--space-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity--system .activity__body { color: var(--ink-muted); }
+
+.agent-meta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--agent); font: var(--type-meta); }
+.agent-meta .icon { width: 14px; height: 14px; color: var(--agent); }
+
+@media (max-width: 640px) {
+  .segmented label { min-height: 44px; }
+}
