@@ -84,7 +84,7 @@ production `SECRET_KEY_BASE` is required and `RAPPORT_HOSTS`,
 `RAPPORT_ASSUME_SSL` are read (`.env.example`, `docs/DEPLOY.md`).
 
 ## Pointers
-- `mkdocs.yml`, `docs/` — the documentation site served at https://rapport.kodade.com/docs/; new user pages go in `docs/getting-started/`, `docs/guide/`, `docs/packs/` and `docs/reference/`, screenshots in `docs/assets/screens/`.
+- `mkdocs.yml`, `docs/` — the documentation site served at https://lipfordutch.com/rapport/docs/; new user pages go in `docs/getting-started/`, `docs/guide/`, `docs/packs/` and `docs/reference/`, screenshots in `docs/assets/screens/`.
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/PACKS.md` — pack format reference, every key, install rules, worked example, and CLI workflow.
 - `packs/auto-dealer/` — the auto-dealer pack; its `README.md`, `SOURCES.md` and `PROPOSALS.md`.

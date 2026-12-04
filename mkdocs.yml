@@ -3,7 +3,7 @@
 # The check CI runs: mkdocs build --strict (.github/workflows/docs.yml).
 site_name: rapport
 site_description: A self-hosted, open-source web CRM for any small business.
-site_url: https://rapport.kodade.com/docs/
+site_url: https://lipfordutch.com/rapport/docs/
 repo_url: https://github.com/Lipford-Dutch/rapport
 repo_name: Lipford-Dutch/rapport
 edit_uri: edit/main/docs/
