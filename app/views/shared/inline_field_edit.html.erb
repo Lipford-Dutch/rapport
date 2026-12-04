@@ -1,0 +1,39 @@
+<% frame_id = inline_field_frame_id(record, spec[:field_key]) %>
+<% error_attr = spec[:kind] == :custom ? :"custom_#{spec[:custom_field].key}" : spec[:field_key].to_sym %>
+<% error_msg = record.errors[error_attr].first %>
+
+<%= turbo_frame_tag frame_id do %>
+  <%= form_with model: record, class: "inline-edit" do |form| %>
+    <%= hidden_field_tag :inline_field, spec[:field_key] %>
+    <div class="field<%= ' field--error' if error_msg %>">
+      <label class="sr-only" for="<%= spec[:kind] == :custom ? "#{record.model_name.param_key}_custom_fields_#{spec[:custom_field].key}" : "#{record.model_name.param_key}_#{spec[:field_key]}" %>">
+        <%= spec[:label] %>
+      </label>
+
+      <% if spec[:kind] == :custom %>
+        <%= custom_field_input(record, spec[:custom_field], autofocus: true) %>
+      <% elsif spec[:kind] == :select_company %>
+        <%= form.collection_select :company_id, spec[:companies], :id, :name, { include_blank: "None" }, { autofocus: true, class: "input" } %>
+      <% elsif spec[:kind] == :textarea %>
+        <%= form.text_area spec[:field_key], rows: 2, autofocus: true, class: "input" %>
+      <% elsif spec[:kind] == :email %>
+        <%= form.email_field spec[:field_key], autofocus: true, class: "input" %>
+      <% elsif spec[:kind] == :url %>
+        <%= form.url_field spec[:field_key], autofocus: true, placeholder: "https://example.com", class: "input" %>
+      <% elsif spec[:kind] == :tel %>
+        <%= form.telephone_field spec[:field_key], autofocus: true, class: "input" %>
+      <% else %>
+        <%= form.text_field spec[:field_key], autofocus: true, placeholder: spec[:placeholder], class: "input" %>
+      <% end %>
+
+      <% if error_msg %>
+        <p class="hint"><%= error_msg %></p>
+      <% end %>
+    </div>
+
+    <div class="inline-edit__actions">
+      <%= form.submit "Save", class: "button button--primary" %>
+      <%= link_to "Cancel", polymorphic_path(record), class: "button button--quiet" %>
+    </div>
+  <% end %>
+<% end %>

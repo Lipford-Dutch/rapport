@@ -1,0 +1,13 @@
+<section class="fact-group" aria-labelledby="record-tags-heading">
+  <div class="fact-group__head">
+    <h2 id="record-tags-heading" class="fact-group__title">Tags</h2>
+  </div>
+  <%= render "shared/inline_field",
+    record: record,
+    field_key: "tag_list",
+    label: "Tags",
+    linked: true,
+    empty: record.tags.empty? do %>
+    <%= render_tags(record.tags, path_helper: local_assigns[:tag_path]) %>
+  <% end %>
+</section>

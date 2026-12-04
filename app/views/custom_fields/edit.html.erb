@@ -1,0 +1,53 @@
+<% content_for :title, "Edit #{@custom_field.label}" %>
+<% breadcrumb = safe_join([ link_to("Custom fields", custom_fields_path(record_type: @custom_field.record_type)), " / ", @custom_field.label ]) %>
+
+<%= render "shared/page_heading", title: "Edit #{@custom_field.label}", breadcrumb: breadcrumb %>
+
+<%= render "shared/form_errors", record: @custom_field %>
+
+<%= form_with model: @custom_field, class: "form" do |form| %>
+  <div class="form-section">
+    <dl class="facts">
+      <dt>Record type</dt>
+      <dd><%= @custom_field.record_type %></dd>
+      <dt>Key</dt>
+      <dd class="mono"><%= @custom_field.key %></dd>
+      <dt>Type</dt>
+      <dd><%= @custom_field.field_type.capitalize %></dd>
+    </dl>
+  </div>
+
+  <div class="form-section">
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :label, "Label" %>
+        <%= form.text_field :label, required: true, autofocus: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :group_name, "Group" %>
+        <%= form.text_field :group_name, class: "input", placeholder: "Optional section heading" %>
+      </div>
+
+      <% if @custom_field.field_type == "select" %>
+        <div class="field form-grid__full">
+          <%= form.label :options_text, "Select options" %>
+          <%= form.text_area :options_text, rows: 4, class: "input" %>
+          <p class="hint">One choice per line.</p>
+        </div>
+      <% end %>
+
+      <div class="field form-grid__full">
+        <label class="columns-form__option">
+          <%= form.check_box :required %>
+          <span>Required on save</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <%= form.submit "Save field", class: "button button--primary" %>
+    <%= link_to "Cancel", custom_fields_path(record_type: @custom_field.record_type), class: "button" %>
+  </div>
+<% end %>

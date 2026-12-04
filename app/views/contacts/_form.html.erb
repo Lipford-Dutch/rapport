@@ -39,12 +39,16 @@
         <p class="hint">Optional unique identifier for imports.</p>
       </div>
 
+      <%= render "shared/tags_form_field", form: form, record: contact %>
+
       <div class="field form-grid__full">
         <%= form.label :notes, "Notes" %>
         <%= form.text_area :notes, rows: 4, class: "input" %>
       </div>
     </div>
   </div>
+
+  <%= render "shared/custom_fields_form", form: form, record: contact %>
 
   <div class="actions">
     <%= form.submit class: "button button--primary" %>

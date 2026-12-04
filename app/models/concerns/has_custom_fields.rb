@@ -1,0 +1,215 @@
+module HasCustomFields
+  extend ActiveSupport::Concern
+
+  NUMERIC_FORMAT = /\A[+-]?(?:\d+(?:\.\d+)?|\.\d+)\z/
+  ISO_DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
+
+  included do
+    validate :validate_and_normalize_custom_values
+
+    scope :where_custom, ->(key, value) {
+      field = active_custom_field(key)
+      next none unless field
+
+      normalized = normalize_custom_query_value(field, value)
+      where("json_extract(#{quoted_table_name}.custom_values, ?) = ?", "$.#{field.key}", normalized)
+    }
+
+    scope :order_by_custom, ->(key, direction = "asc") {
+      field = active_custom_field(key)
+      next all unless field
+
+      dir = direction.to_s.downcase == "desc" ? "DESC" : "ASC"
+      path = connection.quote("$.#{field.key}")
+      expr = "json_extract(#{quoted_table_name}.custom_values, #{path})"
+      order(Arel.sql("#{expr} IS NULL, #{expr} #{dir}, #{quoted_table_name}.id ASC"))
+    }
+  end
+
+  class_methods do
+    def active_custom_fields
+      CustomField.for_record_type(name).active.ordered
+    end
+
+    def active_custom_field(key)
+      key_str = key.to_s
+      return nil unless CustomField::KEY_FORMAT.match?(key_str)
+
+      CustomField.for_record_type(name).active.find_by(key: key_str)
+    end
+
+    def active_custom_field_keys
+      active_custom_fields.pluck(:key)
+    end
+
+    def custom_sort_key(column)
+      col = column.to_s
+      return nil unless col.start_with?("custom:")
+
+      key = col.delete_prefix("custom:")
+      active_custom_field(key)&.key
+    end
+
+    def human_attribute_name(attr, options = {})
+      attr_name = attr.to_s
+      if attr_name.start_with?("custom_")
+        key = attr_name.delete_prefix("custom_")
+        field = CustomField.for_record_type(name).find_by(key: key)
+        return field.label if field
+      end
+      super
+    end
+
+    def normalize_custom_query_value(field, value)
+      return value unless field.field_type == "number" && value.is_a?(String)
+      return value unless NUMERIC_FORMAT.match?(value.strip)
+
+      value.include?(".") ? value.to_f : value.to_i
+    end
+  end
+
+  def custom_values_hash
+    custom_values.is_a?(Hash) ? custom_values.stringify_keys : {}
+  end
+
+  def custom_fields=(incoming)
+    return unless incoming.respond_to?(:to_h)
+
+    allowed = self.class.active_custom_field_keys
+    updated = custom_values_hash.dup
+
+    incoming.to_h.stringify_keys.each do |key, value|
+      next unless allowed.include?(key)
+
+      if value.nil? || (value.is_a?(String) && value.strip.empty?)
+        updated.delete(key)
+      else
+        updated[key] = value
+      end
+    end
+
+    self.custom_values = updated
+  end
+
+  def raw_custom_value(key)
+    custom_values_hash[key.to_s]
+  end
+
+  def custom_value(key, field: nil)
+    raw = raw_custom_value(key)
+    return nil if raw.nil? || (raw.is_a?(String) && raw.strip.empty?)
+
+    definition = field || CustomField.for_record_type(self.class.name).find_by(key: key.to_s)
+    return raw unless definition
+
+    case definition.field_type
+    when "date"
+      raw.is_a?(Date) ? raw : Date.iso8601(raw.to_s)
+    when "number"
+      raw.is_a?(Numeric) ? raw : (NUMERIC_FORMAT.match?(raw.to_s.strip) ? parse_numeric(raw.to_s.strip) : raw)
+    else
+      raw.to_s
+    end
+  rescue Date::Error
+    raw
+  end
+
+  def sorted_custom_values
+    custom_values_hash.sort.to_h
+  end
+
+  def read_attribute_for_validation(attr)
+    attr_name = attr.to_s
+    return raw_custom_value(attr_name.delete_prefix("custom_")) if attr_name.start_with?("custom_")
+
+    super
+  end
+
+  private
+    def validate_and_normalize_custom_values
+      values = custom_values_hash.dup
+      changed = false
+
+      self.class.active_custom_fields.each do |field|
+        raw = values[field.key]
+        if raw.nil? || (raw.is_a?(String) && raw.strip.empty?)
+          if values.key?(field.key)
+            values.delete(field.key)
+            changed = true
+          end
+          errors.add(:"custom_#{field.key}", :blank) if field.required?
+          next
+        end
+
+        normalized, error = coerce_custom_value(field, raw)
+        if error
+          errors.add(:"custom_#{field.key}", error)
+        elsif normalized != raw
+          values[field.key] = normalized
+          changed = true
+        end
+      end
+
+      self.custom_values = values if changed || !custom_values.is_a?(Hash)
+    end
+
+    def coerce_custom_value(field, raw)
+      case field.field_type
+      when "text"
+        coerce_text(raw)
+      when "number"
+        coerce_number(raw)
+      when "date"
+        coerce_date(raw)
+      when "select"
+        coerce_select(field, raw)
+      else
+        [ raw, nil ]
+      end
+    end
+
+    def coerce_text(raw)
+      return [ nil, "must be text" ] unless raw.is_a?(String) || raw.is_a?(Numeric)
+
+      [ raw.to_s.strip, nil ]
+    end
+
+    def coerce_number(raw)
+      if raw.is_a?(Integer)
+        [ raw, nil ]
+      elsif raw.is_a?(Float)
+        raw.finite? ? [ raw, nil ] : [ nil, "must be a number" ]
+      elsif raw.is_a?(BigDecimal)
+        raw.finite? ? [ (raw.frac.zero? ? raw.to_i : raw.to_f), nil ] : [ nil, "must be a number" ]
+      elsif raw.is_a?(String) && NUMERIC_FORMAT.match?(raw.strip)
+        [ parse_numeric(raw.strip), nil ]
+      else
+        [ nil, "must be a number" ]
+      end
+    end
+
+    def coerce_date(raw)
+      if raw.is_a?(Date) || raw.is_a?(Time)
+        [ raw.to_date.iso8601, nil ]
+      elsif raw.is_a?(String) && ISO_DATE_FORMAT.match?(raw.strip)
+        [ Date.iso8601(raw.strip).iso8601, nil ]
+      else
+        [ nil, "must be a valid date (YYYY-MM-DD)" ]
+      end
+    rescue Date::Error
+      [ nil, "must be a valid date (YYYY-MM-DD)" ]
+    end
+
+    def coerce_select(field, raw)
+      str = raw.to_s.strip
+      if Array(field.options).include?(str)
+        [ str, nil ]
+      else
+        [ nil, "is not included in the list" ]
+      end
+    end
+
+    def parse_numeric(str)
+      str.include?(".") ? str.to_f : str.to_i
+    end
+end

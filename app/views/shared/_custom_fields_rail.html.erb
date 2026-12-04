@@ -1,0 +1,22 @@
+<% CustomField.grouped_active_for(record.class.name).each_with_index do |(group_name, fields), idx| %>
+  <section class="fact-group" aria-labelledby="custom-group-<%= idx %>-heading">
+    <div class="fact-group__head">
+      <h2 id="custom-group-<%= idx %>-heading" class="fact-group__title"><%= group_name || "Custom fields" %></h2>
+    </div>
+    <dl class="facts">
+      <% fields.each do |field| %>
+        <% raw = record.raw_custom_value(field.key) %>
+        <dt><%= field.label %></dt>
+        <dd>
+          <%= render "shared/inline_field",
+            record: record,
+            field_key: "custom:#{field.key}",
+            label: field.label,
+            empty: raw.nil? || raw.to_s.strip.empty? do %>
+            <%= format_custom_value(record, field) %>
+          <% end %>
+        </dd>
+      <% end %>
+    </dl>
+  </section>
+<% end %>

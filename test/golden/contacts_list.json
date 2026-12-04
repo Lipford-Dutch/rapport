@@ -9,6 +9,16 @@
     "title": "Operations Manager",
     "notes": "Prefers morning calls.",
     "company_id": 101,
+    "custom": {
+      "account_tier": "Preferred",
+      "priority_score": 80,
+      "referral_source": "Web",
+      "renewal_date": "2026-06-15"
+    },
+    "tags": [
+      "vip",
+      "wholesale"
+    ],
     "archived_at": null,
     "created_at": "2026-01-15T12:15:00Z",
     "updated_at": "2026-01-21T09:00:00Z"
@@ -23,6 +33,11 @@
     "title": "Buyer",
     "notes": "Quarterly check-in.",
     "company_id": 102,
+    "custom": {
+      "account_tier": "Standard",
+      "priority_score": 50
+    },
+    "tags": [],
     "archived_at": null,
     "created_at": "2026-01-16T09:00:00Z",
     "updated_at": "2026-01-22T14:30:00Z"

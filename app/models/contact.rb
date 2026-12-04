@@ -1,6 +1,8 @@
 class Contact < ApplicationRecord
   include Archivable
   include Trackable
+  include HasCustomFields
+  include Taggable
 
   SORT_COLUMNS = %w[name email phone title company created_at updated_at].freeze
   DEFAULT_SORT = "name"
@@ -19,18 +21,26 @@ class Contact < ApplicationRecord
   scope :sorted_by, ->(column, direction = "asc") {
     col = sort_column(column)
     dir = sort_direction(direction).to_sym
-    case col
-    when "name"
-      order(arel_table[:last_name].send(dir), arel_table[:first_name].send(dir), id: :asc)
-    when "company"
-      left_outer_joins(:company).order(Company.arel_table[:name].send(dir), arel_table[:id].asc)
+    if (key = custom_sort_key(col))
+      order_by_custom(key, dir)
     else
-      order(arel_table[col].send(dir), id: :asc)
+      case col
+      when "name"
+        order(arel_table[:last_name].send(dir), arel_table[:first_name].send(dir), id: :asc)
+      when "company"
+        left_outer_joins(:company).order(Company.arel_table[:name].send(dir), arel_table[:id].asc)
+      else
+        order(arel_table[col].send(dir), id: :asc)
+      end
     end
   }
 
   def self.sort_column(column)
-    SORT_COLUMNS.include?(column.to_s) ? column.to_s : DEFAULT_SORT
+    col = column.to_s
+    return col if SORT_COLUMNS.include?(col)
+    return "custom:#{custom_sort_key(col)}" if custom_sort_key(col)
+
+    DEFAULT_SORT
   end
 
   def self.sort_direction(direction)
@@ -52,6 +62,8 @@ class Contact < ApplicationRecord
       title: title,
       notes: notes,
       company_id: company_id,
+      custom: sorted_custom_values,
+      tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,
       created_at: created_at.utc.iso8601,
       updated_at: updated_at.utc.iso8601

@@ -8,10 +8,10 @@ Rails 8.1 app used the way Rails ships, so the
 
 | Path | What is there |
 |---|---|
-| `app/models/` | Records and their rules (`User`, `Session`, `Contact`, `Company`, `Pipeline`, `Stage`, `Deal`, `Activity`, `Task`), plain Ruby objects (`Page`, `DealBoard`), and shared concerns like `Archivable` and `Trackable` (a record with a timeline and tasks). Business logic goes here or in plain Ruby objects, never in controllers or views. |
-| `app/controllers/` | One controller per resource; thin, they call models. |
-| `app/views/` | ERB templates. `layouts/application.html.erb` is the app shell, `layouts/auth.html.erb` is for sign-in and setup, and `shared/` holds reusable shell, heading, table, detail and workspace partials; `activities/_timeline` and `tasks/_linked` render on any record page. |
-| `app/helpers/` | View helpers, such as `icon` (`icons_helper.rb`), sidebar navigation (`navigation_helper.rb`), avatars, dates, and sorting (`application_helper.rb`). |
+| `app/models/` | Records and their rules (`User`, `Session`, `Contact`, `Company`, `Pipeline`, `Stage`, `Deal`, `Activity`, `Task`, `CustomField`, `Tag`, `Tagging`), plain Ruby objects (`Page`, `DealBoard`), and shared concerns (`Archivable`, `Trackable`, `HasCustomFields`, `Taggable`). Business logic goes here or in plain Ruby objects, never in controllers or views. |
+| `app/controllers/` | One controller per resource plus shared concerns (`Authentication`, `InlineEditable`, `RecordListable`); thin, they call models. |
+| `app/views/` | ERB templates. `layouts/application.html.erb` is the app shell, `layouts/auth.html.erb` is for sign-in and setup, and `shared/` holds reusable shell, heading, table, list controls, custom fields, tags, inline edit, detail and workspace partials; `activities/_timeline` and `tasks/_linked` render on any record page. |
+| `app/helpers/` | View helpers, such as `icon` (`icons_helper.rb`), sidebar navigation (`navigation_helper.rb`), custom fields and tags (`custom_fields_helper.rb`), avatars, dates, and sorting (`application_helper.rb`). |
 | `app/assets/stylesheets/` | Plain CSS, no build step. `tokens.css` holds every color, size and font token; other files use only its variables. |
 | `app/assets/fonts/`, `app/assets/images/` | Hanken Grotesk, Lucide icons (`icons/`), and rapport logos (`logo/`), each with its licence. |
 | `app/javascript/` | Stimulus controllers (`shortcuts`, `drawer`, `theme`, `board` for the deal board's drag and drop), loaded through import maps (`config/importmap.rb`). No Node. |

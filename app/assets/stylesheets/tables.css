@@ -27,7 +27,16 @@
 .view-tabs a:hover { color: var(--ink); }
 .view-tabs a[aria-current="page"] { border-bottom-color: var(--brand); color: var(--ink); }
 .view-bar__count { color: var(--ink-muted); font: var(--type-meta); font-variant-numeric: tabular-nums; }
-.view-bar__end { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.view-bar__end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+
+.chip--filter { min-height: 28px; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line-strong); background: var(--surface-100); color: var(--ink); transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.chip--filter:hover { background: var(--surface-hover); }
+.chip__remove { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: var(--ink-muted); text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.chip__remove:hover { background: var(--surface-300); color: var(--ink); }
+
+.columns-form { display: grid; gap: var(--space-2); padding: var(--space-2); min-width: 200px; }
+.columns-form__option { display: flex; align-items: center; gap: var(--space-2); font: var(--type-body); color: var(--ink); cursor: pointer; }
+.columns-form__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-1); border-top: 1px solid var(--line); }
 
 /* Hairline-first record tables */
 .table-wrap { overflow-x: auto; background: var(--surface-100); }
@@ -55,7 +64,7 @@
 
 @media (max-width: 640px) {
   .page-heading { flex-direction: column; align-items: stretch; }
-  .view-tabs a { min-height: 44px; }
+  .view-tabs a, .chip--filter { min-height: 44px; }
 
   .table--responsive thead { display: none; }
   .table--responsive tbody,

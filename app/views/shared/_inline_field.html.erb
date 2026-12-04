@@ -1,0 +1,17 @@
+<%# Display wrapper for a single click-to-edit field in the detail rail. %>
+<% frame_id = inline_field_frame_id(record, field_key) %>
+<% edit_url = polymorphic_path([ :edit, record ], field: field_key) %>
+<%= turbo_frame_tag frame_id do %>
+  <% if local_assigns[:linked] && !empty %>
+    <div class="inline-field-row">
+      <div><%= yield %></div>
+      <%= link_to edit_url, class: "inline-field-row__trigger", aria: { label: "Edit #{label}" }, title: "Edit #{label}" do %>
+        <%= icon("pencil", size: :sm) %>
+      <% end %>
+    </div>
+  <% else %>
+    <%= link_to edit_url, class: "inline-field#{' inline-field--empty' if empty}", aria: { label: "Edit #{label}" } do %>
+      <%= empty ? "None" : yield %>
+    <% end %>
+  <% end %>
+<% end %>

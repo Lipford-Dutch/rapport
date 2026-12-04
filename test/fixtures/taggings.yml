@@ -1,0 +1,20 @@
+jordan_vip:
+  id: 501
+  tag_id: 401
+  taggable_type: Contact
+  taggable_id: 201
+  created_at: 2026-01-15 12:15:00 UTC
+
+jordan_wholesale:
+  id: 502
+  tag_id: 402
+  taggable_type: Contact
+  taggable_id: 201
+  created_at: 2026-01-15 12:16:00 UTC
+
+northstar_partner:
+  id: 503
+  tag_id: 403
+  taggable_type: Company
+  taggable_id: 101
+  created_at: 2026-01-15 12:05:00 UTC

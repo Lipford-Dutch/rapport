@@ -1,0 +1,58 @@
+<% if @tag_filter.present? %>
+  <span class="chip chip--filter">
+    <span>Tag is <%= @tag_filter %></span>
+    <%= link_to list_path.call(base_params.except(:tag)), class: "chip__remove", aria: { label: "Remove tag filter" } do %>
+      <%= icon("x", size: :sm) %>
+    <% end %>
+  </span>
+<% end %>
+
+<div class="view-bar__end">
+  <% if @available_tags.any? %>
+    <details class="menu">
+      <summary class="button">
+        <%= icon("tag", size: :sm) %>
+        <span>Tag</span>
+      </summary>
+      <div class="menu__list">
+        <% if @tag_filter.present? %>
+          <%= link_to "All tags", list_path.call(base_params.except(:tag)), class: "menu__item" %>
+        <% end %>
+        <% @available_tags.each do |tag| %>
+          <%= link_to "##{tag.name}", list_path.call(base_params.merge(tag: tag.name)), class: "menu__item" %>
+        <% end %>
+      </div>
+    </details>
+  <% end %>
+
+  <% if @available_custom_fields.any? %>
+    <details class="menu">
+      <summary class="button">
+        <%= icon("columns-3", size: :sm) %>
+        <span>Columns<%= " (#{@selected_custom_fields.size})" if @selected_custom_fields.any? %></span>
+      </summary>
+      <div class="menu__list">
+        <%= form_with url: list_path.call({}), method: :get, class: "columns-form" do %>
+          <%= hidden_field_tag :archived, "1" if @show_archived %>
+          <%= hidden_field_tag :sort, @sort if @sort.present? %>
+          <%= hidden_field_tag :dir, @direction if @direction.present? %>
+          <%= hidden_field_tag :tag, @tag_filter if @tag_filter.present? %>
+
+          <% @available_custom_fields.each do |field| %>
+            <label class="columns-form__option">
+              <%= check_box_tag "cols[]", field.key, @selected_column_keys.include?(field.key), id: "col_#{field.key}" %>
+              <span><%= field.label %></span>
+            </label>
+          <% end %>
+
+          <div class="columns-form__actions">
+            <%= submit_tag "Apply", name: nil, class: "button button--primary" %>
+            <% if @selected_custom_fields.any? %>
+              <%= link_to "Clear", list_path.call(base_params.except(:cols)), class: "button button--quiet" %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </details>
+  <% end %>
+</div>

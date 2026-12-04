@@ -1,6 +1,8 @@
 class Company < ApplicationRecord
   include Archivable
   include Trackable
+  include HasCustomFields
+  include Taggable
 
   SORT_COLUMNS = %w[name website phone created_at updated_at].freeze
   DEFAULT_SORT = "name"
@@ -19,13 +21,21 @@ class Company < ApplicationRecord
   }, allow_nil: true
 
   scope :sorted_by, ->(column, direction = "asc") {
-    col = SORT_COLUMNS.include?(column.to_s) ? column.to_s : DEFAULT_SORT
-    dir = direction.to_s.downcase == "desc" ? :desc : :asc
-    order(arel_table[col].send(dir), id: :asc)
+    col = sort_column(column)
+    dir = sort_direction(direction).to_sym
+    if (key = custom_sort_key(col))
+      order_by_custom(key, dir)
+    else
+      order(arel_table[col].send(dir), id: :asc)
+    end
   }
 
   def self.sort_column(column)
-    SORT_COLUMNS.include?(column.to_s) ? column.to_s : DEFAULT_SORT
+    col = column.to_s
+    return col if SORT_COLUMNS.include?(col)
+    return "custom:#{custom_sort_key(col)}" if custom_sort_key(col)
+
+    DEFAULT_SORT
   end
 
   def self.sort_direction(direction)
@@ -41,6 +51,8 @@ class Company < ApplicationRecord
       phone: phone,
       address: address,
       notes: notes,
+      custom: sorted_custom_values,
+      tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,
       created_at: created_at.utc.iso8601,
       updated_at: updated_at.utc.iso8601

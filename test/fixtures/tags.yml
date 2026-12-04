@@ -1,0 +1,17 @@
+vip:
+  id: 401
+  name: vip
+  created_at: 2026-01-12 09:00:00 UTC
+  updated_at: 2026-01-12 09:00:00 UTC
+
+wholesale:
+  id: 402
+  name: wholesale
+  created_at: 2026-01-12 09:05:00 UTC
+  updated_at: 2026-01-12 09:05:00 UTC
+
+partner:
+  id: 403
+  name: partner
+  created_at: 2026-01-12 09:10:00 UTC
+  updated_at: 2026-01-12 09:10:00 UTC

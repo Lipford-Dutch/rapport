@@ -1,6 +1,6 @@
 <% content_for :title, "Contacts" %>
 <% content_for :shortcut_create_path, new_contact_path %>
-<% base_params = { archived: (@show_archived ? "1" : nil), sort: @sort, dir: @direction }.compact %>
+<% base_params = { archived: (@show_archived ? "1" : nil), sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence }.compact %>
 
 <%= render "shared/page_heading", title: "Contacts" do %>
   <%= link_to new_contact_path, class: "button button--primary" do %>
@@ -11,11 +11,12 @@
 
 <div class="view-bar">
   <nav class="view-tabs" aria-label="Contact views">
-    <%= link_to "Active", contacts_path(sort: @sort, dir: @direction), "aria-current": (@show_archived ? nil : "page") %>
-    <%= link_to "Archived", contacts_path(archived: "1", sort: @sort, dir: @direction), "aria-current": (@show_archived ? "page" : nil) %>
+    <%= link_to "Active", contacts_path(base_params.except(:archived)), "aria-current": (@show_archived ? nil : "page") %>
+    <%= link_to "Archived", contacts_path(base_params.merge(archived: "1")), "aria-current": (@show_archived ? "page" : nil) %>
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "contact") %></span>
+  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { contacts_path(p) } %>
 </div>
 
 <% if @contacts.any? %>
@@ -38,6 +39,12 @@
           <th scope="col" aria-sort="<%= aria_sort_for("phone", current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link "Phone", "phone", current_sort: @sort, current_dir: @direction, base_params: base_params %>
           </th>
+          <th scope="col">Tags</th>
+          <% @selected_custom_fields.each do |field| %>
+            <th scope="col" aria-sort="<%= aria_sort_for("custom:#{field.key}", current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link field.label, "custom:#{field.key}", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+            </th>
+          <% end %>
           <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
           </th>
@@ -62,6 +69,10 @@
             <td data-label="Title"><%= display_value(contact.title) %></td>
             <td data-label="Email"><%= display_value(contact.email) %></td>
             <td data-label="Phone"><%= display_value(contact.phone) %></td>
+            <td data-label="Tags"><%= render_tags(contact.tags, path_helper: ->(name) { contacts_path(base_params.merge(tag: name)) }) %></td>
+            <% @selected_custom_fields.each do |field| %>
+              <td data-label="<%= field.label %>"><%= format_custom_value(contact, field) %></td>
+            <% end %>
             <td data-label="Updated"><%= format_date(contact.updated_at) %></td>
           </tr>
         <% end %>
@@ -72,7 +83,12 @@
   <%= render "shared/pagination", page: @page, base_params: base_params %>
 <% else %>
   <div class="empty">
-    <% if @show_archived %>
+    <% if @tag_filter.present? %>
+      <p>No contacts tagged #<%= @tag_filter %>.</p>
+      <div class="empty__actions">
+        <%= link_to "Clear filter", contacts_path(base_params.except(:tag)), class: "button" %>
+      </div>
+    <% elsif @show_archived %>
       <p>No archived contacts.</p>
     <% else %>
       <p>No contacts yet.</p>
