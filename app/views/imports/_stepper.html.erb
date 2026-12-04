@@ -1,0 +1,10 @@
+<%# The three import steps; current is 1, 2 or 3. %>
+<ol class="stepper" aria-label="Import steps">
+  <% [ "Upload", "Map columns", "Check and import" ].each.with_index(1) do |label, number| %>
+    <% if number > 1 %><li class="stepper__sep" aria-hidden="true"></li><% end %>
+    <li class="stepper__step<%= " is-done" if number < current %>" <%= tag.attributes("aria-current": ("step" if number == current)) %>>
+      <span class="stepper__num"><%= number < current ? icon("check", size: :sm) : number %></span>
+      <span><%= label %></span>
+    </li>
+  <% end %>
+</ol>

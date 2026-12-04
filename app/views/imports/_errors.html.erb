@@ -1,0 +1,21 @@
+<%# Row errors from an import report, at most 200. Locals: report. %>
+<% if report.errors.any? %>
+  <section class="import-errors" aria-labelledby="import-errors-title">
+    <h2 id="import-errors-title" class="form-section__title"><%= pluralize(report.failed, "row") %> with errors</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Line</th><th scope="col">What to fix</th></tr>
+        </thead>
+        <tbody>
+          <% report.errors.first(200).each do |row| %>
+            <tr><td class="num"><%= row.line %></td><td><%= row.messages.join("; ") %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% if report.failed > 200 %>
+      <p class="hint">And <%= report.failed - 200 %> more. Run <code>bin/rapport import --dry-run</code> for the full list.</p>
+    <% end %>
+  </section>
+<% end %>

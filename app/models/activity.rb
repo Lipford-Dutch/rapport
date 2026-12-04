@@ -5,6 +5,8 @@ class Activity < ApplicationRecord
   KINDS = %w[note call meeting message].freeze
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
 
+  include Searchable
+
   belongs_to :subject, polymorphic: true
   belongs_to :user, optional: true
 
@@ -18,6 +20,19 @@ class Activity < ApplicationRecord
   validates :body, presence: true
 
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }
+
+  # System entries (stage moves, wins) are derived from the deal, so not indexed.
+  def searchable?
+    !system_entry?
+  end
+
+  def search_title
+    kind.to_s.capitalize
+  end
+
+  def search_body
+    body
+  end
 
   # "<Agent> · <Member>" for agent-written entries, the member's name otherwise.
   def author_label

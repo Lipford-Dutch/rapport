@@ -1,0 +1,27 @@
+<%# Search results grouped by record type. Locals: groups, query. %>
+<% if query.blank? %>
+  <p class="search-results__empty muted">Type to search contacts, companies, deals and activities.</p>
+<% elsif groups.empty? %>
+  <p class="search-results__empty">No results for “<%= query %>”.</p>
+<% else %>
+  <div class="search-results">
+    <% groups.each do |label, results| %>
+      <section class="search-group" aria-label="<%= label %>">
+        <h2 class="search-group__title"><%= label %></h2>
+        <ul class="search-group__list">
+          <% results.each do |result| %>
+            <li>
+              <%= link_to search_result_path(result), class: "search-result", data: { search_target: "option", turbo_frame: "_top" } do %>
+                <span class="search-result__title">
+                  <span><%= search_result_title(result) %></span>
+                  <% if result.archived %><span class="meta">Archived</span><% end %>
+                </span>
+                <span class="search-result__snippet"><%= search_snippet(result) %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  </div>
+<% end %>

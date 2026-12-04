@@ -1,5 +1,6 @@
 class TasksController < ApplicationController
   include SubjectLookup
+  include CsvStreaming
 
   VIEWS = %w[open done].freeze
 
@@ -9,6 +10,8 @@ class TasksController < ApplicationController
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
     scope = Task.includes(:owner, :subject)
     scope = @view == "done" ? scope.done.order(completed_at: :desc, id: :desc) : scope.open.ordered
+    return stream_csv(Rapport::Importer::Export.new("Task", scope), "tasks-#{@view}") if request.format.csv?
+
     @page = Page.paginate(scope, page: params[:page])
     @tasks = @page.records
     @today = Date.current

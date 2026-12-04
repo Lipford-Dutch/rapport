@@ -4,6 +4,12 @@
     <span>rapport</span>
   <% end %>
 
+  <%= link_to search_path, class: "sidebar__search", data: { action: "search#open" }, aria: { keyshortcuts: "/ Control+K Meta+K" } do %>
+    <%= icon("search") %>
+    <span>Search</span>
+    <span class="kbd" aria-hidden="true"><%= "/" %></span>
+  <% end %>
+
   <nav class="nav-group" aria-label="Primary">
     <ul class="nav">
       <% primary_navigation_items.each do |item| %>

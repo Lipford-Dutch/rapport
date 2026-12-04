@@ -1,0 +1,63 @@
+module Rapport
+  class CLI
+    module SearchCommand
+      USAGE_TEXT = <<~TEXT.chomp
+        Usage:
+          bin/rapport search <query> [--json] [--limit N]
+          bin/rapport search --rebuild
+
+        Searches contacts, companies, deals and activities, best match first.
+        Archived records are included and marked. --rebuild refills the index
+        from the records.
+      TEXT
+
+      module_function
+
+      def call(args, cli)
+        json = false
+        rebuild = false
+        limit = 50
+        parser = OptionParser.new do |o|
+          o.on("--json") { json = true }
+          o.on("--rebuild") { rebuild = true }
+          o.on("--limit N", Integer) { |n| limit = n }
+          o.on("-h", "--help") { return cli.usage_error(nil, text: USAGE_TEXT) }
+        end
+
+        begin
+          parser.parse!(args)
+        rescue OptionParser::ParseError => e
+          return cli.usage_error(e.message, text: USAGE_TEXT)
+        end
+
+        return rebuild_index(cli) if rebuild && args.empty?
+        return cli.usage_error("give one query (quote it if it has spaces)", text: USAGE_TEXT) unless args.size == 1
+        return cli.usage_error("--limit must be between 1 and 500", text: USAGE_TEXT) unless (1..500).cover?(limit)
+
+        cli.boot_rails
+        Rapport::Search.ensure_built!
+        results = Rapport::Search.query(args.first, limit: limit)
+        json ? cli.out.puts(JSON.pretty_generate(results.map(&:to_cli_hash))) : print_text(results, cli)
+        OK
+      end
+
+      def rebuild_index(cli)
+        cli.boot_rails
+        count = Rapport::Search.rebuild!
+        cli.out.puts "Indexed #{count} records."
+        OK
+      end
+
+      def print_text(results, cli)
+        results.each do |r|
+          title = r.archived ? "#{r.title} (archived)" : r.title
+          cli.out.puts [ r.record_type, r.record_id, title, r.plain_snippet.tr("\n\t", "  ") ].join("\t")
+        end
+      end
+    end
+  end
+end
+
+Rapport::CLI.command "search", "Search records (search <query>, --rebuild)" do |args, cli|
+  Rapport::CLI::SearchCommand.call(args, cli)
+end

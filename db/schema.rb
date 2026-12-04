@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_003244) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_003338) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -253,4 +253,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_003244) do
   add_foreign_key "stages", "pipelines"
   add_foreign_key "taggings", "tags"
   add_foreign_key "tasks", "users", column: "owner_id"
+
+  # Virtual tables defined in this database.
+  # Note that virtual tables may not work with other database engines. Be careful if changing database.
+  create_virtual_table "search_entries", "fts5", ["record_type UNINDEXED", "record_id UNINDEXED", "title", "body", "tokenize = 'unicode61 remove_diacritics 2'"]
 end

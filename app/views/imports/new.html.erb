@@ -1,0 +1,26 @@
+<% content_for :title, "Import CSV" %>
+
+<%= render "shared/page_heading", title: "Import CSV", subtitle: "Bring contacts, companies or deals in from a spreadsheet." %>
+<%= render "imports/stepper", current: 1 %>
+
+<%= form_with url: import_path, multipart: true, class: "form form--narrow" do %>
+  <fieldset class="field import-types">
+    <legend>Record type</legend>
+    <% ImportsController::RECORD_TYPES.each do |type| %>
+      <label class="import-types__option">
+        <%= radio_button_tag :record_type, type, @record_type == type %>
+        <span><%= type.pluralize %></span>
+      </label>
+    <% end %>
+  </fieldset>
+
+  <div class="field">
+    <%= label_tag :file, "CSV file" %>
+    <%= file_field_tag :file, accept: ".csv,text/csv", required: true, class: "input" %>
+    <p class="hint">UTF-8 CSV with a header row, up to 10 MB and 50,000 rows. Rows with an External ID update the record that has it.</p>
+  </div>
+
+  <div class="actions">
+    <%= submit_tag "Upload and map columns", name: nil, class: "button button--primary" %>
+  </div>
+<% end %>

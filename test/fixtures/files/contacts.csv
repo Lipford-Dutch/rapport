@@ -1,0 +1,5 @@
+External ID,First name,Last name,Email,Phone,Title,Company,Tags,Account tier,Priority score,Renewal date
+cont-1001,Riley,Quinn,riley@lumen.example,555-0201,Founder,Lumen Studio,"vip, design",Enterprise,90,2026-09-01
+cont-1002,Avery,Stone,avery@harborbooks.example,555-0202,Store Manager,Harbor Books,,standard,40,
+cont-1003,Casey,Morgan,casey@ridgeline.example,,Analyst,Ridgeline Labs,wholesale,,,2027-01-15
+cont-jordan,Jordan,Ellis,jordan@northstar.example,555-0141,Operations Director,Northstar Supply,vip,Preferred,85,2026-06-15

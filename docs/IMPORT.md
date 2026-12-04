@@ -1,0 +1,92 @@
+# CSV import and export
+
+rapport imports contacts, companies and deals from CSV, and exports any list.
+The web import (Contacts, Companies or Deals → Import) and `bin/rapport import`
+run the same code in `lib/rapport/importer/`.
+
+## The file
+
+- UTF-8 text with a header row. A byte-order mark is fine. Other encodings are
+  refused with a message: in a spreadsheet, save as "CSV UTF-8".
+- At most 10 MB and 50,000 rows. Split larger files. Imports run in the
+  request, not in the background, so these caps keep one import to a few
+  minutes at most.
+- Line numbers in messages count the header as line 1, as a spreadsheet shows
+  them. Fully blank rows are skipped.
+
+## Columns
+
+Each column maps to one field, or is skipped. Columns are guessed from their
+headers (`First Name`, `E-mail`, `Surname`, a custom field's key or label, and
+so on); in the web import you can change any of them and see the first row as
+it will be read.
+
+| Record | Fields |
+|---|---|
+| Contact | `external_id`, `first_name`, `last_name`, `full_name` (split at the first space), `email`, `phone`, `title`, `notes`, `company` (by name), `company_external_id`, `tags` |
+| Company | `external_id`, `name`, `website`, `phone`, `address`, `notes`, `tags` |
+| Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `tags` |
+
+Every active custom field is a target as `custom.<key>`. Values are checked as
+the record form checks them: numbers as plain numbers, dates as `YYYY-MM-DD`,
+select options by name (in any case).
+
+- `tags` is a list separated by commas or semicolons; it replaces the record's
+  tags.
+- A blank cell leaves that field as it is.
+- A company named in a contact or deal row is found by name (in any case) and
+  created if no company has that name. By `company_external_id` it must exist.
+- A deal needs a contact (by `contact_external_id` or `contact_email`). Without
+  `pipeline` a new deal goes in the first pipeline, and without `stage` in its
+  first stage; without `owner_email` it belongs to the member importing (on the command line, the
+  first owner).
+
+## external_id
+
+`external_id` is the duplicate key. A row whose `external_id` belongs to an
+existing record updates that record, so importing the same file again changes
+nothing new. A row without one always creates a record. The same
+`external_id` twice in one file is an error on the later line.
+
+## Bad rows
+
+A row that fails is reported with its line number and why, and the rows around
+it are still imported. The preview (step 3 of the web import, or `--dry-run`)
+shows the same outcome before anything is written. The import writes 500 rows
+per transaction with a savepoint per row, through the models, so every
+validation applies.
+
+## The map file
+
+`bin/rapport import <type> <file.csv> --map map.yml` uses a saved mapping
+instead of the guess. Headers missing from the map are skipped; `skip` skips a
+column by name.
+
+```yaml
+columns:
+  Customer number: external_id
+  Given name: first_name
+  Family name: last_name
+  Segment: custom.account_tier
+  Internal note: skip
+```
+
+`bin/rapport import ... --dry-run` prints the mapping it would use, so you can
+start a map file from it. Exit codes: 0 every row imported, 4 a row failed
+(line numbers on stderr) or the map or file is invalid, 3 a file is missing,
+2 a usage error.
+
+## Export
+
+Every list (contacts, companies, deals, tasks) has an Export button that
+downloads the list as it is shown: its saved view or tab, any filter chips
+added on top, its sort, and its custom columns. `bin/rapport export <type>
+[--csv|--json] [--all]` writes every record with every active custom field;
+`--view <key>` writes a saved view instead (exit 3 if no view has that key).
+Pack sample data (`packs/*/sample/*.csv`) is loaded by the same importer. Headers are the
+import field names, so an exported file imports back onto the same records.
+
+A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is
+written with a leading `'` so a spreadsheet shows it as text rather than
+running it as a formula. Import reverses nothing: a value exported as `'+1 555`
+imports as `'+1 555`. Remove the `'` before importing if you need the original.

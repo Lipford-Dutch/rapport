@@ -1,0 +1,68 @@
+<% content_for :title, "Map columns" %>
+<% file = @upload.csv %>
+<% targets = Rapport::Importer::Mapping.targets(@mapping.record_type) %>
+<% sample = file.rows.first %>
+
+<%= render "shared/page_heading", title: "Map columns", subtitle: "#{@upload.filename} · #{pluralize(file.rows.size, "row")} of #{@mapping.record_type.pluralize.downcase}" %>
+<%= render "imports/stepper", current: 2 %>
+
+<% if @mapping.errors.any? %>
+  <div class="flash flash--alert" role="alert">
+    <%= icon("circle-alert") %>
+    <span><%= @mapping.errors.to_sentence.upcase_first %>.</span>
+  </div>
+<% end %>
+
+<%= form_with url: mapping_import_path, method: :patch, class: "import-mapping", data: { controller: "import-mapping", action: "change->import-mapping#refresh" } do %>
+  <div class="import-mapping__columns table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">CSV column</th>
+          <th scope="col">Sample values</th>
+          <th scope="col">Maps to</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% file.headers.each_with_index do |header, i| %>
+          <% target = @mapping.columns[header] %>
+          <tr>
+            <th scope="row"><%= label_tag "columns_#{i}", header %></th>
+            <td class="import-mapping__samples"><%= file.sample.map { |row| row[header] }.compact_blank.join(", ").presence || tag.span("None", class: "muted") %></td>
+            <td>
+              <div class="import-mapping__target">
+                <%= select_tag "columns[#{i}]",
+                      options_for_select([ [ "Skip this column", "skip" ] ] + targets.map { |value, label| [ label, value ] }, target),
+                      id: "columns_#{i}", class: "input",
+                      data: { import_mapping_target: "select", header: header, sample: sample&.[](header).to_s } %>
+                <span class="chip chip--key" data-import-mapping-target="keyMark" <%= "hidden" unless target == "external_id" %>>Duplicate key</span>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="import-mapping__preview" aria-labelledby="sample-preview-title">
+    <h2 id="sample-preview-title" class="form-section__title">Sample row (line <%= sample&.line || 2 %>)</h2>
+    <p class="hint" data-import-mapping-target="keyNote">
+      <% if (key = @mapping.external_id_header) %>
+        Rows match existing <%= @mapping.record_type.pluralize.downcase %> by <strong><%= key %></strong>; a match is updated.
+      <% else %>
+        No column is the External ID, so every row creates a new <%= @mapping.record_type.downcase %>.
+      <% end %>
+    </p>
+    <dl class="import-mapping__fields" data-import-mapping-target="preview" data-labels="<%= targets.to_json %>">
+      <% @mapping.columns.each do |header, target| %>
+        <% next if target == "skip" %>
+        <div><dt><%= targets[target] || target %></dt><dd><%= sample&.[](header).presence || "None" %></dd></div>
+      <% end %>
+    </dl>
+  </aside>
+
+  <div class="actions import-mapping__actions">
+    <%= submit_tag "Check rows", name: nil, class: "button button--primary" %>
+    <%= link_to "Start over", new_import_path(record_type: @mapping.record_type), class: "button" %>
+  </div>
+<% end %>

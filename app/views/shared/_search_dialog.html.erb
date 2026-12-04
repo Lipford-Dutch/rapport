@@ -1,0 +1,16 @@
+<%# Global search, opened with / or Ctrl K (⌘K) and the sidebar trigger. Results load as you type. %>
+<dialog class="search-dialog" aria-label="Search" data-search-target="dialog" data-action="click->search#backdrop keydown->search#navigate">
+  <%= form_with url: search_path, method: :get, class: "search-dialog__form", role: "search", data: { turbo_frame: "_top" } do %>
+    <%= icon("search") %>
+    <label for="global-search" class="sr-only">Search</label>
+    <%= search_field_tag :q, nil,
+          id: "global-search",
+          class: "search-dialog__input",
+          placeholder: "Search contacts, companies, deals and activities",
+          autocomplete: "off",
+          "aria-controls": "search_results",
+          data: { search_target: "input", action: "input->search#queue" } %>
+    <span class="kbd">esc</span>
+  <% end %>
+  <turbo-frame id="search_results" class="search-dialog__results" data-search-target="frame" aria-live="polite"></turbo-frame>
+</dialog>

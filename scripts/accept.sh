@@ -58,6 +58,9 @@ check_golden contacts_list bin/rapport contacts list --json
 check_golden companies_list bin/rapport companies list --json
 check_golden deals_list bin/rapport deals list --json
 check_golden tasks_list bin/rapport tasks list --json
+bin/rapport search --rebuild
+check_golden search_renewal bin/rapport search renewal --json
+check_golden search_cedar bin/rapport search cedar --json
 
 echo "== live checks"
 # Invalid pack must exit 4 and name the file and key.
@@ -133,5 +136,19 @@ if ! grep -qiE '^location: .*/session/new' "$scratch/headers"; then
   cat "$scratch/headers" >&2
   exit 1
 fi
+
+# Importing the same CSV twice creates no duplicates.
+contact_count() {
+  bin/rapport contacts list --json | ruby -rjson -e 'puts JSON.parse($stdin.read).size'
+}
+bin/rapport import contacts test/fixtures/files/contacts.csv
+first="$(contact_count)"
+bin/rapport import contacts test/fixtures/files/contacts.csv
+second="$(contact_count)"
+if [ "$first" != "$second" ]; then
+  echo "importing contacts.csv twice changed the contact count: $first then $second" >&2
+  exit 1
+fi
+echo "import twice: $first contacts both times"
 
 echo "accept: ok"

@@ -1,9 +1,15 @@
 module Rapport
   module Packs
-    # Minimal CSV sample loader behind one entry point (SampleLoader.load) so M5/M6
-    # can swap it for the shared CSV importer later. Matches by external_id so
-    # loading sample data twice creates no duplicates.
+    # Loads a pack's sample/*.csv through the CSV importer (Rapport::Importer),
+    # the one path for CSV in the app. Rows match by external_id, so loading
+    # twice makes no duplicates; deals link to contacts and companies by
+    # external id. Runs inside the caller's transaction and raises Error on a
+    # bad row so the install rolls back.
     class SampleLoader
+      class Error < StandardError; end
+
+      ORDER = [ [ "companies.csv", :companies ], [ "contacts.csv", :contacts ], [ "deals.csv", :deals ] ].freeze
+
       def self.load(pack, owner: nil)
         new(pack, owner: owner).load
       end
@@ -13,111 +19,33 @@ module Rapport
         @owner = owner || Current.user || User.order(:id).first
       end
 
+      # Counts of rows created or updated per file.
       def load
-        return { companies: 0, contacts: 0, deals: 0 } unless @pack.samples.is_a?(Hash)
-
         counts = { companies: 0, contacts: 0, deals: 0 }
-        counts[:companies] = load_companies(@pack.samples["companies.csv"])
-        counts[:contacts] = load_contacts(@pack.samples["contacts.csv"])
-        counts[:deals] = load_deals(@pack.samples["deals.csv"]) if @owner
+        return counts unless @pack.samples.is_a?(Hash)
+
+        ORDER.each do |filename, key|
+          entry = @pack.samples[filename]
+          next unless entry
+          next if key == :deals && @owner.nil?
+
+          counts[key] = load_file(entry, Schema::SAMPLE_FILE_MAP.fetch(filename))
+        end
         counts
       end
 
       private
-        def load_companies(entry)
-          return 0 unless entry
+        def load_file(entry, record_type)
+          csv = entry["csv"] || Rapport::Importer::CsvFile.read(File.join(@pack.dir.to_s, entry["file"]))
+          mapping = Rapport::Importer::Mapping.guess(record_type, csv.headers)
+          # A custom column whose field is retired (or not installed) is skipped, as a form would.
+          unmapped = csv.headers.reject { |h| mapping.target_for(h) || h.start_with?("custom.") }
+          raise Error, "#{entry['file']}: no #{record_type.downcase} field for column #{unmapped.join(', ')}" if unmapped.any?
 
-          count = 0
-          Array(entry["rows"]).each do |row|
-            ext = row["external_id"].to_s.strip
-            next if ext.empty?
+          report = Rapport::Importer::Runner.new(csv, mapping, user: @owner, move_deals: false).call
+          raise Error, "#{entry['file']}: #{report.error_lines.join('; ')}" unless report.ok?
 
-            company = Company.find_or_initialize_by(external_id: ext)
-            company.name = row["name"].to_s.strip if row["name"].present?
-            company.website = row["website"] if row.key?("website")
-            company.phone = row["phone"] if row.key?("phone")
-            company.address = row["address"] if row.key?("address")
-            company.notes = row["notes"] if row.key?("notes")
-            apply_extras(company, row)
-
-            if company.new_record? || company.changed? || row["tags"].present?
-              company.save!
-              count += 1
-            end
-          end
-          count
-        end
-
-        def load_contacts(entry)
-          return 0 unless entry
-
-          count = 0
-          Array(entry["rows"]).each do |row|
-            ext = row["external_id"].to_s.strip
-            next if ext.empty?
-
-            contact = Contact.find_or_initialize_by(external_id: ext)
-            contact.first_name = row["first_name"].to_s.strip if row["first_name"].present?
-            contact.last_name = row["last_name"] if row.key?("last_name")
-            contact.email = row["email"] if row.key?("email")
-            contact.phone = row["phone"] if row.key?("phone")
-            contact.title = row["title"] if row.key?("title")
-            contact.notes = row["notes"] if row.key?("notes")
-            if row["company_external_id"].present?
-              contact.company = Company.find_by(external_id: row["company_external_id"].strip)
-            end
-            apply_extras(contact, row)
-
-            if contact.new_record? || contact.changed? || row["tags"].present?
-              contact.save!
-              count += 1
-            end
-          end
-          count
-        end
-
-        def load_deals(entry)
-          return 0 unless entry
-
-          count = 0
-          Array(entry["rows"]).each do |row|
-            ext = row["external_id"].to_s.strip
-            next if ext.empty?
-
-            contact = Contact.find_by(external_id: row["contact_external_id"].to_s.strip)
-            next unless contact
-
-            pipeline = Pipeline.find_by(key: row["pipeline_key"].to_s.strip) || Pipeline.current
-            stage = pipeline.stages.find_by(key: row["stage_key"].to_s.strip) || pipeline.stages.first
-            next unless stage
-
-            deal = Deal.find_or_initialize_by(external_id: ext)
-            deal.name = row["name"].to_s.strip if row["name"].present?
-            deal.contact = contact
-            deal.company = Company.find_by(external_id: row["company_external_id"].to_s.strip) || contact.company
-            deal.owner ||= @owner
-            deal.pipeline = pipeline
-            deal.stage = stage if deal.new_record?
-            deal.value = row["value"] if row["value"].present?
-            apply_extras(deal, row)
-
-            if deal.new_record? || deal.changed? || row["tags"].present?
-              deal.save!
-              count += 1
-            end
-          end
-          count
-        end
-
-        def apply_extras(record, row)
-          custom = {}
-          row.each do |k, v|
-            next unless k.to_s.start_with?("custom.")
-
-            custom[k.to_s.delete_prefix("custom.")] = v
-          end
-          record.custom_fields = custom if custom.any?
-          record.tag_list = row["tags"] if row["tags"].present?
+          report.created + report.updated
         end
     end
   end

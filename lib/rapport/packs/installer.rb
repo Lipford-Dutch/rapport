@@ -50,7 +50,7 @@ module Rapport
 
         Current.clear_custom_fields_cache
         Result.new(success?: true, pack: pack, installed_pack: installed, errors: [], unchanged?: false)
-      rescue ActiveRecord::RecordInvalid => e
+      rescue ActiveRecord::RecordInvalid, SampleLoader::Error => e
         Current.clear_custom_fields_cache
         failure(pack, [ e.message ])
       end

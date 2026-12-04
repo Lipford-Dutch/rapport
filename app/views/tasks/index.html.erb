@@ -20,6 +20,12 @@
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "task") %></span>
+  <div class="view-bar__end">
+    <%= link_to tasks_path(view: @view, format: "csv"), class: "button", download: "", data: { turbo: false } do %>
+      <%= icon("download", size: :sm) %>
+      <span>Export</span>
+    <% end %>
+  </div>
 </div>
 
 <% if @tasks.any? %>

@@ -1,0 +1,29 @@
+[
+  {
+    "record_type": "Deal",
+    "record_id": 304,
+    "title": "Cedar Mill expansion",
+    "snippet": "Cedar Mill expansion",
+    "archived": true,
+    "subject_type": null,
+    "subject_id": null
+  },
+  {
+    "record_type": "Company",
+    "record_id": 103,
+    "title": "Cedar Mill",
+    "snippet": "https://cedarmill.example 555-0109 8 River Rd, Bangor, ME Closed account. comp-cedar",
+    "archived": true,
+    "subject_type": null,
+    "subject_id": null
+  },
+  {
+    "record_type": "Contact",
+    "record_id": 203,
+    "title": "Devon Brooks",
+    "snippet": "devon@cedarmill.example 555-0149 Director Cedar Mill Left the company. cont-devon",
+    "archived": true,
+    "subject_type": null,
+    "subject_id": null
+  }
+]

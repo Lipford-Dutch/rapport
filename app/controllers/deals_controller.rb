@@ -1,6 +1,7 @@
 class DealsController < ApplicationController
   include InlineEditable
   include RecordListable
+  include CsvStreaming
 
   VIEWS = %w[open won lost archived].freeze
   INLINE_FIELDS = {
@@ -27,6 +28,8 @@ class DealsController < ApplicationController
         Deal.active.where(status: @view)
       end
     scope = apply_list_filters(scope.includes(:contact, :company, :owner, :stage, :tags))
+    return stream_csv(list_export(Deal, scope), "deals-#{@view}") if request.format.csv?
+
     @page = Page.paginate(scope, page: params[:page])
     @deals = @page.records
   end

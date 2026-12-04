@@ -1,0 +1,8 @@
+<turbo-frame id="search_results">
+  <%= render "search/results", groups: @groups, query: @query %>
+  <% if @query.present? && @groups.any? %>
+    <p class="search-dialog__all">
+      <%= link_to "See all results", search_path(q: @query), data: { turbo_frame: "_top", search_target: "option" } %>
+    </p>
+  <% end %>
+</turbo-frame>

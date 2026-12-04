@@ -5,6 +5,7 @@ class Deal < ApplicationRecord
   include Trackable
   include HasCustomFields
   include Taggable
+  include Searchable
   include Deal::Sorting
 
   STATUSES = %w[open won lost].freeze
@@ -83,6 +84,14 @@ class Deal < ApplicationRecord
       update!(status: "open", closed_at: nil, lost_reason: nil)
       log!("Reopened", by)
     end
+  end
+
+  def search_title
+    name
+  end
+
+  def search_body
+    [ contact&.full_name, company&.name, stage&.name, lost_reason, external_id, custom_and_tag_search_text ].compact_blank.join(" ")
   end
 
   def to_cli_hash

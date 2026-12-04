@@ -36,6 +36,11 @@ module RecordListable
         .to_a
     end
 
+    # The list as CSV: its filter and sort, with the custom columns shown.
+    def list_export(model_class, scope)
+      Rapport::Importer::Export.new(model_class.name, scope, custom_fields: @selected_custom_fields)
+    end
+
     def apply_list_filters(scope)
       filters = @active_filters.dup
       filters << { "field" => "tag", "op" => "eq", "value" => @tag_filter } if @tag_filter.present?

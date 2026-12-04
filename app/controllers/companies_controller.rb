@@ -1,6 +1,7 @@
 class CompaniesController < ApplicationController
   include InlineEditable
   include RecordListable
+  include CsvStreaming
 
   INLINE_FIELDS = {
     "website" => { kind: :url, label: "Website" },
@@ -16,6 +17,8 @@ class CompaniesController < ApplicationController
 
     scope = (@show_archived ? Company.archived : Company.active).includes(:tags)
     scope = apply_list_filters(scope)
+    return stream_csv(list_export(Company, scope), "companies") if request.format.csv?
+
     @page = Page.paginate(scope, page: params[:page])
     @companies = @page.records
   end

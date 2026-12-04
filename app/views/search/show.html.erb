@@ -1,0 +1,17 @@
+<% content_for :title, "Search" %>
+
+<%= render "shared/page_heading", title: "Search" %>
+
+<%= form_with url: search_path, method: :get, class: "search-page__form", role: "search" do %>
+  <label for="search-page-q" class="sr-only">Search</label>
+  <%= search_field_tag :q, @query, id: "search-page-q", class: "input", placeholder: "Search contacts, companies, deals and activities", autocomplete: "off", autofocus: @query.blank? %>
+  <%= submit_tag "Search", name: nil, class: "button button--primary" %>
+<% end %>
+
+<% if @query.present? %>
+  <p class="view-bar__count"><%= pluralize(@groups.sum { |_, list| list.size }, "result") %></p>
+<% end %>
+
+<div class="search-page__results">
+  <%= render "search/results", groups: @groups, query: @query %>
+</div>

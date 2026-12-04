@@ -19,7 +19,7 @@
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "contact") %></span>
-  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { contacts_path(p) } %>
+  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { contacts_path(p) }, import_type: "Contact" %>
 </div>
 
 <% if @contacts.any? %>
@@ -97,6 +97,7 @@
       <p>No contacts yet.</p>
       <div class="empty__actions">
         <%= link_to "Add a contact", new_contact_path, class: "button button--primary" %>
+        <%= link_to "Import CSV", new_import_path(record_type: "Contact"), class: "button" %>
       </div>
     <% end %>
   </div>

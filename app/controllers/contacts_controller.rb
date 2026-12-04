@@ -1,6 +1,7 @@
 class ContactsController < ApplicationController
   include InlineEditable
   include RecordListable
+  include CsvStreaming
 
   INLINE_FIELDS = {
     "email" => { kind: :email, label: "Email" },
@@ -17,6 +18,8 @@ class ContactsController < ApplicationController
 
     scope = (@show_archived ? Contact.archived : Contact.active).includes(:company, :tags)
     scope = apply_list_filters(scope)
+    return stream_csv(list_export(Contact, scope), "contacts") if request.format.csv?
+
     @page = Page.paginate(scope, page: params[:page])
     @contacts = @page.records
   end
