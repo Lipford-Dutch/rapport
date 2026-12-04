@@ -52,7 +52,10 @@ module Rapport
 
           record = built.record
           new_company = record.respond_to?(:company) && record.company&.new_record?
-          ActiveRecord::Base.transaction(requires_new: true) { record.save! }
+          ActiveRecord::Base.transaction(requires_new: true) do
+            record.save!
+            built.outcome&.apply(record, by: @builder.user || record.try(:owner))
+          end
           saved << record
           saved << record.company if new_company
           report.add(row.line, built.action)

@@ -24,6 +24,8 @@
       </button>
     </div>
 
+    <%= render "shared/filter_value_tokens" %>
+    <p class="hint">Use <code>@me</code> on Owner for whoever opens the view, and <code>@today</code> on a date with is, is less than or is greater than.</p>
     <div class="filter-rows" data-filters-target="list">
       <% blank_count = saved_view.filter_list.empty? ? 2 : 1 %>
       <% rows = saved_view.filter_list + Array.new(blank_count) { { "field" => "", "op" => "eq", "value" => "" } } %>

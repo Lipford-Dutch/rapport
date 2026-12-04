@@ -25,7 +25,7 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert_equal 1, Pipeline.count
     assert_equal 4, Stage.count
     assert_equal 3, CustomField.count
-    assert_equal 5, SavedView.count
+    assert_equal 6, SavedView.count
     assert_equal 3, MessageTemplate.count
 
     Dir.mktmpdir do |out_dir|
@@ -168,6 +168,65 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert_equal 0, CustomField.count
       assert_equal 0, InstalledPack.count
     end
+  end
+
+  test "a pack cannot install into a pipeline another pack owns, and its own pipelines go after the others" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    assert_equal "general", Pipeline.find_by!(key: "default").pack_name
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: default\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n")
+      result = Rapport::Packs::Installer.install(dir)
+      assert_not result.success?
+      assert_equal [ 'pipelines.yml: [0].key: pipeline "default" belongs to the general pack; the studio pack must use its own pipeline key' ], result.errors
+      assert_equal %w[lead qualified proposal negotiation], Pipeline.find_by!(key: "default").stages.map(&:key)
+
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n")
+      assert Rapport::Packs::Installer.install(dir).success?
+    end
+    assert_equal [ [ "default", "general" ], [ "projects", "studio" ] ], Pipeline.ordered.pluck(:key, :pack_name)
+    assert_equal "default", Pipeline.current.key
+  end
+
+  test "first-run setup makes the chosen pack's pipeline primary and archives the unused general one" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    dealer = Rapport::Packs::Catalog.find("auto-dealer")
+
+    result = Rapport::Packs::FirstRun.install(dealer, owner: users(:owner))
+    assert result.success?, result.errors.join("\n")
+    assert_equal "road_to_the_sale", Pipeline.current.key
+    assert Pipeline.find_by!(key: "default").archived?
+    assert_equal [ "road_to_the_sale" ], Pipeline.active.pluck(:key)
+  end
+
+  test "first-run setup keeps a general pipeline that has deals, and choosing general archives nothing" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, owner: users(:owner)).success?
+    assert Rapport::Packs::FirstRun.install(Rapport::Packs::Catalog.find("auto-dealer"), owner: users(:owner)).success?
+    assert Pipeline.find_by!(key: "default").active?
+    assert_equal "road_to_the_sale", Pipeline.current.key
+
+    clear_pack_tables!
+    assert Rapport::Packs::FirstRun.install(Rapport::Packs::Catalog.find("general"), owner: users(:owner)).success?
+    assert_equal [ "default" ], Pipeline.active.pluck(:key)
+  end
+
+  test "sample deals without any member are refused, and nothing is installed" do
+    Task.delete_all
+    Activity.delete_all
+    Deal.delete_all
+    Session.delete_all
+    User.delete_all
+    InstalledPack.where(name: "general").delete_all
+
+    result = Rapport::Packs::Installer.install(Rails.root.join("packs/general"), sample: true)
+
+    assert_not result.success?
+    assert_match(/sample deals need a member/, result.errors.join)
+    assert_not InstalledPack.exists?(name: "general")
   end
 
   test "sample data loads idempotently by external_id" do

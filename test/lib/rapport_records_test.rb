@@ -246,3 +246,53 @@ class RapportRecordsTest < ActiveSupport::TestCase
     end
   end
 end
+
+class RapportRecordsPipelinesTest < ActiveSupport::TestCase
+  setup do
+    SavedView.create!(record_type: "Deal", key: "mine", name: "Mine",
+      filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
+  end
+
+  test "list takes a pipeline key for deals only" do
+    assert_equal [ 305 ], Rapport::Records.list("deals", pipeline: "long").map { |d| d[:id] }
+    assert_not_includes Rapport::Records.list("deals", pipeline: "default").map { |d| d[:id] }, 305
+    assert_raises(Rapport::Records::NotFound) { Rapport::Records.list("deals", pipeline: "nope") }
+    assert_raises(Rapport::Records::ValidationError) { Rapport::Records.list("contacts", pipeline: "default") }
+  end
+
+  test "@me in a view means the acting member; with none it matches nothing and says so" do
+    result = Rapport::Records.list_result("deals", view: "mine", actor: users(:member).email_address)
+    assert_equal Deal.active.where(owner: users(:member)).order(:id).pluck(:id), result.rows.map { |d| d[:id] }
+    assert_empty result.notes
+
+    nobody = Rapport::Records.list_result("deals", view: "mine")
+    assert_empty nobody.rows
+    assert_equal [ Rapport::Views::Tokens::NO_USER_NOTE ], nobody.notes
+  end
+
+  test "moving a deal resolves the stage key inside the deal's own pipeline" do
+    error = assert_raises(Rapport::Records::NotFound) do
+      Rapport::Records.move_deal(301, stage: "step-3", actor: users(:owner))
+    end
+    assert_match "not in the Sales pipeline", error.message
+    assert_equal "step-3", Rapport::Records.move_deal(305, stage: "step-3", actor: users(:owner))[:stage_key]
+  end
+
+  test "MCP tool descriptions group stages by active pipeline, primary first, and list_records takes a pipeline" do
+    deals(:long_deal).win!(by: users(:owner))
+    summary = Rapport::Mcp::SchemaBuilder.stages_summary
+    assert_match(/\ASales pipeline \[default\] \(primary\): lead \(Lead\)/, summary)
+    assert_match "Long pipeline [long]: step-1", summary
+
+    pipelines(:long).archive!
+    assert_no_match "[long]", Rapport::Mcp::SchemaBuilder.stages_summary
+
+    tool = Rapport::Mcp::ReadTools.list_records_tool(users(:member))
+    response = tool.call(type: "deal", pipeline: "long", include_all: true)
+    assert_equal [ 305 ], JSON.parse(response.content.first[:text]).map { |d| d["id"] }
+    mine = JSON.parse(tool.call(type: "deal", view: "mine").content.first[:text])
+    assert_equal Deal.active.where(owner: users(:member)).count, mine.size
+    unattended = JSON.parse(Rapport::Mcp::ReadTools.list_records_tool(nil).call(type: "deal", view: "mine").content.first[:text])
+    assert_equal({ "records" => [], "notes" => [ Rapport::Views::Tokens::NO_USER_NOTE ] }, unattended)
+  end
+end

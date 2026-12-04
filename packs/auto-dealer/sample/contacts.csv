@@ -1,0 +1,65 @@
+external_id,first_name,last_name,email,phone,title,company_external_id,custom.preferred_contact,custom.best_time_to_reach,custom.referred_by,custom.call_consent,custom.call_consent_on,custom.call_consent_source,custom.text_consent,custom.text_consent_on,custom.text_consent_source,custom.email_opt_out,tags
+ad-c-01,Juniper,Quill,juniper.quill@example.com,555-0120,Fleet manager,ad-co-01,Call,Morning,,yes,2026-10-01,"Showroom visit, signed form",yes,2026-10-01,Web form checkbox,no,fleet
+ad-c-02,Barnaby,Brackenridge,barnaby.brackenridge@example.com,555-0121,Operations lead,ad-co-02,Text,Afternoon,,yes,2026-11-04,Web form checkbox,no,2026-11-04,Said yes on the phone,no,fleet
+ad-c-03,Clementine,Crumpet,clementine.crumpet@example.com,555-0122,Owner,ad-co-03,Email,Evening,,yes,2026-12-07,Said yes on the phone,unknown,,,no,fleet
+ad-c-04,Ozias,Thistle,ozias.thistle@example.com,555-0123,Owner,ad-co-04,Text,No preference,Rosalind Inkwell,no,2026-10-10,Replied to a text,yes,2026-10-10,"Showroom visit, signed form",no,fleet
+ad-c-05,Marigold,Wickersham,marigold.wickersham@example.com,555-0124,Estimator,ad-co-05,Call,Morning,,unknown,,,yes,2026-11-13,Web form checkbox,yes,partner
+ad-c-06,Thaddeus,Ravensworth,thaddeus.ravensworth@example.com,555-0125,Loan officer,ad-co-06,Call,Afternoon,,yes,2026-12-16,Web form checkbox,yes,2026-12-16,Said yes on the phone,no,lender
+ad-c-07,Wilhelmina,Pebblesworth,wilhelmina.pebblesworth@example.com,555-0126,Dealer services rep,ad-co-07,Text,Evening,,yes,2026-10-19,Said yes on the phone,,,,no,lender
+ad-c-08,Percival,Applewhite,percival.applewhite@example.com,555-0127,Indirect lending manager,ad-co-08,Email,No preference,,yes,2026-11-22,Replied to a text,unknown,,,no,lender
+ad-c-09,Rosalind,Inkwell,rosalind.inkwell@example.com,555-0128,Owner,ad-co-09,Text,Morning,,,,,yes,2026-12-25,Web form checkbox,no,partner
+ad-c-10,Fennimore,Larkhill,fennimore.larkhill@example.com,555-0129,Vehicle coordinator,ad-co-10,Call,Afternoon,Odessa Dovecote,unknown,,,yes,2026-10-28,Said yes on the phone,no,fleet
+ad-c-11,Hazel,Nettlefold,hazel.nettlefold@example.com,555-0130,Owner,ad-co-11,Call,Evening,,yes,2026-11-03,Said yes on the phone,yes,2026-11-03,Replied to a text,no,fleet
+ad-c-12,Ignatius,Marchbank,ignatius.marchbank@example.com,555-0131,,,Text,No preference,,yes,2026-12-06,Replied to a text,no,2026-12-06,"Showroom visit, signed form",no,
+ad-c-13,Philippa,Fernsby,philippa.fernsby@example.com,555-0132,,,Email,Morning,,yes,2026-10-09,"Showroom visit, signed form",unknown,,,no,first-time-buyer
+ad-c-14,Cornelius,Bumblethorpe,cornelius.bumblethorpe@example.com,555-0133,,,Text,Afternoon,,no,2026-11-12,Web form checkbox,,,,no,
+ad-c-15,Odessa,Dovecote,odessa.dovecote@example.com,555-0134,,,Call,Evening,,unknown,,,yes,2026-12-15,Replied to a text,yes,
+ad-c-16,Bartholomew,Mossbottom,bartholomew.mossbottom@example.com,555-0135,,,Call,No preference,Henrietta Quill,yes,2026-10-18,Replied to a text,yes,2026-10-18,"Showroom visit, signed form",no,
+ad-c-17,Lavinia,Hollowell,lavinia.hollowell@example.com,555-0136,,,Text,Morning,,yes,2026-11-21,"Showroom visit, signed form",no,2026-11-21,Web form checkbox,no,first-time-buyer
+ad-c-18,Ambrose,Underhill,ambrose.underhill@example.com,555-0137,,,Email,Afternoon,,,,,unknown,,,no,
+ad-c-19,Seraphina,Puddlecombe,seraphina.puddlecombe@example.com,555-0138,,,Text,Evening,,no,2026-10-27,Said yes on the phone,yes,2026-10-27,Replied to a text,no,
+ad-c-20,Rufus,Tumbleweed,rufus.tumbleweed@example.com,555-0139,,,Call,No preference,,unknown,,,yes,2026-11-02,"Showroom visit, signed form",no,
+ad-c-21,Henrietta,Quill,henrietta.quill@example.com,555-0140,,,Call,Morning,,yes,2026-12-05,"Showroom visit, signed form",,,,no,first-time-buyer
+ad-c-22,Leopold,Brackenridge,leopold.brackenridge@example.com,555-0141,,,Text,Afternoon,Imogen Pebblesworth,yes,2026-10-08,Web form checkbox,no,2026-10-08,Said yes on the phone,no,
+ad-c-23,Ottoline,Crumpet,ottoline.crumpet@example.com,555-0142,,,Email,Evening,,yes,2026-11-11,Said yes on the phone,unknown,,,no,
+ad-c-24,Ezekiel,Thistle,ezekiel.thistle@example.com,555-0143,,,Text,No preference,,no,2026-12-14,Replied to a text,yes,2026-12-14,"Showroom visit, signed form",no,
+ad-c-25,Tabitha,Wickersham,tabitha.wickersham@example.com,555-0144,,,Call,Morning,,unknown,,,yes,2026-10-17,Web form checkbox,yes,first-time-buyer
+ad-c-26,Lucius,Ravensworth,lucius.ravensworth@example.com,555-0145,,,Call,Afternoon,,yes,2026-11-20,Web form checkbox,yes,2026-11-20,Said yes on the phone,no,
+ad-c-27,Imogen,Pebblesworth,imogen.pebblesworth@example.com,555-0146,,,Text,Evening,,,,,no,2026-12-23,Replied to a text,no,
+ad-c-28,Fitzgerald,Applewhite,fitzgerald.applewhite@example.com,555-0147,,,Email,No preference,Cordelia Fernsby,yes,2026-10-26,Replied to a text,,,,no,
+ad-c-29,Winifred,Inkwell,winifred.inkwell@example.com,555-0148,,,Text,Morning,,no,2026-11-01,"Showroom visit, signed form",yes,2026-11-01,Web form checkbox,no,first-time-buyer
+ad-c-30,Caspian,Larkhill,caspian.larkhill@example.com,555-0149,,,Call,Afternoon,,unknown,,,yes,2026-12-04,Said yes on the phone,no,
+ad-c-31,Ophelia,Nettlefold,ophelia.nettlefold@example.com,555-0150,,,Call,Evening,,yes,2026-10-07,Said yes on the phone,yes,2026-10-07,Replied to a text,no,
+ad-c-32,Montgomery,Marchbank,montgomery.marchbank@example.com,555-0151,,,Text,No preference,,yes,2026-11-10,Replied to a text,no,2026-11-10,"Showroom visit, signed form",no,
+ad-c-33,Cordelia,Fernsby,cordelia.fernsby@example.com,555-0152,,,Email,Morning,,yes,2026-12-13,"Showroom visit, signed form",unknown,,,no,first-time-buyer
+ad-c-34,Bertram,Bumblethorpe,bertram.bumblethorpe@example.com,555-0153,,,Text,Afternoon,Eudora Puddlecombe,no,2026-10-16,Web form checkbox,yes,2026-10-16,Said yes on the phone,no,
+ad-c-35,Delphine,Dovecote,delphine.dovecote@example.com,555-0154,,,Call,Evening,,unknown,,,,,,yes,
+ad-c-36,Archibald,Mossbottom,archibald.mossbottom@example.com,555-0155,,,Call,No preference,,,,,yes,2026-12-22,"Showroom visit, signed form",no,
+ad-c-37,Primrose,Hollowell,primrose.hollowell@example.com,555-0156,,,Text,Morning,,yes,2026-10-25,"Showroom visit, signed form",no,2026-10-25,Web form checkbox,no,first-time-buyer
+ad-c-38,Horatio,Underhill,horatio.underhill@example.com,555-0157,,,Email,Afternoon,,yes,2026-11-28,Web form checkbox,unknown,,,no,
+ad-c-39,Eudora,Puddlecombe,eudora.puddlecombe@example.com,555-0158,,,Text,Evening,,no,2026-12-03,Said yes on the phone,yes,2026-12-03,Replied to a text,no,
+ad-c-40,Silas,Tumbleweed,silas.tumbleweed@example.com,555-0159,,,Call,No preference,Millicent Wickersham,unknown,,,yes,2026-10-06,"Showroom visit, signed form",no,
+ad-c-41,Araminta,Quill,araminta.quill@example.com,555-0160,,,Call,Morning,,yes,2026-11-09,"Showroom visit, signed form",yes,2026-11-09,Web form checkbox,no,first-time-buyer
+ad-c-42,Cuthbert,Brackenridge,cuthbert.brackenridge@example.com,555-0161,,,Text,Afternoon,,yes,2026-12-12,Web form checkbox,,,,no,
+ad-c-43,Theodora,Crumpet,theodora.crumpet@example.com,555-0162,,,Email,Evening,,yes,2026-10-15,Said yes on the phone,unknown,,,no,
+ad-c-44,Jasper,Thistle,jasper.thistle@example.com,555-0163,,,Text,No preference,,no,2026-11-18,Replied to a text,yes,2026-11-18,"Showroom visit, signed form",no,
+ad-c-45,Millicent,Wickersham,millicent.wickersham@example.com,555-0164,,,Call,Morning,,,,,yes,2026-12-21,Web form checkbox,yes,first-time-buyer
+ad-c-46,Reginald,Ravensworth,reginald.ravensworth@example.com,555-0165,,,Call,Afternoon,Persephone Nettlefold,yes,2026-10-24,Web form checkbox,yes,2026-10-24,Said yes on the phone,no,
+ad-c-47,Posy,Pebblesworth,posy.pebblesworth@example.com,555-0166,,,Text,Evening,,yes,2026-11-27,Said yes on the phone,no,2026-11-27,Replied to a text,no,
+ad-c-48,Ulysses,Applewhite,ulysses.applewhite@example.com,555-0167,,,Email,No preference,,yes,2026-12-02,Replied to a text,unknown,,,no,
+ad-c-49,Beatrix,Inkwell,beatrix.inkwell@example.com,555-0168,,,Text,Morning,,no,2026-10-05,"Showroom visit, signed form",,,,no,first-time-buyer
+ad-c-50,Mortimer,Larkhill,mortimer.larkhill@example.com,555-0169,,,Call,Afternoon,,unknown,,,yes,2026-11-08,Said yes on the phone,no,
+ad-c-51,Persephone,Nettlefold,persephone.nettlefold@example.com,555-0170,,,Call,Evening,,yes,2026-12-11,Said yes on the phone,yes,2026-12-11,Replied to a text,no,
+ad-c-52,Gideon,Marchbank,gideon.marchbank@example.com,555-0171,,,Text,No preference,Isadora Hollowell,yes,2026-10-14,Replied to a text,no,2026-10-14,"Showroom visit, signed form",no,
+ad-c-53,Clarabel,Fernsby,clarabel.fernsby@example.com,555-0172,,,Email,Morning,,yes,2026-11-17,"Showroom visit, signed form",unknown,,,no,first-time-buyer
+ad-c-54,Augustin,Bumblethorpe,augustin.bumblethorpe@example.com,555-0173,,,Text,Afternoon,,,,,yes,2026-12-20,Said yes on the phone,no,
+ad-c-55,Florentine,Dovecote,florentine.dovecote@example.com,555-0174,,,Call,Evening,,unknown,,,yes,2026-10-23,Replied to a text,yes,
+ad-c-56,Elmer,Mossbottom,elmer.mossbottom@example.com,555-0175,,,Call,No preference,,yes,2026-11-26,Replied to a text,,,,no,
+ad-c-57,Isadora,Hollowell,isadora.hollowell@example.com,555-0176,,,Text,Morning,,yes,2026-12-01,"Showroom visit, signed form",no,2026-12-01,Web form checkbox,no,first-time-buyer
+ad-c-58,Wendell,Underhill,wendell.underhill@example.com,555-0177,,,Email,Afternoon,Mirabel Crumpet,yes,2026-10-04,Web form checkbox,unknown,,,no,
+ad-c-59,Petunia,Puddlecombe,petunia.puddlecombe@example.com,555-0178,,,Text,Evening,,no,2026-11-07,Said yes on the phone,yes,2026-11-07,Replied to a text,no,
+ad-c-60,Algernon,Tumbleweed,algernon.tumbleweed@example.com,555-0179,,,Call,No preference,,unknown,,,yes,2026-12-10,"Showroom visit, signed form",no,
+ad-c-61,Rosamund,Quill,rosamund.quill@example.com,555-0180,,,Call,Morning,,yes,2026-10-13,"Showroom visit, signed form",yes,2026-10-13,Web form checkbox,no,first-time-buyer
+ad-c-62,Quentin,Brackenridge,quentin.brackenridge@example.com,555-0181,,,Text,Afternoon,,yes,2026-11-16,Web form checkbox,no,2026-11-16,Said yes on the phone,no,
+ad-c-63,Mirabel,Crumpet,mirabel.crumpet@example.com,555-0182,,,Email,Evening,,,,,,,,no,
+ad-c-64,Tobias,Thistle,tobias.thistle@example.com,555-0183,,,Text,No preference,Marigold Wickersham,no,2026-10-22,Replied to a text,yes,2026-10-22,"Showroom visit, signed form",no,

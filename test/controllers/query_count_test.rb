@@ -10,6 +10,8 @@ class QueryCountTest < ActionDispatch::IntegrationTest
   def queries_for(path)
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+    # A query cached from the previous request would hide one this page runs.
+    ActiveRecord::Base.connection.clear_query_cache
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
       get path
     end

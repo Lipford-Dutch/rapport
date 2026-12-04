@@ -49,13 +49,14 @@ module Rapport
         lines.join("\n")
       end
 
+      # Active pipelines, primary first; a deal moves only within its own pipeline.
       def stages_summary
-        pipelines = Pipeline.includes(:stages).ordered
+        pipelines = Pipeline.active.includes(:stages).ordered.to_a
         return "No pipelines configured." if pipelines.empty?
 
-        pipelines.map do |pipeline|
+        pipelines.each_with_index.map do |pipeline, index|
           stage_list = pipeline.stages.map { |s| "#{s.key} (#{s.name})" }.join(", ")
-          "#{pipeline.name} [#{pipeline.key}]: #{stage_list}"
+          "#{pipeline.name} [#{pipeline.key}]#{' (primary)' if index.zero?}: #{stage_list}"
         end.join("\n")
       end
 

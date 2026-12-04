@@ -146,7 +146,7 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, CSV.parse(response.body, headers: true).size
 
     get deals_path(format: :csv, saved_view: "high_value")
-    expected = Deal.active.open.where("value > 4000").order(value: :desc).pluck(:id).map(&:to_s)
+    expected = Deal.active.open.where(pipeline: pipelines(:default)).where("value > 4000").order(value: :desc).pluck(:id).map(&:to_s)
     assert_equal expected, CSV.parse(response.body, headers: true).map { |r| r["id"] }
 
     get contacts_path(saved_view: "with_email")

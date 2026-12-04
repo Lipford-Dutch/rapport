@@ -13,7 +13,7 @@ module Rapport
         effective_read_only = read_only || actor.nil?
         resolved_actor = actor ? Rapport::Records.resolve_user(actor) : nil
 
-        tools = ReadTools.build
+        tools = ReadTools.build(actor: resolved_actor)
         tools += WriteTools.build(actor: resolved_actor, explicit_agent: agent_name) unless effective_read_only
 
         configuration = MCP::Configuration.new(

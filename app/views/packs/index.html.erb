@@ -32,6 +32,40 @@
   <% end %>
 </section>
 
+<section class="form-section" aria-labelledby="pipelines-heading">
+  <div class="form-section__head">
+    <h2 id="pipelines-heading" class="form-section__title">Pipelines</h2>
+  </div>
+  <p class="muted">The main pipeline is the one the board and new deals open on. Archive a pipeline you do not use: its won and lost deals stay readable.</p>
+
+  <ul class="pipeline-list">
+    <% primary = @all_pipelines.find(&:active?) %>
+    <% @all_pipelines.each do |pipeline| %>
+      <% open_count = @open_deal_counts.fetch(pipeline.id, 0) %>
+      <li class="pipeline-list__item" id="<%= dom_id(pipeline) %>">
+        <div class="pipeline-list__name">
+          <strong><%= pipeline.name %></strong>
+          <span class="meta mono"><%= pipeline.key %></span>
+          <% if pipeline == primary %><span class="chip chip--won">Main</span><% end %>
+          <% if pipeline.archived? %><span class="chip">Archived</span><% end %>
+        </div>
+        <span class="meta">
+          <%= pluralize(pipeline.stages.size, "stage") %> · <%= pluralize(open_count, "open deal") %><%= " · from the #{pipeline.pack_name} pack" if pipeline.pack_name %>
+        </span>
+        <div class="pipeline-list__actions">
+          <% if pipeline.archived? %>
+            <%= link_to "Won and lost deals", deals_path(pipeline: pipeline.key, view: "won"), class: "button button--quiet" %>
+            <%= button_to "Restore", restore_pipeline_path(pipeline), method: :patch, class: "button" %>
+          <% else %>
+            <%= button_to "Archive", archive_pipeline_path(pipeline), method: :patch, class: "button",
+              "aria-label": "Archive #{pipeline.name}" %>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+</section>
+
 <section class="form-section" aria-labelledby="available-packs-heading">
   <div class="form-section__head">
     <h2 id="available-packs-heading" class="form-section__title">Available packs</h2>
@@ -143,8 +177,12 @@
                 <%= check_box_tag :sample, "1", false, id: "sample_#{pack.name}" %>
                 <span>Load sample data (<%= pluralize(pack.sample_count, "record") %>)</span>
               </label>
-            <% else %>
-              <span></span>
+            <% end %>
+            <% if Array(pack.pipelines).any? %>
+              <label class="columns-form__option">
+                <%= check_box_tag :primary, "1", true, id: "primary_#{pack.name}" %>
+                <span>Make this the main pipeline</span>
+              </label>
             <% end %>
             <%= submit_tag(installed ? "Reinstall / update" : "Install pack", class: "button button--primary") %>
           <% end %>

@@ -1,0 +1,6 @@
+---
+name: auto-dealer
+version: 1.1.0
+description: Car sales pipeline from lead to delivery, lead and trade fields, consent records, follow-up templates and views.
+format: 1
+source_note: Built from published sources (sales-training and CRM vendor articles, the ADF 1.0 lead format, FCC and FTC rule text), not from a dealership. No dealership has used it yet; see SOURCES.md in the pack folder.

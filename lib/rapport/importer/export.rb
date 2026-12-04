@@ -24,7 +24,8 @@ module Rapport
         },
         "Deal" => {
           "id" => :id, "external_id" => :external_id, "name" => :name, "value" => ->(r) { format("%.2f", r.value) },
-          "stage" => ->(r) { r.stage.key }, "status" => :status,
+          "pipeline" => ->(r) { r.pipeline.key }, "stage" => ->(r) { r.stage.key }, "status" => :status,
+          "lost_reason" => :lost_reason,
           "contact_external_id" => ->(r) { r.contact.external_id }, "contact_email" => ->(r) { r.contact.email },
           "company" => ->(r) { r.company&.name }, "company_external_id" => ->(r) { r.company&.external_id },
           "owner_email" => ->(r) { r.owner.email_address }, "tags" => ->(r) { r.tag_list.presence },
@@ -39,7 +40,7 @@ module Rapport
 
       INCLUDES = {
         "Contact" => %i[company tags], "Company" => %i[tags],
-        "Deal" => %i[contact company owner stage tags], "Task" => %i[owner]
+        "Deal" => %i[contact company owner pipeline stage tags], "Task" => %i[owner]
       }.freeze
 
       # A saved view as the list shows it: active records, its filters and sort, its custom columns.

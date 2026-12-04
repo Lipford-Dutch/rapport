@@ -1,0 +1,251 @@
+---
+contact:
+- key: preferred_contact
+  label: Preferred contact
+  type: select
+  options:
+  - Call
+  - Text
+  - Email
+  group: Reaching the customer
+- key: best_time_to_reach
+  label: Best time to reach
+  type: select
+  options:
+  - Morning
+  - Afternoon
+  - Evening
+  - No preference
+  group: Reaching the customer
+- key: referred_by
+  label: Referred by
+  type: text
+  group: Reaching the customer
+- key: call_consent
+  label: Consent to call
+  type: select
+  options:
+  - 'yes'
+  - 'no'
+  - unknown
+  group: Consent
+- key: call_consent_on
+  label: Call consent captured on
+  type: date
+  group: Consent
+- key: call_consent_source
+  label: Call consent source
+  type: text
+  group: Consent
+- key: text_consent
+  label: Consent to text
+  type: select
+  options:
+  - 'yes'
+  - 'no'
+  - unknown
+  group: Consent
+- key: text_consent_on
+  label: Text consent captured on
+  type: date
+  group: Consent
+- key: text_consent_source
+  label: Text consent source
+  type: text
+  group: Consent
+- key: email_opt_out
+  label: Asked for no marketing email
+  type: select
+  options:
+  - 'no'
+  - 'yes'
+  group: Consent
+company:
+- key: relationship
+  label: Relationship
+  type: select
+  options:
+  - Fleet customer
+  - Lender
+  - Body shop
+  - Vendor
+  - Other
+  group: Profile
+deal:
+- key: lead_source
+  label: Lead source
+  type: select
+  options:
+  - Store website
+  - Listing site
+  - Manufacturer site
+  - Phone-up
+  - Walk-in
+  - Referral
+  - Repeat customer
+  - Service drive
+  - Social media
+  - Other
+  group: Lead
+- key: lead_provider
+  label: Lead provider
+  type: text
+  group: Lead
+- key: lead_received_on
+  label: Lead received on
+  type: date
+  group: Lead
+- key: interest
+  label: Interest
+  type: select
+  options:
+  - Buy
+  - Lease
+  - Sell
+  - Undecided
+  group: Lead
+- key: vehicle_condition
+  label: New or used
+  type: select
+  options:
+  - New
+  - Used
+  - Certified pre-owned
+  group: Vehicle of interest
+- key: vehicle_year
+  label: Year
+  type: number
+  group: Vehicle of interest
+- key: vehicle_make
+  label: Make
+  type: text
+  group: Vehicle of interest
+- key: vehicle_model
+  label: Model
+  type: text
+  group: Vehicle of interest
+- key: vehicle_trim
+  label: Trim
+  type: text
+  group: Vehicle of interest
+- key: stock_number
+  label: Stock number
+  type: text
+  group: Vehicle of interest
+- key: vin
+  label: VIN
+  type: text
+  group: Vehicle of interest
+- key: listed_price
+  label: Listed price
+  type: number
+  group: Vehicle of interest
+- key: has_trade
+  label: Has a trade-in
+  type: select
+  options:
+  - 'yes'
+  - 'no'
+  - unknown
+  group: Trade-in
+- key: trade_year
+  label: Trade-in year
+  type: number
+  group: Trade-in
+- key: trade_make
+  label: Trade-in make
+  type: text
+  group: Trade-in
+- key: trade_model
+  label: Trade-in model
+  type: text
+  group: Trade-in
+- key: trade_mileage
+  label: Trade-in mileage
+  type: number
+  group: Trade-in
+- key: trade_condition
+  label: Trade-in condition
+  type: select
+  options:
+  - Excellent
+  - Good
+  - Fair
+  - Poor
+  - Unknown
+  group: Trade-in
+- key: budget
+  label: Budget
+  type: number
+  group: Buying plans
+- key: budget_basis
+  label: Budget is
+  type: select
+  options:
+  - Total price
+  - Monthly payment
+  group: Buying plans
+- key: timeframe
+  label: Timeframe
+  type: select
+  options:
+  - Today
+  - This week
+  - This month
+  - 1 to 3 months
+  - Just researching
+  group: Buying plans
+- key: financing_status
+  label: Financing status
+  type: select
+  options:
+  - Not discussed
+  - Cash
+  - Outside lender
+  - Submitted elsewhere
+  - Approved
+  - Declined
+  group: Buying plans
+- key: appointment_on
+  label: Appointment on
+  type: date
+  group: Appointment and follow-up
+- key: appointment_status
+  label: Appointment status
+  type: select
+  options:
+  - Set
+  - Confirmed
+  - Shown
+  - Missed
+  - Rescheduled
+  group: Appointment and follow-up
+- key: next_follow_up_on
+  label: Next follow-up on
+  type: date
+  group: Appointment and follow-up
+- key: follow_up_step
+  label: Follow-up step
+  type: select
+  options:
+  - unsold-day-1
+  - unsold-day-2
+  - unsold-day-3
+  - unsold-day-7
+  - unsold-day-14
+  - unsold-day-30
+  - unsold-day-60
+  - unsold-day-90
+  - sold-day-1
+  - sold-day-3
+  - sold-day-7
+  - sold-day-30
+  - sold-day-60
+  - sold-day-90
+  - Paused
+  - Stopped
+  group: Appointment and follow-up
+- key: delivered_on
+  label: Delivered on
+  type: date
+  group: Outcome

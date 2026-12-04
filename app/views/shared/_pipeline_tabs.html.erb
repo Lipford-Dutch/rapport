@@ -1,0 +1,24 @@
+<%# Pipeline tabs, or a select below 640px; nothing when there is one pipeline.
+    Locals: pipelines, current, path (key -> URL), form_url, hidden (params to keep). %>
+<% if pipelines.size > 1 || current.archived? %>
+  <div class="pipeline-switch">
+    <nav class="view-tabs pipeline-tabs" aria-label="Pipelines">
+      <% pipelines.each do |pipeline| %>
+        <%= link_to pipeline.name, path.call(pipeline.key), "aria-current": (pipeline == current ? "page" : nil) %>
+      <% end %>
+      <% if current.archived? %>
+        <%= link_to "#{current.name} (archived)", path.call(current.key), "aria-current": "page" %>
+      <% end %>
+    </nav>
+
+    <%= form_with url: form_url, method: :get, class: "pipeline-picker" do %>
+      <% hidden.each do |name, value| %>
+        <%= hidden_field_tag name, value, id: nil %>
+      <% end %>
+      <label for="pipeline-picker">Pipeline</label>
+      <%= select_tag :pipeline, options_for_select(pipelines.map { |p| [ p.name, p.key ] } + (current.archived? ? [ [ "#{current.name} (archived)", current.key ] ] : []), current.key),
+        id: "pipeline-picker", class: "input" %>
+      <%= submit_tag "Show", name: nil, class: "button" %>
+    <% end %>
+  </div>
+<% end %>

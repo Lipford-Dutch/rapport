@@ -7,6 +7,10 @@ class SavedViewsController < ApplicationController
     if params[:tag].present?
       filters << { "field" => "tag", "op" => "eq", "value" => Tag.normalize_name(params[:tag]) }
     end
+    # A deal view remembers the pipeline it was saved from.
+    if record_type == "Deal" && (pipeline = Pipeline.find_by(key: params[:pipeline].to_s))
+      filters.unshift({ "field" => "pipeline", "op" => "eq", "value" => pipeline.key })
+    end
 
     sort_field = params[:sort].to_s.tr(":", ".").presence
     sort = sort_field ? { "field" => sort_field, "direction" => (params[:dir] == "desc" ? "desc" : "asc") } : {}
@@ -83,11 +87,16 @@ class SavedViewsController < ApplicationController
       end
     end
 
+    def pipeline_of(view)
+      key = view.filter_list.find { |f| f["field"] == "pipeline" && f["op"] == "eq" }&.dig("value")
+      key ? { pipeline: key } : {}
+    end
+
     def list_path_for(view)
       case view.record_type
       when "Contact" then contacts_path(saved_view: view.key)
       when "Company" then companies_path(saved_view: view.key)
-      when "Deal" then deals_path(saved_view: view.key)
+      when "Deal" then deals_path(saved_view: view.key, **pipeline_of(view))
       else root_path
       end
     end

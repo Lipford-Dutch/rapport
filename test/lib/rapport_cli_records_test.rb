@@ -149,4 +149,30 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_equal Rapport::CLI::NOT_FOUND, code
     assert_match(/not found/i, err)
   end
+
+  test "deals list --pipeline lists one pipeline, and @me in --view follows --as or says it matches nothing" do
+    out, _err, code = run_cli(%w[deals list --pipeline long --json])
+    assert_equal Rapport::CLI::OK, code
+    assert_equal [ 305 ], JSON.parse(out).map { |d| d["id"] }
+
+    _out, err, code = run_cli(%w[deals list --pipeline nope])
+    assert_equal 3, code
+    assert_match "Pipeline 'nope' not found", err
+
+    SavedView.create!(record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
+    out, _err, = run_cli([ "deals", "list", "--view", "mine", "--as", users(:member).email_address, "--json" ])
+    assert_equal Deal.active.where(owner: users(:member)).order(:id).pluck(:id), JSON.parse(out).map { |d| d["id"] }
+
+    out, err, code = run_cli(%w[deals list --view mine --json])
+    assert_equal Rapport::CLI::OK, code
+    assert_equal [], JSON.parse(out)
+    assert_match "note: @me matches nothing", err
+  end
+
+  test "pack install --primary makes the pack's pipeline the main one" do
+    out, err, code = run_cli([ "pack", "install", Rails.root.join("packs/auto-dealer").to_s, "--primary" ])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_match "auto-dealer 1.1.0 installed", out
+    assert_equal "road_to_the_sale", Pipeline.current.key
+  end
 end

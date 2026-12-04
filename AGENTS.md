@@ -9,6 +9,24 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
+M6 (#7), last touched 2026-12-03: `packs/auto-dealer/`, the first industry
+pack, built from published sources and not yet used by a dealership: its own
+ten-stage pipeline (`road_to_the_sale`), 38 grouped fields following the ADF
+lead format (consent to call and text with date and source; financing as a
+status only), 16 views, 19 templates, an invented sample store (11 companies,
+64 contacts, 60 deals including won and lost), `SOURCES.md` (re-read
+2026-12-03; corrections folded into `docs/RESEARCH.md`) and `PROPOSALS.md`.
+Core, trade-free: each pipeline belongs to the pack that installed it
+(`pack_name`; the validator refuses another pack's key); pipeline tabs
+(`?pipeline=`) on the board, deals list and new-deal form; a primary pipeline
+(`Pipeline.current`, `--primary`, "Make this the main pipeline", first-run
+setup archives the unused general pipeline); archiving a pipeline (refused with
+open deals); `@me` and `@today` in view filters (`Rapport::Views::Tokens`);
+`status`, `lost_reason`, `closed_on` on deal imports and samples; lost reason,
+status and closing date as view fields; `deals list --pipeline`, `list_records`
+`pipeline`, stage keys resolved in the deal's own pipeline. Next up: M8
+(deployment, backup/restore).
+
 M7 (#8), last touched 2026-12-03: shared `Rapport::Records` service layer for
 contacts, companies, deals, tasks, and activities (with strict attribute and
 custom-field validation and saved-view filtering); full CLI record commands
@@ -17,8 +35,7 @@ custom-field validation and saved-view filtering); full CLI record commands
 and `--agent`; stdio MCP server (`bin/rapport mcp`) on the official `mcp` gem
 (1.13.0) with FTS5 search (`Rapport::Search`), dynamic custom-field schemas,
 bounded text output, `--read-only` mode, and `docs/MCP.md`. Built on M1 (#2),
-M2 (#3), M3 (#4), M4 (#5), and M5 (#6). Next up: M6 (auto-dealer pack),
-M8 (deployment, backup/restore).
+M2 (#3), M3 (#4), M4 (#5), and M5 (#6).
 `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands
@@ -29,8 +46,9 @@ bin/rails test                       # unit, controller, CLI and helper tests
 bin/rails test:system                # browser tests in headless Chrome or Chromium
 bin/rapport version                  # the CLI; commands live under lib/rapport/cli/
 bin/rapport user add|list|passwd     # manage local user accounts
-bin/rapport pack list|validate|install|export  # manage industry packs
+bin/rapport pack list|validate|install|export  # manage industry packs (install --sample --primary)
 bin/rapport contacts|companies|deals|tasks|activities list|show <id>|create|update <id> [--json]
+bin/rapport deals list [--pipeline <key>] [--view <key> [--as <email>]]   # one pipeline; @me is the acting member
 bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
 bin/rapport tasks complete <id>
 bin/rapport search <query> [--json]  # search records (--rebuild refills the index)
@@ -44,6 +62,7 @@ bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests
 ## Pointers
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/PACKS.md` — pack format reference, every key, install rules, worked example, and CLI workflow.
+- `packs/auto-dealer/` — the auto-dealer pack; its `README.md`, `SOURCES.md` and `PROPOSALS.md`.
 - `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
 - `docs/RAILS.md` — where things live in this Rails app, for newcomers.
 - `docs/IMPORT.md` — CSV shape, the map file, `external_id`, limits, export escaping.

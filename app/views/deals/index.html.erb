@@ -1,18 +1,21 @@
 <% content_for :title, "Deals" %>
-<% content_for :shortcut_create_path, new_deal_path %>
-<% base_params = { view: (@active_saved_view ? nil : @view), saved_view: @active_saved_view&.key, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence, f: encoded_filters(@active_filters) }.compact %>
+<% content_for :shortcut_create_path, new_deal_path(pipeline_param) %>
+<% base_params = { pipeline: pipeline_param[:pipeline], view: (@active_saved_view ? nil : @view), saved_view: @active_saved_view&.key, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence, f: encoded_filters(@active_filters) }.compact %>
 <% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
 
 <%= render "shared/page_heading", title: "Deals" do %>
-  <%= link_to deal_board_path, class: "button" do %>
+  <%= link_to deal_board_path(pipeline_param), class: "button" do %>
     <%= icon("square-kanban") %>
     <span>Board</span>
   <% end %>
-  <%= link_to new_deal_path, class: "button button--primary" do %>
+  <%= link_to new_deal_path(pipeline_param), class: "button button--primary" do %>
     <%= icon("plus") %>
     <span>Add a deal</span>
   <% end %>
 <% end %>
+
+<%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
+  path: ->(key) { deals_path(view: @view, pipeline: key) }, form_url: deals_path, hidden: { view: @view } %>
 
 <div class="view-bar">
   <nav class="view-tabs" aria-label="Deal views">
@@ -20,7 +23,7 @@
       <%= link_to view.capitalize, deals_path(base_params.except(:saved_view, :f).merge(view: view)), "aria-current": (@active_saved_view.nil? && @view == view ? "page" : nil) %>
     <% end %>
     <% @saved_views.each do |sv| %>
-      <%= link_to sv.name, deals_path(saved_view: sv.key), "aria-current": (@active_saved_view == sv ? "page" : nil) %>
+      <%= link_to sv.name, deals_path(pipeline_param.merge(saved_view: sv.key)), "aria-current": (@active_saved_view == sv ? "page" : nil) %>
     <% end %>
   </nav>
 
@@ -45,12 +48,17 @@
             <%= sort_link "Owner", "owner", **sort_args %>
           </th>
           <th scope="col">Tags</th>
+          <% [ %w[Status status], [ "Lost reason", "lost_reason" ] ].select { |_, c| @outcome_columns.include?(c) }.each do |label, column| %>
+            <th scope="col" aria-sort="<%= aria_sort_for(column, current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link label, column, **sort_args %>
+            </th>
+          <% end %>
           <% @selected_custom_fields.each do |field| %>
             <th scope="col" aria-sort="<%= aria_sort_for("custom:#{field.key}", current_sort: @sort, current_dir: @direction) %>">
               <%= sort_link field.label, "custom:#{field.key}", **sort_args %>
             </th>
           <% end %>
-          <% date_column = %w[won lost].include?(@view) ? %w[Closed closed_at] : %w[Updated updated_at] %>
+          <% date_column = %w[won lost].include?(@view) || @outcome_columns.include?("closed_at") ? %w[Closed closed_at] : %w[Updated updated_at] %>
           <th scope="col" aria-sort="<%= aria_sort_for(date_column.last, current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link date_column.first, date_column.last, **sort_args %>
           </th>
@@ -67,6 +75,12 @@
             <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
             <td data-label="Owner"><%= deal.owner.name %></td>
             <td data-label="Tags"><%= render_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>
+            <% if @outcome_columns.include?("status") %>
+              <td data-label="Status"><%= deal.status.capitalize %></td>
+            <% end %>
+            <% if @outcome_columns.include?("lost_reason") %>
+              <td data-label="Lost reason"><%= deal.lost_reason %></td>
+            <% end %>
             <% @selected_custom_fields.each do |field| %>
               <td data-label="<%= field.label %>"><%= format_custom_value(deal, field) %></td>
             <% end %>
@@ -88,7 +102,7 @@
     <% elsif @view == "open" %>
       <p>No open deals.</p>
       <div class="empty__actions">
-        <%= link_to "Add a deal", new_deal_path, class: "button button--primary" %>
+        <%= link_to "Add a deal", new_deal_path(pipeline_param), class: "button button--primary" %>
       </div>
     <% else %>
       <p>No <%= @view %> deals.</p>

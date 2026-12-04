@@ -29,7 +29,10 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "th[aria-sort='ascending'] a", text: /Value/
     names = css_select("a.table__name").map(&:text)
-    assert_equal [ "Northstar renewal", "Harbor catalog project" ], names
+    assert_equal [ "Northstar renewal" ], names, "the list shows the primary pipeline's deals"
+
+    get deals_path(pipeline: "long")
+    assert_equal [ "Harbor catalog project" ], css_select("a.table__name").map(&:text)
 
     get deals_path(sort: "id; drop table deals", dir: "sideways", view: "nope")
     assert_response :success
@@ -40,7 +43,7 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
     get deals_path
     assert_select "a.table__name", count: 50
     get deals_path(page: 2)
-    assert_select "a.table__name", count: 4
+    assert_select "a.table__name", count: 3
   end
 
   test "show renders the stage bar, tasks and timeline" do
@@ -166,5 +169,44 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
     get deals_path(view: "won", cols: [ "deal_priority" ], tag: "vip")
     assert_response :success
     assert_select ".chip--filter", text: /Tag is vip/
+  end
+end
+
+class DealsPipelinesTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as(users(:owner)) }
+
+  test "the new-deal form offers only the chosen pipeline's stages and creates the deal there" do
+    get new_deal_path(pipeline: "long")
+    assert_select "#deal_stage_id option", count: 12
+    assert_select "#deal_stage_id option", text: "Lead", count: 0
+
+    post deals_path, params: { deal: { name: "Catalog reprint", contact_id: contacts(:maya).id, stage_id: stages(:long_1).id } }
+    assert_equal "long", Deal.find_by!(name: "Catalog reprint").pipeline.key
+  end
+
+  test "a saved view remembers the pipeline it was saved from and opens on it" do
+    get deals_path(pipeline: "long")
+    assert_select "a[href*='#{CGI.escape('pipeline')}=long']", text: /Save view/
+
+    get new_saved_view_path(record_type: "Deal", pipeline: "long")
+    assert_select "select[name='saved_view[filters][][field]'] option[selected][value='pipeline']"
+
+    post saved_views_path, params: { saved_view: { record_type: "Deal", name: "Long open",
+      filters: [ { field: "pipeline", op: "eq", value: "long" }, { field: "status", op: "eq", value: "open" } ] } }
+    assert_redirected_to deals_path(saved_view: "long_open", pipeline: "long")
+    get deals_path(saved_view: "long_open")
+    assert_select "a.table__name", text: "Harbor catalog project"
+    assert_select ".pipeline-tabs a[aria-current='page']", text: "Long pipeline"
+  end
+
+  test "a view's lost reason, status and closing date columns show on the list" do
+    deals(:renewal).lose!(reason: "Budget cut", by: users(:owner))
+    SavedView.create!(record_type: "Deal", key: "lost_why", name: "Lost why",
+      filters: [ { "field" => "status", "op" => "eq", "value" => "lost" } ], columns: %w[status lost_reason closed_at])
+    get deals_path(saved_view: "lost_why")
+    assert_select "th", text: "Lost reason"
+    assert_select "td[data-label='Lost reason']", text: "Budget cut"
+    assert_select "td[data-label='Status']", text: "Lost"
+    assert_select "th", text: "Closed"
   end
 end

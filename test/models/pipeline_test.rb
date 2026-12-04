@@ -38,4 +38,46 @@ class PipelineTest < ActiveSupport::TestCase
       Pipeline.ensure_default!
     end
   end
+
+  test "the primary pipeline is the first active one; make_primary! moves a pipeline to the front" do
+    long = pipelines(:long)
+    long.make_primary!
+    assert_equal long, Pipeline.current
+    assert long.primary?
+    assert_equal [ long, pipelines(:default) ], Pipeline.ordered.to_a
+
+    pipelines(:default).make_primary!
+    assert_equal pipelines(:default), Pipeline.current
+  end
+
+  test "archiving is refused while open deals use the pipeline, and for the last active pipeline" do
+    long = pipelines(:long)
+    error = assert_raises(ActiveRecord::RecordInvalid) { long.archive! }
+    assert_match "still has 1 open deal", error.message
+    assert long.reload.active?
+
+    deals(:long_deal).win!(by: users(:owner))
+    long.archive!
+    assert long.archived?
+    assert_equal pipelines(:default), Pipeline.current
+
+    Deal.where(pipeline: pipelines(:default)).update_all(status: "lost", lost_reason: "Test", closed_at: Time.current)
+    error = assert_raises(ActiveRecord::RecordInvalid) { pipelines(:default).archive! }
+    assert_match "only active pipeline", error.message
+  end
+
+  test "an archived pipeline keeps its closed deals, takes no new ones, and can be restored" do
+    long = pipelines(:long)
+    deals(:long_deal).win!(by: users(:owner))
+    long.archive!
+    assert_equal long, deals(:long_deal).reload.pipeline
+    assert_not_includes Pipeline.active, long
+
+    deal = Deal.new(name: "New", contact: contacts(:maya), owner: users(:owner), stage: long.stages.first)
+    assert_not deal.valid?
+    assert_match "is archived", deal.errors.full_messages.to_sentence
+
+    long.restore!
+    assert deal.valid?, deal.errors.full_messages.to_sentence
+  end
 end

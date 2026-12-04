@@ -44,6 +44,7 @@
         <%= hidden_field_tag :archived, "1" if @show_archived %>
         <%= hidden_field_tag :view, @view if @view.present? && @active_saved_view.nil? %>
         <%= hidden_field_tag :saved_view, @active_saved_view.key if @active_saved_view %>
+        <%= hidden_field_tag :pipeline, base_params[:pipeline] if base_params[:pipeline] %>
         <%= hidden_field_tag :sort, @sort if @sort.present? %>
         <%= hidden_field_tag :dir, @direction if @direction.present? %>
         <%= hidden_field_tag :tag, @tag_filter if @tag_filter.present? %>
@@ -64,7 +65,8 @@
         </div>
         <div class="field">
           <label for="add_filter_value">Value</label>
-          <%= text_field_tag :add_value, nil, id: "add_filter_value", class: "input", placeholder: "Leave blank for empty/present" %>
+          <%= text_field_tag :add_value, nil, id: "add_filter_value", class: "input", placeholder: "Leave blank for empty/present", list: "filter-value-tokens" %>
+          <%= render "shared/filter_value_tokens" %>
         </div>
         <div class="columns-form__actions">
           <%= submit_tag "Add filter", name: nil, class: "button button--primary" %>
@@ -101,6 +103,7 @@
           <%= hidden_field_tag :archived, "1" if @show_archived %>
           <%= hidden_field_tag :view, @view if @view.present? && @active_saved_view.nil? %>
           <%= hidden_field_tag :saved_view, @active_saved_view.key if @active_saved_view %>
+        <%= hidden_field_tag :pipeline, base_params[:pipeline] if base_params[:pipeline] %>
           <%= hidden_field_tag :sort, @sort if @sort.present? %>
           <%= hidden_field_tag :dir, @direction if @direction.present? %>
           <%= hidden_field_tag :tag, @tag_filter if @tag_filter.present? %>
@@ -138,7 +141,8 @@
           tag: @tag_filter,
           sort: @sort,
           dir: @direction,
-          cols: @selected_column_keys.presence
+          cols: @selected_column_keys.presence,
+          pipeline: (@pipeline.key if @record_type == "Deal" && @pipeline && @pipelines.size > 1)
         ), class: "button" do %>
       <%= icon("bookmark", size: :sm) %>
       <span>Save view</span>

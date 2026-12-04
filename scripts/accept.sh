@@ -4,12 +4,11 @@
 set -eu
 
 # Trade-specific terms that must never appear under app/ or lib/.
-# M6: extend this list if the auto-dealer pack introduces additional trade terms.
-TRADE_WORDS="vehicle|dealer|dealership|trade-in|VIN|test drive"
+# M6 added the auto-dealer pack's own terms (demo drive, BDC, odometer, showroom).
+TRADE_WORDS="vehicle|dealer|dealership|trade-in|VIN|test drive|demo drive|BDC|odometer|showroom"
 
 # Packs checked for validate + empty-DB install -> export round-trip.
-# M6: add packs/auto-dealer to this list.
-ROUNDTRIP_PACKS="packs/general"
+ROUNDTRIP_PACKS="packs/general packs/auto-dealer"
 
 cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
@@ -109,6 +108,27 @@ for pack_dir in $ROUNDTRIP_PACKS; do
   done
   diff -r "$rt_src" "$rt_dst"
 done
+
+# The auto-dealer pack over the general pack: its own pipeline, made the main
+# one, with a sample that fills all ten stages and has won and lost deals, and
+# a second load adds nothing.
+ad_data="$scratch/ad_sample"
+mkdir -p "$ad_data"
+RAPPORT_DATA="$ad_data" bin/rails db:test:prepare
+printf 'accept-password-1\n' | RAPPORT_DATA="$ad_data" bin/rapport user add --name Owner --email owner@example.com --role owner
+RAPPORT_DATA="$ad_data" bin/rapport pack install packs/general
+RAPPORT_DATA="$ad_data" bin/rapport pack install packs/auto-dealer --sample --primary
+RAPPORT_DATA="$ad_data" bin/rapport pack install packs/auto-dealer --sample --primary
+RAPPORT_DATA="$ad_data" bin/rapport deals list --pipeline road_to_the_sale --limit 200 --json > "$scratch/ad_deals.json"
+ad_summary="$(ruby -rjson -e '
+  deals = JSON.parse(File.read(ARGV[0]))
+  stages = deals.select { |d| d["status"] == "open" }.map { |d| d["stage_key"] }.uniq.size
+  puts [ deals.size, stages, deals.count { |d| d["status"] == "won" } > 0, deals.count { |d| d["status"] == "lost" } > 0 ].join(" ")
+' "$scratch/ad_deals.json")"
+if [ "$ad_summary" != "60 10 true true" ]; then
+  echo "expected 60 auto-dealer deals in 10 open stages with won and lost ones, got: $ad_summary" >&2
+  exit 1
+fi
 
 port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"
 bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" > "$scratch/server.log" 2>&1 &

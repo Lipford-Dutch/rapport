@@ -40,6 +40,24 @@ company:
   - custom.size
   - updated_at
 deal:
+- key: my_open_deals
+  name: My open deals
+  filters:
+  - field: owner
+    op: eq
+    value: "@me"
+  - field: status
+    op: eq
+    value: open
+  sort:
+    field: updated_at
+    direction: desc
+  columns:
+  - name
+  - contact
+  - stage
+  - value
+  - custom.expected_close_on
 - key: high_value
   name: High value
   filters:

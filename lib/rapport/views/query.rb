@@ -28,6 +28,8 @@ module Rapport
           "stage" => { type: :association, assoc: :stage, column: :key, label: "Stage" },
           "value" => { type: :number, label: "Value" },
           "owner" => { type: :association, assoc: :owner, column: :name, label: "Owner" },
+          "pipeline" => { type: :association, assoc: :pipeline, column: :key, label: "Pipeline" },
+          "lost_reason" => { type: :text, label: "Lost reason" },
           "contact" => { type: :contact_name, label: "Contact" },
           "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
           "closed_at" => { type: :datetime, label: "Closed" },
@@ -45,7 +47,7 @@ module Rapport
       CORE_COLUMNS = {
         "Contact" => %w[name company title email phone tags updated_at],
         "Company" => %w[name website phone address tags updated_at],
-        "Deal" => %w[name contact stage value owner tags closed_at updated_at]
+        "Deal" => %w[name contact stage value owner tags status lost_reason closed_at updated_at]
       }.freeze
 
       OP_LABELS = {
@@ -131,30 +133,38 @@ module Rapport
         if SavedView::VALUELESS_OPS.include?(filter["op"])
           "#{field_name} #{op_label}"
         else
-          "#{field_name} #{op_label} #{filter['value']}"
+          value = { Tokens::ME => "me", Tokens::TODAY => "today" }.fetch(filter["value"].to_s.strip, filter["value"])
+          "#{field_name} #{op_label} #{value}"
         end
       end
 
-      def initialize(record_type:, base_scope: nil, filters: [], sort: nil)
+      # Notes for the reader, such as "@me matches nothing", filled by #relation.
+      attr_reader :notes
+
+      # user: who @me means; the signed-in member unless given.
+      def initialize(record_type:, base_scope: nil, filters: [], sort: nil, user: Current.user)
         @record_type = record_type.to_s
         @model = self.class.model_for(@record_type)
         @base_scope = base_scope || @model.active
         @filters = Array(filters)
         @sort = sort
+        @user = user
+        @notes = []
       end
 
-      def self.from_view(view, base_scope: nil)
+      def self.from_view(view, base_scope: nil, user: Current.user)
         new(
           record_type: view.record_type,
           base_scope: base_scope,
           filters: view.filter_list,
-          sort: view.sort
+          sort: view.sort,
+          user: user
         )
       end
 
       def relation
         scope = @base_scope
-        applier = FilterApplier.new(@model, @record_type)
+        applier = FilterApplier.new(@model, @record_type, user: @user, notes: @notes)
         @filters.each do |filter|
           scope = applier.apply(scope, filter)
         end

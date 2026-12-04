@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_003338) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_014353) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -159,6 +159,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_003338) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "pack_name"
+    t.datetime "archived_at"
     t.index ["key"], name: "index_pipelines_on_key", unique: true
   end
 

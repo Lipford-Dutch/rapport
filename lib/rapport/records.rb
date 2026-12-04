@@ -74,14 +74,26 @@ module Rapport
       validate_active_user!(user)
     end
 
-    def list(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, subject_type: nil, subject_id: nil, view: nil)
+    # Rows plus notes for the reader (for example, "@me matches nothing").
+    ListResult = Data.define(:rows, :notes)
+
+    def list(type, **options)
+      list_result(type, **options).rows
+    end
+
+    # pipeline: a pipeline key (deals only, archived pipelines included);
+    # actor: the member a saved view's @me means.
+    def list_result(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, subject_type: nil, subject_id: nil, view: nil, pipeline: nil, actor: nil)
       kind = canonical_type(type)
       bounded_limit = (limit.nil? ? DEFAULT_LIMIT : limit.to_i).clamp(1, MAX_LIMIT)
       bounded_offset = [ offset.to_i, 0 ].max
+      user = actor.present? ? resolve_user(actor) : nil
+      notes = []
 
       scope = list_scope(kind, include_all: include_all)
+      scope = scope.where(pipeline_id: find_pipeline!(kind, pipeline).id) if pipeline.present?
       if view.present?
-        scope, has_sort = apply_saved_view(kind, scope, view)
+        scope, has_sort, notes = apply_saved_view(kind, scope, view, user)
         scope = scope.order(:id) unless has_sort
       else
         if kind == "activity" && subject_type.present?
@@ -91,7 +103,7 @@ module Rapport
         scope = scope.order(:id)
       end
 
-      scope.limit(bounded_limit).offset(bounded_offset).map(&:to_cli_hash)
+      ListResult.new(rows: scope.limit(bounded_limit).offset(bounded_offset).map(&:to_cli_hash), notes: notes)
     end
 
     def show(type, id)
@@ -260,7 +272,13 @@ module Rapport
       end
     end
 
-    def apply_saved_view(kind, scope, view_key)
+    def find_pipeline!(kind, key)
+      raise ValidationError.new("A pipeline applies to deals only") unless kind == "deal"
+
+      Pipeline.find_by(key: key.to_s.strip) || raise(NotFound.new("Pipeline '#{key}' not found"))
+    end
+
+    def apply_saved_view(kind, scope, view_key, user = nil)
       model_name = Attributes::EXTENSIBLE_MODELS[kind]
       unless model_name
         raise ValidationError.new("Saved views are only supported for contacts, companies, and deals")
@@ -270,18 +288,20 @@ module Rapport
       saved_view = SavedView.for_record_type(model_name).find_by(key: key)
       raise NotFound.new("Saved view '#{view_key}' not found for #{kind}") unless saved_view
 
-      relation = Rapport::Views::Query.from_view(saved_view, base_scope: scope).relation
-      [ relation, saved_view.sort_field.present? ]
+      query = Rapport::Views::Query.from_view(saved_view, base_scope: scope, user: user)
+      relation = query.relation
+      [ relation, saved_view.sort_field.present?, query.notes ]
     end
 
+    # A stage key (or id) in the deal's own pipeline; never another pipeline's stage.
     def resolve_stage!(deal, stage)
       stage_key = stage.to_s.strip
       raise ValidationError.new("Stage is required") if stage_key.empty?
 
-      target = deal.pipeline.stages.find_by(key: stage_key)
-      target ||= Stage.find_by(id: Attributes.parse_id(stage_key)) if Attributes.parse_id(stage_key)
-      target ||= Stage.find_by(key: stage_key)
-      raise NotFound.new("Stage '#{stage_key}' not found") unless target
+      stages = deal.pipeline.stages
+      target = stages.find_by(key: stage_key)
+      target ||= stages.find_by(id: Attributes.parse_id(stage_key)) if Attributes.parse_id(stage_key)
+      raise NotFound.new("Stage '#{stage_key}' is not in the #{deal.pipeline.name} pipeline (#{deal.pipeline.key})") unless target
 
       target
     end

@@ -3,7 +3,7 @@ module Rapport
     module DealsCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport deals list [--json] [--all] [--view KEY] [--limit N] [--offset N]
+          bin/rapport deals list [--json] [--all] [--pipeline KEY] [--view KEY] [--as EMAIL] [--limit N] [--offset N]
           bin/rapport deals show <id> [--json]
           bin/rapport deals create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport deals update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
@@ -12,6 +12,7 @@ module Rapport
           bin/rapport deals lose <id> --reason <text> [--as EMAIL] [--agent NAME] [--json]
 
         Lists active deals (open, won and lost); --all adds archived ones.
+        --pipeline lists one pipeline's deals; --as names who @me means in a view.
       TEXT
 
       module_function

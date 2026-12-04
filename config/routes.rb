@@ -30,6 +30,13 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :pipelines, only: [] do
+    member do
+      patch :archive
+      patch :restore
+    end
+  end
+
   resources :saved_views, only: %i[ new create edit update ]
   resources :templates, only: :index, controller: "message_templates"
 

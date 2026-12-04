@@ -1,6 +1,9 @@
-# An ordered set of open stages. Packs create and update pipelines by key (M4);
-# until then db/seeds.rb and Pipeline.current make one default pipeline.
+# An ordered set of open stages. Packs create and update pipelines by key and
+# each pipeline belongs to the pack that installed it. The primary pipeline is
+# the active one with the lowest position; an unused pipeline can be archived.
 class Pipeline < ApplicationRecord
+  include Archivable
+
   DEFAULT_KEY = "default"
   DEFAULT_STAGES = [
     %w[lead Lead],
@@ -19,9 +22,40 @@ class Pipeline < ApplicationRecord
 
   scope :ordered, -> { order(:position, :id) }
 
-  # The pipeline the UI shows: the first one, creating the default if none exists.
+  # The primary pipeline: the first active one, creating the default if none exists.
   def self.current
-    ordered.first || ensure_default!
+    active.ordered.first || ensure_default!
+  end
+
+  def self.find_active(key)
+    active.find_by(key: key.to_s) if key.present?
+  end
+
+  def primary?
+    active? && self.class.current == self
+  end
+
+  # Moves this pipeline to the front; the others keep their order behind it.
+  def make_primary!
+    others = self.class.where.not(id: id).ordered.to_a
+    transaction do
+      [ self, *others ].each_with_index do |pipeline, index|
+        pipeline.update!(position: index) unless pipeline.position == index
+      end
+    end
+  end
+
+  # Refused while open deals use it, or when it is the last active pipeline.
+  def archive!
+    errors.clear
+    if (open_count = deals.open.count).positive?
+      errors.add(:base, "#{name} still has #{open_count} open #{"deal".pluralize(open_count)}; mark them won or lost before archiving it")
+    elsif self.class.active.where.not(id: id).none?
+      errors.add(:base, "#{name} is the only active pipeline")
+    end
+    raise ActiveRecord::RecordInvalid, self if errors.any?
+
+    super
   end
 
   # Idempotent: creates the default pipeline and its stages, or adds missing stages.

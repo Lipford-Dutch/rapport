@@ -5,7 +5,7 @@ module Rapport
         Usage:
           bin/rapport pack list
           bin/rapport pack validate <dir>
-          bin/rapport pack install <dir> [--sample] [--force]
+          bin/rapport pack install <dir> [--sample] [--primary] [--force]
           bin/rapport pack export <dir> [--force]
       TEXT
 
@@ -62,15 +62,17 @@ module Rapport
       def self.install(args, cli)
         sample = false
         force = false
+        primary = false
         parser = OptionParser.new do |o|
           o.on("--sample", "Load sample CSV data") { sample = true }
+          o.on("--primary", "Make the pack's first pipeline the main one") { primary = true }
           o.on("--force", "Allow reinstall or downgrade") { force = true }
         end
         remaining = parser.parse(args)
         return cli.usage_error("pack install requires <dir>", text: USAGE) unless remaining.size == 1
 
         cli.boot_rails
-        result = Rapport::Packs::Installer.install(remaining.first, sample: sample, force: force)
+        result = Rapport::Packs::Installer.install(remaining.first, sample: sample, force: force, primary: primary)
         unless result.success?
           result.errors.each { |e| cli.err.puts e }
           return INVALID

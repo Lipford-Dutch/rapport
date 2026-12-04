@@ -28,6 +28,7 @@ class Deal < ApplicationRecord
   validates :lost_reason, presence: true, if: :lost?
   validate :stage_in_pipeline
   validate :stage_frozen_once_closed
+  validate :pipeline_active, if: -> { new_record? || will_save_change_to_pipeline_id? }
 
   scope :open, -> { where(status: "open") }
   scope :won, -> { where(status: "won") }
@@ -153,6 +154,10 @@ class Deal < ApplicationRecord
       return if stage.nil? || pipeline.nil?
 
       errors.add(:stage, "must belong to the #{pipeline.name} pipeline") unless stage.pipeline_id == pipeline_id
+    end
+
+    def pipeline_active
+      errors.add(:pipeline, "#{pipeline.name} is archived; restore it to add deals to it") if pipeline&.archived?
     end
 
     def stage_frozen_once_closed
