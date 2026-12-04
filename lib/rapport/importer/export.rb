@@ -37,6 +37,20 @@ module Rapport
         }
       }.freeze
 
+      INCLUDES = {
+        "Contact" => %i[company tags], "Company" => %i[tags],
+        "Deal" => %i[contact company owner stage tags], "Task" => %i[owner]
+      }.freeze
+
+      # A saved view as the list shows it: active records, its filters and sort, its custom columns.
+      def self.for_saved_view(view)
+        model = Rapport::Views::Query.model_for(view.record_type)
+        base = model.active.includes(*INCLUDES.fetch(view.record_type))
+        scope = Rapport::Views::Query.from_view(view, base_scope: base).relation
+        fields = model.active_custom_fields.select { |f| view.custom_column_keys.include?(f.key) }
+        new(view.record_type, scope, custom_fields: fields)
+      end
+
       def self.escape(value)
         value.is_a?(String) && FORMULA_START.match?(value) ? "'#{value}" : value
       end
@@ -58,6 +72,10 @@ module Rapport
           out << CSV.generate_line(headers)
           each_record { |record| out << CSV.generate_line(row(record).map { |v| self.class.escape(v) }) }
         end
+      end
+
+      def records
+        @scope.to_a
       end
 
       def to_csv

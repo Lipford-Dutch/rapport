@@ -161,7 +161,7 @@ bin/dev                                run the web app on localhost
 bin/rapport user add|list|passwd
 bin/rapport pack list|validate <dir>|install <dir>|export <dir>
 bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]
-bin/rapport export <type> [--json|--csv]
+bin/rapport export <type> [--json|--csv] [--all | --view <key>]
 bin/rapport contacts|companies|deals|tasks list [--json]
 bin/rapport search <query> [--json]
 bin/rapport backup <file> | restore <file>

@@ -132,6 +132,28 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal Task.open.ordered.pluck(:id).map(&:to_s), CSV.parse(response.body, headers: true).map { |r| r["id"] }
   end
 
+  test "export follows the current saved view and any chips added on top" do
+    contacts(:maya).update_columns(email: nil)
+    view = saved_views(:with_email)
+    view.update!(columns: [ "custom:account_tier" ])
+
+    get contacts_path(format: :csv, saved_view: "with_email")
+    rows = CSV.parse(response.body, headers: true)
+    assert_equal %w[201], rows.map { |r| r["id"] }
+    assert_equal "custom.account_tier", rows.headers.last
+
+    get contacts_path(format: :csv, saved_view: "with_email", f: [ "last_name|eq|Nobody" ])
+    assert_equal 0, CSV.parse(response.body, headers: true).size
+
+    get deals_path(format: :csv, saved_view: "high_value")
+    expected = Deal.active.open.where("value > 4000").order(value: :desc).pluck(:id).map(&:to_s)
+    assert_equal expected, CSV.parse(response.body, headers: true).map { |r| r["id"] }
+
+    get contacts_path(saved_view: "with_email")
+    export = css_select("a[download]").find { |a| a.text.strip == "Export" }
+    assert_includes URI(export["href"]).query, "saved_view=with_email"
+  end
+
   test "list pages show Export and Import controls" do
     get contacts_path(tag: "vip")
     export = css_select("a[download]").find { |a| a.text.strip == "Export" }

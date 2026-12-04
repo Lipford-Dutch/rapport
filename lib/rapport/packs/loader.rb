@@ -163,10 +163,9 @@ module Rapport
               next
             end
 
-            content = File.read(path, encoding: "UTF-8")
-            headers, rows = CsvReader.parse(content)
-            result[filename] = { "file" => rel, "headers" => headers, "rows" => rows }
-          rescue CsvReader::MalformedError => e
+            csv = Rapport::Importer::CsvFile.read(path)
+            result[filename] = { "file" => rel, "headers" => csv.headers, "rows" => csv.rows.map(&:values), "csv" => csv }
+          rescue Rapport::Importer::CsvFile::Error => e
             @errors << "#{rel}: invalid CSV (#{e.message})"
           end
           result

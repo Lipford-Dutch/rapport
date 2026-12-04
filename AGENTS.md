@@ -44,7 +44,7 @@ bin/rapport deals list [--json]      # list active deals (--all adds archived)
 bin/rapport tasks list [--json]      # list open tasks (--all adds done)
 bin/rapport search <query> [--json]  # search records (--rebuild refills the index)
 bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]   # contacts, companies or deals
-bin/rapport export <type> [--csv|--json] [--all]                  # contacts, companies, deals or tasks
+bin/rapport export <type> [--csv|--json] [--all|--view <key>]    # contacts, companies, deals or tasks
 bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests, goldens, live checks
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).

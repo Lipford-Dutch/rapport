@@ -19,10 +19,10 @@ module Rapport
         nil
       end
 
-      def initialize(file, mapping, user: nil)
+      def initialize(file, mapping, user: nil, move_deals: true)
         @file = file
         @mapping = mapping
-        @builder = RowBuilder.new(mapping, user: user)
+        @builder = RowBuilder.new(mapping, user: user, move_deals: move_deals)
       end
 
       def call

@@ -14,8 +14,10 @@ module Rapport
         "Deal" => %w[external_id name]
       }.freeze
 
-      def initialize(mapping, user: nil)
+      # move_deals: false leaves an existing deal's pipeline and stage alone.
+      def initialize(mapping, user: nil, move_deals: true)
         @mapping = mapping
+        @move_deals = move_deals
         @model = MODELS.fetch(mapping.record_type)
         @user = user
         @custom_fields = @model.active_custom_fields.index_by(&:key)
@@ -120,7 +122,12 @@ module Rapport
         end
 
         def link_deal_stage(deal, row, messages)
-          pipeline = deal.pipeline || default_pipeline
+          return if deal.persisted? && !@move_deals
+
+          pipeline = find_pipeline(row, messages)
+          return if pipeline == false
+
+          pipeline ||= deal.pipeline || default_pipeline
           return messages << "there is no pipeline to put the deal in" unless pipeline
 
           if (given = cell(row, "stage"))
@@ -131,7 +138,17 @@ module Rapport
           elsif deal.stage.nil?
             deal.stage = pipeline.stages.min_by(&:position)
           end
-          deal.pipeline ||= pipeline
+          deal.pipeline = pipeline if deal.new_record? || deal.stage&.pipeline_id == pipeline.id
+        end
+
+        # The pipeline a row names, nil when it names none, false when it is unknown.
+        def find_pipeline(row, messages)
+          given = cell(row, "pipeline")
+          return nil unless given
+
+          @pipelines ||= Pipeline.ordered.includes(:stages).to_a
+          @pipelines.find { |p| p.key.casecmp?(given) || p.name.casecmp?(given) } ||
+            (messages << "there is no pipeline #{given}" and false)
         end
 
         def link_deal_owner(deal, row, messages)

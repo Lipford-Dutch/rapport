@@ -25,7 +25,7 @@ it will be read.
 |---|---|
 | Contact | `external_id`, `first_name`, `last_name`, `full_name` (split at the first space), `email`, `phone`, `title`, `notes`, `company` (by name), `company_external_id`, `tags` |
 | Company | `external_id`, `name`, `website`, `phone`, `address`, `notes`, `tags` |
-| Deal | `external_id`, `name`, `value`, `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `tags` |
+| Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `tags` |
 
 Every active custom field is a target as `custom.<key>`. Values are checked as
 the record form checks them: numbers as plain numbers, dates as `YYYY-MM-DD`,
@@ -37,8 +37,8 @@ select options by name (in any case).
 - A company named in a contact or deal row is found by name (in any case) and
   created if no company has that name. By `company_external_id` it must exist.
 - A deal needs a contact (by `contact_external_id` or `contact_email`). Without
-  `stage` a new deal starts in the first stage of the first pipeline; without
-  `owner_email` it belongs to the member importing (on the command line, the
+  `pipeline` a new deal goes in the first pipeline, and without `stage` in its
+  first stage; without `owner_email` it belongs to the member importing (on the command line, the
   first owner).
 
 ## external_id
@@ -79,9 +79,11 @@ start a map file from it. Exit codes: 0 every row imported, 4 a row failed
 ## Export
 
 Every list (contacts, companies, deals, tasks) has an Export button that
-downloads the list as it is shown: its view, tag filter, sort, and the custom
-columns chosen under Columns. `bin/rapport export <type> [--csv|--json]
-[--all]` writes every record with every active custom field. Headers are the
+downloads the list as it is shown: its saved view or tab, any filter chips
+added on top, its sort, and its custom columns. `bin/rapport export <type>
+[--csv|--json] [--all]` writes every record with every active custom field;
+`--view <key>` writes a saved view instead (exit 3 if no view has that key).
+Pack sample data (`packs/*/sample/*.csv`) is loaded by the same importer. Headers are the
 import field names, so an exported file imports back onto the same records.
 
 A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is

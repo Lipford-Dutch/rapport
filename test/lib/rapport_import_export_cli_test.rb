@@ -89,6 +89,29 @@ class RapportImportExportCliTest < ActiveSupport::TestCase
     assert_equal 2, run_cli("export", "widgets").last
   end
 
+  test "export --view exports a saved view's filters, sort and columns" do
+    contacts(:maya).update_columns(email: nil)
+    out, err, code = run_cli("export", "contacts", "--view", "with_email")
+    assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
+    assert_equal %w[201], CSV.parse(out, headers: true).map { |r| r["id"] }
+
+    deals(:renewal).update_columns(value: 9000)
+    view = saved_views(:high_value_deals)
+    view.update!(columns: view.column_list + [ "custom:deal_priority" ])
+    out, = run_cli("export", "deals", "--view", "high_value")
+    rows = CSV.parse(out, headers: true)
+    expected = Deal.active.open.where("value > 4000").order(value: :desc).pluck(:id).map(&:to_s)
+    assert_equal expected, rows.map { |r| r["id"] }
+    assert_equal "custom.deal_priority", rows.headers.last
+
+    out, = run_cli("export", "deals", "--view", "high_value", "--json")
+    assert_equal expected.map(&:to_i), JSON.parse(out).map { |d| d["id"] }
+
+    _out, err, code = run_cli("export", "contacts", "--view", "nope")
+    assert_equal [ Rapport::CLI::NOT_FOUND, "rapport: no saved view nope for contacts\n" ], [ code, err ]
+    assert_equal Rapport::CLI::USAGE, run_cli("export", "tasks", "--view", "x").last
+  end
+
   test "search prints results and survives hostile text" do
     Rapport::Search.rebuild!
     out, err, code = run_cli("search", "Jordan", "--json")

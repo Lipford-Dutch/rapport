@@ -125,6 +125,13 @@ the sample checkbox in the UI): `companies.csv`, `contacts.csv`, and `deals.csv`
 - Tags use a comma-separated `tags` column.
 - `contacts.csv` links to companies via `company_external_id`.
 - `deals.csv` links via `contact_external_id`, `company_external_id`, `pipeline_key`, and `stage_key`.
+- Sample files are read and written by the CSV importer, so they follow
+  `docs/IMPORT.md`: UTF-8, any import field name as a header, and values
+  checked as an import checks them. A column that is no field, or a row that
+  fails (a missing contact, an unknown stage), stops the install with the file
+  and line. A `custom.<key>` column for a field that is not active is skipped.
+- Loading sample data again updates the sample records but leaves a sample
+  deal's pipeline and stage where a member moved it.
 
 ## Install rules
 

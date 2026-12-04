@@ -110,6 +110,26 @@ class RapportSearchTest < ActiveSupport::TestCase
     assert Contact.exists?(201)
   end
 
+  test "a pack's custom fields are searchable once it is installed" do
+    result = Rapport::Packs::Installer.install(Rails.root.join("packs/general"), force: true)
+    assert result.success?, result.errors.join("\n")
+
+    companies(:harbor).update!(custom_fields: { size: "51-200" })
+    assert_includes hits("51 200"), [ "Company", 102 ]
+
+    contacts(:maya).update!(custom_fields: { source: "Outbound" })
+    assert_includes hits("outbound"), [ "Contact", 202 ]
+  end
+
+  test "pack sample data is searchable after install" do
+    result = Rapport::Packs::Installer.install(Rails.root.join("packs/general"), sample: true, force: true, owner: users(:owner))
+    assert result.success?, result.errors.join("\n")
+
+    assert_includes hits("Alder Pine"), [ "Company", Company.find_by!(external_id: "gen-co-1").id ]
+    assert_includes hits("warehouse rollout"), [ "Deal", Deal.find_by!(external_id: "gen-d-2").id ]
+    assert_includes hits("Clara"), [ "Contact", Contact.find_by!(external_id: "gen-c-1").id ]
+  end
+
   test "an empty query returns nothing" do
     assert_empty Rapport::Search.query("")
     assert_empty Rapport::Search.query("  -- ")

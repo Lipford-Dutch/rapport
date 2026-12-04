@@ -25,7 +25,8 @@ module Rapport
           "address" => "Address", "notes" => "Notes", "tags" => "Tags"
         },
         "Deal" => {
-          "external_id" => "External ID", "name" => "Name", "value" => "Value", "stage" => "Stage (key or name)",
+          "external_id" => "External ID", "name" => "Name", "value" => "Value",
+          "pipeline" => "Pipeline (key or name)", "stage" => "Stage (key or name)",
           "contact_external_id" => "Contact (by external ID)", "contact_email" => "Contact (by email)",
           "company" => "Company (by name)", "company_external_id" => "Company (by external ID)",
           "owner_email" => "Owner (by email)", "tags" => "Tags"
@@ -43,7 +44,8 @@ module Rapport
         "externalid" => "external_id", "external_key" => "external_id", "ext_id" => "external_id",
         "url" => "website", "web" => "website", "site" => "website", "tag" => "tags", "labels" => "tags",
         "deal" => "name", "deal_name" => "name", "amount" => "value",
-        "owner" => "owner_email", "contact" => "contact_email", "street" => "address", "pipeline_stage" => "stage"
+        "owner" => "owner_email", "contact" => "contact_email", "street" => "address", "pipeline_stage" => "stage",
+        "stage_key" => "stage", "pipeline_key" => "pipeline"
       }.freeze
 
       attr_reader :record_type, :columns
