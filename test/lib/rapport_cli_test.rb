@@ -41,6 +41,8 @@ class RapportCliTest < ActiveSupport::TestCase
     assert_match "user", out
     assert_match "contacts", out
     assert_match "companies", out
+    assert_match "deals", out
+    assert_match "tasks", out
     assert_equal 0, status.exitstatus
   end
 
@@ -106,5 +108,37 @@ class RapportCliTest < ActiveSupport::TestCase
     rows = JSON.parse(out)
     assert_equal [ 101, 102 ], rows.map { |r| r["id"] }
     assert_equal File.read(Rails.root.join("test/golden/companies_list.json")), out
+  end
+
+  test "deals list and tasks list output stable JSON sorted by id" do
+    out, err, code = run_cli(%w[deals list --json])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_equal [ 301, 302, 303, 305 ], JSON.parse(out).map { |r| r["id"] }
+    assert_equal File.read(Rails.root.join("test/golden/deals_list.json")), out
+
+    out, err, code = run_cli(%w[tasks list --json])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_equal [ 401, 402, 404, 405 ], JSON.parse(out).map { |r| r["id"] }
+    assert_equal File.read(Rails.root.join("test/golden/tasks_list.json")), out
+  end
+
+  test "deals list and tasks list take --all, print text, and reject bad usage" do
+    out, _err, code = run_cli(%w[deals list --all])
+    assert_equal Rapport::CLI::OK, code
+    assert_match "304\tCedar Mill expansion", out
+    assert_match "302\tHarbor spring order\tMaya Patel\twon\t1250.50", out
+
+    out, _err, code = run_cli(%w[tasks list --all])
+    assert_equal Rapport::CLI::OK, code
+    assert_match "403\t2026-01-20\tBook the kickoff\tSam Chen\tdone", out
+
+    _out, err, code = run_cli(%w[deals list --bogus])
+    assert_equal Rapport::CLI::USAGE, code
+    assert_match "invalid option", err
+    _out, err, code = run_cli(%w[tasks frobnicate])
+    assert_equal Rapport::CLI::USAGE, code
+    assert_match "unknown tasks subcommand", err
   end
 end

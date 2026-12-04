@@ -11,9 +11,4 @@ module DealsHelper
     else tag.span(safe_join([ tag.span(class: "stage-label__dot"), deal.stage.name ]), class: "stage-label")
     end
   end
-
-  def stage_step_class(stage, current, index, current_index)
-    return nil if stage == current
-    index < current_index ? "stage-track__step is-passed" : "stage-track__step"
-  end
 end

@@ -15,6 +15,7 @@
   <% end %>
 <% end %>
 
+<% active_column = @columns.find { |column| column.count.positive? } || @columns.first %>
 <div class="board-wrap" data-controller="board">
   <div id="board_status" class="board-status" role="status" aria-live="polite"></div>
 
@@ -22,14 +23,14 @@
     <label for="board-stage">Stage</label>
     <select id="board-stage" class="input" data-board-target="picker" data-action="change->board#pick">
       <% @columns.each do |column| %>
-        <option value="<%= column.stage.id %>"><%= column.stage.name %> (<%= column.count %>)</option>
+        <%= tag.option "#{column.stage.name} (#{column.count})", value: column.stage.id, selected: column == active_column %>
       <% end %>
     </select>
   </div>
 
   <div class="board">
-    <% @columns.each_with_index do |column, index| %>
-      <%= render "deal_board/column", column: column, stages: @stages, active: index.zero? %>
+    <% @columns.each do |column| %>
+      <%= render "deal_board/column", column: column, stages: @stages, active: column == active_column %>
     <% end %>
   </div>
 </div>

@@ -1,0 +1,57 @@
+require "application_system_test_case"
+
+class ActivitiesAndTasksTest < ApplicationSystemTestCase
+  setup do
+    visit new_session_path
+    fill_in "Email address", with: users(:owner).email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Contacts"
+  end
+
+  test "log an activity on a contact without a page reload" do
+    click_link "Jordan Ellis"
+    page.execute_script("window.pageMarker = 'kept'")
+    find("label", text: "Meeting").click
+    fill_in "What happened", with: "Walked through the renewal terms."
+    click_button "Log activity"
+
+    within "#timeline_contact_201" do
+      assert_selector ".activity:first-child", text: "Walked through the renewal terms."
+      assert_selector ".activity:first-child .meta", text: "Meeting"
+    end
+    assert_field "What happened", with: ""
+    assert_equal "kept", page.evaluate_script("window.pageMarker")
+  end
+
+  test "add a task from a deal, complete it from the task list and reopen it" do
+    visit deal_path(deals(:long_deal))
+    fill_in "Task", with: "Send the revised catalog"
+    click_button "Add a task"
+    assert_selector ".task", text: "Send the revised catalog"
+
+    click_link "Tasks"
+    page.execute_script("window.pageMarker = 'kept'")
+    task = Task.find_by!(title: "Send the revised catalog")
+    find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
+    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}.task--done"
+    assert task.reload.done?
+
+    find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
+    assert_no_selector "##{ActionView::RecordIdentifier.dom_id(task)}.task--done"
+    assert_not task.reload.done?
+    assert_equal "kept", page.evaluate_script("window.pageMarker")
+  end
+
+  test "needs attention lists overdue work and is reachable with g a" do
+    find("body").send_keys("g", "a")
+    assert_selector "h1", text: "Needs attention"
+    assert_selector "#task_401 .chip--overdue"
+    assert_link "Harbor catalog project"
+
+    find("body").send_keys("g", "t")
+    assert_selector "h1", text: "Tasks"
+    find("body").send_keys("g", "d")
+    assert_selector "h1", text: "Deals"
+  end
+end

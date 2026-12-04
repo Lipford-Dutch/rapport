@@ -21,6 +21,9 @@
 
 @media (max-width: 640px) {
   .task { min-height: 44px; }
+  .task__title { flex-basis: calc(100% - 18px - var(--space-3)); }
+  .task__about, .task__meta { margin-left: calc(18px + var(--space-3)); }
+  .task__about + .task__meta { margin-left: 0; }
   .task__check { position: relative; }
   .task__check::after { content: ""; position: absolute; inset: -13px; }
   .task-form .field { flex: 1 1 100%; }

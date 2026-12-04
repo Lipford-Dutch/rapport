@@ -8,7 +8,7 @@
     <%= icon("check") %>
   <% end %>
   <span class="task__title"><%= task.title %></span>
-  <% if task.subject %>
+  <% if task.subject && task.subject != local_assigns[:context] %>
     <%= link_to subject_name(task.subject), task.subject, class: "task__about" %>
   <% end %>
   <span class="task__meta">

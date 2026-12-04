@@ -4,7 +4,7 @@
   </div>
   <% if tasks.any? %>
     <ul class="tasks">
-      <%= render partial: "tasks/task", collection: tasks, locals: { today: Date.current } %>
+      <%= render partial: "tasks/task", collection: tasks, locals: { today: Date.current, context: subject } %>
     </ul>
   <% else %>
     <p class="muted">No open tasks.</p>
