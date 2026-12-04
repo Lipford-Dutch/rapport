@@ -1,0 +1,265 @@
+module Rapport
+  # Shared plain-Ruby service layer for reading and writing CRM records.
+  # Both bin/rapport CLI commands and the MCP server call this module;
+  # business rules stay in the ActiveRecord models.
+  module Records
+    class Error < StandardError
+      attr_reader :messages, :code
+
+      def initialize(messages, code: :error)
+        @messages = Array(messages).map(&:to_s)
+        @code = code
+        super(@messages.join("; "))
+      end
+    end
+
+    class NotFound < Error
+      def initialize(message)
+        super(message, code: :not_found)
+      end
+    end
+
+    class UserNotFound < NotFound
+    end
+
+    class ValidationError < Error
+      def initialize(messages)
+        super(messages, code: :invalid)
+      end
+    end
+
+    DEFAULT_LIMIT = 50
+    MAX_LIMIT = 200
+
+    CANONICAL_TYPES = {
+      "contact" => "contact",
+      "contacts" => "contact",
+      "company" => "company",
+      "companies" => "company",
+      "deal" => "deal",
+      "deals" => "deal",
+      "task" => "task",
+      "tasks" => "task",
+      "activity" => "activity",
+      "activities" => "activity"
+    }.freeze
+
+    MODELS = {
+      "contact" => Contact,
+      "company" => Company,
+      "deal" => Deal,
+      "task" => Task,
+      "activity" => Activity
+    }.freeze
+
+    module_function
+
+    def canonical_type(type)
+      CANONICAL_TYPES.fetch(type.to_s.strip.downcase) do
+        raise ValidationError.new("Unknown record type: #{type}")
+      end
+    end
+
+    def resolve_user(actor)
+      return validate_active_user!(actor) if actor.is_a?(User)
+
+      email = actor.to_s.strip.downcase
+      raise UserNotFound.new("Acting user required (--as <email> or RAPPORT_USER)") if email.empty?
+
+      user = User.find_by(email_address: email)
+      raise UserNotFound.new("User not found: #{actor}") unless user
+
+      validate_active_user!(user)
+    end
+
+    def list(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, subject_type: nil, subject_id: nil)
+      kind = canonical_type(type)
+      bounded_limit = (limit.nil? ? DEFAULT_LIMIT : limit.to_i).clamp(1, MAX_LIMIT)
+      bounded_offset = [ offset.to_i, 0 ].max
+
+      scope = list_scope(kind, include_all: include_all)
+      if kind == "activity" && subject_type.present?
+        scope = scope.where(subject_type: Attributes.normalize_subject_type(subject_type))
+        scope = scope.where(subject_id: Attributes.parse_id(subject_id)) if subject_id.present?
+      end
+
+      scope.order(:id).limit(bounded_limit).offset(bounded_offset).map(&:to_cli_hash)
+    end
+
+    def show(type, id)
+      kind = canonical_type(type)
+      find_record!(kind, id).to_cli_hash
+    end
+
+    def create(type, attrs, actor:, agent_name: nil)
+      user = resolve_user(actor)
+      kind = canonical_type(type)
+      record = MODELS.fetch(kind).new
+      Attributes.assign_for_create(record, kind, attrs, actor: user, agent_name: agent_name)
+      record.save!
+      record.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def update(type, id, attrs, actor:, agent_name: nil)
+      resolve_user(actor)
+      kind = canonical_type(type)
+      record = find_record!(kind, id)
+      Attributes.assign_for_update(record, kind, attrs)
+      record.save!
+      record.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def move_deal(id, stage:, actor:, agent_name: nil)
+      user = resolve_user(actor)
+      deal = find_record!("deal", id)
+      target = resolve_stage!(deal, stage)
+      deal.move_to!(target, by: user, agent_name: agent_name)
+      deal.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def advance_deal(id, actor:, agent_name: nil)
+      user = resolve_user(actor)
+      deal = find_record!("deal", id)
+      deal.advance!(by: user, agent_name: agent_name)
+      deal.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def win_deal(id, actor:, agent_name: nil)
+      user = resolve_user(actor)
+      deal = find_record!("deal", id)
+      deal.win!(by: user, agent_name: agent_name)
+      deal.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def lose_deal(id, reason:, actor:, agent_name: nil)
+      user = resolve_user(actor)
+      deal = find_record!("deal", id)
+      deal.lose!(reason: reason, by: user, agent_name: agent_name)
+      deal.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def reopen_deal(id, actor:, agent_name: nil)
+      user = resolve_user(actor)
+      deal = find_record!("deal", id)
+      deal.reopen!(by: user, agent_name: agent_name)
+      deal.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def complete_task(id, actor:)
+      resolve_user(actor)
+      task = find_record!("task", id)
+      task.complete!
+      task.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def log_activity(subject_type:, subject_id:, kind:, body:, actor:, agent_name: nil, occurred_at: nil)
+      user = resolve_user(actor)
+      subject = Attributes.find_subject!(subject_type, subject_id)
+      activity = subject.activities.create!(
+        kind: kind,
+        body: body,
+        user: user,
+        agent_name: agent_name,
+        occurred_at: occurred_at
+      )
+      activity.reload.to_cli_hash
+    rescue ActiveRecord::RecordInvalid => e
+      raise ValidationError.new(e.record.errors.full_messages)
+    end
+
+    def search(query, types: nil, limit: DEFAULT_LIMIT)
+      Search.call(query, types: types, limit: limit)
+    end
+
+    def describe_fields(record_type = nil)
+      types = if record_type.present?
+        normalized = Attributes.normalize_subject_type(record_type)
+        unless CustomField::RECORD_TYPES.include?(normalized)
+          raise ValidationError.new("Unknown record type for custom fields: #{record_type}")
+        end
+        [ normalized ]
+      else
+        CustomField::RECORD_TYPES
+      end
+
+      types.index_with do |rt|
+        CustomField.for_record_type(rt).active.ordered.map do |field|
+          {
+            key: field.key,
+            label: field.label,
+            field_type: field.field_type,
+            options: field.options,
+            required: field.required,
+            group: field.group_name
+          }
+        end
+      end
+    end
+
+    def validate_active_user!(user)
+      raise UserNotFound.new("User is deactivated: #{user.email_address}") unless user.active?
+
+      user
+    end
+
+    def find_record!(kind, id)
+      parsed = Attributes.parse_id(id)
+      record = parsed && list_includes(kind, MODELS.fetch(kind)).find_by(id: parsed)
+      raise NotFound.new("#{kind} ##{id} not found") unless record
+
+      record
+    end
+
+    def list_scope(kind, include_all:)
+      model = MODELS.fetch(kind)
+      base = case kind
+      when "contact", "company", "deal"
+        include_all ? model.all : model.active
+      when "task"
+        include_all ? model.all : model.open
+      else
+        model.all
+      end
+      list_includes(kind, base)
+    end
+
+    def list_includes(kind, scope)
+      case kind
+      when "contact" then scope.includes(:company, :tags)
+      when "company" then scope.includes(:tags)
+      when "deal" then scope.includes(:contact, :stage, :tags)
+      when "task" then scope.includes(:owner)
+      when "activity" then scope.includes(:user)
+      else scope
+      end
+    end
+
+    def resolve_stage!(deal, stage)
+      stage_key = stage.to_s.strip
+      raise ValidationError.new("Stage is required") if stage_key.empty?
+
+      target = deal.pipeline.stages.find_by(key: stage_key)
+      target ||= Stage.find_by(id: Attributes.parse_id(stage_key)) if Attributes.parse_id(stage_key)
+      target ||= Stage.find_by(key: stage_key)
+      raise NotFound.new("Stage '#{stage_key}' not found") unless target
+
+      target
+    end
+  end
+end

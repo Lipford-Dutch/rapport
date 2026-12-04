@@ -1,0 +1,204 @@
+require "test_helper"
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+class RapportMcpTest < ActiveSupport::TestCase
+  BIN = Rails.root.join("bin/rapport").to_s
+  PROTOCOL_VERSION = "2025-03-26"
+  READ_TIMEOUT = 10
+
+  def snapshot_test_db(dir)
+    src = ActiveRecord::Base.connection_db_config.database
+    dest = File.join(dir, "test.sqlite3")
+    FileUtils.cp(src, dest)
+    %w[-wal -shm].each do |suffix|
+      FileUtils.cp("#{src}#{suffix}", "#{dest}#{suffix}") if File.exist?("#{src}#{suffix}")
+    end
+  end
+
+  def read_stderr_nonblock(stderr)
+    out = +""
+    loop do
+      chunk = stderr.read_nonblock(4096)
+      out << chunk
+    end
+  rescue IO::WaitReadable, EOFError, IOError
+    out
+  end
+
+  def terminate_child(stdin, wait_thr)
+    stdin.close unless stdin.closed?
+    return if wait_thr.join(2)
+
+    Process.kill("TERM", wait_thr.pid)
+    return if wait_thr.join(2)
+
+    Process.kill("KILL", wait_thr.pid)
+    wait_thr.join(1)
+  rescue Errno::ESRCH, IOError
+    nil
+  end
+
+  def with_mcp_session(*args, client_name: "TestAgent")
+    Dir.mktmpdir do |dir|
+      snapshot_test_db(dir)
+      env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => dir, "RAPPORT_USER" => nil }
+      stdin, stdout, stderr, wait_thr = Open3.popen3(env, BIN, "mcp", *args)
+      begin
+        stdin.sync = true
+        id_seq = 0
+
+        rpc = ->(method, params = {}) do
+          id_seq += 1
+          frame = { jsonrpc: "2.0", id: id_seq, method: method, params: params }
+          stdin.puts(JSON.generate(frame))
+          stdin.flush
+          ready = IO.select([ stdout ], nil, nil, READ_TIMEOUT)
+          flunk "MCP server timed out waiting for #{method} (stderr: #{read_stderr_nonblock(stderr)})" unless ready
+          line = stdout.gets
+          flunk "MCP server closed stdout on #{method} (stderr: #{read_stderr_nonblock(stderr)})" unless line
+          JSON.parse(line)
+        end
+
+        notify = ->(method, params = {}) do
+          stdin.puts(JSON.generate({ jsonrpc: "2.0", method: method, params: params }))
+          stdin.flush
+        end
+
+        init_res = rpc.call("initialize", {
+          protocolVersion: PROTOCOL_VERSION,
+          capabilities: {},
+          clientInfo: { name: client_name, version: "1.0.0" }
+        })
+        notify.call("notifications/initialized")
+
+        yield rpc, init_res
+      ensure
+        terminate_child(stdin, wait_thr)
+        stdout.close unless stdout.closed?
+        stderr.close unless stderr.closed?
+      end
+    end
+  end
+
+  test "stdio server lists tools with custom field schemas, reads, writes, attributes agent, and handles errors cleanly" do
+    with_mcp_session("--as", "member@example.com", client_name: "CodexAgent") do |rpc, init_res|
+      assert_equal "rapport", init_res.dig("result", "serverInfo", "name")
+      assert_match(/Sam Chen/, init_res.dig("result", "instructions"))
+
+      tools = rpc.call("tools/list").dig("result", "tools")
+      names = tools.map { |t| t["name"] }
+      %w[search list_records get_record describe_fields create_record update_record move_deal_stage close_deal log_activity complete_task].each do |tool|
+        assert_includes names, tool
+      end
+
+      create_tool = tools.find { |t| t["name"] == "create_record" }
+      tier_schema = create_tool.dig("inputSchema", "properties", "custom", "properties", "account_tier")
+      assert_equal %w[Standard Preferred Enterprise], tier_schema["enum"]
+
+      read_res = rpc.call("tools/call", { name: "get_record", arguments: { type: "contact", id: 201 } })
+      assert_not read_res.dig("result", "isError")
+      contact = JSON.parse(read_res.dig("result", "content", 0, "text"))
+      assert_equal "Jordan", contact["first_name"]
+
+      create_res = rpc.call("tools/call", {
+        name: "create_record",
+        arguments: {
+          type: "contact",
+          fields: { first_name: "Morgan", last_name: "Lee", email: "morgan@example.com" },
+          custom: { account_tier: "Preferred", priority_score: 88 },
+          tags: [ "vip" ]
+        }
+      })
+      assert_not create_res.dig("result", "isError")
+      created = JSON.parse(create_res.dig("result", "content", 0, "text"))
+      assert_equal "Morgan", created["first_name"]
+      assert_equal "Preferred", created.dig("custom", "account_tier")
+      assert_equal [ "vip" ], created["tags"]
+
+      move_res = rpc.call("tools/call", {
+        name: "move_deal_stage",
+        arguments: { deal_id: 301, stage_key: "proposal" }
+      })
+      assert_not move_res.dig("result", "isError")
+      moved = JSON.parse(move_res.dig("result", "content", 0, "text"))
+      assert_equal "proposal", moved["stage_key"]
+
+      log_res = rpc.call("tools/call", {
+        name: "log_activity",
+        arguments: { subject_type: "contact", subject_id: 201, kind: "note", body: "Logged over MCP" }
+      })
+      assert_not log_res.dig("result", "isError")
+      activity = JSON.parse(log_res.dig("result", "content", 0, "text"))
+      assert_equal users(:member).id, activity["user_id"]
+      assert_equal "CodexAgent", activity["agent_name"]
+
+      bad_res = rpc.call("tools/call", {
+        name: "create_record",
+        arguments: { type: "contact", fields: { last_name: "MissingFirst" } }
+      })
+      assert_equal true, bad_res.dig("result", "isError")
+      err_text = bad_res.dig("result", "content", 0, "text")
+      assert_match(/First name can't be blank/, err_text)
+      assert_no_match(/\.rb:\d+/, err_text)
+
+      missing_res = rpc.call("tools/call", {
+        name: "get_record",
+        arguments: { type: "contact", id: 999_999 }
+      })
+      assert_equal true, missing_res.dig("result", "isError")
+      assert_match(/not found/i, missing_res.dig("result", "content", 0, "text"))
+    end
+  end
+
+  test "read-only mode omits write tools and refuses calling them" do
+    with_mcp_session("--read-only") do |rpc, init_res|
+      assert_match(/read-only/i, init_res.dig("result", "instructions"))
+
+      names = rpc.call("tools/list").dig("result", "tools").map { |t| t["name"] }
+      assert_includes names, "list_records"
+      assert_includes names, "get_record"
+      assert_includes names, "search"
+      assert_includes names, "describe_fields"
+      assert_not_includes names, "create_record"
+      assert_not_includes names, "update_record"
+      assert_not_includes names, "move_deal_stage"
+      assert_not_includes names, "close_deal"
+      assert_not_includes names, "log_activity"
+      assert_not_includes names, "complete_task"
+
+      denied = rpc.call("tools/call", {
+        name: "create_record",
+        arguments: { type: "contact", fields: { first_name: "Blocked" } }
+      })
+      assert denied["error"] || denied.dig("result", "isError"), "expected write tool to be refused in read-only mode"
+    end
+  end
+
+  test "starting without --as defaults to read-only mode" do
+    with_mcp_session do |rpc, init_res|
+      assert_match(/read-only/i, init_res.dig("result", "instructions"))
+      names = rpc.call("tools/list").dig("result", "tools").map { |t| t["name"] }
+      assert_includes names, "list_records"
+      assert_not_includes names, "create_record"
+    end
+  end
+
+  test "starting with unknown or deactivated --as exits 3 before serving" do
+    Dir.mktmpdir do |dir|
+      snapshot_test_db(dir)
+      env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => dir, "RAPPORT_USER" => nil }
+      _out, err, status = Open3.capture3(env, BIN, "mcp", "--as", "inactive@example.com")
+      assert_equal 3, status.exitstatus
+      assert_match(/deactivated/, err)
+    end
+  end
+
+  test "every tool registered by the MCP server is documented in docs/MCP.md" do
+    doc = File.read(Rails.root.join("docs/MCP.md"))
+    Rapport::Mcp::Server.registered_tool_names.each do |tool_name|
+      assert_includes doc, "`#{tool_name}`", "expected #{tool_name} to be documented in docs/MCP.md"
+    end
+  end
+end

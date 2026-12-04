@@ -3,7 +3,10 @@ module Rapport
     module CompaniesCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport companies list [--json] [--all]
+          bin/rapport companies list [--json] [--all] [--limit N] [--offset N]
+          bin/rapport companies show <id> [--json]
+          bin/rapport companies create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport companies update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
       TEXT
 
       module_function
@@ -12,6 +15,9 @@ module Rapport
         subcommand, *rest = args
         case subcommand
         when "list" then list(rest, cli)
+        when "show" then RecordHelpers.run_show("companies", rest, cli, usage_text: USAGE_TEXT)
+        when "create" then RecordHelpers.run_create("companies", rest, cli, usage_text: USAGE_TEXT)
+        when "update" then RecordHelpers.run_update("companies", rest, cli, usage_text: USAGE_TEXT)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -20,38 +26,14 @@ module Rapport
       end
 
       def list(args, cli)
-        json = false
-        include_all = false
-        parser = OptionParser.new do |o|
-          o.on("--json") { json = true }
-          o.on("--all") { include_all = true }
+        RecordHelpers.run_list("companies", args, cli, usage_text: USAGE_TEXT) do |row|
+          [ row[:id], row[:name], row[:website], row[:phone] ].compact.join("\t")
         end
-
-        begin
-          parser.parse!(args)
-        rescue OptionParser::ParseError => e
-          return cli.usage_error(e.message, text: USAGE_TEXT)
-        end
-
-        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
-
-        cli.boot_rails
-        scope = include_all ? Company.all : Company.active
-        companies = scope.includes(:tags).order(:id)
-
-        if json
-          cli.out.puts JSON.pretty_generate(companies.map(&:to_cli_hash))
-        else
-          companies.each do |c|
-            cli.out.puts [ c.id, c.name, c.website, c.phone ].compact.join("\t")
-          end
-        end
-        OK
       end
     end
   end
 end
 
-Rapport::CLI.command "companies", "Read companies (list)" do |args, cli|
+Rapport::CLI.command "companies", "Manage companies (list, show, create, update)" do |args, cli|
   Rapport::CLI::CompaniesCommand.call(args, cli)
 end

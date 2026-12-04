@@ -70,4 +70,5 @@ module Rapport
   end
 end
 
+require_relative "cli/record_helpers"
 Dir[File.expand_path("cli/*.rb", __dir__)].sort.each { |file| require file }

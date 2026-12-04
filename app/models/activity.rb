@@ -39,4 +39,20 @@ class Activity < ApplicationRecord
     names = [ agent_name, user&.name ].compact
     names.any? ? names.join(" · ") : "rapport"
   end
+
+  def to_cli_hash
+    {
+      id: id,
+      subject_type: subject_type,
+      subject_id: subject_id,
+      kind: kind,
+      body: body,
+      occurred_at: occurred_at.utc.iso8601,
+      user_id: user_id,
+      agent_name: agent_name,
+      system_entry: system_entry,
+      created_at: created_at.utc.iso8601,
+      updated_at: updated_at.utc.iso8601
+    }
+  end
 end

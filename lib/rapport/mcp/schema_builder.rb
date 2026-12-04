@@ -1,0 +1,70 @@
+module Rapport
+  module Mcp
+    # Builds tool descriptions and JSON Schema fragments at server start from
+    # the installed custom field definitions and pipeline stages.
+    module SchemaBuilder
+      module_function
+
+      def custom_fields_schema
+        properties = {}
+        CustomField.active.ordered.each do |field|
+          prop = case field.field_type
+          when "number"
+            { type: "number" }
+          when "date"
+            { type: "string", format: "date" }
+          when "select"
+            { type: "string", enum: Array(field.options) }
+          else
+            { type: "string" }
+          end
+
+          qualifiers = [ field.record_type ]
+          qualifiers << "group: #{field.group_name}" if field.group_name.present?
+          qualifiers << "required" if field.required?
+          prop[:description] = "#{field.label} (#{qualifiers.join(', ')})"
+          properties[field.key] = prop
+        end
+
+        {
+          type: "object",
+          description: "Custom field values keyed by field key.",
+          properties: properties,
+          additionalProperties: true
+        }
+      end
+
+      def custom_fields_summary
+        by_type = CustomField.active.ordered.group_by(&:record_type)
+        return "No custom fields are currently configured." if by_type.empty?
+
+        lines = [ "Installed custom fields:" ]
+        CustomField::RECORD_TYPES.each do |record_type|
+          fields = by_type[record_type]
+          next if fields.blank?
+
+          details = fields.map { |f| format_field(f) }.join("; ")
+          lines << "- #{record_type}: #{details}"
+        end
+        lines.join("\n")
+      end
+
+      def stages_summary
+        pipelines = Pipeline.includes(:stages).ordered
+        return "No pipelines configured." if pipelines.empty?
+
+        pipelines.map do |pipeline|
+          stage_list = pipeline.stages.map { |s| "#{s.key} (#{s.name})" }.join(", ")
+          "#{pipeline.name} [#{pipeline.key}]: #{stage_list}"
+        end.join("\n")
+      end
+
+      def format_field(field)
+        parts = [ "#{field.key} (#{field.label}, #{field.field_type}" ]
+        parts << "options: #{Array(field.options).join('|')}" if field.field_type == "select" && field.options.present?
+        parts << "required" if field.required?
+        "#{parts.join(', ')})"
+      end
+    end
+  end
+end

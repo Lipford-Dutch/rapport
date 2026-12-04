@@ -3,7 +3,10 @@ module Rapport
     module ContactsCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport contacts list [--json] [--all]
+          bin/rapport contacts list [--json] [--all] [--limit N] [--offset N]
+          bin/rapport contacts show <id> [--json]
+          bin/rapport contacts create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport contacts update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
       TEXT
 
       module_function
@@ -12,6 +15,9 @@ module Rapport
         subcommand, *rest = args
         case subcommand
         when "list" then list(rest, cli)
+        when "show" then RecordHelpers.run_show("contacts", rest, cli, usage_text: USAGE_TEXT)
+        when "create" then RecordHelpers.run_create("contacts", rest, cli, usage_text: USAGE_TEXT)
+        when "update" then RecordHelpers.run_update("contacts", rest, cli, usage_text: USAGE_TEXT)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -20,38 +26,17 @@ module Rapport
       end
 
       def list(args, cli)
-        json = false
-        include_all = false
-        parser = OptionParser.new do |o|
-          o.on("--json") { json = true }
-          o.on("--all") { include_all = true }
+        companies_by_id = nil
+        RecordHelpers.run_list("contacts", args, cli, usage_text: USAGE_TEXT) do |row|
+          companies_by_id ||= Company.pluck(:id, :name).to_h
+          full_name = [ row[:first_name], row[:last_name] ].compact_blank.join(" ")
+          [ row[:id], full_name, row[:email], companies_by_id[row[:company_id]] ].compact.join("\t")
         end
-
-        begin
-          parser.parse!(args)
-        rescue OptionParser::ParseError => e
-          return cli.usage_error(e.message, text: USAGE_TEXT)
-        end
-
-        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
-
-        cli.boot_rails
-        scope = include_all ? Contact.all : Contact.active
-        contacts = scope.includes(:company, :tags).order(:id)
-
-        if json
-          cli.out.puts JSON.pretty_generate(contacts.map(&:to_cli_hash))
-        else
-          contacts.each do |c|
-            cli.out.puts [ c.id, c.full_name, c.email, c.company&.name ].compact.join("\t")
-          end
-        end
-        OK
       end
     end
   end
 end
 
-Rapport::CLI.command "contacts", "Read contacts (list)" do |args, cli|
+Rapport::CLI.command "contacts", "Manage contacts (list, show, create, update)" do |args, cli|
   Rapport::CLI::ContactsCommand.call(args, cli)
 end

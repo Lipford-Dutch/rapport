@@ -1,0 +1,24 @@
+{
+  "id": 301,
+  "external_id": "deal-renewal",
+  "name": "Northstar renewal",
+  "contact_id": 201,
+  "company_id": 101,
+  "value": "4200.00",
+  "owner_id": 1,
+  "pipeline_id": 1,
+  "stage_id": 12,
+  "stage_key": "qualified",
+  "status": "open",
+  "closed_at": null,
+  "lost_reason": null,
+  "custom": {
+    "deal_priority": "High"
+  },
+  "tags": [
+    "vip"
+  ],
+  "archived_at": null,
+  "created_at": "2026-01-18T10:00:00Z",
+  "updated_at": "2026-01-22T10:00:00Z"
+}

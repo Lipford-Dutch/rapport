@@ -58,6 +58,12 @@ check_golden contacts_list bin/rapport contacts list --json
 check_golden companies_list bin/rapport companies list --json
 check_golden deals_list bin/rapport deals list --json
 check_golden tasks_list bin/rapport tasks list --json
+check_golden activities_list bin/rapport activities list --json
+check_golden contacts_show bin/rapport contacts show 201 --json
+check_golden companies_show bin/rapport companies show 101 --json
+check_golden deals_show bin/rapport deals show 301 --json
+check_golden tasks_show bin/rapport tasks show 401 --json
+check_golden activities_show bin/rapport activities show 502 --json
 bin/rapport search --rebuild
 check_golden search_renewal bin/rapport search renewal --json
 check_golden search_cedar bin/rapport search cedar --json
@@ -150,5 +156,36 @@ if [ "$first" != "$second" ]; then
   exit 1
 fi
 echo "import twice: $first contacts both times"
+
+ruby -ropen3 -rjson -e '
+  stdin, stdout, stderr, wait_thr = Open3.popen3("bin/rapport", "mcp", "--read-only")
+  begin
+    stdin.sync = true
+    read_line = lambda do |label|
+      abort "mcp #{label} timed out" unless IO.select([ stdout ], nil, nil, 15)
+      line = stdout.gets
+      abort "mcp #{label} failed: #{stderr.read}" unless line
+      line
+    end
+    stdin.puts(JSON.generate({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "accept", version: "1" } } }))
+    stdin.flush
+    read_line.call("initialize")
+    stdin.puts(JSON.generate({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }))
+    stdin.puts(JSON.generate({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }))
+    stdin.flush
+    list_line = read_line.call("tools/list")
+    names = JSON.parse(list_line).dig("result", "tools").map { |t| t["name"] }
+    abort "expected list_records in read-only MCP tools, got: #{names.inspect}" unless names.include?("list_records")
+    abort "unexpected create_record in read-only MCP tools, got: #{names.inspect}" if names.include?("create_record")
+  ensure
+    stdin.close unless stdin.closed?
+    unless wait_thr.join(2)
+      Process.kill("TERM", wait_thr.pid) rescue nil
+      wait_thr.join(2)
+    end
+    stdout.close unless stdout.closed?
+    stderr.close unless stderr.closed?
+  end
+'
 
 echo "accept: ok"

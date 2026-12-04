@@ -1,0 +1,166 @@
+module Rapport
+  class CLI
+    # Shared option parsing, rendering, and error mapping for record CLI commands.
+    module RecordHelpers
+      module_function
+
+      def run_list(type, args, cli, usage_text:, &formatter)
+        opts = { json: false, include_all: false, limit: nil, offset: 0, subject_type: nil, subject_id: nil }
+        parser = OptionParser.new do |o|
+          o.on("--json") { opts[:json] = true }
+          o.on("--all") { opts[:include_all] = true }
+          o.on("--limit N", Integer) { |v| opts[:limit] = v }
+          o.on("--offset N", Integer) { |v| opts[:offset] = v }
+          if type == "activities"
+            o.on("--subject-type TYPE") { |v| opts[:subject_type] = v }
+            o.on("--subject-id ID") { |v| opts[:subject_id] = v }
+          end
+        end
+
+        return parse_error(parser, args, cli, usage_text) unless parse_args(parser, args, cli, usage_text)
+        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: usage_text) if args.any?
+
+        with_records(cli) do
+          rows = Rapport::Records.list(
+            type,
+            include_all: opts[:include_all],
+            limit: opts[:limit],
+            offset: opts[:offset],
+            subject_type: opts[:subject_type],
+            subject_id: opts[:subject_id]
+          )
+          if opts[:json]
+            cli.out.puts JSON.pretty_generate(rows)
+          else
+            rows.each { |row| cli.out.puts formatter.call(row) }
+          end
+          OK
+        end
+      end
+
+      def run_show(type, args, cli, usage_text:)
+        json = false
+        parser = OptionParser.new { |o| o.on("--json") { json = true } }
+        return USAGE unless parse_args(parser, args, cli, usage_text)
+        return cli.usage_error("record id is required", text: usage_text) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
+
+        with_records(cli) do
+          record = Rapport::Records.show(type, args.first)
+          render_record(record, cli, json: json)
+          OK
+        end
+      end
+
+      def run_create(type, args, cli, usage_text:)
+        opts = parse_write_options(args, cli, usage_text)
+        return opts if opts.is_a?(Integer)
+        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: usage_text) if args.any?
+
+        attrs = build_attrs(opts, cli, usage_text)
+        return attrs if attrs.is_a?(Integer)
+
+        with_records(cli) do
+          record = Rapport::Records.create(type, attrs, actor: opts[:as], agent_name: opts[:agent])
+          render_record(record, cli, json: opts[:json])
+          OK
+        end
+      end
+
+      def run_update(type, args, cli, usage_text:)
+        opts = parse_write_options(args, cli, usage_text)
+        return opts if opts.is_a?(Integer)
+        return cli.usage_error("record id is required", text: usage_text) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
+
+        attrs = build_attrs(opts, cli, usage_text)
+        return attrs if attrs.is_a?(Integer)
+
+        with_records(cli) do
+          record = Rapport::Records.update(type, args.first, attrs, actor: opts[:as], agent_name: opts[:agent])
+          render_record(record, cli, json: opts[:json])
+          OK
+        end
+      end
+
+      def parse_write_options(args, cli, usage_text)
+        opts = { json: false, json_input: false, sets: [], as: ENV["RAPPORT_USER"], agent: nil }
+        parser = OptionParser.new do |o|
+          o.on("--json") { opts[:json] = true }
+          o.on("--json-input") { opts[:json_input] = true }
+          o.on("--set PAIR") { |v| opts[:sets] << v }
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--agent NAME") { |v| opts[:agent] = v }
+        end
+
+        return USAGE unless parse_args(parser, args, cli, usage_text)
+
+        opts
+      end
+
+      def build_attrs(opts, cli, usage_text)
+        attrs = {}
+        if opts[:json_input]
+          raw = cli.input.read.to_s
+          parsed = JSON.parse(raw)
+          unless parsed.is_a?(Hash)
+            return cli.usage_error("--json-input must be a JSON object", text: usage_text)
+          end
+          attrs = parsed.transform_keys(&:to_s)
+        end
+
+        opts[:sets].each do |pair|
+          unless pair.include?("=")
+            return cli.usage_error("invalid --set value (expected key=value): #{pair}", text: usage_text)
+          end
+          key, value = pair.split("=", 2)
+          if key.start_with?("custom.")
+            custom_key = key.delete_prefix("custom.")
+            attrs["custom"] = (attrs["custom"].is_a?(Hash) ? attrs["custom"].dup : {})
+            attrs["custom"][custom_key] = value
+          else
+            attrs[key] = value
+          end
+        end
+
+        attrs
+      rescue JSON::ParserError => e
+        cli.usage_error("invalid JSON on stdin: #{e.message}", text: usage_text)
+      end
+
+      def render_record(record, cli, json:)
+        if json
+          cli.out.puts JSON.pretty_generate(record)
+        else
+          record.each do |key, value|
+            formatted = value.is_a?(Hash) || value.is_a?(Array) ? JSON.generate(value) : value
+            cli.out.puts "#{key}: #{formatted}"
+          end
+        end
+      end
+
+      def with_records(cli)
+        cli.boot_rails
+        yield
+      rescue Rapport::Records::NotFound => e
+        cli.err.puts "rapport: #{e.message}"
+        NOT_FOUND
+      rescue Rapport::Records::ValidationError => e
+        e.messages.each { |msg| cli.err.puts "rapport: #{msg}" }
+        INVALID
+      end
+
+      def parse_args(parser, args, cli, usage_text)
+        parser.parse!(args)
+        true
+      rescue OptionParser::ParseError => e
+        cli.usage_error(e.message, text: usage_text)
+        false
+      end
+
+      def parse_error(_parser, _args, _cli, _usage_text)
+        USAGE
+      end
+    end
+  end
+end

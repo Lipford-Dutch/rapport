@@ -3,7 +3,11 @@ module Rapport
     module TasksCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport tasks list [--json] [--all]
+          bin/rapport tasks list [--json] [--all] [--limit N] [--offset N]
+          bin/rapport tasks show <id> [--json]
+          bin/rapport tasks create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport tasks update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport tasks complete <id> [--as EMAIL] [--json]
 
         Lists open tasks; --all adds completed ones.
       TEXT
@@ -14,6 +18,10 @@ module Rapport
         subcommand, *rest = args
         case subcommand
         when "list" then list(rest, cli)
+        when "show" then RecordHelpers.run_show("tasks", rest, cli, usage_text: USAGE_TEXT)
+        when "create" then RecordHelpers.run_create("tasks", rest, cli, usage_text: USAGE_TEXT)
+        when "update" then RecordHelpers.run_update("tasks", rest, cli, usage_text: USAGE_TEXT)
+        when "complete" then complete(rest, cli)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -22,38 +30,34 @@ module Rapport
       end
 
       def list(args, cli)
-        json = false
-        include_all = false
+        owners_by_id = nil
+        RecordHelpers.run_list("tasks", args, cli, usage_text: USAGE_TEXT) do |row|
+          owners_by_id ||= User.pluck(:id, :name).to_h
+          [ row[:id], row[:due_on], row[:title], owners_by_id[row[:owner_id]], (row[:completed_at] ? "done" : nil) ].compact.join("\t")
+        end
+      end
+
+      def complete(args, cli)
+        opts = { json: false, as: ENV["RAPPORT_USER"] }
         parser = OptionParser.new do |o|
-          o.on("--json") { json = true }
-          o.on("--all") { include_all = true }
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--json") { opts[:json] = true }
         end
 
-        begin
-          parser.parse!(args)
-        rescue OptionParser::ParseError => e
-          return cli.usage_error(e.message, text: USAGE_TEXT)
+        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return cli.usage_error("task id is required", text: USAGE_TEXT) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
+
+        RecordHelpers.with_records(cli) do
+          task = Rapport::Records.complete_task(args.first, actor: opts[:as])
+          RecordHelpers.render_record(task, cli, json: opts[:json])
+          OK
         end
-
-        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
-
-        cli.boot_rails
-        scope = include_all ? Task.all : Task.open
-        tasks = scope.includes(:owner).order(:id)
-
-        if json
-          cli.out.puts JSON.pretty_generate(tasks.map(&:to_cli_hash))
-        else
-          tasks.each do |t|
-            cli.out.puts [ t.id, t.due_on.iso8601, t.title, t.owner.name, (t.done? ? "done" : nil) ].compact.join("\t")
-          end
-        end
-        OK
       end
     end
   end
 end
 
-Rapport::CLI.command "tasks", "Read tasks (list)" do |args, cli|
+Rapport::CLI.command "tasks", "Manage tasks (list, show, create, update, complete)" do |args, cli|
   Rapport::CLI::TasksCommand.call(args, cli)
 end

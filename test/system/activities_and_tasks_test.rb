@@ -54,4 +54,21 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
     find("body").send_keys("g", "d")
     assert_selector "h1", text: "Deals"
   end
+
+  test "agent-logged activity shows Agent · Member on the timeline" do
+    Rapport::Records.log_activity(
+      subject_type: "contact",
+      subject_id: contacts(:jordan).id,
+      kind: "note",
+      body: "Prepared renewal summary before the call.",
+      actor: users(:member),
+      agent_name: "Codex"
+    )
+
+    visit contact_path(contacts(:jordan))
+    within "#timeline_contact_#{contacts(:jordan).id}" do
+      assert_selector ".activity:first-child", text: "Prepared renewal summary before the call."
+      assert_selector ".activity:first-child .agent-meta", text: "Codex · Sam Chen"
+    end
+  end
 end
