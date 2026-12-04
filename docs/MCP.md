@@ -20,7 +20,7 @@ There are no API tokens or remote HTTP endpoints in v1; the server runs over std
 Read-only tools (always registered):
 
 - `search`: full-text FTS5 search across contacts, companies, deals, and activities (including custom field values and tags), bounded by `limit` (default 20, max 50).
-- `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, optional `view` (saved view key for contacts, companies, and deals), and optional `include_all` (includes archived records or completed tasks).
+- `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, optional `view` (saved view key for contacts, companies, and deals; `@me` in a view means the acting member, and with none the result says it matched nothing), optional `pipeline` (a pipeline key, deals only), and optional `include_all` (includes archived records or completed tasks).
 - `get_record`: fetch a single record by `type` and `id`.
 - `describe_fields`: inspect the active custom field definitions (key, label, type, select options, required flag, group) and configured pipeline stages.
 
@@ -28,7 +28,7 @@ Write tools (registered only when `--as` / `RAPPORT_USER` is set and `--read-onl
 
 - `create_record`: create a contact, company, deal, task, or activity. Pass standard attributes in `fields`, custom field values in `custom`, and tag names in `tags`.
 - `update_record`: update an existing record's `fields`, `custom` values, or `tags`.
-- `move_deal_stage`: move an open deal to another stage in its pipeline and log the move on its timeline.
+- `move_deal_stage`: move an open deal to another stage in its own pipeline (the stage key is looked up there only) and log the move on its timeline. Its description lists the stages of each active pipeline, the main one first.
 - `close_deal`: mark an open deal as `won` or `lost` (`lost` requires `reason`).
 - `log_activity`: log a `note`, `call`, `meeting`, or `message` on a contact, company, or deal timeline.
 - `complete_task`: mark an open task complete.

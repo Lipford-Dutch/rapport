@@ -159,10 +159,11 @@ packs/auto-dealer/
 bin/setup                              install gems, prepare the database
 bin/dev                                run the web app on localhost
 bin/rapport user add|list|passwd
-bin/rapport pack list|validate <dir>|install <dir>|export <dir>
+bin/rapport pack list|validate <dir>|install <dir> [--sample] [--primary]|export <dir>
 bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]
 bin/rapport export <type> [--json|--csv] [--all | --view <key>]
 bin/rapport contacts|companies|deals|tasks|activities list|show <id>|create|update <id> [--json]
+bin/rapport deals list [--pipeline <key>] [--view <key> [--as <email>]]   @me in a view is the acting member
 bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
 bin/rapport tasks complete <id>
 bin/rapport search <query> [--json]
@@ -186,7 +187,8 @@ GET  /custom_fields, POST /custom_fields               owner-only custom field d
 GET  /custom_fields/:id/edit, PATCH /custom_fields/:id owner-only field edit (key is read-only)
 PATCH /custom_fields/:id/move_up, /move_down           owner-only field reorder
 PATCH /custom_fields/:id/retire, /restore              owner-only retire (keeps values) and restore
-GET  /packs, POST /packs/install                       owner-only packs admin with pre-install preview and install
+GET  /packs, POST /packs/install                       owner-only packs admin with pre-install preview and install (primary=1 makes its pipeline the main one)
+PATCH /pipelines/:id/archive, /pipelines/:id/restore   owner-only; archive refused while the pipeline has open deals
 GET  /saved_views/new, POST /saved_views               create a saved view (members and owners)
 GET  /saved_views/:id/edit, PATCH /saved_views/:id     edit a saved view (including pack-shipped views)
 GET  /templates                                        read-only message templates with copy button
@@ -196,11 +198,11 @@ PATCH /contacts/:id/archive, /contacts/:id/restore
 GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /companies/new, /companies/:id, /companies/:id/edit, PATCH /companies/:id
 PATCH /companies/:id/archive, /companies/:id/restore
-GET  /deals, POST /deals            list (?view=open|won|lost|archived, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
-GET  /deals/new, /deals/:id, /deals/:id/edit, PATCH /deals/:id
+GET  /deals, POST /deals            list (?pipeline=<key>, ?view=open|won|lost|archived, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
+GET  /deals/new (?pipeline=<key>), /deals/:id, /deals/:id/edit, PATCH /deals/:id
 PATCH /deals/:id/archive, /deals/:id/restore
 PATCH /deals/:id/move (stage_id), /advance, /win, /lose (lost_reason), /reopen
-GET  /deals/board                   open-stage board of the first pipeline
+GET  /deals/board                   open-stage board of one pipeline (?pipeline=<key>; the main one by default)
 PATCH /deals/board/:id (stage_id)   move from the board; answers with Turbo Streams
 POST /contacts/:id/activities, /companies/:id/activities, /deals/:id/activities
 POST /contacts/:id/tasks, /companies/:id/tasks, /deals/:id/tasks

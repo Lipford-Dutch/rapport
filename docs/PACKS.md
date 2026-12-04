@@ -44,9 +44,21 @@ A YAML list of pipelines. Each pipeline is matched by its stable `key`, and its
 stages are matched by `key` within that pipeline. Won and lost are deal statuses,
 never stages.
 
+A pipeline belongs to the pack that installed it, and pipelines are never
+merged: the validator refuses a pack whose pipeline key belongs to another
+pack's pipeline (the general pack owns `default`). Give your pack's pipelines
+their own keys. A new pipeline goes after the ones already there; installing
+with `--primary` (or "Make this the main pipeline" on the Packs page, and
+always at first-run setup) moves the pack's first pipeline to the front, so
+the board and new deals open on it. An owner can archive a pipeline nobody uses
+from the Packs page: refused while it has open deals, otherwise it leaves the
+tabs and forms and its won and lost deals stay readable. Choosing a pack with
+its own pipeline at first-run setup archives the pipelines already there that
+hold no deals.
+
 | Key | Required | Rules |
 |---|---|---|
-| `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`). Use `default` to extend the default pipeline. |
+| `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`), and not the key of another pack's pipeline |
 | `name` | yes | Display name |
 | `stages` | yes | Non-empty ordered list of stage mappings |
 
@@ -82,7 +94,7 @@ record type holds a list of saved views matched by `(record_type, key)`.
 | `name` | yes | Tab and sidebar label |
 | `filters` | no | List of filter mappings (`field`, `op`, and `value` unless valueless) |
 | `sort` | no | Mapping with `field` and `direction` (`asc` or `desc`) |
-| `columns` | no | List of core columns or `custom.<key>` references |
+| `columns` | no | List of core columns or `custom.<key>` references (deals may show `status`, `lost_reason` and `closed_at`) |
 
 ### Filter fields and operators
 
@@ -90,15 +102,25 @@ record type holds a list of saved views matched by `(record_type, key)`.
   a field defined in this pack's `fields.yml` or an existing active custom field).
   - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`
   - `company` core fields: `name`, `website`, `phone`, `address`, `created_at`, `updated_at`
-  - `deal` core fields: `name`, `status`, `stage`, `value`, `owner`, `contact`, `company`, `closed_at`, `created_at`, `updated_at`
+  - `deal` core fields: `name`, `status`, `stage`, `pipeline` (by key), `value`, `owner`, `contact`, `company`, `lost_reason`, `closed_at`, `created_at`, `updated_at`
 - `op`: one of `eq`, `not_eq`, `contains`, `gt`, `lt`, `is_empty`, `is_present`.
 - `value`: required for `eq`, `not_eq`, `contains`, `gt`, `lt`; omitted for `is_empty` and `is_present`.
+  Two values are relative (quote them in YAML, `"@me"`):
+  - `@me` on `owner` (with `eq` or `not_eq`) means the member viewing the list.
+    In the CLI and the MCP server it means the acting member (`--as`,
+    `RAPPORT_USER`); with nobody acting, the filter matches nothing and says so.
+  - `@today` on any date field, core or `custom.<key>` of type `date`, means
+    today in the app's time zone, with `eq`, `lt` or `gt`.
+  The validator refuses either one anywhere else.
+- A deal view with a `pipeline` filter opens on that pipeline; without one it
+  follows the pipeline tab you are on. Saving a view from a pipeline tab adds
+  the filter.
 
 ### Sort fields
 
 - `field`: a core sort column (`contact`: `name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`;
   `company`: `name`, `website`, `phone`, `created_at`, `updated_at`;
-  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `closed_at`, `updated_at`) or `custom.<key>`.
+  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `status`, `lost_reason`, `closed_at`, `updated_at`) or `custom.<key>`.
 - `direction`: `asc` or `desc`.
 
 ## `templates/`
@@ -124,7 +146,10 @@ the sample checkbox in the UI): `companies.csv`, `contacts.csv`, and `deals.csv`
 - Custom field columns use the header `custom.<key>`.
 - Tags use a comma-separated `tags` column.
 - `contacts.csv` links to companies via `company_external_id`.
-- `deals.csv` links via `contact_external_id`, `company_external_id`, `pipeline_key`, and `stage_key`.
+- `deals.csv` links via `contact_external_id`, `company_external_id`, `pipeline_key`, and `stage_key`
+  (or `pipeline` and `stage`), and may close deals with `status` (`open`, `won`,
+  `lost`), `lost_reason` (required for `lost`) and `closed_on` (`YYYY-MM-DD`),
+  as an import does.
 - Sample files are read and written by the CSV importer, so they follow
   `docs/IMPORT.md`: UTF-8, any import field name as a header, and values
   checked as an import checks them. A column that is no field, or a row that
@@ -141,6 +166,7 @@ Installing a pack is **additive**, **idempotent**, and **transactional**:
 2. Everything runs in one database transaction: a failure mid-install rolls everything back.
 3. Missing pipelines, stages, custom fields, saved views, and templates are created by key.
 4. Existing labels, groups, positions, and stage names are updated to match the pack.
+   A pipeline keeps its place among the pipelines unless the install makes it the main one.
 5. Nothing is ever deleted: existing stages, fields, views, templates, and user records are untouched.
 6. Changing an existing custom field's `type` or `key` is refused with a validation error.
 7. Installing the same version twice is a no-op (no row's `updated_at` changes).
@@ -165,7 +191,7 @@ format: 1
 
 ```yaml
 ---
-- key: default
+- key: projects
   name: Project pipeline
   stages:
   - key: inquiry
@@ -235,6 +261,15 @@ Hi {{contact_name}},
 Excited to get started on your project. Here is our agenda for the kickoff call.
 ```
 
+## A larger example: the auto-dealer pack
+
+`packs/auto-dealer/` is a full pack built the same way: its own ten-stage
+pipeline, 38 grouped custom fields, 16 views (including `@me` and `@today`
+ones), 19 templates, sample data for an invented store with won and lost
+deals, and a `SOURCES.md` listing the published sources it was built from (no
+dealership has used it yet). Its `PROPOSALS.md` lists what the format cannot
+express yet, such as task schedules.
+
 ## Validating, installing, exporting, and sharing
 
 ```bash
@@ -244,9 +279,10 @@ bin/rapport pack validate packs/studio
 # List installed packs and packs found under packs/
 bin/rapport pack list
 
-# Install a pack (add --sample to load sample CSVs; --force to allow downgrade)
+# Install a pack (add --sample to load sample CSVs; --primary to make its
+# pipeline the main one; --force to allow downgrade)
 bin/rapport pack install packs/studio
-bin/rapport pack install packs/studio --sample
+bin/rapport pack install packs/studio --sample --primary
 
 # Export your current setup as a canonical pack folder
 bin/rapport pack export ./my-exported-pack

@@ -25,7 +25,7 @@ it will be read.
 |---|---|
 | Contact | `external_id`, `first_name`, `last_name`, `full_name` (split at the first space), `email`, `phone`, `title`, `notes`, `company` (by name), `company_external_id`, `tags` |
 | Company | `external_id`, `name`, `website`, `phone`, `address`, `notes`, `tags` |
-| Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `tags` |
+| Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `status`, `lost_reason`, `closed_on`, `tags` |
 
 Every active custom field is a target as `custom.<key>`. Values are checked as
 the record form checks them: numbers as plain numbers, dates as `YYYY-MM-DD`,
@@ -37,9 +37,16 @@ select options by name (in any case).
 - A company named in a contact or deal row is found by name (in any case) and
   created if no company has that name. By `company_external_id` it must exist.
 - A deal needs a contact (by `contact_external_id` or `contact_email`). Without
-  `pipeline` a new deal goes in the first pipeline, and without `stage` in its
+  `pipeline` a new deal goes in the main pipeline, and without `stage` in its
   first stage; without `owner_email` it belongs to the member importing (on the command line, the
   first owner).
+- `status` (`open`, `won` or `lost`) closes or reopens a deal the way the deal
+  page does, so its timeline records it. A `lost` row needs a `lost_reason`
+  (or a deal that already has one); without it the row is an error.
+  `closed_on` (`YYYY-MM-DD`; an export's `closed_at` also reads) sets the
+  closing date of a won or lost deal and is an error on an open one. Importing
+  the same outcome again changes nothing.
+- An archived pipeline takes no new deals.
 
 ## external_id
 
