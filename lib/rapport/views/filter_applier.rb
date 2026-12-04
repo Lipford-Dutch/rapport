@@ -1,0 +1,205 @@
+module Rapport
+  module Views
+    # Applies individual validated filter hashes to an ActiveRecord relation.
+    class FilterApplier
+      def initialize(model, record_type)
+        @model = model
+        @record_type = record_type.to_s
+      end
+
+      def apply(scope, filter)
+        return scope unless filter.is_a?(Hash)
+
+        field = filter["field"].to_s
+        op = filter["op"].to_s
+        value = filter["value"]
+        return scope unless SavedView::OPS.include?(op)
+
+        if field == "tag"
+          apply_tag(scope, op, value)
+        elsif (key = Query.extract_custom_key(field))
+          apply_custom(scope, key, op, value)
+        elsif (meta = Query::CORE_FILTER_FIELDS.dig(@record_type, field))
+          apply_core(scope, field, meta, op, value)
+        else
+          scope
+        end
+      end
+
+      private
+        def apply_tag(scope, op, value)
+          norm = Tag.normalize_name(value)
+          case op
+          when "eq"
+            return scope.none if norm.blank?
+            scope.tagged_with(norm)
+          when "not_eq"
+            return scope if norm.blank?
+            tagged_ids = Tagging.joins(:tag)
+              .where(taggable_type: @record_type, tags: { name: norm })
+              .select(:taggable_id)
+            scope.where.not(id: tagged_ids)
+          when "contains"
+            return scope.none if norm.blank?
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(norm)}%"
+            tagged_ids = Tagging.joins(:tag)
+              .where(taggable_type: @record_type)
+              .where("LOWER(tags.name) LIKE ?", pattern)
+              .select(:taggable_id)
+            scope.where(id: tagged_ids)
+          when "gt"
+            return scope.none if norm.blank?
+            tagged_ids = Tagging.joins(:tag)
+              .where(taggable_type: @record_type)
+              .where("tags.name > ?", norm)
+              .select(:taggable_id)
+            scope.where(id: tagged_ids)
+          when "lt"
+            return scope.none if norm.blank?
+            tagged_ids = Tagging.joins(:tag)
+              .where(taggable_type: @record_type)
+              .where("tags.name < ?", norm)
+              .select(:taggable_id)
+            scope.where(id: tagged_ids)
+          when "is_empty"
+            tagged_ids = Tagging.where(taggable_type: @record_type).select(:taggable_id)
+            scope.where.not(id: tagged_ids)
+          when "is_present"
+            tagged_ids = Tagging.where(taggable_type: @record_type).select(:taggable_id)
+            scope.where(id: tagged_ids)
+          else
+            scope
+          end
+        end
+
+        def apply_custom(scope, key, op, value)
+          field = @model.active_custom_field(key)
+          return scope.none unless field
+
+          table = @model.quoted_table_name
+          path = "$.#{field.key}"
+          extract = "json_extract(#{table}.custom_values, ?)"
+
+          case op
+          when "eq"
+            scope.where_custom(field.key, value)
+          when "not_eq"
+            norm = @model.normalize_custom_query_value(field, value)
+            scope.where("#{extract} IS NULL OR #{extract} != ?", path, path, norm)
+          when "contains"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
+            scope.where("LOWER(CAST(#{extract} AS TEXT)) LIKE ?", path, pattern)
+          when "gt"
+            norm = @model.normalize_custom_query_value(field, value)
+            scope.where("#{extract} > ?", path, norm)
+          when "lt"
+            norm = @model.normalize_custom_query_value(field, value)
+            scope.where("#{extract} < ?", path, norm)
+          when "is_empty"
+            scope.where("#{extract} IS NULL OR #{extract} = ''", path, path)
+          when "is_present"
+            scope.where("#{extract} IS NOT NULL AND #{extract} != ''", path, path)
+          else
+            scope
+          end
+        end
+
+        def apply_core(scope, field, meta, op, value)
+          case meta[:type]
+          when :association
+            apply_association(scope, meta[:assoc], meta[:column], op, value)
+          when :contact_name
+            apply_contact_name(scope, op, value)
+          else
+            attr = @model.arel_table[field]
+            coerced = coerce_core_value(meta[:type], value)
+            apply_arel_op(scope, attr, op, coerced, meta[:type])
+          end
+        end
+
+        def apply_association(scope, assoc, column, op, value)
+          reflection = @model.reflect_on_association(assoc)
+          assoc_table = reflection.klass.arel_table
+          joined = scope.left_outer_joins(assoc)
+          apply_arel_op(joined, assoc_table[column], op, value.to_s, :text)
+        end
+
+        def apply_contact_name(scope, op, value)
+          joined = scope.joins(:contact)
+          expr = "TRIM(COALESCE(contacts.first_name, '') || ' ' || COALESCE(contacts.last_name, ''))"
+          case op
+          when "eq"
+            joined.where("LOWER(#{expr}) = ?", value.to_s.downcase)
+          when "not_eq"
+            joined.where("LOWER(#{expr}) != ?", value.to_s.downcase)
+          when "contains"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
+            joined.where("LOWER(#{expr}) LIKE ?", pattern)
+          when "gt"
+            joined.where("#{expr} > ?", value.to_s)
+          when "lt"
+            joined.where("#{expr} < ?", value.to_s)
+          when "is_empty"
+            joined.where("#{expr} = ''")
+          when "is_present"
+            joined.where("#{expr} != ''")
+          else
+            joined
+          end
+        end
+
+        def apply_arel_op(scope, attr, op, value, type)
+          case op
+          when "eq"
+            if type == :text
+              scope.where(attr.lower.eq(value.to_s.downcase))
+            else
+              scope.where(attr.eq(value))
+            end
+          when "not_eq"
+            if type == :text
+              scope.where(attr.eq(nil).or(attr.lower.not_eq(value.to_s.downcase)))
+            else
+              scope.where(attr.eq(nil).or(attr.not_eq(value)))
+            end
+          when "contains"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
+            scope.where(attr.lower.matches(pattern))
+          when "gt"
+            scope.where(attr.gt(value))
+          when "lt"
+            scope.where(attr.lt(value))
+          when "is_empty"
+            if type == :text
+              scope.where(attr.eq(nil).or(attr.eq(Arel::Nodes::Quoted.new(""))))
+            else
+              scope.where(attr.eq(nil))
+            end
+          when "is_present"
+            if type == :text
+              scope.where(attr.not_eq(nil).and(attr.not_eq(Arel::Nodes::Quoted.new(""))))
+            else
+              scope.where(attr.not_eq(nil))
+            end
+          else
+            scope
+          end
+        end
+
+        def coerce_core_value(type, value)
+          return nil if value.nil?
+
+          case type
+          when :number
+            BigDecimal(value.to_s)
+          when :datetime
+            value.to_s
+          else
+            value.to_s
+          end
+        rescue ArgumentError
+          value.to_s
+        end
+    end
+  end
+end

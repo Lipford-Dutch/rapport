@@ -1,6 +1,6 @@
 <% content_for :title, "Deals" %>
 <% content_for :shortcut_create_path, new_deal_path %>
-<% base_params = { view: @view, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence }.compact %>
+<% base_params = { view: (@active_saved_view ? nil : @view), saved_view: @active_saved_view&.key, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence, f: encoded_filters(@active_filters) }.compact %>
 <% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
 
 <%= render "shared/page_heading", title: "Deals" do %>
@@ -17,7 +17,10 @@
 <div class="view-bar">
   <nav class="view-tabs" aria-label="Deal views">
     <% DealsController::VIEWS.each do |view| %>
-      <%= link_to view.capitalize, deals_path(base_params.merge(view: view)), "aria-current": (@view == view ? "page" : nil) %>
+      <%= link_to view.capitalize, deals_path(base_params.except(:saved_view, :f).merge(view: view)), "aria-current": (@active_saved_view.nil? && @view == view ? "page" : nil) %>
+    <% end %>
+    <% @saved_views.each do |sv| %>
+      <%= link_to sv.name, deals_path(saved_view: sv.key), "aria-current": (@active_saved_view == sv ? "page" : nil) %>
     <% end %>
   </nav>
 
@@ -77,10 +80,10 @@
   <%= render "shared/pagination", page: @page, base_params: base_params %>
 <% else %>
   <div class="empty">
-    <% if @tag_filter.present? %>
-      <p>No <%= @view %> deals tagged #<%= @tag_filter %>.</p>
+    <% if @tag_filter.present? || @active_filters.any? %>
+      <p>No deals match the active filters.</p>
       <div class="empty__actions">
-        <%= link_to "Clear filter", deals_path(base_params.except(:tag)), class: "button" %>
+        <%= link_to "Clear filters", deals_path(base_params.except(:tag, :f, :saved_view)), class: "button" %>
       </div>
     <% elsif @view == "open" %>
       <p>No open deals.</p>

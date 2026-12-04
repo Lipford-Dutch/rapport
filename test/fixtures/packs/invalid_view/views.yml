@@ -1,0 +1,10 @@
+---
+contact:
+- key: broken
+  name: Broken view
+  filters:
+  - field: nonexistent_col
+    op: regex
+  sort:
+    field: name
+    direction: sideways

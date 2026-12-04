@@ -1,0 +1,186 @@
+require "test_helper"
+require "tmpdir"
+require "fileutils"
+
+class PacksInstallerExporterTest < ActiveSupport::TestCase
+  GENERAL_DIR = Rails.root.join("packs/general")
+
+  def clear_pack_tables!
+    Deal.delete_all
+    Stage.delete_all
+    Pipeline.delete_all
+    CustomField.delete_all
+    SavedView.delete_all
+    MessageTemplate.delete_all
+    InstalledPack.delete_all
+    Current.clear_custom_fields_cache
+  end
+
+  test "empty install and byte-for-byte export round trip" do
+    clear_pack_tables!
+
+    result = Rapport::Packs::Installer.install(GENERAL_DIR)
+    assert result.success?, result.errors.join("\n")
+    assert_equal "general", InstalledPack.find_by!(name: "general").name
+    assert_equal 1, Pipeline.count
+    assert_equal 4, Stage.count
+    assert_equal 3, CustomField.count
+    assert_equal 5, SavedView.count
+    assert_equal 3, MessageTemplate.count
+
+    Dir.mktmpdir do |out_dir|
+      export_result = Rapport::Packs::Exporter.export(out_dir)
+      assert export_result.success?, export_result.error
+
+      %w[pack.yml pipelines.yml fields.yml views.yml].each do |filename|
+        expected = File.read(GENERAL_DIR.join(filename))
+        actual = File.read(File.join(out_dir, filename))
+        assert_equal expected, actual, "#{filename} did not round-trip byte for byte"
+      end
+
+      # Refuses non-empty target without --force
+      refused = Rapport::Packs::Exporter.export(out_dir, force: false)
+      assert_not refused.success?
+      assert_match "not empty", refused.error
+
+      forced = Rapport::Packs::Exporter.export(out_dir, force: true)
+      assert forced.success?
+    end
+  end
+
+  test "install into existing data preserves user records and reuses default pipeline by key" do
+    InstalledPack.delete_all
+    existing_pipeline_id = pipelines(:default).id
+    existing_contact_count = Contact.count
+    existing_deal_count = Deal.count
+    existing_field_count = CustomField.count
+
+    result = Rapport::Packs::Installer.install(GENERAL_DIR)
+    assert result.success?, result.errors.join("\n")
+
+    assert_equal existing_pipeline_id, Pipeline.find_by!(key: "default").id
+    assert_equal existing_contact_count, Contact.count
+    assert_equal existing_deal_count, Deal.count
+    assert_operator CustomField.count, :>, existing_field_count
+  end
+
+  test "installing same version twice changes nothing and does not move updated_at" do
+    clear_pack_tables!
+
+    first = Rapport::Packs::Installer.install(GENERAL_DIR)
+    assert first.success?
+
+    timestamps = {
+      pack: InstalledPack.pluck(:id, :updated_at),
+      pipelines: Pipeline.pluck(:id, :updated_at),
+      stages: Stage.pluck(:id, :updated_at),
+      fields: CustomField.pluck(:id, :updated_at),
+      views: SavedView.pluck(:id, :updated_at),
+      templates: MessageTemplate.pluck(:id, :updated_at)
+    }
+
+    travel 5.minutes do
+      second = Rapport::Packs::Installer.install(GENERAL_DIR)
+      assert second.success?
+      assert second.unchanged?
+    end
+
+    assert_equal timestamps[:pack], InstalledPack.pluck(:id, :updated_at)
+    assert_equal timestamps[:pipelines], Pipeline.pluck(:id, :updated_at)
+    assert_equal timestamps[:stages], Stage.pluck(:id, :updated_at)
+    assert_equal timestamps[:fields], CustomField.pluck(:id, :updated_at)
+    assert_equal timestamps[:views], SavedView.pluck(:id, :updated_at)
+    assert_equal timestamps[:templates], MessageTemplate.pluck(:id, :updated_at)
+  end
+
+  test "upgrade to newer version adds new items and refuses downgrade without force" do
+    clear_pack_tables!
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.0.0\ndescription: Demo v1\nformat: 1\n")
+      File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: tier\n  label: Tier\n  type: text\n")
+
+      assert Rapport::Packs::Installer.install(dir).success?
+      assert_equal "1.0.0", InstalledPack.find_by!(name: "demo").version
+
+      # Upgrade to 1.1.0 with updated label and a new field
+      File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.1.0\ndescription: Demo v1.1\nformat: 1\n")
+      File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: tier\n  label: Account tier\n  type: text\n- key: score\n  label: Score\n  type: number\n")
+
+      up = Rapport::Packs::Installer.install(dir)
+      assert up.success?, up.errors.join("\n")
+      assert_equal "1.1.0", InstalledPack.find_by!(name: "demo").version
+      assert_equal "Account tier", CustomField.find_by!(record_type: "Contact", key: "tier").label
+      assert CustomField.exists?(record_type: "Contact", key: "score")
+
+      # Downgrade refused without force
+      File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.0.0\ndescription: Demo v1\nformat: 1\n")
+      down = Rapport::Packs::Installer.install(dir)
+      assert_not down.success?
+      assert down.errors.any? { |e| e.include?("cannot downgrade") }
+      assert_equal "1.1.0", InstalledPack.find_by!(name: "demo").version
+
+      # Downgrade allowed with force, and does not delete the v1.1 field
+      forced = Rapport::Packs::Installer.install(dir, force: true)
+      assert forced.success?, forced.errors.join("\n")
+      assert_equal "1.0.0", InstalledPack.find_by!(name: "demo").version
+      assert CustomField.exists?(record_type: "Contact", key: "score")
+    end
+  end
+
+  test "changing an existing field type is refused" do
+    clear_pack_tables!
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: typed\nversion: 1.0.0\ndescription: Typed\nformat: 1\n")
+      File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: rating\n  label: Rating\n  type: text\n")
+      assert Rapport::Packs::Installer.install(dir).success?
+
+      File.write(File.join(dir, "pack.yml"), "---\nname: typed\nversion: 2.0.0\ndescription: Typed\nformat: 1\n")
+      File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: rating\n  label: Rating\n  type: number\n")
+
+      result = Rapport::Packs::Installer.install(dir)
+      assert_not result.success?
+      assert result.errors.any? { |e| e.include?("fields.yml: contact[0].type:") && e.include?("rating") }
+      assert_equal "text", CustomField.find_by!(record_type: "Contact", key: "rating").field_type
+    end
+  end
+
+  test "failure mid-install rolls everything back" do
+    clear_pack_tables!
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: rollback-test\nversion: 1.0.0\ndescription: Rollback\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: sales\n  name: Sales\n  stages:\n  - key: s1\n    name: Stage 1\n")
+      File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: note_code\n  label: Note code\n  type: text\n")
+
+      failing_installer = Class.new(Rapport::Packs::Installer) do
+        private
+          def record_installation(_pack, _existing)
+            raise ActiveRecord::RecordInvalid.new(InstalledPack.new)
+          end
+      end
+
+      result = failing_installer.new(dir).install
+      assert_not result.success?
+
+      assert_equal 0, Pipeline.count
+      assert_equal 0, CustomField.count
+      assert_equal 0, InstalledPack.count
+    end
+  end
+
+  test "sample data loads idempotently by external_id" do
+    result = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, owner: users(:owner))
+    assert result.success?, result.errors.join("\n")
+
+    assert Company.exists?(external_id: "gen-co-1")
+    assert Contact.exists?(external_id: "gen-c-1")
+    assert Deal.exists?(external_id: "gen-d-1")
+
+    counts = [ Company.count, Contact.count, Deal.count ]
+    again = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, owner: users(:owner))
+    assert again.success?
+    assert_equal counts, [ Company.count, Contact.count, Deal.count ]
+  end
+end

@@ -1,6 +1,6 @@
 <% content_for :title, "Contacts" %>
 <% content_for :shortcut_create_path, new_contact_path %>
-<% base_params = { archived: (@show_archived ? "1" : nil), sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence }.compact %>
+<% base_params = { archived: (@show_archived ? "1" : nil), saved_view: @active_saved_view&.key, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence, f: encoded_filters(@active_filters) }.compact %>
 
 <%= render "shared/page_heading", title: "Contacts" do %>
   <%= link_to new_contact_path, class: "button button--primary" do %>
@@ -11,8 +11,11 @@
 
 <div class="view-bar">
   <nav class="view-tabs" aria-label="Contact views">
-    <%= link_to "Active", contacts_path(base_params.except(:archived)), "aria-current": (@show_archived ? nil : "page") %>
-    <%= link_to "Archived", contacts_path(base_params.merge(archived: "1")), "aria-current": (@show_archived ? "page" : nil) %>
+    <%= link_to "Active", contacts_path(base_params.except(:archived, :saved_view, :f)), "aria-current": (!@show_archived && @active_saved_view.nil? ? "page" : nil) %>
+    <% @saved_views.each do |sv| %>
+      <%= link_to sv.name, contacts_path(saved_view: sv.key), "aria-current": (@active_saved_view == sv ? "page" : nil) %>
+    <% end %>
+    <%= link_to "Archived", contacts_path(base_params.except(:saved_view, :f).merge(archived: "1")), "aria-current": (@show_archived ? "page" : nil) %>
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "contact") %></span>
@@ -83,10 +86,10 @@
   <%= render "shared/pagination", page: @page, base_params: base_params %>
 <% else %>
   <div class="empty">
-    <% if @tag_filter.present? %>
-      <p>No contacts tagged #<%= @tag_filter %>.</p>
+    <% if @tag_filter.present? || @active_filters.any? %>
+      <p>No contacts match the active filters.</p>
       <div class="empty__actions">
-        <%= link_to "Clear filter", contacts_path(base_params.except(:tag)), class: "button" %>
+        <%= link_to "Clear filters", contacts_path(base_params.except(:tag, :f, :saved_view)), class: "button" %>
       </div>
     <% elsif @show_archived %>
       <p>No archived contacts.</p>

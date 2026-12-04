@@ -141,4 +141,34 @@ class RapportCliTest < ActiveSupport::TestCase
     assert_equal Rapport::CLI::USAGE, code
     assert_match "unknown tasks subcommand", err
   end
+
+  test "pack validate, list, install, and export work via CLI" do
+    out, err, code = run_cli([ "pack", "validate", Rails.root.join("packs/general").to_s ])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_match "Valid pack: general 1.0.0", out
+
+    out, err, code = run_cli([ "pack", "validate", Rails.root.join("test/fixtures/packs/invalid_field_type").to_s ])
+    assert_equal Rapport::CLI::INVALID, code
+    assert_empty out
+    assert_match "fields.yml: contact[0].type:", err
+
+    out, err, code = run_cli(%w[pack list])
+    assert_equal Rapport::CLI::OK, code
+    assert_empty err
+    assert_match "Installed packs:", out
+    assert_match "Available packs:", out
+    assert_match "general", out
+
+    Dir.mktmpdir do |dir|
+      out, err, code = run_cli([ "pack", "export", dir ])
+      assert_equal Rapport::CLI::OK, code
+      assert_empty err
+      assert File.exist?(File.join(dir, "pack.yml"))
+
+      _out, err, code = run_cli([ "pack", "export", dir ])
+      assert_equal Rapport::CLI::INVALID, code
+      assert_match "not empty", err
+    end
+  end
 end

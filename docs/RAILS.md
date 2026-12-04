@@ -8,17 +8,18 @@ Rails 8.1 app used the way Rails ships, so the
 
 | Path | What is there |
 |---|---|
-| `app/models/` | Records and their rules (`User`, `Session`, `Contact`, `Company`, `Pipeline`, `Stage`, `Deal`, `Activity`, `Task`, `CustomField`, `Tag`, `Tagging`), plain Ruby objects (`Page`, `DealBoard`), and shared concerns (`Archivable`, `Trackable`, `HasCustomFields`, `Taggable`). Business logic goes here or in plain Ruby objects, never in controllers or views. |
+| `app/models/` | Records and their rules (`User`, `Session`, `Contact`, `Company`, `Pipeline`, `Stage`, `Deal`, `Activity`, `Task`, `CustomField`, `Tag`, `Tagging`, `InstalledPack`, `SavedView`, `MessageTemplate`), plain Ruby objects (`Page`, `DealBoard`), and shared concerns (`Archivable`, `Trackable`, `HasCustomFields`, `Taggable`). Business logic goes here or in plain Ruby objects, never in controllers or views. |
 | `app/controllers/` | One controller per resource plus shared concerns (`Authentication`, `InlineEditable`, `RecordListable`); thin, they call models. |
 | `app/views/` | ERB templates. `layouts/application.html.erb` is the app shell, `layouts/auth.html.erb` is for sign-in and setup, and `shared/` holds reusable shell, heading, table, list controls, custom fields, tags, inline edit, detail and workspace partials; `activities/_timeline` and `tasks/_linked` render on any record page. |
 | `app/helpers/` | View helpers, such as `icon` (`icons_helper.rb`), sidebar navigation (`navigation_helper.rb`), custom fields and tags (`custom_fields_helper.rb`), avatars, dates, and sorting (`application_helper.rb`). |
 | `app/assets/stylesheets/` | Plain CSS, no build step. `tokens.css` holds every color, size and font token; other files use only its variables. |
 | `app/assets/fonts/`, `app/assets/images/` | Hanken Grotesk, Lucide icons (`icons/`), and rapport logos (`logo/`), each with its licence. |
-| `app/javascript/` | Stimulus controllers (`shortcuts`, `drawer`, `theme`, `board` for the deal board's drag and drop), loaded through import maps (`config/importmap.rb`). No Node. |
+| `app/javascript/` | Stimulus controllers (`shortcuts`, `drawer`, `theme`, `board` for the deal board's drag and drop, `copy` for message templates, `filters` for saved-view filter rows), loaded through import maps (`config/importmap.rb`). No Node. |
 | `config/routes.rb` | Every URL the app answers. |
 | `config/database.yml`, `config/storage.yml` | Databases and uploads; both sit under `RAPPORT_DATA` (`lib/rapport/data_dir.rb`). |
-| `db/migrate/`, `db/schema.rb`, `db/seeds.rb` | Schema changes, the schema they produce, and the idempotent seed that creates the default pipeline. |
-| `lib/rapport/` | Code that is not a web concern: the CLI dispatcher (`cli.rb`), one file per CLI command (`cli/*.rb`), `data_dir.rb`, and `version.rb`. |
+| `db/migrate/`, `db/schema.rb`, `db/seeds.rb` | Schema changes, the schema they produce, and the idempotent seed that installs the general pack. |
+| `lib/rapport/` | Code that is not a web concern: the CLI dispatcher (`cli.rb`), one file per CLI command (`cli/*.rb`), `packs/` (pack loader, validator, installer, exporter), `views/` (`Query` and `FilterApplier`), `data_dir.rb`, and `version.rb`. |
+| `packs/` | Installable industry packs (`packs/general/` is installed by default); see `docs/PACKS.md`. |
 | `bin/rapport` | The command line; add a command by adding a file under `lib/rapport/cli/`. |
 | `test/` | Minitest: `models/`, `controllers/`, `helpers/`, `lib/`, `system/` (headless Chrome), `fixtures/`, and `golden/` JSON snapshots. |
 | `storage/` | Databases and uploads when `RAPPORT_DATA` is unset. Ignored by git. |

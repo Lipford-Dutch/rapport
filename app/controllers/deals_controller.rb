@@ -18,7 +18,14 @@ class DealsController < ApplicationController
     prepare_list_options(Deal)
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
 
-    scope = @view == "archived" ? Deal.archived : Deal.active.where(status: @view)
+    scope =
+      if @active_saved_view
+        Deal.active
+      elsif @view == "archived"
+        Deal.archived
+      else
+        Deal.active.where(status: @view)
+      end
     scope = apply_list_filters(scope.includes(:contact, :company, :owner, :stage, :tags))
     @page = Page.paginate(scope, page: params[:page])
     @deals = @page.records

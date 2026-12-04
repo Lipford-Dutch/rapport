@@ -6,6 +6,8 @@ class SetupController < ApplicationController
 
   def new
     @user = User.new
+    @available_packs = Rapport::Packs::Catalog.available
+    @selected_pack = "general"
   end
 
   def create
@@ -13,9 +15,12 @@ class SetupController < ApplicationController
     if @user.nil?
       redirect_to new_session_path
     elsif @user.persisted?
+      install_selected_pack(@user)
       start_new_session_for @user
       redirect_to root_path, notice: "Owner account created."
     else
+      @available_packs = Rapport::Packs::Catalog.available
+      @selected_pack = params[:pack_name].presence || "general"
       render :new, status: :unprocessable_entity
     end
   end
@@ -27,5 +32,13 @@ class SetupController < ApplicationController
 
     def setup_params
       params.require(:user).permit(:name, :email_address, :password, :password_confirmation)
+    end
+
+    def install_selected_pack(owner)
+      chosen = params[:pack_name].presence || "general"
+      pack = Rapport::Packs::Catalog.find(chosen) || Rapport::Packs::Catalog.find("general")
+      return unless pack
+
+      Rapport::Packs::Installer.install(pack.dir, sample: params[:load_sample] == "1", owner: owner)
     end
 end

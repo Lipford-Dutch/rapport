@@ -1,0 +1,79 @@
+<%= render "shared/form_errors", record: saved_view %>
+
+<%= form_with model: saved_view, class: "form" do |form| %>
+  <% if saved_view.new_record? %>
+    <%= form.hidden_field :record_type %>
+  <% end %>
+
+  <div class="field">
+    <%= form.label :name, "View name" %>
+    <%= form.text_field :name, required: true, autofocus: true, class: "input", placeholder: "e.g. High value deals" %>
+    <% if saved_view.from_pack? %>
+      <p class="hint">
+        <span class="from-pack"><%= icon("package", size: :sm) %> Shipped by the <%= saved_view.pack_name %> pack (version <%= saved_view.version %>).</span>
+      </p>
+    <% end %>
+  </div>
+
+  <div class="form-section" data-controller="filters">
+    <div class="form-section__head">
+      <h2 class="form-section__title">Filters</h2>
+      <button type="button" class="button" data-action="click->filters#add">
+        <%= icon("plus", size: :sm) %>
+        <span>Add filter</span>
+      </button>
+    </div>
+
+    <div class="filter-rows" data-filters-target="list">
+      <% blank_count = saved_view.filter_list.empty? ? 2 : 1 %>
+      <% rows = saved_view.filter_list + Array.new(blank_count) { { "field" => "", "op" => "eq", "value" => "" } } %>
+      <% rows.each do |filter| %>
+        <%= render "filter_row", record_type: saved_view.record_type, filter: filter %>
+      <% end %>
+    </div>
+
+    <template data-filters-target="template">
+      <%= render "filter_row", record_type: saved_view.record_type, filter: { "field" => "", "op" => "eq", "value" => "" } %>
+    </template>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section__head">
+      <h2 class="form-section__title">Sort</h2>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="saved_view_sort_field">Sort by</label>
+        <%= select_tag "saved_view[sort_field]",
+          options_for_select([ [ "Default", "" ] ] + sort_options_for(saved_view.record_type), saved_view.sort_field),
+          id: "saved_view_sort_field", class: "input" %>
+      </div>
+      <div class="field">
+        <label for="saved_view_sort_direction">Direction</label>
+        <%= select_tag "saved_view[sort_direction]",
+          options_for_select([ [ "Ascending", "asc" ], [ "Descending", "desc" ] ], saved_view.sort_direction || "asc"),
+          id: "saved_view_sort_direction", class: "input" %>
+      </div>
+    </div>
+  </div>
+
+  <% custom_fields = CustomField.active_for(saved_view.record_type) %>
+  <% if custom_fields.any? %>
+    <div class="form-section">
+      <div class="form-section__head">
+        <h2 class="form-section__title">Custom columns</h2>
+      </div>
+      <% custom_fields.each do |field| %>
+        <label class="columns-form__option">
+          <%= check_box_tag "saved_view[columns][]", "custom.#{field.key}", saved_view.custom_column_keys.include?(field.key), id: "sv_col_#{field.key}" %>
+          <span><%= field.label %></span>
+        </label>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="actions">
+    <%= form.submit saved_view.new_record? ? "Save view" : "Update view", class: "button button--primary" %>
+    <%= link_to "Cancel", saved_view.persisted? ? saved_view_list_path(saved_view) : root_path, class: "button button--quiet" %>
+  </div>
+<% end %>

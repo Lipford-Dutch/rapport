@@ -27,6 +27,29 @@
     <%= form.password_field :password_confirmation, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
   </div>
 
+  <% if @available_packs.any? %>
+    <div class="form-section">
+      <div class="form-section__head">
+        <h2 class="form-section__title">Starter pack</h2>
+      </div>
+      <div class="pack-picker" role="radiogroup" aria-label="Starter pack">
+        <% @available_packs.each do |pack| %>
+          <label class="pack-picker__option">
+            <%= radio_button_tag :pack_name, pack.name, @selected_pack == pack.name, id: "pack_name_#{pack.name}" %>
+            <span>
+              <strong><%= pack.name %></strong> <span class="meta num">v<%= pack.version %></span><br>
+              <span class="meta"><%= pack.description %></span>
+            </span>
+          </label>
+        <% end %>
+      </div>
+      <label class="columns-form__option">
+        <%= check_box_tag :load_sample, "1", false, id: "load_sample" %>
+        <span>Include sample data</span>
+      </label>
+    </div>
+  <% end %>
+
   <div class="actions">
     <%= form.submit "Create owner account", class: "button button--primary" %>
   </div>

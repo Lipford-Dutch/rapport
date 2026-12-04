@@ -1,0 +1,11 @@
+---
+- key: main
+  name: Main
+  stages:
+  - key: lead
+    name: Lead
+  - key: lead
+    name: Duplicate Lead
+- key: empty_one
+  name: Empty
+  stages: []

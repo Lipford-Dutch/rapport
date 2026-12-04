@@ -1,0 +1,38 @@
+<% content_for :title, "Templates" %>
+
+<%= render "shared/page_heading", title: "Message templates", subtitle: "Copy a template to use in your own email, phone, or messaging app." %>
+
+<% if @templates.any? %>
+  <div class="pack-list">
+    <% @templates.each do |template| %>
+      <article class="template-card" data-controller="copy">
+        <div class="template-card__head">
+          <div class="template-card__title">
+            <h2><%= template.name %></h2>
+            <span class="meta"><%= template.kind.capitalize %></span>
+            <% if template.pack_name.present? %>
+              <span class="from-pack">
+                <%= icon("package", size: :sm) %>
+                <span>From <%= template.pack_name %> pack</span>
+              </span>
+            <% end %>
+          </div>
+          <button type="button" class="button" data-action="click->copy#copy">
+            <%= icon("copy", size: :sm) %>
+            <span data-copy-target="label">Copy</span>
+          </button>
+        </div>
+        <pre class="template-card__body" data-copy-target="source"><%= template.body %></pre>
+      </article>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty">
+    <p>No message templates installed yet.</p>
+    <% if current_user&.owner? %>
+      <div class="empty__actions">
+        <%= link_to "Browse packs", packs_path, class: "button button--primary" %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,5 @@
+external_id,first_name,last_name,email,phone,title,company_external_id,custom.source,tags
+gen-c-1,Clara,Benson,clara@alderpine.example,555-0150,Founder,gen-co-1,Referral,vip
+gen-c-2,Devon,Ortiz,devon@redwoodlogistics.example,555-0151,Operations Director,gen-co-2,Website,enterprise
+gen-c-3,Hannah,Kowalski,hannah@birchcreek.example,555-0152,General Manager,gen-co-3,Inbound,retail
+gen-c-4,Marcus,Webb,marcus@example.com,555-0153,Consultant,,Outbound,

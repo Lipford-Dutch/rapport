@@ -1,0 +1,5 @@
+---
+name: bad-template
+version: 1.0.0
+description: Template with invalid kind.
+format: 1

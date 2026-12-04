@@ -1,0 +1,5 @@
+---
+name: bad-field-type
+version: 1.0.0
+description: Pack with an invalid custom field type.
+format: 1

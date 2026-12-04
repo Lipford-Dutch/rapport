@@ -9,16 +9,17 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-M3 (#4), last touched 2026-12-03: typed custom fields (`text`, `number`, `date`,
-`select`, optional groups, immutable keys, retire/restore preserving values) and
-polymorphic tags behind `HasCustomFields` and `Taggable` concerns on contacts,
-companies, and deals; grouped custom fields and Turbo Frame inline edit in
-record detail rails; list Columns control, custom-column sorting, and tag filter
-chips; owner-only custom fields admin page (`/custom_fields`); CLI `contacts`,
-`companies`, and `deals` JSON output extended with `custom` and `tags` keys.
-Built on M1 (#2) and M2 (#3): sign-in, users, contacts, companies, deals and
-pipeline board, activities, tasks, Needs attention. Next up: M4 (packs, saved
-views), M5 (search, CSV).
+M4 (#5), last touched 2026-12-03: pack format (`pack.yml`, `pipelines.yml`,
+`fields.yml`, `views.yml`, `templates/`, `sample/`), loader, validator,
+transactional additive/idempotent installer, canonical byte-for-byte exporter,
+and `bin/rapport pack list|validate|install|export`; saved views (`SavedView`,
+`Rapport::Views::Query` with all 7 ops across core, custom, and tag fields, list
+view tabs, removable filter chips, Save/Edit view UI, sidebar Saved views);
+read-only message templates page with copy buttons; the `packs/general/` default
+pack installed on `bin/setup` and first-run setup; first-run pack picker,
+owner-only Packs admin page with pre-install preview, sidebar pack footer, and
+`docs/PACKS.md`. Built on M1 (#2), M2 (#3), and M3 (#4). Next up: M5 (search,
+CSV), M6 (auto-dealer pack), M7 (CLI record commands, MCP).
 `docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
 
 ## Commands
@@ -29,6 +30,7 @@ bin/rails test                       # unit, controller, CLI and helper tests
 bin/rails test:system                # browser tests in headless Chrome or Chromium
 bin/rapport version                  # the CLI; commands live under lib/rapport/cli/
 bin/rapport user add|list|passwd     # manage local user accounts
+bin/rapport pack list|validate|install|export  # manage industry packs
 bin/rapport contacts list [--json]   # list active contacts
 bin/rapport companies list [--json]  # list active companies
 bin/rapport deals list [--json]      # list active deals (--all adds archived)
@@ -39,6 +41,7 @@ bash scripts/accept.sh               # the acceptance: lint, Brakeman, all tests
 
 ## Pointers
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
+- `docs/PACKS.md` — pack format reference, every key, install rules, worked example, and CLI workflow.
 - `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
 - `docs/RAILS.md` — where things live in this Rails app, for newcomers.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.

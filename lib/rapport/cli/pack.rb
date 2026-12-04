@@ -1,0 +1,110 @@
+module Rapport
+  class CLI
+    module PackCommand
+      USAGE = <<~TEXT
+        Usage:
+          bin/rapport pack list
+          bin/rapport pack validate <dir>
+          bin/rapport pack install <dir> [--sample] [--force]
+          bin/rapport pack export <dir> [--force]
+      TEXT
+
+      def self.call(args, cli)
+        sub, *rest = args
+        case sub
+        when "list" then list(rest, cli)
+        when "validate" then validate(rest, cli)
+        when "install" then install(rest, cli)
+        when "export" then export(rest, cli)
+        else
+          cli.usage_error(sub ? "unknown pack subcommand: #{sub}" : nil, text: USAGE)
+        end
+      end
+
+      def self.list(args, cli)
+        return cli.usage_error("pack list takes no arguments", text: USAGE) if args.any?
+
+        cli.boot_rails
+        installed = InstalledPack.ordered.to_a
+        available = Rapport::Packs::Catalog.available
+
+        cli.out.puts "Installed packs:"
+        if installed.any?
+          installed.each { |p| cli.out.puts "  #{p.name}\t#{p.version}\t#{p.description}" }
+        else
+          cli.out.puts "  (none)"
+        end
+
+        cli.out.puts "Available packs:"
+        if available.any?
+          available.each { |p| cli.out.puts "  #{p.name}\t#{p.version}\t#{p.description}" }
+        else
+          cli.out.puts "  (none)"
+        end
+        OK
+      end
+
+      def self.validate(args, cli)
+        return cli.usage_error("pack validate requires <dir>", text: USAGE) unless args.size == 1
+
+        cli.boot_rails
+        pack = Rapport::Packs::Loader.load(args.first)
+        errors = Rapport::Packs::Validator.validate(pack)
+        if errors.any?
+          errors.each { |e| cli.err.puts e }
+          return INVALID
+        end
+
+        cli.out.puts "Valid pack: #{pack.name} #{pack.version}"
+        OK
+      end
+
+      def self.install(args, cli)
+        sample = false
+        force = false
+        parser = OptionParser.new do |o|
+          o.on("--sample", "Load sample CSV data") { sample = true }
+          o.on("--force", "Allow reinstall or downgrade") { force = true }
+        end
+        remaining = parser.parse(args)
+        return cli.usage_error("pack install requires <dir>", text: USAGE) unless remaining.size == 1
+
+        cli.boot_rails
+        result = Rapport::Packs::Installer.install(remaining.first, sample: sample, force: force)
+        unless result.success?
+          result.errors.each { |e| cli.err.puts e }
+          return INVALID
+        end
+
+        status = result.unchanged? ? "already installed (unchanged)" : "installed"
+        cli.out.puts "#{result.pack.name} #{result.pack.version} #{status}"
+        OK
+      rescue OptionParser::InvalidOption => e
+        cli.usage_error(e.message, text: USAGE)
+      end
+
+      def self.export(args, cli)
+        force = false
+        parser = OptionParser.new do |o|
+          o.on("--force", "Overwrite files in a non-empty directory") { force = true }
+        end
+        remaining = parser.parse(args)
+        return cli.usage_error("pack export requires <dir>", text: USAGE) unless remaining.size == 1
+
+        cli.boot_rails
+        result = Rapport::Packs::Exporter.export(remaining.first, force: force)
+        unless result.success?
+          cli.err.puts result.error
+          return INVALID
+        end
+
+        cli.out.puts "Exported #{result.files.join(', ')} to #{result.dir}"
+        OK
+      rescue OptionParser::InvalidOption => e
+        cli.usage_error(e.message, text: USAGE)
+      end
+    end
+
+    command("pack", "Validate, list, install or export packs") { |args, cli| PackCommand.call(args, cli) }
+  end
+end

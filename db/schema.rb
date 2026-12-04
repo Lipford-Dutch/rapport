@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_002125) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_003244) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -101,6 +101,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_002125) do
     t.datetime "retired_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "pack_name"
     t.index ["record_type", "key"], name: "index_custom_fields_on_record_type_and_key", unique: true
     t.index ["record_type", "retired_at", "position"], name: "index_custom_fields_on_record_type_and_retired_at_and_position"
   end
@@ -130,6 +131,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_002125) do
     t.index ["status", "archived_at"], name: "index_deals_on_status_and_archived_at"
   end
 
+  create_table "installed_packs", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "version", null: false
+    t.text "description"
+    t.text "source_note"
+    t.datetime "installed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_installed_packs_on_name", unique: true
+  end
+
+  create_table "message_templates", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "name", null: false
+    t.string "kind", null: false
+    t.text "body", null: false
+    t.string "pack_name"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_message_templates_on_key", unique: true
+  end
+
   create_table "pipelines", force: :cascade do |t|
     t.string "key", null: false
     t.string "name", null: false
@@ -137,6 +160,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_002125) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["key"], name: "index_pipelines_on_key", unique: true
+  end
+
+  create_table "saved_views", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.string "key", null: false
+    t.string "name", null: false
+    t.json "filters", default: [], null: false
+    t.json "sort", default: {}, null: false
+    t.json "columns", default: [], null: false
+    t.integer "position", default: 0, null: false
+    t.integer "version", default: 1, null: false
+    t.string "pack_name"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["record_type", "key"], name: "index_saved_views_on_record_type_and_key", unique: true
+    t.index ["record_type", "position"], name: "index_saved_views_on_record_type_and_position"
   end
 
   create_table "sessions", force: :cascade do |t|

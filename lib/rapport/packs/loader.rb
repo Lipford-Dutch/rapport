@@ -1,0 +1,176 @@
+require "yaml"
+
+module Rapport
+  module Packs
+    # Reads a pack folder into a Pack value object without touching the database.
+    # Rejects symlinks, path escapes, oversized files, and unsafe YAML constructs.
+    class Loader
+      def self.load(dir)
+        new(dir).load
+      end
+
+      def initialize(dir)
+        @dir = dir.to_s
+        @errors = []
+      end
+
+      def load
+        unless File.directory?(@dir)
+          return empty_pack([ "pack directory does not exist: #{@dir}" ])
+        end
+
+        @root = File.realpath(@dir)
+        check_directory_tree!
+
+        meta = read_yaml("pack.yml", required: true)
+        pipelines = read_yaml("pipelines.yml", required: false)
+        fields = read_yaml("fields.yml", required: false)
+        views = read_yaml("views.yml", required: false)
+        templates = read_templates
+        samples = read_samples
+
+        Pack.new(
+          dir: @root,
+          meta: meta,
+          pipelines: pipelines,
+          fields: fields,
+          views: views,
+          templates: templates,
+          samples: samples,
+          load_errors: @errors.freeze
+        )
+      end
+
+      private
+        def empty_pack(errors)
+          Pack.new(
+            dir: @dir, meta: nil, pipelines: nil, fields: nil,
+            views: nil, templates: [], samples: {}, load_errors: errors.freeze
+          )
+        end
+
+        def check_directory_tree!
+          count = 0
+          Dir.glob(File.join(@root, "**", "*"), File::FNM_DOTMATCH).sort.each do |entry|
+            base = File.basename(entry)
+            next if base == "." || base == ".."
+
+            rel = entry.delete_prefix("#{@root}/")
+            if File.symlink?(entry)
+              @errors << "#{rel}: symlinks are not allowed inside a pack"
+              next
+            end
+
+            resolved = File.realpath(entry)
+            unless resolved == @root || resolved.start_with?("#{@root}/")
+              @errors << "#{rel}: path escapes the pack directory"
+              next
+            end
+
+            if File.file?(entry)
+              count += 1
+              if File.size(entry) > Schema::MAX_FILE_BYTES
+                @errors << "#{rel}: exceeds maximum size of #{Schema::MAX_FILE_BYTES} bytes"
+              end
+            end
+          end
+
+          if count > Schema::MAX_FILES
+            @errors << "pack.yml: pack contains #{count} files (maximum is #{Schema::MAX_FILES})"
+          end
+        end
+
+        def safe_file_path(rel)
+          path = File.join(@root, rel)
+          return nil unless File.exist?(path) || File.symlink?(path)
+          return nil if File.symlink?(path)
+
+          resolved = File.realpath(path)
+          return nil unless resolved.start_with?("#{@root}/")
+          return nil unless File.file?(resolved)
+          return nil if File.size(resolved) > Schema::MAX_FILE_BYTES
+
+          resolved
+        end
+
+        def read_yaml(rel, required:)
+          path = safe_file_path(rel)
+          unless path
+            if required && !File.symlink?(File.join(@root, rel))
+              @errors << "#{rel}: file is required"
+            end
+            return nil
+          end
+
+          content = File.read(path, encoding: "UTF-8")
+          YAML.safe_load(content, permitted_classes: [], permitted_symbols: [], aliases: false)
+        rescue Psych::DisallowedClass, Psych::AliasesNotEnabled, Psych::SyntaxError => e
+          @errors << "#{rel}: invalid YAML (#{e.message})"
+          nil
+        rescue Encoding::InvalidByteSequenceError, ArgumentError => e
+          @errors << "#{rel}: invalid UTF-8 (#{e.message})"
+          nil
+        end
+
+        def read_templates
+          dir = File.join(@root, "templates")
+          return [] unless File.directory?(dir) && !File.symlink?(dir)
+
+          entries = []
+          Dir.children(dir).sort.each do |filename|
+            rel = "templates/#{filename}"
+            path = safe_file_path(rel)
+            next unless path
+
+            unless filename.end_with?(".md", ".txt")
+              @errors << "#{rel}: template files must end in .md or .txt"
+              next
+            end
+
+            key = File.basename(filename, File.extname(filename))
+            entries << parse_template(rel, key, File.read(path, encoding: "UTF-8"))
+          end
+          entries.compact
+        end
+
+        def parse_template(rel, key, content)
+          match = content.match(/\A---\r?\n(.*?)\r?\n---\r?\n?(.*)\z/m)
+          unless match
+            @errors << "#{rel}: missing YAML front matter delimited by ---"
+            return nil
+          end
+
+          front = YAML.safe_load(match[1], permitted_classes: [], permitted_symbols: [], aliases: false)
+          body = match[2].to_s.strip
+          { "file" => rel, "key" => key, "front" => front, "body" => body }
+        rescue Psych::DisallowedClass, Psych::AliasesNotEnabled, Psych::SyntaxError => e
+          @errors << "#{rel}: invalid front matter YAML (#{e.message})"
+          nil
+        end
+
+        def read_samples
+          dir = File.join(@root, "sample")
+          return {} unless File.directory?(dir) && !File.symlink?(dir)
+
+          result = {}
+          Dir.children(dir).sort.each do |filename|
+            rel = "sample/#{filename}"
+            path = safe_file_path(rel)
+            next unless path
+
+            unless Schema::SAMPLE_FILE_MAP.key?(filename)
+              @errors << "#{rel}: unknown sample file (expected one of #{Schema::SAMPLE_FILE_MAP.keys.join(', ')})"
+              next
+            end
+
+            content = File.read(path, encoding: "UTF-8")
+            headers, rows = CsvReader.parse(content)
+            result[filename] = { "file" => rel, "headers" => headers, "rows" => rows }
+          rescue CsvReader::MalformedError => e
+            @errors << "#{rel}: invalid CSV (#{e.message})"
+          end
+          result
+        end
+    end
+  end
+end

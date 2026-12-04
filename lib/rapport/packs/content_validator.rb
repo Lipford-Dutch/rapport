@@ -1,0 +1,194 @@
+module Rapport
+  module Packs
+    # Validates views.yml, templates/, and sample/ for Validator.
+    class ContentValidator
+      def initialize(pack, pack_field_keys, errors)
+        @pack = pack
+        @pack_field_keys = pack_field_keys
+        @errors = errors
+      end
+
+      def validate
+        validate_views unless @pack.views.nil?
+        validate_templates
+        validate_samples
+      end
+
+      private
+        def add_error(file, path, message)
+          prefix = path.present? ? "#{file}: #{path}" : file
+          @errors << "#{prefix}: #{message}"
+        end
+
+        def check_unknown_keys(file, path, hash, allowed)
+          (hash.keys.map(&:to_s) - allowed).each do |extra|
+            key_path = path.present? ? "#{path}.#{extra}" : extra
+            add_error(file, key_path, "unknown key")
+          end
+        end
+
+        def validate_views
+          data = @pack.views
+          unless data.is_a?(Hash)
+            add_error("views.yml", nil, "must be a YAML mapping keyed by record type")
+            return
+          end
+
+          data.each do |type_key, list|
+            record_type = Schema::RECORD_TYPE_MAP[type_key.to_s]
+            unless record_type
+              add_error("views.yml", type_key.to_s, "must be one of #{Schema::RECORD_TYPE_MAP.keys.join(', ')}")
+              next
+            end
+
+            unless list.is_a?(Array)
+              add_error("views.yml", type_key.to_s, "must be a list of views")
+              next
+            end
+
+            seen = {}
+            list.each_with_index do |view, idx|
+              validate_view_entry(type_key.to_s, record_type, view, idx, seen)
+            end
+          end
+        end
+
+        def validate_view_entry(type_key, record_type, view, idx, seen)
+          path = "#{type_key}[#{idx}]"
+          unless view.is_a?(Hash)
+            add_error("views.yml", path, "must be a mapping")
+            return
+          end
+
+          check_unknown_keys("views.yml", path, view, Schema::VIEW_KEYS)
+
+          vkey = view["key"]
+          if !vkey.is_a?(String) || !Schema::VIEW_KEY_FORMAT.match?(vkey)
+            add_error("views.yml", "#{path}.key", "must use lowercase letters, numbers, hyphens, or underscores")
+          elsif seen[vkey]
+            add_error("views.yml", "#{path}.key", "duplicate view key #{vkey.inspect}")
+          else
+            seen[vkey] = true
+          end
+
+          if !view["name"].is_a?(String) || view["name"].strip.empty?
+            add_error("views.yml", "#{path}.name", "is required and must be a non-empty string")
+          end
+
+          extra = @pack_field_keys[record_type]
+          validate_view_filters(path, record_type, view["filters"], extra) if view.key?("filters") && !view["filters"].nil?
+          validate_view_sort(path, record_type, view["sort"], extra) if view.key?("sort") && !view["sort"].nil?
+          validate_view_columns(path, record_type, view["columns"], extra) if view.key?("columns") && !view["columns"].nil?
+        end
+
+        def validate_view_filters(path, record_type, filters, extra)
+          unless filters.is_a?(Array)
+            add_error("views.yml", "#{path}.filters", "must be a list")
+            return
+          end
+
+          filters.each_with_index do |f, i|
+            fp = "#{path}.filters[#{i}]"
+            unless f.is_a?(Hash)
+              add_error("views.yml", fp, "must be a mapping")
+              next
+            end
+
+            check_unknown_keys("views.yml", fp, f, Schema::FILTER_KEYS)
+            unless Views::Query.valid_filter_field?(record_type, f["field"], extra_custom_keys: extra)
+              add_error("views.yml", "#{fp}.field", "unknown field #{f['field'].inspect} for #{record_type}")
+            end
+
+            op = f["op"]
+            if !op.is_a?(String) || !SavedView::OPS.include?(op)
+              add_error("views.yml", "#{fp}.op", "must be one of #{SavedView::OPS.join(', ')}")
+            elsif !SavedView::VALUELESS_OPS.include?(op) && f["value"].to_s.strip.empty?
+              add_error("views.yml", "#{fp}.value", "is required for op #{op.inspect}")
+            end
+          end
+        end
+
+        def validate_view_sort(path, record_type, sort, extra)
+          unless sort.is_a?(Hash)
+            add_error("views.yml", "#{path}.sort", "must be a mapping")
+            return
+          end
+
+          check_unknown_keys("views.yml", "#{path}.sort", sort, Schema::SORT_KEYS)
+          unless Views::Query.valid_sort_field?(record_type, sort["field"], extra_custom_keys: extra)
+            add_error("views.yml", "#{path}.sort.field", "unknown sort field #{sort['field'].inspect} for #{record_type}")
+          end
+          unless SavedView::DIRECTIONS.include?(sort["direction"].to_s)
+            add_error("views.yml", "#{path}.sort.direction", "must be asc or desc")
+          end
+        end
+
+        def validate_view_columns(path, record_type, columns, extra)
+          unless columns.is_a?(Array)
+            add_error("views.yml", "#{path}.columns", "must be a list")
+            return
+          end
+
+          columns.each_with_index do |col, i|
+            unless Views::Query.valid_column?(record_type, col, extra_custom_keys: extra)
+              add_error("views.yml", "#{path}.columns[#{i}]", "unknown column #{col.inspect} for #{record_type}")
+            end
+          end
+        end
+
+        def validate_templates
+          seen = {}
+          Array(@pack.templates).each do |tpl|
+            file = tpl["file"]
+            key = tpl["key"]
+            front = tpl["front"]
+
+            if !Schema::TEMPLATE_KEY_FORMAT.match?(key)
+              add_error(file, "filename", "template key #{key.inspect} must use lowercase letters, numbers, hyphens, or underscores")
+            elsif seen[key]
+              add_error(file, "filename", "duplicate template key #{key.inspect}")
+            else
+              seen[key] = true
+            end
+
+            unless front.is_a?(Hash)
+              add_error(file, "front_matter", "must be a YAML mapping")
+              next
+            end
+
+            check_unknown_keys(file, nil, front, Schema::TEMPLATE_KEYS)
+
+            if !front["name"].is_a?(String) || front["name"].strip.empty?
+              add_error(file, "name", "is required and must be a non-empty string")
+            end
+
+            unless front["kind"].is_a?(String) && MessageTemplate::KINDS.include?(front["kind"])
+              add_error(file, "kind", "must be one of #{MessageTemplate::KINDS.join(', ')}")
+            end
+
+            if tpl["body"].to_s.strip.empty?
+              add_error(file, "body", "template body cannot be empty")
+            end
+          end
+        end
+
+        def validate_samples
+          return unless @pack.samples.is_a?(Hash)
+
+          @pack.samples.each_value do |entry|
+            file = entry["file"]
+            headers = Array(entry["headers"]).map { |h| h.to_s.strip }
+            unless headers.include?("external_id")
+              add_error(file, "external_id", "CSV must include an external_id column")
+            end
+
+            Array(entry["rows"]).each_with_index do |row, idx|
+              if row["external_id"].to_s.strip.empty?
+                add_error(file, "row[#{idx}].external_id", "cannot be blank")
+              end
+            end
+          end
+        end
+    end
+  end
+end
