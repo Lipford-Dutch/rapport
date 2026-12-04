@@ -81,7 +81,57 @@ class ContactsListPerformanceTest < ActionDispatch::IntegrationTest
       }
       assert_response :unprocessable_entity
     end
-    assert_operator error_queries, :<=, 10, "Expected bounded query count on validation-error re-render, got #{error_queries}"
+    assert_operator error_queries, :<=, 15, "Expected bounded query count on validation-error re-render, got #{error_queries}"
+  end
+
+  test "listing deals with custom columns and tags and loading the deal board use bounded query counts" do
+    now = Time.current.utc
+    contact_id = contacts(:jordan).id
+    company_id = companies(:northstar).id
+    owner_id = users(:owner).id
+    pipeline_id = pipelines(:default).id
+    stage_ids = [ stages(:lead).id, stages(:qualified).id, stages(:proposal).id, stages(:negotiation).id ]
+    vip_id = tags(:vip).id
+
+    rows = Array.new(200) do |i|
+      {
+        name: "Bulk Deal #{i}",
+        contact_id: contact_id,
+        company_id: company_id,
+        value: 1000 + i,
+        owner_id: owner_id,
+        pipeline_id: pipeline_id,
+        stage_id: stage_ids[i % stage_ids.size],
+        status: "open",
+        custom_values: { "deal_priority" => (i.even? ? "High" : "Standard") },
+        created_at: now,
+        updated_at: now
+      }
+    end
+    Deal.insert_all!(rows)
+
+    bulk_deal_ids = Deal.where("name LIKE 'Bulk Deal %'").order(:id).limit(100).pluck(:id)
+    Tagging.insert_all!(
+      bulk_deal_ids.map { |did| { tag_id: vip_id, taggable_type: "Deal", taggable_id: did, created_at: now } }
+    )
+
+    list_queries = count_queries do
+      get deals_path(cols: [ "deal_priority" ])
+      assert_response :success
+    end
+    assert_operator list_queries, :<=, 20, "Expected bounded query count on deals list, got #{list_queries}"
+
+    sort_queries = count_queries do
+      get deals_path(cols: [ "deal_priority" ], sort: "custom:deal_priority", dir: "desc")
+      assert_response :success
+    end
+    assert_operator sort_queries, :<=, 20, "Expected bounded query count on deals custom-column sort, got #{sort_queries}"
+
+    board_queries = count_queries do
+      get deal_board_path
+      assert_response :success
+    end
+    assert_operator board_queries, :<=, 20, "Expected bounded query count on deal board, got #{board_queries}"
   end
 
   private

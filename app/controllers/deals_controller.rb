@@ -1,16 +1,25 @@
 class DealsController < ApplicationController
+  include InlineEditable
+  include RecordListable
+
   VIEWS = %w[open won lost archived].freeze
+  INLINE_FIELDS = {
+    "value" => { kind: :currency, label: "Value" },
+    "contact_id" => { kind: :select_contact, label: "Contact" },
+    "company_id" => { kind: :select_company, label: "Company" },
+    "owner_id" => { kind: :select_owner, label: "Owner" },
+    "tag_list" => { kind: :text, label: "Tags", placeholder: "renewal, strategic" }
+  }.freeze
 
   before_action :set_deal, only: %i[ show edit update archive restore ]
   before_action :set_form_options, only: %i[ new edit ]
 
   def index
+    prepare_list_options(Deal)
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
-    @sort = Deal.sort_column(params[:sort])
-    @direction = Deal.sort_direction(params[:dir])
 
     scope = @view == "archived" ? Deal.archived : Deal.active.where(status: @view)
-    scope = scope.includes(:contact, :company, :owner, :stage).sorted_by(@sort, @direction)
+    scope = apply_list_filters(scope.includes(:contact, :company, :owner, :stage, :tags))
     @page = Page.paginate(scope, page: params[:page])
     @deals = @page.records
   end
@@ -42,6 +51,13 @@ class DealsController < ApplicationController
   end
 
   def edit
+    render_inline_edit_if_requested(
+      @deal,
+      allowed_fields: INLINE_FIELDS,
+      contacts: @contacts,
+      companies: @companies,
+      owners: @owners
+    )
   end
 
   def update
@@ -49,6 +65,14 @@ class DealsController < ApplicationController
       redirect_to @deal, notice: "Deal updated."
     else
       set_form_options
+      return if render_inline_error_if_requested(
+        @deal,
+        allowed_fields: INLINE_FIELDS,
+        contacts: @contacts,
+        companies: @companies,
+        owners: @owners
+      )
+
       render :edit, status: :unprocessable_entity
     end
   end
@@ -65,7 +89,7 @@ class DealsController < ApplicationController
 
   private
     def set_deal
-      @deal = Deal.includes(:contact, :company, :owner, :stage).find(params[:id])
+      @deal = Deal.includes(:contact, :company, :owner, :stage, :tags).find(params[:id])
     end
 
     def set_form_options
@@ -77,6 +101,9 @@ class DealsController < ApplicationController
     end
 
     def deal_params
-      params.require(:deal).permit(:name, :contact_id, :company_id, :value, :owner_id, :stage_id, :external_id)
+      params.require(:deal).permit(
+        :name, :contact_id, :company_id, :value, :owner_id, :stage_id, :external_id, :tag_list,
+        custom_fields: Deal.active_custom_field_keys
+      )
     end
 end

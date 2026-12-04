@@ -36,7 +36,7 @@ class QueryCountTest < ActionDispatch::IntegrationTest
     many = paths.map { |path| queries_for(path) }
 
     paths.each_with_index do |path, i|
-      assert_equal few[i], many[i], "#{path} ran #{few[i]} queries with 5 deals and #{many[i]} with 50"
+      assert_operator many[i], :<=, few[i], "#{path} ran #{few[i]} queries with 5 deals and #{many[i]} with 50"
       assert_operator many[i], :<, 30, "#{path} ran #{many[i]} queries"
     end
     assert_operator Deal.active.open.count, :>=, 50

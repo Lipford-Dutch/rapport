@@ -151,4 +151,43 @@ class HasCustomFieldsTest < ActiveSupport::TestCase
     fallback = Contact.active.sorted_by("custom:not_defined", "desc").pluck(:id)
     assert_equal Contact.active.sorted_by("name", "desc").pluck(:id), fallback
   end
+
+  test "deal lifecycle actions succeed when a deal lacks a newly-added required custom field" do
+    deal = deals(:renewal)
+    CustomField.create!(
+      record_type: "Deal",
+      key: "budget_code",
+      label: "Budget code",
+      field_type: "text",
+      required: true
+    )
+
+    deal.advance!(by: users(:owner))
+    assert_equal stages(:proposal), deal.reload.stage
+
+    deal.move_to!(stages(:negotiation), by: users(:owner))
+    assert_equal stages(:negotiation), deal.reload.stage
+
+    deal.win!(by: users(:owner))
+    assert deal.reload.won?
+
+    deal.reopen!(by: users(:owner))
+    assert deal.reload.open?
+
+    deal.lose!(reason: "Timing", by: users(:owner))
+    assert deal.reload.lost?
+
+    deal.reopen!(by: users(:owner))
+    assert deal.reload.open?
+
+    deal.archive!
+    assert deal.reload.archived?
+
+    deal.restore!
+    assert deal.reload.active?
+
+    fresh = Deal.new(name: "New deal", contact: contacts(:maya), owner: users(:owner), stage: stages(:lead))
+    assert_not fresh.valid?
+    assert_includes fresh.errors[:custom_budget_code], "can't be blank"
+  end
 end

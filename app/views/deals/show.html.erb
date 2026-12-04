@@ -39,7 +39,11 @@
     </div>
     <dl class="facts">
       <dt>Value</dt>
-      <dd><%= money(@deal.value) %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @deal, field_key: "value", label: "Value", empty: false do %>
+          <%= money(@deal.value) %>
+        <% end %>
+      </dd>
 
       <dt>Status</dt>
       <dd><%= deal_state(@deal) %></dd>
@@ -55,13 +59,25 @@
       <% end %>
 
       <dt>Contact</dt>
-      <dd><%= link_to @deal.contact.full_name, @deal.contact %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @deal, field_key: "contact_id", label: "Contact", linked: true, empty: false do %>
+          <%= link_to @deal.contact.full_name, @deal.contact, data: { turbo_frame: "_top" } %>
+        <% end %>
+      </dd>
 
       <dt>Company</dt>
-      <dd><%= @deal.company ? link_to(@deal.company.name, @deal.company) : tag.span("None", class: "muted") %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @deal, field_key: "company_id", label: "Company", linked: true, empty: @deal.company.nil? do %>
+          <%= link_to @deal.company.name, @deal.company, data: { turbo_frame: "_top" } %>
+        <% end %>
+      </dd>
 
       <dt>Owner</dt>
-      <dd><%= @deal.owner.name %></dd>
+      <dd>
+        <%= render "shared/inline_field", record: @deal, field_key: "owner_id", label: "Owner", empty: false do %>
+          <%= @deal.owner.name %>
+        <% end %>
+      </dd>
 
       <dt>Pipeline</dt>
       <dd><%= @deal.pipeline.name %></dd>
@@ -83,6 +99,9 @@
       <% end %>
     </dl>
   </section>
+
+  <%= render "shared/tags_rail", record: @deal, tag_path: ->(name) { deals_path(tag: name) } %>
+  <%= render "shared/custom_fields_rail", record: @deal %>
 <% end %>
 
 <%= render "shared/detail_layout", rail: rail_content do %>

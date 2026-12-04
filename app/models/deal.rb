@@ -3,6 +3,8 @@
 class Deal < ApplicationRecord
   include Archivable
   include Trackable
+  include HasCustomFields
+  include Taggable
   include Deal::Sorting
 
   STATUSES = %w[open won lost].freeze
@@ -98,6 +100,8 @@ class Deal < ApplicationRecord
       status: status,
       closed_at: closed_at&.utc&.iso8601,
       lost_reason: lost_reason,
+      custom: sorted_custom_values,
+      tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,
       created_at: created_at.utc.iso8601,
       updated_at: updated_at.utc.iso8601

@@ -34,6 +34,7 @@
       <div class="menu__list">
         <%= form_with url: list_path.call({}), method: :get, class: "columns-form" do %>
           <%= hidden_field_tag :archived, "1" if @show_archived %>
+          <%= hidden_field_tag :view, @view if @view.present? %>
           <%= hidden_field_tag :sort, @sort if @sort.present? %>
           <%= hidden_field_tag :dir, @direction if @direction.present? %>
           <%= hidden_field_tag :tag, @tag_filter if @tag_filter.present? %>

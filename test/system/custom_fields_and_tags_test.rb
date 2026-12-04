@@ -99,4 +99,92 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     assert_link "Jordan Ellis"
     assert_link "Maya Patel"
   end
+
+  test "owner adds a field of each type to Deal and fills them in on a deal" do
+    click_link "Custom fields"
+    assert_selector "h1", text: "Custom fields"
+    click_link "Deals"
+    assert_selector "nav[aria-label='Record types'] a[aria-current='page']", text: "Deals"
+
+    # Text
+    fill_in "Label", with: "Contract code"
+    fill_in "Key", with: "contract_code"
+    select "Text", from: "Type"
+    fill_in "Group", with: "Commercial"
+    click_button "Add field"
+    assert_text "Added Contract code."
+
+    # Number
+    fill_in "Label", with: "Term months"
+    fill_in "Key", with: "term_months"
+    select "Number", from: "Type"
+    fill_in "Group", with: "Commercial"
+    click_button "Add field"
+    assert_text "Added Term months."
+
+    # Date
+    fill_in "Label", with: "Target close"
+    fill_in "Key", with: "target_close"
+    select "Date", from: "Type"
+    fill_in "Group", with: "Commercial"
+    click_button "Add field"
+    assert_text "Added Target close."
+
+    # Select
+    fill_in "Label", with: "Billing cycle"
+    fill_in "Key", with: "billing_cycle"
+    select "Select", from: "Type"
+    fill_in "Group", with: "Commercial"
+    fill_in "Select options", with: "Monthly\nAnnual"
+    click_button "Add field"
+    assert_text "Added Billing cycle."
+
+    visit deal_path(deals(:renewal))
+    click_link "Edit"
+    assert_selector "h2", text: "Commercial"
+
+    fill_in "Contract code", with: "MSA-2026"
+    fill_in "Term months", with: "12"
+    fill_in "Target close", with: Date.new(2026, 11, 15)
+    select "Annual", from: "Billing cycle"
+    click_button "Update Deal"
+
+    assert_selector "h1", text: "Northstar renewal"
+    assert_text "MSA-2026"
+    assert_text "12"
+    assert_text "Nov 15"
+    assert_text "Annual"
+
+    # Inline click-to-edit on the deal rail
+    click_link "MSA-2026"
+    fill_in "Contract code", with: "MSA-2027"
+    click_button "Save"
+    assert_text "MSA-2027"
+  end
+
+  test "tagging a deal and filtering deals by tag" do
+    visit deal_path(deals(:long_deal))
+    click_link "Edit"
+    fill_in "Tags", with: "strategic"
+    click_button "Update Deal"
+
+    assert_text "#strategic"
+
+    visit deals_path
+    assert_link "Northstar renewal"
+    assert_link "Harbor catalog project"
+
+    find("summary", text: "Tag").click
+    within("details.menu[open]") do
+      click_link "#strategic"
+    end
+
+    assert_selector ".chip--filter", text: "Tag is strategic"
+    assert_link "Harbor catalog project"
+    assert_no_link "Northstar renewal"
+
+    find("a[aria-label='Remove tag filter']").click
+    assert_no_selector ".chip--filter"
+    assert_link "Northstar renewal"
+  end
 end

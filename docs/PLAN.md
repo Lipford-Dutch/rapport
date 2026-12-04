@@ -167,7 +167,7 @@ bin/rapport mcp                        stdio MCP server
 bin/rapport version
 ```
 
-Web routes (M1, M2):
+Web routes (M1, M2, M3):
 
 ```
 GET  /                              contacts#index (root)
@@ -188,7 +188,7 @@ PATCH /contacts/:id/archive, /contacts/:id/restore
 GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /companies/new, /companies/:id, /companies/:id/edit, PATCH /companies/:id
 PATCH /companies/:id/archive, /companies/:id/restore
-GET  /deals, POST /deals            list (?view=open|won|lost|archived, ?sort=, ?dir=, ?page=) and create
+GET  /deals, POST /deals            list (?view=open|won|lost|archived, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
 GET  /deals/new, /deals/:id, /deals/:id/edit, PATCH /deals/:id
 PATCH /deals/:id/archive, /deals/:id/restore
 PATCH /deals/:id/move (stage_id), /advance, /win, /lose (lost_reason), /reopen
