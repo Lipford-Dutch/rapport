@@ -248,6 +248,7 @@ prod_run() {
     SECRET_KEY_BASE="$(printf 'accept%.0s' 1 2 3 4 5 6 7 8)" "$@"
 }
 prod_run bin/rails db:prepare > /dev/null
+printf 'accept-owner-1\n' | prod_run bin/rapport user add --name Owner --email owner@example.test --role owner > /dev/null
 prod_port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"
 prod_run bin/rails server -b 127.0.0.1 -p "$prod_port" -P "$scratch/prod.pid" > "$scratch/prod.log" 2>&1 &
 server_pid="$!"
@@ -260,8 +261,7 @@ if [ "$host_status" != "403" ]; then
   exit 1
 fi
 
-jar="$scratch/prod.jar"
-curl -s -c "$jar" -D "$scratch/prod.headers" -H 'Host: crm.example.test' "$prod_url/session/new" > "$scratch/prod.html"
+curl -s -D "$scratch/prod.headers" -H 'Host: crm.example.test' "$prod_url/session/new" > "$scratch/prod.html"
 if ! grep -qi '^strict-transport-security: max-age=' "$scratch/prod.headers" ||
    ! grep -i '^set-cookie: _rapport_session' "$scratch/prod.headers" | grep -i 'secure' | grep -i 'httponly' | grep -qi 'samesite=lax'; then
   echo "expected HSTS and a secure, HttpOnly, SameSite=Lax session cookie, got:" >&2
@@ -269,11 +269,13 @@ if ! grep -qi '^strict-transport-security: max-age=' "$scratch/prod.headers" ||
   exit 1
 fi
 
+# The cookie is Secure, so curl would not send it back over plain HTTP; pass it by hand.
+session_cookie="$(grep -i '^set-cookie: _rapport_session=' "$scratch/prod.headers" | sed 's/^[^:]*: //; s/;.*//' | tr -d '\r')"
 token="$(sed -n 's/.*name="authenticity_token" value="\([^"]*\)".*/\1/p' "$scratch/prod.html" | head -n 1)"
 codes=""
 n=0
 while [ "$n" -lt 11 ]; do
-  code="$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" -H 'Host: crm.example.test' \
+  code="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $session_cookie" -H 'Host: crm.example.test' \
     --data-urlencode "authenticity_token=$token" -d email_address=nobody@example.test -d password=wrong-password \
     "$prod_url/session")"
   codes="$codes $code"
