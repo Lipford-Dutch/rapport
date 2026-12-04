@@ -2,16 +2,17 @@
 
 rapport is a self-hosted, open-source web CRM for a small business: contacts,
 companies, deals in a pipeline, activities and tasks, run on your own machine
-with one SQLite database. The core knows nothing about any trade; a pack of
+with SQLite and nothing else to install. The core knows nothing about any trade; a pack of
 plain files shapes it to one.
 
-<!-- M8 rebase round: screenshot (docs/images/, 1400x900, general pack sample data) goes here. -->
+![The deal board with the auto-dealer pack's invented sample store: ten pipeline stages from Lead received onward, each with its deals](docs/images/deal-board.png)
 
-## Packs
+## Industry packs
 
-A pack is a folder of YAML, Markdown and CSV files: pipeline stages, custom
-fields, saved views, message templates and sample data. It never runs code.
-Part of the general pack's `fields.yml`:
+A pack is a folder of plain files that shapes the core to one line of work:
+pipelines and their stages, custom fields, saved views, message templates and
+sample data. It is YAML, Markdown and CSV only and never runs code. Part of the
+general pack's `fields.yml`:
 
 ```yaml
 contact:
@@ -21,12 +22,18 @@ contact:
   options: [ Referral, Website, Inbound, Outbound, Other ]
 ```
 
-<!-- M8 rebase round: Industry packs (general and auto-dealer) to be finished once M6 merges. -->
-### Industry packs
+Two packs ship with rapport:
 
-`packs/general/` (a plain sales pipeline) is installed by default. Install
-another with `bin/rapport pack install <dir>` or from the Packs page, or write
-your own: [docs/PACKS.md](docs/PACKS.md) has the format and a worked example.
+- `packs/general/`: a plain sales pipeline, installed by default.
+- `packs/auto-dealer/`: a car-sales pipeline from lead to delivery (the board
+  above), lead and trade fields, consent records, follow-up templates and an
+  invented sample store. **It is built from published sources and has not been
+  used by a dealership.** See its [README](packs/auto-dealer/README.md) and
+  [SOURCES.md](packs/auto-dealer/SOURCES.md).
+
+Choose a pack on the first-run screen, on the Packs page, or with
+`bin/rapport pack install <dir> [--sample] [--primary]`. Writing your own:
+[docs/PACKS.md](docs/PACKS.md).
 
 ## Quick start on localhost
 
@@ -58,27 +65,33 @@ and nginx, updating, and backup and restore.
 ## Agents: CLI and MCP
 
 `bin/rapport` reads and writes the same records as the web UI, through the
-same rules:
+same rules, so a script or an agent with a shell can work the CRM:
 
 ```bash
 bin/rapport contacts list --json
 bin/rapport deals create --as you@example.com --set name="Renewal" --set contact_id=3
 bin/rapport search renewal
-bin/rapport backup rapport.tar.gz
+bin/rapport pack install packs/auto-dealer --primary
 ```
 
-`bin/rapport help` lists every command. `bin/rapport mcp` runs a local stdio
-[MCP](https://modelcontextprotocol.io) server so an agent such as Claude Code or
-Codex can search, list, create and update records, attributed to a team member
-or read-only. There are no API tokens or remote endpoints in v1. See
-[docs/MCP.md](docs/MCP.md).
+`bin/rapport help` lists every command; packs are managed as in
+[docs/PACKS.md](docs/PACKS.md).
+
+`bin/rapport mcp` runs a local stdio [MCP](https://modelcontextprotocol.io)
+server for agents such as Claude Code or Codex: search, list and read records,
+and (when started `--as` a team member) create and update them, with every
+write attributed to that member. There are no API tokens or remote endpoints in
+v1. See [docs/MCP.md](docs/MCP.md).
 
 ## Status
 
-Version 0.1, working toward v1: every feature marked v1 in
-[docs/PLAN.md](docs/PLAN.md) §3 passing `scripts/accept.sh` on Linux and macOS.
-Not in v1: sending email or SMS, a hosted service, mobile apps. New to Rails?
-Start with [docs/RAILS.md](docs/RAILS.md).
+v1 is feature-complete: every feature marked v1 in
+[docs/PLAN.md](docs/PLAN.md) §3 passes `scripts/accept.sh` on Linux and macOS.
+It is not yet tagged or released; the version is 0.1.0 and
+[CHANGELOG.md](CHANGELOG.md) lists what it contains. The auto-dealer pack is
+built from published sources and untested with a dealership. Not in v1:
+sending email or SMS, a hosted service, mobile apps. New to Rails? Start with
+[docs/RAILS.md](docs/RAILS.md).
 
 ## Licence
 

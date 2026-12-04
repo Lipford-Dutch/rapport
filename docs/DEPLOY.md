@@ -65,20 +65,36 @@ a laptop.
 
 Create the owner account now, before the hostname is reachable from the
 internet: until a user exists, the first-run screen is open to whoever reaches
-the URL first.
+the URL first. There are two ways.
+
+**From the command line** (works before anything is exposed):
 
 ```bash
 docker compose exec rapport bin/rapport user add --name "Your Name" --email you@example.com --role owner
 ```
 
 It asks for a password (at least 8 characters). Once a user exists, the
-first-run screen is gone and every page asks for a sign-in. (If you prefer the
-browser, finish the first-run screen before you start the tunnel; see §7 for
-reaching it on localhost.) To load the general pack's sample records as well:
+first-run screen is gone and every page asks for a sign-in. Then choose the
+pack. The general pack (a plain sales pipeline) is already installed; to load
+its sample records, or to make another pack's pipeline the main one:
 
 ```bash
 docker compose exec rapport bin/rapport pack install packs/general --sample
+docker compose exec rapport bin/rapport pack install packs/auto-dealer --sample --primary
 ```
+
+`--primary` makes that pack's pipeline the one the board and new deals open on;
+the general pipeline stays as a second tab, and the owner can archive it on the
+Packs page while it holds no deals. Leave out `--sample` for an empty install.
+The auto-dealer pack is built from published sources and has not been used by a
+dealership; see `packs/auto-dealer/README.md`.
+
+**In the browser**: open the first-run screen on this machine before the tunnel
+or proxy is running (§7 shows how to reach it over plain HTTP on localhost),
+create the owner, pick a pack and tick "Include sample data" if you want it.
+Picking a pack there installs it as the main pipeline and archives the general
+pipeline while it is unused, so a new auto-dealer install shows only the
+"Road to the sale" stages.
 
 ## 4. HTTPS through a Cloudflare Tunnel
 
@@ -249,6 +265,19 @@ process, unless `--force`.
   the address bar.
 - Sign-in says "Too many sign-in attempts": ten attempts from one address in
   three minutes; wait and try again.
+
+## Not verified
+
+The maintainers ran every command in this guide on Linux with Docker Engine,
+with Caddy (`tls internal`) standing in for the HTTPS front. These parts were
+not run:
+
+- the Cloudflare dashboard steps and a real tunnel (§4);
+- whether the tunnel passes the original `Host` header through to the app
+  unchanged (if it does not, `RAPPORT_HOSTS` refuses the request with 403;
+  set the public hostname's "HTTP Host Header" option to your hostname);
+- the nginx configuration (§6);
+- Docker Desktop on macOS and Windows.
 
 ## Not covered
 

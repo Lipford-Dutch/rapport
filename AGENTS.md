@@ -9,7 +9,12 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-M8 (#9), last touched 2026-12-03: `bin/rapport backup|restore` over
+v1 feature-complete, not tagged (2026-12-03): M0 to M8 are done, every v1 row
+in `docs/PLAN.md` §3 passes `scripts/accept.sh`, the version stays 0.1.0 and
+`CHANGELOG.md` has its unreleased entry. No tag, release or image has been
+published; the maintainers decide when.
+
+M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
 `lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
 database, the Active Storage blobs and a checksummed `manifest.json`; restore
 verifies everything in a staging folder before touching data, refuses without
@@ -35,8 +40,7 @@ setup archives the unused general pipeline); archiving a pipeline (refused with
 open deals); `@me` and `@today` in view filters (`Rapport::Views::Tokens`);
 `status`, `lost_reason`, `closed_on` on deal imports and samples; lost reason,
 status and closing date as view fields; `deals list --pipeline`, `list_records`
-`pipeline`, stage keys resolved in the deal's own pipeline. Next up: M8
-(deployment, backup/restore).
+`pipeline`, stage keys resolved in the deal's own pipeline.
 
 M7 (#8), last touched 2026-12-03: shared `Rapport::Records` service layer for
 contacts, companies, deals, tasks, and activities (with strict attribute and
