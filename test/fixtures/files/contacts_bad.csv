@@ -1,0 +1,7 @@
+External ID,First name,Last name,Email,Account tier,Renewal date
+cont-2001,Morgan,Lee,morgan@example.com,Standard,2026-03-01
+cont-2002,,Nobody,nobody@example.com,,
+cont-2003,Taylor,Reed,taylor@example.com,,2026-13-45
+cont-2004,Jamie,Cole,jamie@example.com,Platinum,
+cont-2001,Morgan,Again,morgan2@example.com,,
+cont-2005,Quinn,Hart,not-an-email,,

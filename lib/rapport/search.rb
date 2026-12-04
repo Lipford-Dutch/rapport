@@ -3,6 +3,9 @@ module Rapport
   # FTS5 table (search_entries). The index is a cache: rebuild! refills it from
   # the records, which stay the truth. User text never reaches MATCH raw.
   module Search
+    # Each record's row has a fixed rowid (id * 8 + type code), so keeping it in
+    # step is a rowid lookup rather than a scan of the unindexed columns.
+    TYPE_CODES = { "Contact" => 1, "Company" => 2, "Deal" => 3, "Activity" => 4 }.freeze
     MAX_TOKENS = 12
     MAX_TOKEN_LENGTH = 64
     MARK_START = "\u0002"
@@ -41,24 +44,55 @@ module Rapport
     end
 
     def index(record)
-      return remove(record) unless indexable?(record)
+      return if deferred?
 
+      index_all([ record ])
+    end
+
+    # Writes the rows for many records at once (an import indexes each batch so).
+    def index_all(records)
       connection.transaction do
-        remove(record)
-        connection.insert(
-          "INSERT INTO search_entries (record_type, record_id, title, body) VALUES (?, ?, ?, ?)",
-          "Search Index", nil, nil, nil,
-          [ record.class.name, record.id, record.search_title.to_s, record.search_body.to_s ]
-        )
+        records.each_slice(200) do |slice|
+          remove_rowids(slice.map { |r| rowid_for(r) })
+          rows = slice.select { |r| indexable?(r) }
+          next if rows.empty?
+
+          placeholders = Array.new(rows.size, "(?, ?, ?, ?, ?)").join(", ")
+          binds = rows.flat_map { |r| [ rowid_for(r), r.class.name, r.id, r.search_title.to_s, r.search_body.to_s ] }
+          connection.exec_query(
+            "INSERT INTO search_entries (rowid, record_type, record_id, title, body) VALUES #{placeholders}",
+            "Search Index", binds
+          )
+        end
       end
+      connection.clear_query_cache
     end
 
     def remove(record)
-      connection.delete(
-        "DELETE FROM search_entries WHERE record_type = ? AND record_id = ?",
-        "Search Remove",
-        [ record.class.name, record.id ]
-      )
+      remove_rowids([ rowid_for(record) ])
+      connection.clear_query_cache
+    end
+
+    def remove_rowids(rowids)
+      placeholders = Array.new(rowids.size, "?").join(", ")
+      connection.exec_query("DELETE FROM search_entries WHERE rowid IN (#{placeholders})", "Search Remove", rowids)
+    end
+
+    # Skips per-record indexing inside the block; the caller indexes in bulk.
+    def deferring
+      previous = Thread.current[:rapport_search_deferred]
+      Thread.current[:rapport_search_deferred] = true
+      yield
+    ensure
+      Thread.current[:rapport_search_deferred] = previous
+    end
+
+    def deferred?
+      Thread.current[:rapport_search_deferred] == true
+    end
+
+    def rowid_for(record)
+      (record.id * 8) + TYPE_CODES.fetch(record.class.name)
     end
 
     def indexable?(record)
@@ -68,12 +102,13 @@ module Rapport
     # Empties the index and refills it from every record.
     def rebuild!
       connection.transaction do
-        connection.delete("DELETE FROM search_entries", "Search Clear")
-        Contact.includes(:company, :tags).find_each { |r| index(r) }
-        Company.includes(:tags).find_each { |r| index(r) }
-        Deal.includes(:contact, :company, :stage, :tags).find_each { |r| index(r) }
-        Activity.where(system_entry: false).find_each { |r| index(r) }
+        connection.exec_query("DELETE FROM search_entries", "Search Clear")
+        Contact.includes(:company, :tags).find_in_batches { |batch| index_all(batch) }
+        Company.includes(:tags).find_in_batches { |batch| index_all(batch) }
+        Deal.includes(:contact, :company, :stage, :tags).find_in_batches { |batch| index_all(batch) }
+        Activity.where(system_entry: false).find_in_batches { |batch| index_all(batch) }
       end
+      connection.clear_query_cache
       count
     end
 
