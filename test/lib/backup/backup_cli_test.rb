@@ -41,6 +41,7 @@ class BackupCliTest < ActiveSupport::TestCase
   def state
     JSON.parse(rails_runner(<<~RUBY).lines.last)
       puts({ contacts: Contact.order(:id).pluck(:first_name), deals: Deal.order(:id).pluck(:name),
+             pipelines: Pipeline.order(:key).map { |p| [ p.key, p.pack_name, p.archived_at.present?, p.position ] },
              search: Rapport::Search.query("Quillfeather").map { |r| [ r.record_type, r.title ] } }.to_json)
     RUBY
   end
@@ -53,6 +54,9 @@ class BackupCliTest < ActiveSupport::TestCase
       contact = Contact.create!(first_name: "Avery", last_name: "Quillfeather")
       stage = Stage.order(:pipeline_id, :position).first
       Deal.create!(name: "Quillfeather renewal", contact: contact, owner: owner, pipeline: stage.pipeline, stage: stage)
+      spare = Pipeline.create!(key: "spare", name: "Spare", pack_name: "general", position: 5)
+      spare.make_primary!
+      Pipeline.find_by!(key: "spare").update!(archived_at: Time.utc(2026, 12, 1))
     RUBY
     archive = File.join(@dir, "backup.tar.gz")
     out, err, code = run_child("bin/rapport", "backup", archive)
@@ -62,11 +66,13 @@ class BackupCliTest < ActiveSupport::TestCase
 
     rails_runner(<<~RUBY)
       Contact.find_by!(last_name: "Quillfeather").update!(first_name: "Morgan")
+      Pipeline.find_by!(key: "spare").update!(archived_at: nil, pack_name: "other")
       deal = Deal.first
       Deal.create!(name: "Second deal", contact: deal.contact, owner: deal.owner, pipeline: deal.pipeline, stage: deal.stage)
     RUBY
     changed = state
     assert_includes changed["contacts"], "Morgan"
+    assert_includes before["pipelines"], [ "spare", "general", true, 0 ], "pack_name, archived_at and position are in the backup"
 
     out, err, code = run_child("bin/rapport", "restore", archive)
     assert_equal [ 1, "" ], [ code, out ]
