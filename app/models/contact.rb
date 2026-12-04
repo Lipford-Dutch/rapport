@@ -3,6 +3,7 @@ class Contact < ApplicationRecord
   include Trackable
   include HasCustomFields
   include Taggable
+  include Searchable
 
   SORT_COLUMNS = %w[name email phone title company created_at updated_at].freeze
   DEFAULT_SORT = "name"
@@ -49,6 +50,14 @@ class Contact < ApplicationRecord
 
   def full_name
     [ first_name, last_name ].compact_blank.join(" ")
+  end
+
+  def search_title
+    full_name
+  end
+
+  def search_body
+    [ email, phone, title, company&.name, notes, external_id, custom_and_tag_search_text ].compact_blank.join(" ")
   end
 
   def to_cli_hash

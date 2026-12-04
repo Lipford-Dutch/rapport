@@ -3,6 +3,7 @@ class Company < ApplicationRecord
   include Trackable
   include HasCustomFields
   include Taggable
+  include Searchable
 
   SORT_COLUMNS = %w[name website phone created_at updated_at].freeze
   DEFAULT_SORT = "name"
@@ -40,6 +41,14 @@ class Company < ApplicationRecord
 
   def self.sort_direction(direction)
     direction.to_s.downcase == "desc" ? "desc" : "asc"
+  end
+
+  def search_title
+    name
+  end
+
+  def search_body
+    [ website, phone, address, notes, external_id, custom_and_tag_search_text ].compact_blank.join(" ")
   end
 
   def to_cli_hash
