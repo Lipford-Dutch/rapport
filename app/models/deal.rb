@@ -49,40 +49,40 @@ class Deal < ApplicationRecord
     stage&.next_stage
   end
 
-  def advance!(by: Current.user)
+  def advance!(by: Current.user, agent_name: nil)
     following = next_stage
     unless following
       errors.add(:stage, "is already the last stage")
       raise ActiveRecord::RecordInvalid, self
     end
-    move_to!(following, by: by)
+    move_to!(following, by: by, agent_name: agent_name)
   end
 
-  def move_to!(new_stage, by: Current.user)
+  def move_to!(new_stage, by: Current.user, agent_name: nil)
     from = stage
     return true if new_stage == from
 
     transaction do
       update!(stage: new_stage)
-      log!("Moved from #{from.name} to #{new_stage.name}", by)
+      log!("Moved from #{from.name} to #{new_stage.name}", by, agent_name: agent_name)
     end
   rescue ActiveRecord::RecordInvalid
     restore_attributes(%w[stage_id])
     raise
   end
 
-  def win!(by: Current.user)
-    close!("won", nil, "Marked as won", by)
+  def win!(by: Current.user, agent_name: nil)
+    close!("won", nil, "Marked as won", by, agent_name: agent_name)
   end
 
-  def lose!(reason:, by: Current.user)
-    close!("lost", reason, "Marked as lost: #{reason.to_s.strip}", by)
+  def lose!(reason:, by: Current.user, agent_name: nil)
+    close!("lost", reason, "Marked as lost: #{reason.to_s.strip}", by, agent_name: agent_name)
   end
 
-  def reopen!(by: Current.user)
+  def reopen!(by: Current.user, agent_name: nil)
     transaction do
       update!(status: "open", closed_at: nil, lost_reason: nil)
-      log!("Reopened", by)
+      log!("Reopened", by, agent_name: agent_name)
     end
   end
 
@@ -118,7 +118,7 @@ class Deal < ApplicationRecord
   end
 
   private
-    def close!(new_status, reason, entry, by)
+    def close!(new_status, reason, entry, by, agent_name: nil)
       unless open?
         errors.add(:status, "is already #{status}; reopen the deal first")
         raise ActiveRecord::RecordInvalid, self
@@ -126,15 +126,22 @@ class Deal < ApplicationRecord
 
       transaction do
         update!(status: new_status, lost_reason: reason, closed_at: Time.current)
-        log!(entry, by)
+        log!(entry, by, agent_name: agent_name)
       end
     rescue ActiveRecord::RecordInvalid
       restore_attributes(%w[status lost_reason closed_at])
       raise
     end
 
-    def log!(body, user)
-      activities.create!(kind: "note", body: body, user: user, system_entry: true, occurred_at: Time.current)
+    def log!(body, user, agent_name: nil)
+      activities.create!(
+        kind: "note",
+        body: body,
+        user: user,
+        agent_name: agent_name,
+        system_entry: true,
+        occurred_at: Time.current
+      )
     end
 
     def assign_defaults

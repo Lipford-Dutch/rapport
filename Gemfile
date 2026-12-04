@@ -40,6 +40,9 @@ gem "image_processing", "~> 1.2"
 # CSV import and export (a bundled gem since Ruby 3.4, so it must be listed)
 gem "csv", "~> 3.3"
 
+# Official Ruby SDK for the Model Context Protocol [https://github.com/modelcontextprotocol/ruby-sdk]
+gem "mcp", "~> 1.13.0"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"

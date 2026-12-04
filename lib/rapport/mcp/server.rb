@@ -1,0 +1,103 @@
+require "mcp"
+
+module Rapport
+  module Mcp
+    # Builds and runs the stdio MCP server over the official `mcp` Ruby SDK.
+    module Server
+      DEFAULT_AGENT = "agent"
+      MAX_TEXT_LENGTH = 4_000
+
+      module_function
+
+      def build(actor: nil, agent_name: nil, read_only: false)
+        effective_read_only = read_only || actor.nil?
+        resolved_actor = actor ? Rapport::Records.resolve_user(actor) : nil
+
+        tools = ReadTools.build
+        tools += WriteTools.build(actor: resolved_actor, explicit_agent: agent_name) unless effective_read_only
+
+        configuration = MCP::Configuration.new(
+          validate_tool_call_arguments: false,
+          exception_reporter: ->(error, _ctx) { Rails.logger.error("MCP error: #{error.class}: #{error.message}") }
+        )
+
+        MCP::Server.new(
+          name: "rapport",
+          version: Rapport::VERSION,
+          instructions: build_instructions(read_only: effective_read_only, actor: resolved_actor),
+          tools: tools,
+          configuration: configuration
+        )
+      end
+
+      def run_stdio(actor: nil, agent_name: nil, read_only: false)
+        $stdout.sync = true
+        server = build(actor: actor, agent_name: agent_name, read_only: read_only)
+        transport = MCP::Server::Transports::StdioTransport.new(server)
+        transport.open
+      end
+
+      def registered_tool_names(read_only: false)
+        tools = ReadTools.build
+        tools += WriteTools.build(actor: nil, explicit_agent: nil) unless read_only
+        tools.map(&:name_value)
+      end
+
+      def resolve_agent_name(explicit_agent, server_context)
+        explicit = explicit_agent.to_s.strip
+        return explicit unless explicit.empty?
+
+        info = server_context.respond_to?(:client_info) ? server_context.client_info : nil
+        client_name = info.is_a?(Hash) ? (info[:name] || info["name"]).to_s.strip : ""
+        client_name.empty? ? DEFAULT_AGENT : client_name
+      end
+
+      def json_response(payload)
+        MCP::Tool::Response.new([ { type: "text", text: JSON.pretty_generate(truncate_payload(payload)) } ])
+      end
+
+      def truncate_payload(value)
+        case value
+        when Array
+          value.map { |item| truncate_payload(item) }
+        when Hash
+          truncated = false
+          result = {}
+          value.each do |k, v|
+            if v.is_a?(String) && v.length > MAX_TEXT_LENGTH
+              result[k] = v[0, MAX_TEXT_LENGTH]
+              truncated = true
+            else
+              result[k] = truncate_payload(v)
+            end
+          end
+          result[:truncated] = true if truncated
+          result
+        else
+          value
+        end
+      end
+
+      def error_response(message)
+        MCP::Tool::Response.new([ { type: "text", text: message.to_s } ], error: true)
+      end
+
+      def safely
+        yield
+      rescue Rapport::Records::Error => e
+        error_response(e.message)
+      rescue StandardError => e
+        Rails.logger.error("MCP tool failure: #{e.class}: #{e.message}")
+        error_response("Internal error while executing tool.")
+      end
+
+      def build_instructions(read_only:, actor:)
+        if read_only
+          "rapport CRM MCP server (read-only mode). Write tools are disabled; start with --as <email> (without --read-only) to enable writes."
+        else
+          "rapport CRM MCP server acting as #{actor.name} (#{actor.email_address})."
+        end
+      end
+    end
+  end
+end

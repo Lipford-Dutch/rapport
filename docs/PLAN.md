@@ -123,7 +123,7 @@ The lock lists both `x86_64-linux` and `arm64-darwin`.
 | `rubocop-rails-omakase`, `brakeman`, `bundler-audit` | 1.1.0, 8.1.1, 0.9.3 | Lint and security scans; all ship with a new Rails app |
 | `bcrypt` | M1 | Arrives with the authentication generator |
 | `csv` | 3.3.7 | CSV import and export; a bundled gem since Ruby 3.4, so it must be in the `Gemfile` |
-| `mcp` | M7 | The official Ruby SDK for the Model Context Protocol (1.12.0 as of 2026-11-28), for `bin/rapport mcp` |
+| `mcp` | 1.13.0 | The official Ruby SDK for the Model Context Protocol, for `bin/rapport mcp` |
 
 Pack files are YAML, which Ruby reads without a gem. CSV handling uses the `csv`
 gem. Search is an SQLite FTS5 virtual table (`search_entries`), which
@@ -162,10 +162,12 @@ bin/rapport user add|list|passwd
 bin/rapport pack list|validate <dir>|install <dir>|export <dir>
 bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]
 bin/rapport export <type> [--json|--csv] [--all | --view <key>]
-bin/rapport contacts|companies|deals|tasks list [--json]
+bin/rapport contacts|companies|deals|tasks|activities list|show <id>|create|update <id> [--json]
+bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
+bin/rapport tasks complete <id>
 bin/rapport search <query> [--json]
 bin/rapport backup <file> | restore <file>
-bin/rapport mcp                        stdio MCP server
+bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]   stdio MCP server
 bin/rapport version
 ```
 

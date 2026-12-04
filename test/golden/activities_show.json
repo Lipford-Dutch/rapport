@@ -1,0 +1,13 @@
+{
+  "id": 502,
+  "subject_type": "Deal",
+  "subject_id": 301,
+  "kind": "note",
+  "body": "Summarised the last three emails.",
+  "occurred_at": "2026-01-21T14:02:00Z",
+  "user_id": 2,
+  "agent_name": "Agent",
+  "system_entry": false,
+  "created_at": "2026-01-21T14:02:00Z",
+  "updated_at": "2026-01-21T14:02:00Z"
+}

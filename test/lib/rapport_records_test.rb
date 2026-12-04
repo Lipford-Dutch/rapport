@@ -1,0 +1,248 @@
+require "test_helper"
+
+class RapportRecordsTest < ActiveSupport::TestCase
+  setup do
+    @owner = users(:owner)
+    @member = users(:member)
+    @inactive = users(:deactivated_member)
+  end
+
+  test "list returns bounded active records in id order and supports include_all, limit, and offset" do
+    contacts = Rapport::Records.list("contacts")
+    assert_equal [ 201, 202 ], contacts.map { |c| c[:id] }
+
+    limited = Rapport::Records.list("deals", limit: 2, offset: 1)
+    assert_equal [ 302, 303 ], limited.map { |d| d[:id] }
+
+    all_deals = Rapport::Records.list("deals", include_all: true)
+    assert_includes all_deals.map { |d| d[:id] }, 304
+
+    open_tasks = Rapport::Records.list("tasks")
+    assert_not_includes open_tasks.map { |t| t[:id] }, 403
+    all_tasks = Rapport::Records.list("tasks", include_all: true)
+    assert_includes all_tasks.map { |t| t[:id] }, 403
+
+    activities = Rapport::Records.list("activities")
+    assert_equal [ 501, 502, 503 ], activities.map { |a| a[:id] }
+
+    deal_activities = Rapport::Records.list("activities", subject_type: "deal", subject_id: 301)
+    assert_equal [ 502 ], deal_activities.map { |a| a[:id] }
+  end
+
+  test "show returns one record hash and raises NotFound for unknown id" do
+    contact = Rapport::Records.show("contacts", 201)
+    assert_equal "Jordan", contact[:first_name]
+    assert_equal "Preferred", contact[:custom]["account_tier"]
+    assert_equal %w[vip wholesale], contact[:tags]
+
+    assert_raises(Rapport::Records::NotFound) { Rapport::Records.show("contacts", 999_999) }
+    assert_raises(Rapport::Records::NotFound) { Rapport::Records.show("contacts", "abc") }
+  end
+
+  test "writes reject missing, unknown, and deactivated acting users before mutating" do
+    assert_no_difference "Contact.count" do
+      assert_raises(Rapport::Records::UserNotFound) do
+        Rapport::Records.create("contacts", { first_name: "Test" }, actor: nil)
+      end
+
+      assert_raises(Rapport::Records::UserNotFound) do
+        Rapport::Records.create("contacts", { first_name: "Test" }, actor: "nobody@example.com")
+      end
+
+      assert_raises(Rapport::Records::UserNotFound) do
+        Rapport::Records.create("contacts", { first_name: "Test" }, actor: @inactive.email_address)
+      end
+    end
+  end
+
+  test "create and update contacts, companies, deals, tasks, and activities with custom fields and tags" do
+    contact = Rapport::Records.create(
+      "contacts",
+      {
+        first_name: "Casey",
+        last_name: "Nguyen",
+        email: "casey@example.com",
+        custom: { account_tier: "Preferred", priority_score: 90 },
+        tags: %w[vip inbound]
+      },
+      actor: @owner.email_address
+    )
+    assert_equal "Casey", contact[:first_name]
+    assert_equal({ "account_tier" => "Preferred", "priority_score" => 90 }, contact[:custom])
+    assert_equal %w[inbound vip], contact[:tags]
+
+    updated_contact = Rapport::Records.update(
+      "contacts",
+      contact[:id],
+      { title: "Director", custom: { priority_score: 95 }, tags: %w[vip] },
+      actor: @owner.email_address
+    )
+    assert_equal "Director", updated_contact[:title]
+    assert_equal 95, updated_contact[:custom]["priority_score"]
+    assert_equal %w[vip], updated_contact[:tags]
+
+    company = Rapport::Records.create(
+      "companies",
+      { name: "Beacon Supply", website: "https://beacon.example", custom: { region: "East" }, tags: [ "partner" ] },
+      actor: @owner.email_address
+    )
+    assert_equal "Beacon Supply", company[:name]
+    assert_equal({ "region" => "East" }, company[:custom])
+    assert_equal [ "partner" ], company[:tags]
+
+    deal = Rapport::Records.create(
+      "deals",
+      { name: "Beacon Q3", contact_id: contact[:id], value: "2500.00", stage_key: "qualified", custom: { deal_priority: "High" }, tags: [ "q3" ] },
+      actor: @member.email_address
+    )
+    assert_equal "qualified", deal[:stage_key]
+    assert_equal @member.id, deal[:owner_id]
+    assert_equal({ "deal_priority" => "High" }, deal[:custom])
+    assert_equal [ "q3" ], deal[:tags]
+
+    task = Rapport::Records.create(
+      "tasks",
+      { title: "Send proposal", due_on: "2026-03-10", subject_type: "deal", subject_id: deal[:id] },
+      actor: @member.email_address
+    )
+    assert_equal "Deal", task[:subject_type]
+    assert_equal deal[:id], task[:subject_id]
+    assert_equal @member.id, task[:owner_id]
+
+    activity = Rapport::Records.create(
+      "activities",
+      { subject_type: "contact", subject_id: contact[:id], kind: "call", body: "Intro call" },
+      actor: @member.email_address,
+      agent_name: "Codex"
+    )
+    assert_equal "Contact", activity[:subject_type]
+    assert_equal @member.id, activity[:user_id]
+    assert_equal "Codex", activity[:agent_name]
+  end
+
+  test "invalid write of each record type raises ValidationError with model messages" do
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.create("contacts", { last_name: "NoFirst" }, actor: @owner.email_address)
+    end
+    assert_includes err.messages, "First name can't be blank"
+
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.create("companies", { name: "Bad Site", website: "not-a-url" }, actor: @owner.email_address)
+    end
+    assert_match(/Website must start with http/, err.message)
+
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.create("deals", { name: "Bad Deal", contact_id: 201, value: -10 }, actor: @owner.email_address)
+    end
+    assert_match(/Value must be greater than or equal to 0/, err.message)
+
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.create("tasks", { title: "No due date" }, actor: @owner.email_address)
+    end
+    assert_includes err.messages, "Due on can't be blank"
+
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.create("activities", { subject_type: "contact", subject_id: 201, kind: "fax", body: "Hi" }, actor: @owner.email_address)
+    end
+    assert_match(/Kind is not included in the list/, err.message)
+  end
+
+  test "deal lifecycle actions, complete_task, and log_activity delegate to models and attribute agent" do
+    moved = Rapport::Records.move_deal(301, stage: "proposal", actor: @member.email_address, agent_name: "Claude")
+    assert_equal "proposal", moved[:stage_key]
+    entry = Deal.find(301).activities.first
+    assert entry.system_entry?
+    assert_equal @member.id, entry.user_id
+    assert_equal "Claude", entry.agent_name
+    assert_equal "Claude · Sam Chen", entry.author_label
+
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.lose_deal(301, reason: "", actor: @member.email_address)
+    end
+    assert_includes err.messages, "Lost reason can't be blank"
+
+    lost = Rapport::Records.lose_deal(301, reason: "Budget frozen", actor: @member.email_address, agent_name: "Claude")
+    assert_equal "lost", lost[:status]
+    assert_equal "Budget frozen", lost[:lost_reason]
+
+    reopened = Rapport::Records.reopen_deal(301, actor: @owner.email_address)
+    assert_equal "open", reopened[:status]
+
+    won = Rapport::Records.win_deal(301, actor: @owner.email_address, agent_name: "Claude")
+    assert_equal "won", won[:status]
+
+    done_task = Rapport::Records.complete_task(401, actor: @owner.email_address)
+    assert_not_nil done_task[:completed_at]
+
+    logged = Rapport::Records.log_activity(
+      subject_type: "contact",
+      subject_id: 201,
+      kind: "note",
+      body: "Follow-up summary",
+      actor: @member.email_address,
+      agent_name: "Claude"
+    )
+    assert_equal "Claude", logged[:agent_name]
+    assert_equal @member.id, logged[:user_id]
+  end
+
+  test "search and describe_fields return bounded results and active field definitions" do
+    Rapport::Search.rebuild!
+    results = Rapport::Records.search("Jordan")
+    assert results.any? { |r| r[:record_type] == "Contact" && r[:record_id] == 201 }
+
+    fields = Rapport::Records.describe_fields("Contact")
+    keys = fields["Contact"].map { |f| f[:key] }
+    assert_includes keys, "account_tier"
+    assert_includes keys, "priority_score"
+    assert_not_includes keys, "legacy_code"
+  end
+
+  test "writes reject unknown, non-settable, unknown custom, and retired custom keys without mutating" do
+    assert_no_difference "Contact.count" do
+      err = assert_raises(Rapport::Records::ValidationError) do
+        Rapport::Records.create(
+          "contacts",
+          {
+            first_name: "Probe",
+            archived_at: "2020-01-01",
+            id: 7777,
+            custom_values: { x: 1 },
+            custom: { nope_key: "v", legacy_code: "old" }
+          },
+          actor: @owner.email_address
+        )
+      end
+      assert_match(/archived_at/, err.message)
+      assert_match(/id/, err.message)
+      assert_match(/custom_values/, err.message)
+      assert_match(/nope_key/, err.message)
+      assert_match(/account_tier/, err.message)
+      assert_match(/legacy_code.*retired/i, err.message)
+    end
+
+    deal = Deal.find(301)
+    original_stage_id = deal.stage_id
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.update(
+        "deals",
+        301,
+        { status: "won", stage_id: 999 },
+        actor: @owner.email_address
+      )
+    end
+    assert_match(/status.*close_deal/i, err.message)
+    assert_match(/stage_id.*move_deal_stage/i, err.message)
+    assert_equal "open", deal.reload.status
+    assert_equal original_stage_id, deal.stage_id
+  end
+
+  test "list supports saved view keys and raises NotFound on unknown view" do
+    deals = Rapport::Records.list("deals", view: "high_value")
+    assert_equal [ 305, 301 ], deals.map { |d| d[:id] }
+
+    assert_raises(Rapport::Records::NotFound) do
+      Rapport::Records.list("deals", view: "does_not_exist")
+    end
+  end
+end

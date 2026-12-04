@@ -3,7 +3,13 @@ module Rapport
     module DealsCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport deals list [--json] [--all]
+          bin/rapport deals list [--json] [--all] [--view KEY] [--limit N] [--offset N]
+          bin/rapport deals show <id> [--json]
+          bin/rapport deals create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport deals update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport deals move <id> --stage <key> [--as EMAIL] [--agent NAME] [--json]
+          bin/rapport deals win <id> [--as EMAIL] [--agent NAME] [--json]
+          bin/rapport deals lose <id> --reason <text> [--as EMAIL] [--agent NAME] [--json]
 
         Lists active deals (open, won and lost); --all adds archived ones.
       TEXT
@@ -14,6 +20,12 @@ module Rapport
         subcommand, *rest = args
         case subcommand
         when "list" then list(rest, cli)
+        when "show" then RecordHelpers.run_show("deals", rest, cli, usage_text: USAGE_TEXT)
+        when "create" then RecordHelpers.run_create("deals", rest, cli, usage_text: USAGE_TEXT)
+        when "update" then RecordHelpers.run_update("deals", rest, cli, usage_text: USAGE_TEXT)
+        when "move" then move(rest, cli)
+        when "win" then win(rest, cli)
+        when "lose" then lose(rest, cli)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -22,39 +34,80 @@ module Rapport
       end
 
       def list(args, cli)
-        json = false
-        include_all = false
+        contacts_by_id = nil
+        stages_by_id = nil
+        RecordHelpers.run_list("deals", args, cli, usage_text: USAGE_TEXT) do |row|
+          contacts_by_id ||= Contact.pluck(:id, :first_name, :last_name).to_h { |id, fn, ln| [ id, [ fn, ln ].compact_blank.join(" ") ] }
+          stages_by_id ||= Stage.pluck(:id, :name).to_h
+          state = row[:status] == "open" ? stages_by_id[row[:stage_id]] : row[:status]
+          [ row[:id], row[:name], contacts_by_id[row[:contact_id]], state, row[:value] ].join("\t")
+        end
+      end
+
+      def move(args, cli)
+        opts = { stage: nil, json: false, as: ENV["RAPPORT_USER"], agent: nil }
         parser = OptionParser.new do |o|
-          o.on("--json") { json = true }
-          o.on("--all") { include_all = true }
+          o.on("--stage KEY") { |v| opts[:stage] = v }
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--agent NAME") { |v| opts[:agent] = v }
+          o.on("--json") { opts[:json] = true }
         end
 
-        begin
-          parser.parse!(args)
-        rescue OptionParser::ParseError => e
-          return cli.usage_error(e.message, text: USAGE_TEXT)
+        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return cli.usage_error("deal id is required", text: USAGE_TEXT) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
+        return cli.usage_error("--stage is required", text: USAGE_TEXT) if opts[:stage].to_s.strip.empty?
+
+        RecordHelpers.with_records(cli) do
+          deal = Rapport::Records.move_deal(args.first, stage: opts[:stage], actor: opts[:as], agent_name: opts[:agent])
+          RecordHelpers.render_record(deal, cli, json: opts[:json])
+          OK
+        end
+      end
+
+      def win(args, cli)
+        opts = { json: false, as: ENV["RAPPORT_USER"], agent: nil }
+        parser = OptionParser.new do |o|
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--agent NAME") { |v| opts[:agent] = v }
+          o.on("--json") { opts[:json] = true }
         end
 
-        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
+        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return cli.usage_error("deal id is required", text: USAGE_TEXT) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
-        cli.boot_rails
-        scope = include_all ? Deal.all : Deal.active
-        deals = scope.includes(:contact, :stage, :tags).order(:id)
-
-        if json
-          cli.out.puts JSON.pretty_generate(deals.map(&:to_cli_hash))
-        else
-          deals.each do |d|
-            state = d.open? ? d.stage.name : d.status
-            cli.out.puts [ d.id, d.name, d.contact.full_name, state, format("%.2f", d.value) ].join("\t")
-          end
+        RecordHelpers.with_records(cli) do
+          deal = Rapport::Records.win_deal(args.first, actor: opts[:as], agent_name: opts[:agent])
+          RecordHelpers.render_record(deal, cli, json: opts[:json])
+          OK
         end
-        OK
+      end
+
+      def lose(args, cli)
+        opts = { reason: nil, json: false, as: ENV["RAPPORT_USER"], agent: nil }
+        parser = OptionParser.new do |o|
+          o.on("--reason TEXT") { |v| opts[:reason] = v }
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--agent NAME") { |v| opts[:agent] = v }
+          o.on("--json") { opts[:json] = true }
+        end
+
+        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return cli.usage_error("deal id is required", text: USAGE_TEXT) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
+        return cli.usage_error("--reason is required", text: USAGE_TEXT) if opts[:reason].nil?
+
+        RecordHelpers.with_records(cli) do
+          deal = Rapport::Records.lose_deal(args.first, reason: opts[:reason], actor: opts[:as], agent_name: opts[:agent])
+          RecordHelpers.render_record(deal, cli, json: opts[:json])
+          OK
+        end
       end
     end
   end
 end
 
-Rapport::CLI.command "deals", "Read deals (list)" do |args, cli|
+Rapport::CLI.command "deals", "Manage deals (list, show, create, update, move, win, lose)" do |args, cli|
   Rapport::CLI::DealsCommand.call(args, cli)
 end

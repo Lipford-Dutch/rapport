@@ -1,0 +1,152 @@
+require "test_helper"
+require "stringio"
+require Rails.root.join("lib/rapport/cli")
+
+class RapportCliRecordsTest < ActiveSupport::TestCase
+  def run_cli(argv, input: "")
+    out = StringIO.new
+    err = StringIO.new
+    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input)).run(argv)
+    [ out.string, err.string, code ]
+  end
+
+  test "show and activities list match goldens and unknown id exits 3" do
+    {
+      %w[activities list --json] => "activities_list.json",
+      %w[contacts show 201 --json] => "contacts_show.json",
+      %w[companies show 101 --json] => "companies_show.json",
+      %w[deals show 301 --json] => "deals_show.json",
+      %w[tasks show 401 --json] => "tasks_show.json",
+      %w[activities show 502 --json] => "activities_show.json"
+    }.each do |argv, golden|
+      out, err, code = run_cli(argv)
+      assert_equal Rapport::CLI::OK, code, "expected 0 for #{argv.join(' ')}, stderr: #{err}"
+      assert_empty err
+      assert_equal File.read(Rails.root.join("test/golden", golden)), out
+    end
+
+    _out, err, code = run_cli(%w[contacts show 999999])
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match(/not found/i, err)
+  end
+
+  test "create and update contacts via --set and --json-input with --as and RAPPORT_USER" do
+    _out, err, code = run_cli(%w[contacts create --set first_name=MissingActor])
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match(/Acting user required/, err)
+
+    _out, err, code = run_cli(%w[contacts create --as inactive@example.com --set first_name=Blocked])
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match(/deactivated/, err)
+
+    _out, err, code = run_cli(%w[contacts create --as owner@example.com --set last_name=])
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/First name can't be blank/, err)
+
+    out, err, code = run_cli(%w[
+      contacts create --as owner@example.com --json
+      --set first_name=Taylor --set last_name=Brooks
+      --set custom.account_tier=Enterprise --set custom.priority_score=77
+      --set tags=vip,outbound
+    ])
+    assert_equal Rapport::CLI::OK, code, err
+    created = JSON.parse(out)
+    assert_equal "Taylor", created["first_name"]
+    assert_equal({ "account_tier" => "Enterprise", "priority_score" => 77 }, created["custom"])
+    assert_equal %w[outbound vip], created["tags"]
+
+    previous_user = ENV["RAPPORT_USER"]
+    ENV["RAPPORT_USER"] = "member@example.com"
+    begin
+      out, err, code = run_cli(
+        [ "contacts", "update", created["id"].to_s, "--json-input", "--json" ],
+        input: JSON.generate({ title: "VP Sales", tags: [ "vip" ] })
+      )
+      assert_equal Rapport::CLI::OK, code, err
+      updated = JSON.parse(out)
+      assert_equal "VP Sales", updated["title"]
+      assert_equal [ "vip" ], updated["tags"]
+    ensure
+      ENV["RAPPORT_USER"] = previous_user
+    end
+  end
+
+  test "deals move, win, lose and tasks complete work and enforce exit codes" do
+    out, err, code = run_cli(%w[deals move 301 --stage proposal --as member@example.com --agent Codex --json])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_equal "proposal", JSON.parse(out)["stage_key"]
+    assert_equal "Codex", Deal.find(301).activities.first.agent_name
+
+    _out, err, code = run_cli([ "deals", "lose", "301", "--reason", "", "--as", "member@example.com" ])
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/Lost reason can't be blank/, err)
+
+    out, err, code = run_cli([ "deals", "lose", "301", "--reason", "Went quiet", "--as", "member@example.com", "--json" ])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_equal "lost", JSON.parse(out)["status"]
+
+    out, err, code = run_cli(%w[deals win 305 --as owner@example.com --json])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_equal "won", JSON.parse(out)["status"]
+
+    out, err, code = run_cli(%w[tasks complete 401 --as owner@example.com --json])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_not_nil JSON.parse(out)["completed_at"]
+  end
+
+  test "activities create and update attribute user and agent" do
+    out, err, code = run_cli([
+      "activities", "create", "--as", "member@example.com", "--agent", "Claude", "--json",
+      "--set", "subject_type=contact", "--set", "subject_id=201",
+      "--set", "kind=note", "--set", "body=Reviewed contract"
+    ])
+    assert_equal Rapport::CLI::OK, code, err
+    activity = JSON.parse(out)
+    assert_equal "Claude", activity["agent_name"]
+    assert_equal users(:member).id, activity["user_id"]
+
+    out, err, code = run_cli([
+      "activities", "update", activity["id"].to_s, "--as", "member@example.com", "--json",
+      "--set", "body=Reviewed signed contract"
+    ])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_equal "Reviewed signed contract", JSON.parse(out)["body"]
+  end
+
+  test "CLI rejects unknown, non-settable, and retired custom keys with exit 4" do
+    assert_no_difference "Contact.count" do
+      _out, err, code = run_cli(%w[
+        contacts create --as owner@example.com
+        --set first_name=Probe --set archived_at=2020-01-01 --set custom.nope_key=v
+      ])
+      assert_equal Rapport::CLI::INVALID, code
+      assert_match(/archived_at/, err)
+      assert_match(/nope_key/, err)
+    end
+
+    assert_no_difference "Contact.count" do
+      _out, err, code = run_cli(
+        %w[contacts create --as owner@example.com --json-input],
+        input: JSON.generate({ first_name: "Probe", id: 7777, custom: { legacy_code: "old" } })
+      )
+      assert_equal Rapport::CLI::INVALID, code
+      assert_match(/id/, err)
+      assert_match(/legacy_code.*retired/i, err)
+    end
+
+    _out, err, code = run_cli(%w[deals update 301 --as owner@example.com --set status=won --set stage_id=999])
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/status/, err)
+    assert_match(/stage_id/, err)
+  end
+
+  test "CLI list supports --view and exits 3 on unknown view" do
+    out, err, code = run_cli(%w[deals list --view high_value --json])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_equal [ 305, 301 ], JSON.parse(out).map { |d| d["id"] }
+
+    _out, err, code = run_cli(%w[deals list --view no_such_view])
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match(/not found/i, err)
+  end
+end
