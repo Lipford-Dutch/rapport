@@ -28,3 +28,11 @@
 .template-card__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .template-card__title h2 { font: var(--type-heading); letter-spacing: var(--tracking-heading); }
 .template-card__body { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-200); color: var(--ink); font: var(--type-body); white-space: pre-wrap; }
+
+.filter-rows { display: grid; gap: var(--space-3); }
+.filter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
+.filter-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.filter-row__actions { display: flex; align-items: flex-end; }
+@media (max-width: 640px) {
+  .filter-row { grid-template-columns: minmax(0, 1fr); }
+}

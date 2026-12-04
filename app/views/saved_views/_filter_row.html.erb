@@ -1,0 +1,28 @@
+<div class="filter-row" data-filter-row>
+  <div class="field">
+    <label>Field
+      <%= select_tag "saved_view[filters][][field]",
+        options_for_select([ [ "None", "" ] ] + Rapport::Views::Query.filter_fields_for(record_type), filter["field"]),
+        class: "input" %>
+    </label>
+  </div>
+  <div class="field">
+    <label>Condition
+      <%= select_tag "saved_view[filters][][op]",
+        options_for_select(filter_op_options, filter["op"].presence || "eq"),
+        class: "input" %>
+    </label>
+  </div>
+  <div class="field">
+    <label>Value
+      <%= text_field_tag "saved_view[filters][][value]", filter["value"],
+        class: "input", placeholder: "Leave blank for empty/present" %>
+    </label>
+  </div>
+  <div class="filter-row__actions">
+    <button type="button" class="button button--quiet" data-action="click->filters#remove" aria-label="Remove filter">
+      <%= icon("x", size: :sm) %>
+      <span>Remove</span>
+    </button>
+  </div>
+</div>

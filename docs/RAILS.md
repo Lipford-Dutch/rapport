@@ -14,7 +14,7 @@ Rails 8.1 app used the way Rails ships, so the
 | `app/helpers/` | View helpers, such as `icon` (`icons_helper.rb`), sidebar navigation (`navigation_helper.rb`), custom fields and tags (`custom_fields_helper.rb`), avatars, dates, and sorting (`application_helper.rb`). |
 | `app/assets/stylesheets/` | Plain CSS, no build step. `tokens.css` holds every color, size and font token; other files use only its variables. |
 | `app/assets/fonts/`, `app/assets/images/` | Hanken Grotesk, Lucide icons (`icons/`), and rapport logos (`logo/`), each with its licence. |
-| `app/javascript/` | Stimulus controllers (`shortcuts`, `drawer`, `theme`, `board` for the deal board's drag and drop, `copy` for message templates), loaded through import maps (`config/importmap.rb`). No Node. |
+| `app/javascript/` | Stimulus controllers (`shortcuts`, `drawer`, `theme`, `board` for the deal board's drag and drop, `copy` for message templates, `filters` for saved-view filter rows), loaded through import maps (`config/importmap.rb`). No Node. |
 | `config/routes.rb` | Every URL the app answers. |
 | `config/database.yml`, `config/storage.yml` | Databases and uploads; both sit under `RAPPORT_DATA` (`lib/rapport/data_dir.rb`). |
 | `db/migrate/`, `db/schema.rb`, `db/seeds.rb` | Schema changes, the schema they produce, and the idempotent seed that installs the general pack. |

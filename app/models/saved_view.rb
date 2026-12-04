@@ -72,7 +72,7 @@ class SavedView < ApplicationRecord
         h = item.stringify_keys
         field = h["field"].to_s.strip
         op = h["op"].to_s.strip
-        next if field.blank? && op.blank?
+        next if field.blank?
 
         entry = { "field" => field, "op" => op }
         entry["value"] = h["value"].to_s.strip unless VALUELESS_OPS.include?(op)

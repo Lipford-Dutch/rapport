@@ -15,32 +15,26 @@
     <% end %>
   </div>
 
-  <div class="form-section">
+  <div class="form-section" data-controller="filters">
     <div class="form-section__head">
       <h2 class="form-section__title">Filters</h2>
+      <button type="button" class="button" data-action="click->filters#add">
+        <%= icon("plus", size: :sm) %>
+        <span>Add filter</span>
+      </button>
     </div>
-    <% rows = saved_view.filter_list + [ { "field" => "", "op" => "eq", "value" => "" } ] %>
-    <% rows.each_with_index do |filter, idx| %>
-      <div class="form-grid">
-        <div class="field">
-          <label for="sv_filter_field_<%= idx %>">Field</label>
-          <%= select_tag "saved_view[filters][][field]",
-            options_for_select([ [ "None", "" ] ] + Rapport::Views::Query.filter_fields_for(saved_view.record_type), filter["field"]),
-            id: "sv_filter_field_#{idx}", class: "input" %>
-        </div>
-        <div class="field">
-          <label for="sv_filter_op_<%= idx %>">Condition</label>
-          <%= select_tag "saved_view[filters][][op]",
-            options_for_select(filter_op_options, filter["op"]),
-            id: "sv_filter_op_#{idx}", class: "input" %>
-        </div>
-        <div class="field form-grid__full">
-          <label for="sv_filter_val_<%= idx %>">Value</label>
-          <%= text_field_tag "saved_view[filters][][value]", filter["value"],
-            id: "sv_filter_val_#{idx}", class: "input", placeholder: "Leave blank for empty/present" %>
-        </div>
-      </div>
-    <% end %>
+
+    <div class="filter-rows" data-filters-target="list">
+      <% blank_count = saved_view.filter_list.empty? ? 2 : 1 %>
+      <% rows = saved_view.filter_list + Array.new(blank_count) { { "field" => "", "op" => "eq", "value" => "" } } %>
+      <% rows.each do |filter| %>
+        <%= render "filter_row", record_type: saved_view.record_type, filter: filter %>
+      <% end %>
+    </div>
+
+    <template data-filters-target="template">
+      <%= render "filter_row", record_type: saved_view.record_type, filter: { "field" => "", "op" => "eq", "value" => "" } %>
+    </template>
   </div>
 
   <div class="form-section">
