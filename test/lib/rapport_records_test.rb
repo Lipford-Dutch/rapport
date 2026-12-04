@@ -196,4 +196,52 @@ class RapportRecordsTest < ActiveSupport::TestCase
     assert_includes keys, "priority_score"
     assert_not_includes keys, "legacy_code"
   end
+
+  test "writes reject unknown, non-settable, unknown custom, and retired custom keys without mutating" do
+    assert_no_difference "Contact.count" do
+      err = assert_raises(Rapport::Records::ValidationError) do
+        Rapport::Records.create(
+          "contacts",
+          {
+            first_name: "Probe",
+            archived_at: "2020-01-01",
+            id: 7777,
+            custom_values: { x: 1 },
+            custom: { nope_key: "v", legacy_code: "old" }
+          },
+          actor: @owner.email_address
+        )
+      end
+      assert_match(/archived_at/, err.message)
+      assert_match(/id/, err.message)
+      assert_match(/custom_values/, err.message)
+      assert_match(/nope_key/, err.message)
+      assert_match(/account_tier/, err.message)
+      assert_match(/legacy_code.*retired/i, err.message)
+    end
+
+    deal = Deal.find(301)
+    original_stage_id = deal.stage_id
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.update(
+        "deals",
+        301,
+        { status: "won", stage_id: 999 },
+        actor: @owner.email_address
+      )
+    end
+    assert_match(/status.*close_deal/i, err.message)
+    assert_match(/stage_id.*move_deal_stage/i, err.message)
+    assert_equal "open", deal.reload.status
+    assert_equal original_stage_id, deal.stage_id
+  end
+
+  test "list supports saved view keys and raises NotFound on unknown view" do
+    deals = Rapport::Records.list("deals", view: "high_value")
+    assert_equal [ 305, 301 ], deals.map { |d| d[:id] }
+
+    assert_raises(Rapport::Records::NotFound) do
+      Rapport::Records.list("deals", view: "does_not_exist")
+    end
+  end
 end

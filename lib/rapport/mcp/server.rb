@@ -5,6 +5,7 @@ module Rapport
     # Builds and runs the stdio MCP server over the official `mcp` Ruby SDK.
     module Server
       DEFAULT_AGENT = "agent"
+      MAX_TEXT_LENGTH = 4_000
 
       module_function
 
@@ -52,7 +53,29 @@ module Rapport
       end
 
       def json_response(payload)
-        MCP::Tool::Response.new([ { type: "text", text: JSON.pretty_generate(payload) } ])
+        MCP::Tool::Response.new([ { type: "text", text: JSON.pretty_generate(truncate_payload(payload)) } ])
+      end
+
+      def truncate_payload(value)
+        case value
+        when Array
+          value.map { |item| truncate_payload(item) }
+        when Hash
+          truncated = false
+          result = {}
+          value.each do |k, v|
+            if v.is_a?(String) && v.length > MAX_TEXT_LENGTH
+              result[k] = v[0, MAX_TEXT_LENGTH]
+              truncated = true
+            else
+              result[k] = truncate_payload(v)
+            end
+          end
+          result[:truncated] = true if truncated
+          result
+        else
+          value
+        end
       end
 
       def error_response(message)

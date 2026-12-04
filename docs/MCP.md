@@ -20,7 +20,7 @@ There are no API tokens or remote HTTP endpoints in v1; the server runs over std
 Read-only tools (always registered):
 
 - `search`: search across active contacts, companies, deals, open tasks, and activities.
-- `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, and optional `include_all` (includes archived records or completed tasks).
+- `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, optional `view` (saved view key for contacts, companies, and deals), and optional `include_all` (includes archived records or completed tasks).
 - `get_record`: fetch a single record by `type` and `id`.
 - `describe_fields`: inspect the active custom field definitions (key, label, type, select options, required flag, group) and configured pipeline stages.
 
@@ -35,7 +35,9 @@ Write tools (registered only when `--as` / `RAPPORT_USER` is set and `--read-onl
 
 Tool descriptions and the `custom` object schema on `create_record` and `update_record` are built at server start from the installed custom field definitions, so an agent sees every field from the active industry pack. Deleting and archiving records are not exposed to agents in v1.
 
-Invalid writes return `isError: true` with the model's validation messages (never a stack trace or file path). Unknown record ids return a not-found error.
+Invalid writes return `isError: true` with the model's validation messages (never a stack trace or file path), including unknown, non-settable, or retired field keys. Unknown record ids and unknown saved view keys return a not-found error.
+
+To keep responses bounded, any single text field longer than 4,000 characters in an MCP response (such as long activity bodies or record notes) is truncated to 4,000 characters with `"truncated": true` beside it.
 
 ## Connecting to Claude Code
 

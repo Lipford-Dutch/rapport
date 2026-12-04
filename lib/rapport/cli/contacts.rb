@@ -3,7 +3,7 @@ module Rapport
     module ContactsCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport contacts list [--json] [--all] [--limit N] [--offset N]
+          bin/rapport contacts list [--json] [--all] [--view KEY] [--limit N] [--offset N]
           bin/rapport contacts show <id> [--json]
           bin/rapport contacts create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport contacts update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]

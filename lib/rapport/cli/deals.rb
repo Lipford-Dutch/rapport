@@ -3,7 +3,7 @@ module Rapport
     module DealsCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport deals list [--json] [--all] [--limit N] [--offset N]
+          bin/rapport deals list [--json] [--all] [--view KEY] [--limit N] [--offset N]
           bin/rapport deals show <id> [--json]
           bin/rapport deals create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport deals update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]

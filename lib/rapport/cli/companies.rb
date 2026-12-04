@@ -3,7 +3,7 @@ module Rapport
     module CompaniesCommand
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
-          bin/rapport companies list [--json] [--all] [--limit N] [--offset N]
+          bin/rapport companies list [--json] [--all] [--view KEY] [--limit N] [--offset N]
           bin/rapport companies show <id> [--json]
           bin/rapport companies create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport companies update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]

@@ -72,18 +72,24 @@ module Rapport
       validate_active_user!(user)
     end
 
-    def list(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, subject_type: nil, subject_id: nil)
+    def list(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, subject_type: nil, subject_id: nil, view: nil)
       kind = canonical_type(type)
       bounded_limit = (limit.nil? ? DEFAULT_LIMIT : limit.to_i).clamp(1, MAX_LIMIT)
       bounded_offset = [ offset.to_i, 0 ].max
 
       scope = list_scope(kind, include_all: include_all)
-      if kind == "activity" && subject_type.present?
-        scope = scope.where(subject_type: Attributes.normalize_subject_type(subject_type))
-        scope = scope.where(subject_id: Attributes.parse_id(subject_id)) if subject_id.present?
+      if view.present?
+        scope, has_sort = apply_saved_view(kind, scope, view)
+        scope = scope.order(:id) unless has_sort
+      else
+        if kind == "activity" && subject_type.present?
+          scope = scope.where(subject_type: Attributes.normalize_subject_type(subject_type))
+          scope = scope.where(subject_id: Attributes.parse_id(subject_id)) if subject_id.present?
+        end
+        scope = scope.order(:id)
       end
 
-      scope.order(:id).limit(bounded_limit).offset(bounded_offset).map(&:to_cli_hash)
+      scope.limit(bounded_limit).offset(bounded_offset).map(&:to_cli_hash)
     end
 
     def show(type, id)
@@ -248,6 +254,20 @@ module Rapport
       when "activity" then scope.includes(:user)
       else scope
       end
+    end
+
+    def apply_saved_view(kind, scope, view_key)
+      model_name = Attributes::EXTENSIBLE_MODELS[kind]
+      unless model_name
+        raise ValidationError.new("Saved views are only supported for contacts, companies, and deals")
+      end
+
+      key = view_key.to_s.strip.downcase
+      saved_view = SavedView.for_record_type(model_name).find_by(key: key)
+      raise NotFound.new("Saved view '#{view_key}' not found for #{kind}") unless saved_view
+
+      relation = Rapport::Views::Query.from_view(saved_view, base_scope: scope).relation
+      [ relation, saved_view.sort_field.present? ]
     end
 
     def resolve_stage!(deal, stage)

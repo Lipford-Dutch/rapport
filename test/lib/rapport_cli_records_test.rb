@@ -112,4 +112,41 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_equal Rapport::CLI::OK, code, err
     assert_equal "Reviewed signed contract", JSON.parse(out)["body"]
   end
+
+  test "CLI rejects unknown, non-settable, and retired custom keys with exit 4" do
+    assert_no_difference "Contact.count" do
+      _out, err, code = run_cli(%w[
+        contacts create --as owner@example.com
+        --set first_name=Probe --set archived_at=2020-01-01 --set custom.nope_key=v
+      ])
+      assert_equal Rapport::CLI::INVALID, code
+      assert_match(/archived_at/, err)
+      assert_match(/nope_key/, err)
+    end
+
+    assert_no_difference "Contact.count" do
+      _out, err, code = run_cli(
+        %w[contacts create --as owner@example.com --json-input],
+        input: JSON.generate({ first_name: "Probe", id: 7777, custom: { legacy_code: "old" } })
+      )
+      assert_equal Rapport::CLI::INVALID, code
+      assert_match(/id/, err)
+      assert_match(/legacy_code.*retired/i, err)
+    end
+
+    _out, err, code = run_cli(%w[deals update 301 --as owner@example.com --set status=won --set stage_id=999])
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/status/, err)
+    assert_match(/stage_id/, err)
+  end
+
+  test "CLI list supports --view and exits 3 on unknown view" do
+    out, err, code = run_cli(%w[deals list --view high_value --json])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_equal [ 305, 301 ], JSON.parse(out).map { |d| d["id"] }
+
+    _out, err, code = run_cli(%w[deals list --view no_such_view])
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match(/not found/i, err)
+  end
 end

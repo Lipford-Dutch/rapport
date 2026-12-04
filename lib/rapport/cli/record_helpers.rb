@@ -5,12 +5,15 @@ module Rapport
       module_function
 
       def run_list(type, args, cli, usage_text:, &formatter)
-        opts = { json: false, include_all: false, limit: nil, offset: 0, subject_type: nil, subject_id: nil }
+        opts = { json: false, include_all: false, limit: nil, offset: 0, subject_type: nil, subject_id: nil, view: nil }
         parser = OptionParser.new do |o|
           o.on("--json") { opts[:json] = true }
           o.on("--all") { opts[:include_all] = true }
           o.on("--limit N", Integer) { |v| opts[:limit] = v }
           o.on("--offset N", Integer) { |v| opts[:offset] = v }
+          if %w[contacts companies deals].include?(type)
+            o.on("--view KEY") { |v| opts[:view] = v }
+          end
           if type == "activities"
             o.on("--subject-type TYPE") { |v| opts[:subject_type] = v }
             o.on("--subject-id ID") { |v| opts[:subject_id] = v }
@@ -27,7 +30,8 @@ module Rapport
             limit: opts[:limit],
             offset: opts[:offset],
             subject_type: opts[:subject_type],
-            subject_id: opts[:subject_id]
+            subject_id: opts[:subject_id],
+            view: opts[:view]
           )
           if opts[:json]
             cli.out.puts JSON.pretty_generate(rows)

@@ -49,18 +49,20 @@ module Rapport
               include_all: { type: "boolean", description: "Include archived records (or completed tasks)." },
               limit: { type: "integer", description: "Max records to return (default 50, max 200)." },
               offset: { type: "integer", description: "Number of records to skip (default 0)." },
+              view: { type: "string", description: "Optional saved view key (contacts, companies, deals)." },
               subject_type: { type: "string", enum: %w[contact company deal], description: "Filter activities by subject type." },
               subject_id: { type: "integer", description: "Filter activities by subject id." }
             },
             required: [ "type" ]
           }
-        ) do |type:, include_all: false, limit: nil, offset: 0, subject_type: nil, subject_id: nil, server_context: nil|
+        ) do |type:, include_all: false, limit: nil, offset: 0, view: nil, subject_type: nil, subject_id: nil, server_context: nil|
           Server.safely do
             records = Rapport::Records.list(
               type,
               include_all: include_all,
               limit: limit,
               offset: offset,
+              view: view,
               subject_type: subject_type,
               subject_id: subject_id
             )

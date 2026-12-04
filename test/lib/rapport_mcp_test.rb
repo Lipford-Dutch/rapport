@@ -201,4 +201,83 @@ class RapportMcpTest < ActiveSupport::TestCase
       assert_includes doc, "`#{tool_name}`", "expected #{tool_name} to be documented in docs/MCP.md"
     end
   end
+
+  test "stdio server rejects unknown/non-settable/retired keys, supports saved views, and truncates long text" do
+    with_mcp_session("--as", "owner@example.com") do |rpc, _init_res|
+      bad_create = rpc.call("tools/call", {
+        name: "create_record",
+        arguments: {
+          type: "contact",
+          fields: { first_name: "Probe", archived_at: "2020-01-01", id: 7777, custom_values: { x: 1 } },
+          custom: { nope_key: "v", legacy_code: "old" }
+        }
+      })
+      assert_equal true, bad_create.dig("result", "isError")
+      msg = bad_create.dig("result", "content", 0, "text")
+      %w[archived_at id custom_values nope_key legacy_code].each { |k| assert_match(/#{k}/, msg) }
+      assert_match(/retired/i, msg)
+
+      bad_update = rpc.call("tools/call", {
+        name: "update_record",
+        arguments: { type: "deal", id: 301, fields: { status: "won", stage_id: 999 } }
+      })
+      assert_equal true, bad_update.dig("result", "isError")
+      umsg = bad_update.dig("result", "content", 0, "text")
+      assert_match(/close_deal/, umsg)
+      assert_match(/move_deal_stage/, umsg)
+
+      view_res = rpc.call("tools/call", { name: "list_records", arguments: { type: "deal", view: "high_value" } })
+      assert_not view_res.dig("result", "isError")
+      rows = JSON.parse(view_res.dig("result", "content", 0, "text"))
+      assert_equal [ 305, 301 ], rows.map { |d| d["id"] }
+
+      bad_view = rpc.call("tools/call", { name: "list_records", arguments: { type: "deal", view: "missing_view" } })
+      assert_equal true, bad_view.dig("result", "isError")
+      assert_match(/not found/i, bad_view.dig("result", "content", 0, "text"))
+
+      long_body = "x" * 5_000
+      logged = rpc.call("tools/call", {
+        name: "log_activity",
+        arguments: { subject_type: "contact", subject_id: 201, kind: "note", body: long_body }
+      })
+      assert_not logged.dig("result", "isError")
+      activity = JSON.parse(logged.dig("result", "content", 0, "text"))
+      assert_equal 4_000, activity["body"].length
+      assert_equal true, activity["truncated"]
+
+      fetched = rpc.call("tools/call", { name: "get_record", arguments: { type: "activity", id: activity["id"] } })
+      fetched_body = JSON.parse(fetched.dig("result", "content", 0, "text"))
+      assert_equal 4_000, fetched_body["body"].length
+      assert_equal true, fetched_body["truncated"]
+    end
+  end
+
+  test "installing a pack exposes its custom fields in create_record description, schema, and describe_fields" do
+    Dir.mktmpdir do |pack_dir|
+      File.write(File.join(pack_dir, "pack.yml"), <<~YAML)
+        format: 1
+        name: sample-pack
+        version: "1.0.0"
+        description: Fixture pack for MCP schema discovery.
+      YAML
+      File.write(File.join(pack_dir, "fields.yml"), <<~YAML)
+        deal:
+          - key: contract_code
+            label: Contract code
+            type: text
+            required: true
+      YAML
+
+      result = Rapport::Packs::Installer.install(pack_dir)
+      assert result.success?, result.errors.join("; ")
+
+      server = Rapport::Mcp::Server.build(actor: users(:owner))
+      create_tool = JSON.parse(JSON.generate(server.tools["create_record"].to_h))
+      assert_match(/contract_code/, create_tool["description"])
+      assert_equal "string", create_tool.dig("inputSchema", "properties", "custom", "properties", "contract_code", "type")
+
+      fields = Rapport::Records.describe_fields("Deal")["Deal"].map { |f| f[:key] }
+      assert_includes fields, "contract_code"
+    end
+  end
 end
