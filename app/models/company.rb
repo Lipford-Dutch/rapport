@@ -1,10 +1,12 @@
 class Company < ApplicationRecord
   include Archivable
+  include Trackable
 
   SORT_COLUMNS = %w[name website phone created_at updated_at].freeze
   DEFAULT_SORT = "name"
 
   has_many :contacts, dependent: :nullify
+  has_many :deals, dependent: :nullify
 
   normalizes :name, with: ->(v) { v.strip }
   normalizes :website, :phone, :address, :notes, :external_id, with: ->(v) { v.strip.presence }

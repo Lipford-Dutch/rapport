@@ -1,0 +1,143 @@
+# A sale moving through the open stages of one pipeline until it is won or lost.
+# Stage moves, wins, losses and reopenings are recorded on the deal's timeline.
+class Deal < ApplicationRecord
+  include Archivable
+  include Trackable
+  include Deal::Sorting
+
+  STATUSES = %w[open won lost].freeze
+
+  belongs_to :contact
+  belongs_to :company, optional: true
+  belongs_to :owner, class_name: "User"
+  belongs_to :pipeline
+  belongs_to :stage
+
+  normalizes :name, with: ->(v) { v.strip }
+  normalizes :lost_reason, :external_id, with: ->(v) { v.strip.presence }
+
+  before_validation :assign_defaults, on: :create
+
+  validates :name, presence: true
+  validates :status, inclusion: { in: STATUSES }
+  validates :value, numericality: { greater_than_or_equal_to: 0 }
+  validates :external_id, uniqueness: true, allow_nil: true
+  validates :lost_reason, presence: true, if: :lost?
+  validate :stage_in_pipeline
+  validate :stage_frozen_once_closed
+
+  scope :open, -> { where(status: "open") }
+  scope :won, -> { where(status: "won") }
+  scope :lost, -> { where(status: "lost") }
+  # Open, active deals with no open task about them.
+  scope :without_next_task, -> {
+    open.active.where.not(id: Task.open.where(subject_type: "Deal").select(:subject_id))
+  }
+
+  STATUSES.each do |name|
+    define_method(:"#{name}?") { status == name }
+  end
+
+  def closed?
+    won? || lost?
+  end
+
+  def next_stage
+    stage&.next_stage
+  end
+
+  def advance!(by: Current.user)
+    following = next_stage
+    unless following
+      errors.add(:stage, "is already the last stage")
+      raise ActiveRecord::RecordInvalid, self
+    end
+    move_to!(following, by: by)
+  end
+
+  def move_to!(new_stage, by: Current.user)
+    from = stage
+    return true if new_stage == from
+
+    transaction do
+      update!(stage: new_stage)
+      log!("Moved from #{from.name} to #{new_stage.name}", by)
+    end
+  rescue ActiveRecord::RecordInvalid
+    restore_attributes(%w[stage_id])
+    raise
+  end
+
+  def win!(by: Current.user)
+    close!("won", nil, "Marked as won", by)
+  end
+
+  def lose!(reason:, by: Current.user)
+    close!("lost", reason, "Marked as lost: #{reason.to_s.strip}", by)
+  end
+
+  def reopen!(by: Current.user)
+    transaction do
+      update!(status: "open", closed_at: nil, lost_reason: nil)
+      log!("Reopened", by)
+    end
+  end
+
+  def to_cli_hash
+    {
+      id: id,
+      external_id: external_id,
+      name: name,
+      contact_id: contact_id,
+      company_id: company_id,
+      value: format("%.2f", value),
+      owner_id: owner_id,
+      pipeline_id: pipeline_id,
+      stage_id: stage_id,
+      stage_key: stage.key,
+      status: status,
+      closed_at: closed_at&.utc&.iso8601,
+      lost_reason: lost_reason,
+      archived_at: archived_at&.utc&.iso8601,
+      created_at: created_at.utc.iso8601,
+      updated_at: updated_at.utc.iso8601
+    }
+  end
+
+  private
+    def close!(new_status, reason, entry, by)
+      unless open?
+        errors.add(:status, "is already #{status}; reopen the deal first")
+        raise ActiveRecord::RecordInvalid, self
+      end
+
+      transaction do
+        update!(status: new_status, lost_reason: reason, closed_at: Time.current)
+        log!(entry, by)
+      end
+    rescue ActiveRecord::RecordInvalid
+      restore_attributes(%w[status lost_reason closed_at])
+      raise
+    end
+
+    def log!(body, user)
+      activities.create!(kind: "note", body: body, user: user, system_entry: true, occurred_at: Time.current)
+    end
+
+    def assign_defaults
+      self.pipeline ||= stage&.pipeline
+      self.company ||= contact&.company
+    end
+
+    def stage_in_pipeline
+      return if stage.nil? || pipeline.nil?
+
+      errors.add(:stage, "must belong to the #{pipeline.name} pipeline") unless stage.pipeline_id == pipeline_id
+    end
+
+    def stage_frozen_once_closed
+      return unless persisted? && will_save_change_to_stage_id? && status_in_database != "open"
+
+      errors.add(:stage, "cannot change while the deal is #{status_in_database}; reopen it first")
+    end
+end

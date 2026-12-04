@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_233701) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_235755) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -37,6 +37,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_233701) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "activities", force: :cascade do |t|
+    t.string "subject_type", null: false
+    t.integer "subject_id", null: false
+    t.string "kind", null: false
+    t.text "body", null: false
+    t.datetime "occurred_at", null: false
+    t.integer "user_id"
+    t.string "agent_name"
+    t.boolean "system_entry", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["subject_type", "subject_id", "occurred_at"], name: "idx_on_subject_type_subject_id_occurred_at_b88bf398ae"
+    t.index ["user_id"], name: "index_activities_on_user_id"
   end
 
   create_table "companies", force: :cascade do |t|
@@ -72,6 +87,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_233701) do
     t.index ["last_name", "first_name"], name: "index_contacts_on_last_name_and_first_name"
   end
 
+  create_table "deals", force: :cascade do |t|
+    t.string "name", null: false
+    t.integer "contact_id", null: false
+    t.integer "company_id"
+    t.decimal "value", precision: 14, scale: 2, default: "0.0", null: false
+    t.integer "owner_id", null: false
+    t.integer "pipeline_id", null: false
+    t.integer "stage_id", null: false
+    t.string "status", default: "open", null: false
+    t.datetime "closed_at"
+    t.text "lost_reason"
+    t.string "external_id"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id"], name: "index_deals_on_company_id"
+    t.index ["contact_id"], name: "index_deals_on_contact_id"
+    t.index ["external_id"], name: "index_deals_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["owner_id"], name: "index_deals_on_owner_id"
+    t.index ["pipeline_id"], name: "index_deals_on_pipeline_id"
+    t.index ["stage_id"], name: "index_deals_on_stage_id"
+    t.index ["status", "archived_at"], name: "index_deals_on_status_and_archived_at"
+  end
+
+  create_table "pipelines", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_pipelines_on_key", unique: true
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "ip_address"
@@ -79,6 +127,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_233701) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "stages", force: :cascade do |t|
+    t.integer "pipeline_id", null: false
+    t.string "key", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["pipeline_id", "key"], name: "index_stages_on_pipeline_id_and_key", unique: true
+    t.index ["pipeline_id", "position"], name: "index_stages_on_pipeline_id_and_position"
+  end
+
+  create_table "tasks", force: :cascade do |t|
+    t.string "title", null: false
+    t.date "due_on", null: false
+    t.integer "owner_id", null: false
+    t.string "subject_type"
+    t.integer "subject_id"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["completed_at", "due_on"], name: "index_tasks_on_completed_at_and_due_on"
+    t.index ["owner_id"], name: "index_tasks_on_owner_id"
+    t.index ["subject_type", "subject_id", "completed_at"], name: "index_tasks_on_subject_type_and_subject_id_and_completed_at"
   end
 
   create_table "users", force: :cascade do |t|
@@ -94,6 +167,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_233701) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "activities", "users"
   add_foreign_key "contacts", "companies", on_delete: :nullify
+  add_foreign_key "deals", "companies", on_delete: :nullify
+  add_foreign_key "deals", "contacts"
+  add_foreign_key "deals", "pipelines"
+  add_foreign_key "deals", "stages"
+  add_foreign_key "deals", "users", column: "owner_id"
   add_foreign_key "sessions", "users"
+  add_foreign_key "stages", "pipelines"
+  add_foreign_key "tasks", "users", column: "owner_id"
 end

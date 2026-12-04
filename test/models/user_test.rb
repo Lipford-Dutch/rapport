@@ -17,8 +17,7 @@ class UserTest < ActiveSupport::TestCase
   end
 
   test "create_initial_owner creates owner when no users exist and returns nil otherwise" do
-    Session.delete_all
-    User.delete_all
+    delete_all_users
 
     owner = User.create_initial_owner(
       name: "First Owner",
