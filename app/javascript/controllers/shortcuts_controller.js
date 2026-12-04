@@ -1,23 +1,34 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Global keyboard shortcuts (c, g c, g o, and keys added by later milestones).
-// Routes are passed via data-shortcuts-routes-value as a JSON object mapping
-// key sequences ("c", "g c", "g o") to paths.
+// Each page's routes are in data-shortcut-routes on <body>: a JSON object
+// mapping key sequences ("c", "g c", "g o") to paths, read at key time.
+//
+// Turbo swaps <body> on every visit, so this controller disconnects and
+// reconnects each time. The window listener is therefore installed once and
+// kept, so no key is lost in the gap while the new <body> connects.
+let installed = false
+let prefix = null
+let prefixTimer = null
+
 export default class extends Controller {
-  static values = {
-    routes: Object
-  }
-
   connect() {
-    this.prefix = null
-    this.prefixTimer = null
-    this.boundHandleKeydown = this.handleKeydown.bind(this)
-    window.addEventListener("keydown", this.boundHandleKeydown)
+    if (installed) return
+    installed = true
+    window.addEventListener("keydown", (event) => this.handleKeydown(event))
   }
 
-  disconnect() {
-    window.removeEventListener("keydown", this.boundHandleKeydown)
-    this.clearPrefix()
+  get prefix() { return prefix }
+  set prefix(value) { prefix = value }
+  get prefixTimer() { return prefixTimer }
+  set prefixTimer(value) { prefixTimer = value }
+
+  routes() {
+    try {
+      return JSON.parse(document.body.dataset.shortcutRoutes || "{}")
+    } catch {
+      return {}
+    }
   }
 
   handleKeydown(event) {
@@ -25,7 +36,7 @@ export default class extends Controller {
     if (this.typingInField(event.target)) return
 
     const key = event.key.toLowerCase()
-    const routes = this.routesValue || {}
+    const routes = this.routes()
 
     if (this.prefix) {
       const chord = `${this.prefix} ${key}`

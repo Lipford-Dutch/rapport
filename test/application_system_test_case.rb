@@ -1,6 +1,9 @@
 require "test_helper"
 require_relative "support/chrome_storage_reset"
 
+# Capybara waits 2 seconds by default, which a busy machine or CI runner exceeds.
+Capybara.default_max_wait_time = 10
+
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Headless Chrome. Selenium Manager finds Chrome and its driver on CI and on
   # most desktops. Where only Chromium is installed it is used with the

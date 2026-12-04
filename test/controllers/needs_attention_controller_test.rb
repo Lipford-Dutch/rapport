@@ -23,7 +23,7 @@ class NeedsAttentionControllerTest < ActionDispatch::IntegrationTest
     assert_select ".nav a", text: /Needs attention/
     assert_select ".nav a[aria-current='page']", text: /Deals\s*2/
     assert_select ".nav a", text: /Tasks\s*4/
-    routes = JSON.parse(css_select("body").first["data-shortcuts-routes-value"])
+    routes = JSON.parse(css_select("body").first["data-shortcut-routes"])
     assert_equal "/attention", routes["g a"]
     assert_equal "/deals", routes["g d"]
     assert_equal "/tasks", routes["g t"]
