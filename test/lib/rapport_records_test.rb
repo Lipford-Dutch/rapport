@@ -187,8 +187,9 @@ class RapportRecordsTest < ActiveSupport::TestCase
   end
 
   test "search and describe_fields return bounded results and active field definitions" do
+    Rapport::Search.rebuild!
     results = Rapport::Records.search("Jordan")
-    assert results.any? { |r| r[:type] == "contact" && r[:record][:id] == 201 }
+    assert results.any? { |r| r[:record_type] == "Contact" && r[:record_id] == 201 }
 
     fields = Rapport::Records.describe_fields("Contact")
     keys = fields["Contact"].map { |f| f[:key] }

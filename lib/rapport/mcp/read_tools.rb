@@ -16,23 +16,18 @@ module Rapport
       def search_tool
         MCP::Tool.define(
           name: "search",
-          description: "Search across active contacts, companies, deals, open tasks, and activities.",
+          description: "Full-text search across contacts, companies, deals, and activities (including custom field values and tags).",
           annotations: READ_ANNOTATIONS,
           input_schema: {
             properties: {
               query: { type: "string", description: "Search query text." },
-              types: {
-                type: "array",
-                items: { type: "string", enum: RECORD_TYPES },
-                description: "Optional record types to restrict the search to."
-              },
-              limit: { type: "integer", description: "Max results to return (default 50, max 200)." }
+              limit: { type: "integer", description: "Max results to return (default 20, max 50)." }
             },
             required: [ "query" ]
           }
-        ) do |query:, types: nil, limit: nil, server_context: nil|
+        ) do |query:, limit: nil, server_context: nil|
           Server.safely do
-            results = Rapport::Records.search(query, types: types, limit: limit)
+            results = Rapport::Records.search(query, limit: limit)
             Server.json_response(results)
           end
         end

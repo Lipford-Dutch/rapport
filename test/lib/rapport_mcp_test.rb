@@ -280,4 +280,54 @@ class RapportMcpTest < ActiveSupport::TestCase
       assert_includes fields, "contract_code"
     end
   end
+
+  test "stdio search uses FTS5 for custom fields, activities with subject, FTS5 syntax, and same-session writes" do
+    with_mcp_session("--as", "owner@example.com") do |rpc, _init_res|
+      custom_res = rpc.call("tools/call", { name: "search", arguments: { query: "Preferred" } })
+      assert_not custom_res.dig("result", "isError")
+      custom_hits = JSON.parse(custom_res.dig("result", "content", 0, "text"))
+      assert custom_hits.any? { |h| h["record_type"] == "Contact" && h["record_id"] == 201 }
+
+      activity_res = rpc.call("tools/call", { name: "search", arguments: { query: "Summarised" } })
+      assert_not activity_res.dig("result", "isError")
+      activity_hits = JSON.parse(activity_res.dig("result", "content", 0, "text"))
+      hit = activity_hits.find { |h| h["record_type"] == "Activity" && h["record_id"] == 502 }
+      assert hit, "expected activity 502 in search hits: #{activity_hits.inspect}"
+      assert_equal "Deal", hit["subject_type"]
+      assert_equal 301, hit["subject_id"]
+
+      syntax_res = rpc.call("tools/call", { name: "search", arguments: { query: '"Jordan"* NEAR -excluded' } })
+      assert_not syntax_res.dig("result", "isError")
+      assert_kind_of Array, JSON.parse(syntax_res.dig("result", "content", 0, "text"))
+
+      created = JSON.parse(
+        rpc.call("tools/call", {
+          name: "create_record",
+          arguments: {
+            type: "contact",
+            fields: { first_name: "Zelda", last_name: "Quasar" },
+            custom: { referral_source: "ZephyrExpo" }
+          }
+        }).dig("result", "content", 0, "text")
+      )
+
+      found_created = JSON.parse(
+        rpc.call("tools/call", { name: "search", arguments: { query: "ZephyrExpo" } })
+          .dig("result", "content", 0, "text")
+      )
+      assert found_created.any? { |h| h["record_type"] == "Contact" && h["record_id"] == created["id"] }
+
+      update_res = rpc.call("tools/call", {
+        name: "update_record",
+        arguments: { type: "contact", id: created["id"], fields: { title: "NebulaLead" } }
+      })
+      assert_not update_res.dig("result", "isError")
+
+      found_updated = JSON.parse(
+        rpc.call("tools/call", { name: "search", arguments: { query: "NebulaLead" } })
+          .dig("result", "content", 0, "text")
+      )
+      assert found_updated.any? { |h| h["record_type"] == "Contact" && h["record_id"] == created["id"] }
+    end
+  end
 end

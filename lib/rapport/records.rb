@@ -30,6 +30,8 @@ module Rapport
 
     DEFAULT_LIMIT = 50
     MAX_LIMIT = 200
+    DEFAULT_SEARCH_LIMIT = 20
+    MAX_SEARCH_LIMIT = 50
 
     CANONICAL_TYPES = {
       "contact" => "contact",
@@ -189,8 +191,10 @@ module Rapport
       raise ValidationError.new(e.record.errors.full_messages)
     end
 
-    def search(query, types: nil, limit: DEFAULT_LIMIT)
-      Search.call(query, types: types, limit: limit)
+    def search(query, limit: DEFAULT_SEARCH_LIMIT)
+      bounded = (limit.nil? ? DEFAULT_SEARCH_LIMIT : limit.to_i).clamp(1, MAX_SEARCH_LIMIT)
+      Rapport::Search.ensure_built!
+      Rapport::Search.query(query, limit: bounded).map(&:to_cli_hash)
     end
 
     def describe_fields(record_type = nil)

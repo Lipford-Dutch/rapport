@@ -19,7 +19,7 @@ There are no API tokens or remote HTTP endpoints in v1; the server runs over std
 
 Read-only tools (always registered):
 
-- `search`: search across active contacts, companies, deals, open tasks, and activities.
+- `search`: full-text FTS5 search across contacts, companies, deals, and activities (including custom field values and tags), bounded by `limit` (default 20, max 50).
 - `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, optional `view` (saved view key for contacts, companies, and deals), and optional `include_all` (includes archived records or completed tasks).
 - `get_record`: fetch a single record by `type` and `id`.
 - `describe_fields`: inspect the active custom field definitions (key, label, type, select options, required flag, group) and configured pipeline stages.
