@@ -1,6 +1,6 @@
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
-  rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_path, alert: "Try again later." }
+  rate_limit to: 10, within: 3.minutes, only: :create, with: :too_many_attempts
   layout "auth"
 
   def new
@@ -21,4 +21,10 @@ class SessionsController < ApplicationController
     terminate_session
     redirect_to new_session_path, status: :see_other
   end
+
+  private
+    def too_many_attempts
+      flash.now[:alert] = "Too many sign-in attempts. Try again in a few minutes."
+      render :new, status: :too_many_requests
+    end
 end

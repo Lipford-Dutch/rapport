@@ -1,0 +1,39 @@
+# One container for rapport, its data in one named volume. Settings come from
+# .env next to this file (copy .env.example). See docs/DEPLOY.md.
+#   docker compose up -d                      the app on http://127.0.0.1:3000
+#   docker compose --profile tunnel up -d     the app and a Cloudflare Tunnel
+services:
+  rapport:
+    build: .
+    restart: unless-stopped
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:-}
+      RAPPORT_HOSTS: ${RAPPORT_HOSTS:-}
+      RAPPORT_TIME_ZONE: ${RAPPORT_TIME_ZONE:-}
+      RAPPORT_ASSUME_SSL: ${RAPPORT_ASSUME_SSL:-true}
+    # Only this machine reaches the port; the tunnel or proxy faces the network.
+    ports:
+      - "127.0.0.1:${RAPPORT_PORT:-3000}:80"
+    volumes:
+      - rapport-data:/data
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/up" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # Optional: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.1
+    profiles: [ tunnel ]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      rapport:
+        condition: service_healthy
+
+volumes:
+  rapport-data:

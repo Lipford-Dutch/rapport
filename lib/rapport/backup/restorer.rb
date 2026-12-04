@@ -1,0 +1,110 @@
+require "fileutils"
+require "tmpdir"
+
+module Rapport
+  module Backup
+    # Restores an archive: checks it completely in a staging folder first, then
+    # (with force, after a safety copy of the current data) swaps the files in
+    # and hands over to the database step (migrations, search index).
+    class Restorer
+      Result = Data.define(:manifest, :safety_copy)
+
+      def self.restore(location, archive, **options)
+        new(location, archive, **options).restore
+      end
+
+      def initialize(location, archive, app_schema_version:, force: false, database: Database)
+        @location = location
+        @archive = File.expand_path(archive)
+        @app_schema_version = app_schema_version
+        @force = force
+        @database = database
+      end
+
+      def restore
+        raise NotFound, "no file #{@archive}" unless File.file?(@archive)
+
+        refuse_if_running!
+        FileUtils.mkdir_p(@location.data_dir)
+        Dir.mktmpdir(".restore-", @location.data_dir) do |staging|
+          manifest = Reader.extract(@archive, staging)
+          check_schema!(manifest, File.join(staging, DATABASE))
+          refuse_overwrite! if @location.database? && !@force
+          safety = safety_copy if @location.database?
+          @database.disconnect
+          swap(staging)
+          @database.prepare
+          Result.new(manifest: manifest, safety_copy: safety)
+        end
+      end
+
+      private
+        def refuse_if_running!
+          pid = @location.running_server_pid
+          return if pid.nil? || @force
+
+          raise Refused, "the server is running (pid #{pid} in #{@location.pid_file}); stop it first, or pass --force"
+        end
+
+        def refuse_overwrite!
+          raise Refused, "#{@location.database} already holds data; pass --force to replace it " \
+            "(a safety copy of the current data is written first)"
+        end
+
+        def check_schema!(manifest, staged_database)
+          version = Snapshot.schema_version(staged_database)
+          unless version == manifest.schema_version
+            raise Invalid, "the database's schema version #{version} differs from the manifest's #{manifest.schema_version}"
+          end
+          return if version <= @app_schema_version
+
+          raise Refused, "the backup's schema version #{version} is newer than this app's #{@app_schema_version}; update rapport first"
+        end
+
+        def safety_copy
+          stamp = Time.now.utc.strftime("%Y%m%d-%H%M%S")
+          path = File.join(@location.data_dir, "pre-restore-#{stamp}.tar.gz")
+          path = File.join(@location.data_dir, "pre-restore-#{stamp}-#{Process.pid}.tar.gz") if File.exist?(path)
+          Writer.create(@location, path)
+          path
+        end
+
+        def swap(staging)
+          database = @location.database
+          remove_sqlite(database)
+          File.rename(File.join(staging, DATABASE), database)
+          replace_uploads(staging)
+          @location.rebuildable_databases.each { |path| remove_sqlite(path, main: true) }
+        end
+
+        # A stale -wal next to a swapped-in database would be replayed onto it.
+        def remove_sqlite(path, main: false)
+          suffixes = %w[-wal -shm -journal]
+          suffixes = [ "", *suffixes ] if main
+          suffixes.each { |suffix| FileUtils.rm_f(path + suffix) }
+        end
+
+        def replace_uploads(staging)
+          root = @location.uploads_root
+          return unless root
+
+          @location.upload_files.each { |_name, path| File.delete(path) }
+          remove_empty_upload_dirs(root)
+          Dir.glob("uploads/*/*/*", base: staging).each do |relative|
+            target = File.join(root, relative.delete_prefix("uploads/"))
+            FileUtils.mkdir_p(File.dirname(target))
+            File.rename(File.join(staging, relative), target)
+          end
+        end
+
+        def remove_empty_upload_dirs(root)
+          pattern = "[0-9a-z][0-9a-z]"
+          (Dir.glob("#{pattern}/#{pattern}", base: root) + Dir.glob(pattern, base: root)).each do |relative|
+            Dir.rmdir(File.join(root, relative))
+          rescue Errno::ENOTEMPTY, Errno::EEXIST, Errno::ENOTDIR, Errno::ENOENT
+            next
+          end
+        end
+    end
+  end
+end
