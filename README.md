@@ -89,8 +89,9 @@ v1. See [docs/MCP.md](docs/MCP.md).
 
 v1 is feature-complete: every feature marked v1 in
 [docs/PLAN.md](docs/PLAN.md) §3 passes `scripts/accept.sh` on Linux and macOS.
-It is not yet tagged or released; the version is 0.1.0 and
-[CHANGELOG.md](CHANGELOG.md) lists what it contains. The auto-dealer pack is
+The first release is 0.1.0 (2026-12-04), and
+[CHANGELOG.md](CHANGELOG.md) lists what it contains. It is new and no team has
+used it for real work yet, so expect bugs and keep backups. The auto-dealer pack is
 built from published sources and untested with a dealership. Not in v1:
 sending email or SMS, a hosted service, mobile apps. New to Rails? Start with
 [docs/RAILS.md](docs/RAILS.md).

@@ -1,8 +1,9 @@
 # rapport — Build Plan
 
-Status: **v1 feature-complete, not tagged** (2026-12-03): M0 to M8 are done
-and every v1 row in §3 passes `scripts/accept.sh` on Linux and macOS; the
-version is 0.1.0 and `CHANGELOG.md` lists what it contains. Written from the
+Status: **v0.1.0 released** (2026-12-04) as an early release: M0 to M8 are done
+and every v1 row in §3 passes `scripts/accept.sh` on Linux and macOS;
+`CHANGELOG.md` lists what it contains. The sceptical review in §10 was not run
+before this tag, and bugs are expected. Written from the
 original idea brief,
 a read of `contractorcrm` (an earlier desktop CRM for contractors by one of the
 maintainers), and the research in `docs/RESEARCH.md`, which says what was checked and what
@@ -284,9 +285,14 @@ Decided on 2026-11-28:
    have to be. (`contractorcrm` is AGPL; no code is taken from it.) The door is
    open to paid hosting or premium features later; the core stays MIT.
 
+Decided on 2026-12-04:
+
+5. **No relationship to contractorcrm.** rapport is its own product: it shares
+   no code, data or roadmap with `contractorcrm`, and neither depends on the
+   other.
+
 Still open:
 
-5. **Relationship to contractorcrm.** Separate products for now, as drafted?
 6. **Visibility.** The repo is private until the maintainers publish it.
 
 ## 10. Process
