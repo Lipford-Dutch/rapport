@@ -154,4 +154,14 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     post session_path, params: { email_address: users(:member).email_address, password: "password123" }
     assert_nil Rapport::Importer::Upload.find(token)
   end
+
+  test "a background fragment or a form post is not where sign-in returns to" do
+    get search_path(q: "cedar"), headers: { "Turbo-Frame" => "search_results" }
+    assert_redirected_to new_session_path
+    post contacts_path, params: { contact: { first_name: "X" } }
+    assert_redirected_to new_session_path
+
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+    assert_redirected_to root_url
+  end
 end

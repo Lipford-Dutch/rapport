@@ -55,8 +55,13 @@ module Authentication
       end
     end
 
+    # Only a page the person asked for is worth returning to: not a form post,
+    # and not a piece of a page fetched in the background (the search dialog's
+    # results), which would land them on that fragment's page after sign-in.
     def request_authentication
-      session[:return_to_after_authenticating] = request.url
+      if request.get? && request.headers["Turbo-Frame"].blank? && !request.xhr?
+        session[:return_to_after_authenticating] = request.url
+      end
       redirect_to new_session_path
     end
 

@@ -28,7 +28,8 @@ Fixes from the first sceptical review of 0.1.0 (issues labelled `skeptic`).
 13. List pages no longer scroll sideways when the row of view tabs is wider
     than the window.
 14. Every command prints its own usage for `--help` and exits 0.
-15. A sign-in request whose fields are not text is turned away instead of
+15. Sign-in returns only to a page that was asked for, never to a background
+    fragment; a sign-in request whose fields are not text is turned away instead of
     failing; `pack install --primary` never promotes a pipeline another pack
     owns.
 
