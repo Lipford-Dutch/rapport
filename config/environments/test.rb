@@ -50,4 +50,8 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # Pin the test suite to UTC unless RAPPORT_TIME_ZONE is set explicitly, so
+  # tests never depend on the host machine's /etc/localtime.
+  config.time_zone = ENV["RAPPORT_TIME_ZONE"].presence || "UTC"
 end

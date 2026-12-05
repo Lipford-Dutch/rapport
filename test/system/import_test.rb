@@ -40,7 +40,7 @@ class ImportTest < ApplicationSystemTestCase
 
     click_button "Import 4 contacts"
     assert_selector "h1", text: "Import finished"
-    assert_text "3 created, 1 updated, 0 skipped with errors."
+    assert_text "3 created, 1 updated, 0 unchanged, 0 skipped with errors."
     assert_equal "Founder", Contact.find_by!(external_id: "cont-1001").notes
 
     click_link "View contacts"
@@ -58,6 +58,6 @@ class ImportTest < ApplicationSystemTestCase
       assert_selector "tr", text: "4 Renewal date must be a valid date (YYYY-MM-DD)"
     end
     click_button "Import 1 contact"
-    assert_text "1 created, 0 updated, 5 skipped with errors."
+    assert_text "1 created, 0 updated, 0 unchanged, 5 skipped with errors."
   end
 end
