@@ -61,4 +61,24 @@ class ContactTest < ActiveSupport::TestCase
     assert contact.update(company_id: "")
     assert_nil contact.reload.company_id
   end
+
+  test "enforces 200-char short text and 100,000-char long text limits across models" do
+    c = Contact.new(first_name: "a" * 201, notes: "n" * 100_001, tag_list: "t" * 65)
+    assert_not c.valid?
+    assert c.errors[:first_name].any?
+    assert c.errors[:notes].any?
+    assert c.errors[:tags].any?
+
+    v = SavedView.new(record_type: "Contact", name: "v" * 201)
+    assert_not v.valid?
+    assert v.errors[:name].any?
+
+    a = Activity.new(subject: contacts(:jordan), kind: "note", body: "b" * 100_001)
+    assert_not a.valid?
+    assert a.errors[:body].any?
+
+    c_custom = Contact.new(first_name: "Ok", custom_fields: { referral_source: "x" * 100_001 })
+    assert_not c_custom.valid?
+    assert c_custom.errors[:custom_referral_source].any?
+  end
 end

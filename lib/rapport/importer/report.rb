@@ -20,6 +20,7 @@ module Rapport
 
       def created = count(:create)
       def updated = count(:update)
+      def unchanged = count(:unchanged)
       def failed = count(:error)
 
       def errors

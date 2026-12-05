@@ -17,7 +17,8 @@ class Activity < ApplicationRecord
 
   validates :kind, inclusion: { in: KINDS }
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }
-  validates :body, presence: true
+  validates :body, presence: true, length: { maximum: LONG_TEXT_MAX }
+  validates :agent_name, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
   validate :system_entry_unchanged, on: :update
 
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }

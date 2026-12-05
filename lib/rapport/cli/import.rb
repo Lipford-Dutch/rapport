@@ -73,9 +73,9 @@ module Rapport
 
       def summary(report, dry_run)
         if dry_run
-          "Dry run: #{report.created} to create, #{report.updated} to update, #{report.failed} with errors. Nothing was written."
+          "Dry run: #{report.created} to create, #{report.updated} to update, #{report.unchanged} unchanged, #{report.failed} with errors. Nothing was written."
         else
-          "Imported: #{report.created} created, #{report.updated} updated, #{report.failed} failed."
+          "Imported: #{report.created} created, #{report.updated} updated, #{report.unchanged} unchanged, #{report.failed} failed."
         end
       end
 

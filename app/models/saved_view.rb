@@ -15,8 +15,9 @@ class SavedView < ApplicationRecord
   before_update :bump_version_if_changed
 
   validates :record_type, inclusion: { in: RECORD_TYPES }
-  validates :key, presence: true, format: { with: KEY_FORMAT }, uniqueness: { scope: :record_type }
-  validates :name, presence: true
+  validates :key, presence: true, length: { maximum: SHORT_TEXT_MAX }, format: { with: KEY_FORMAT }, uniqueness: { scope: :record_type }
+  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :pack_name, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
   validates :version, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validate :filters_are_valid
   validate :sort_is_valid
@@ -54,7 +55,7 @@ class SavedView < ApplicationRecord
     def assign_key_from_name
       return if key.present? || name.blank?
 
-      base = name.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_+|_+\z/, "")
+      base = name.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_+|_+\z/, "").first(180)
       base = "view" if base.blank? || !base.match?(/\A[a-z]/)
       candidate = base
       n = 2

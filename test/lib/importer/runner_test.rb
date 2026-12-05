@@ -35,13 +35,20 @@ class Rapport::Importer::RunnerTest < ActiveSupport::TestCase
     assert_equal "Web", jordan.custom_values["referral_source"], "a field the file does not have is kept"
   end
 
-  test "the same file twice creates no duplicates" do
+  test "the same file twice creates no duplicates and reports unchanged rows" do
     import(fixture_csv("contacts.csv"))
     counts = [ Contact.count, Company.count, Tag.count ]
 
     report = import(fixture_csv("contacts.csv"))
-    assert_equal [ 0, 4 ], [ report.created, report.updated ]
+    assert_equal [ 0, 0, 4 ], [ report.created, report.updated, report.unchanged ]
     assert_equal counts, [ Contact.count, Company.count, Tag.count ]
+  end
+
+  test "import normalizes Unicode tag names to NFC" do
+    csv = "External ID,First name,Tags\nuni-1,Alex,\"Caf\u00e9, Cafe\u0301\"\n"
+    report = import(csv)
+    assert_equal 1, report.created
+    assert_equal [ "caf\u00e9" ], Contact.find_by!(external_id: "uni-1").tag_names
   end
 
   test "rows without an external_id always create" do

@@ -167,7 +167,7 @@ class RapportCliTest < ActiveSupport::TestCase
       assert File.exist?(File.join(dir, "pack.yml"))
 
       _out, err, code = run_cli([ "pack", "export", dir ])
-      assert_equal Rapport::CLI::INVALID, code
+      assert_equal Rapport::CLI::ERROR, code
       assert_match "not empty", err
     end
   end

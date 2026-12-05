@@ -4,7 +4,7 @@
 
 <div class="flash" role="status">
   <%= icon("check") %>
-  <span><%= "#{@report.created} created, #{@report.updated} updated, #{@report.failed} skipped with errors." %></span>
+  <span><%= "#{@report.created} created, #{@report.updated} updated, #{@report.unchanged} unchanged, #{@report.failed} skipped with errors." %></span>
 </div>
 
 <%= render "imports/errors", report: @report %>

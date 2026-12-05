@@ -23,7 +23,8 @@ class Deal < ApplicationRecord
 
   before_validation :assign_defaults, on: :create
 
-  validates :name, presence: true
+  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :lost_reason, :external_id, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
   validates :value, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_VALUE }
   validates :external_id, uniqueness: true, allow_nil: true

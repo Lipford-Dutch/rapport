@@ -211,7 +211,12 @@ module HasCustomFields
     def coerce_text(raw)
       return [ nil, "must be text" ] unless raw.is_a?(String) || (raw.is_a?(Numeric) && !non_finite_number?(raw))
 
-      [ raw.to_s.strip, nil ]
+      text = raw.to_s.strip
+      if text.length > ApplicationRecord::LONG_TEXT_MAX
+        return [ nil, "is too long (maximum is #{ApplicationRecord::LONG_TEXT_MAX} characters)" ]
+      end
+
+      [ text, nil ]
     end
 
     def coerce_number(raw)

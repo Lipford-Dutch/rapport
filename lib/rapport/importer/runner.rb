@@ -51,6 +51,10 @@ module Rapport
           return report.add(row.line, :error, built.messages) if built.messages.any?
 
           record = built.record
+          if record.persisted? && record.valid? && @builder.unchanged?(built)
+            return report.add(row.line, :unchanged)
+          end
+
           new_company = record.respond_to?(:company) && record.company&.new_record?
           ActiveRecord::Base.transaction(requires_new: true) do
             record.save!

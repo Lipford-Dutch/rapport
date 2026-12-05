@@ -55,10 +55,17 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
       post run_import_path
     end
     assert_response :success
-    assert_select ".flash", /3 created, 1 updated, 0 skipped/
+    assert_select ".flash", /3 created, 1 updated, 0 unchanged, 0 skipped/
     assert_nil Contact.find_by!(external_id: "cont-1001").phone, "an unmapped column is not imported"
     assert_not upload_dir.exist?
     assert_nil token
+
+    # Re-importing the same file reports unchanged rows in preview and done.
+    upload
+    patch mapping_import_path, params: { columns: columns }
+    get preview_import_path
+    assert_select ".import-counts dt", text: "Unchanged"
+    assert_select ".import-counts dd", text: "4"
   end
 
   test "bad rows are listed by line in the preview" do

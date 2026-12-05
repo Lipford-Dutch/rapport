@@ -27,6 +27,12 @@ module Rapport
           end
         end
 
+        def check_length(file, path, value, max: ApplicationRecord::SHORT_TEXT_MAX)
+          return unless value.is_a?(String) && value.length > max
+
+          add_error(file, path, "is too long (maximum is #{max} characters)")
+        end
+
         def validate_views
           data = @pack.views
           unless data.is_a?(Hash)
@@ -68,11 +74,14 @@ module Rapport
           elsif seen[vkey]
             add_error("views.yml", "#{path}.key", "duplicate view key #{vkey.inspect}")
           else
+            check_length("views.yml", "#{path}.key", vkey)
             seen[vkey] = true
           end
 
           if !view["name"].is_a?(String) || view["name"].strip.empty?
             add_error("views.yml", "#{path}.name", "is required and must be a non-empty string")
+          else
+            check_length("views.yml", "#{path}.name", view["name"])
           end
 
           extra = @pack_field_keys[record_type]
@@ -157,6 +166,7 @@ module Rapport
             elsif seen[key]
               add_error(file, "filename", "duplicate template key #{key.inspect}")
             else
+              check_length(file, "filename", key)
               seen[key] = true
             end
 
@@ -169,6 +179,8 @@ module Rapport
 
             if !front["name"].is_a?(String) || front["name"].strip.empty?
               add_error(file, "name", "is required and must be a non-empty string")
+            else
+              check_length(file, "name", front["name"])
             end
 
             unless front["kind"].is_a?(String) && MessageTemplate::KINDS.include?(front["kind"])
@@ -177,6 +189,8 @@ module Rapport
 
             if tpl["body"].to_s.strip.empty?
               add_error(file, "body", "template body cannot be empty")
+            else
+              check_length(file, "body", tpl["body"].to_s, max: ApplicationRecord::LONG_TEXT_MAX)
             end
           end
         end

@@ -34,8 +34,21 @@ module Rapport
       # Loads the records a batch of rows will update, so each row is not a query.
       def preload(rows)
         ids = rows.filter_map { |row| cell(row, "external_id") }
-        @existing = @model.where(external_id: ids).index_by(&:external_id)
+        scope = @model.where(external_id: ids)
+        scope = scope.includes(:tags) if @mapping.header_for("tags")
+        @existing = scope.index_by(&:external_id)
         @preloaded = true
+      end
+
+      def unchanged?(built)
+        record = built.record
+        return false if record.new_record?
+        return false if built.outcome.present?
+        return false if record.respond_to?(:company) && record.company&.new_record?
+        return false if record.changed?
+        return false if record.respond_to?(:tag_list_changed?) && record.tag_list_changed?
+
+        true
       end
 
       def build(row)

@@ -14,7 +14,9 @@ class Company < ApplicationRecord
   normalizes :name, with: ->(v) { v.strip }
   normalizes :website, :phone, :address, :notes, :external_id, with: ->(v) { v.strip.presence }
 
-  validates :name, presence: true
+  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :website, :phone, :address, :external_id, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
+  validates :notes, length: { maximum: LONG_TEXT_MAX }, allow_nil: true
   validates :external_id, uniqueness: true, allow_nil: true
   validates :website, format: {
     with: /\Ahttps?:\/\/[^\s]+\z/i,

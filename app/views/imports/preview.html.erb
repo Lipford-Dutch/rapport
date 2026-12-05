@@ -7,6 +7,7 @@
 <dl class="import-counts">
   <div><dt>To create</dt><dd class="num"><%= @report.created %></dd></div>
   <div><dt>To update</dt><dd class="num"><%= @report.updated %></dd></div>
+  <div><dt>Unchanged</dt><dd class="num"><%= @report.unchanged %></dd></div>
   <div class="<%= "import-counts--errors" if @report.failed.positive? %>"><dt>Skipped with errors</dt><dd class="num"><%= @report.failed %></dd></div>
 </dl>
 

@@ -15,9 +15,11 @@ class CustomField < ApplicationRecord
   validates :record_type, inclusion: { in: RECORD_TYPES }
   validates :key,
     presence: true,
+    length: { maximum: SHORT_TEXT_MAX },
     format: { with: KEY_FORMAT, message: "must use lowercase letters, numbers, and underscores, starting with a letter" },
     uniqueness: { scope: :record_type }
-  validates :label, presence: true
+  validates :label, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :group_name, :pack_name, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
   validates :field_type, inclusion: { in: FIELD_TYPES }
   validate :key_is_immutable, on: :update
   validate :options_valid_for_field_type
@@ -109,7 +111,11 @@ class CustomField < ApplicationRecord
     def options_valid_for_field_type
       return unless field_type == "select"
 
-      errors.add(:options, "must include at least one choice") if Array(options).empty?
+      if Array(options).empty?
+        errors.add(:options, "must include at least one choice")
+      elsif Array(options).any? { |opt| opt.to_s.length > SHORT_TEXT_MAX }
+        errors.add(:options, "entries are too long (maximum is #{SHORT_TEXT_MAX} characters)")
+      end
     end
 
     def reorder_by(delta)

@@ -15,7 +15,9 @@ class Contact < ApplicationRecord
   normalizes :last_name, :phone, :title, :notes, :external_id, with: ->(v) { v.strip.presence }
   normalizes :email, with: ->(v) { v.strip.downcase.presence }
 
-  validates :first_name, presence: true
+  validates :first_name, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :last_name, :email, :phone, :title, :external_id, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
+  validates :notes, length: { maximum: LONG_TEXT_MAX }, allow_nil: true
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
   validates :external_id, uniqueness: true, allow_nil: true
   validate :company_must_exist, if: -> { company_id.present? }
