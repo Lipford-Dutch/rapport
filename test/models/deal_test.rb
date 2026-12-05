@@ -220,4 +220,20 @@ class DealTest < ActiveSupport::TestCase
     assert deal.update(company_id: "")
     assert_nil deal.reload.company_id
   end
+
+  test "a deal saved before the limits can still be moved and archived; writing the field must fit" do
+    deal = deals(:renewal)
+    deal.update_columns(value: 5_000_000_000_000, name: "n" * 300)
+    deal.reload
+    other = (deal.pipeline.stages.to_a - [ deal.stage ]).first
+
+    deal.move_to!(other, by: @user)
+    deal.archive!
+    assert deal.reload.archived?
+
+    assert_not deal.update(value: 6_000_000_000_000)
+    assert_includes deal.errors[:value], "is too large (the most is 999,999,999,999.99)"
+    assert_not deal.reload.update(name: "m" * 201)
+    assert deal.reload.update(name: "Short again", value: 10)
+  end
 end

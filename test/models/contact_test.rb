@@ -81,4 +81,14 @@ class ContactTest < ActiveSupport::TestCase
     assert_not c_custom.valid?
     assert c_custom.errors[:custom_referral_source].any?
   end
+
+  test "a contact with notes longer than the limit, saved earlier, can still be archived and edited elsewhere" do
+    contact = contacts(:jordan)
+    contact.update_columns(notes: "x" * (ApplicationRecord::LONG_TEXT_MAX + 1))
+    contact.reload
+
+    assert contact.update(title: "Buyer")
+    contact.archive!
+    assert_not contact.reload.update(notes: "y" * (ApplicationRecord::LONG_TEXT_MAX + 1))
+  end
 end

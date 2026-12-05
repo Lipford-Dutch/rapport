@@ -74,8 +74,9 @@ module BackupTestHelper
   end
 
   # Everything under the data directory with its digest, to show nothing moved.
+  # The lock file is not data: a restore creates it, empty, to take the lock.
   def data_state
-    Dir.glob("**/*", File::FNM_DOTMATCH, base: @data).sort.filter_map do |relative|
+    (Dir.glob("**/*", File::FNM_DOTMATCH, base: @data).sort - [ Rapport::ServerLock::FILENAME ]).filter_map do |relative|
       path = File.join(@data, relative)
       [ relative, Digest::SHA256.file(path).hexdigest ] if File.file?(path)
     end

@@ -246,4 +246,15 @@ class HasCustomFieldsTest < ActiveSupport::TestCase
     assert_nil value
     assert_equal "must be a number", error
   end
+
+  test "a refused non-finite number is still refused on a second validation after another field was normalized" do
+    contact = contacts(:jordan)
+    contact.update!(custom_fields: { priority_score: 7 })
+    contact.custom_values = contact.custom_values.merge("priority_score" => Float::INFINITY, "account_tier" => " Standard ")
+
+    assert_not contact.valid?
+    assert_not contact.valid?, "the second pass must not forget the refusal"
+    assert_not contact.save
+    assert_equal 7, contact.reload.custom_values["priority_score"]
+  end
 end

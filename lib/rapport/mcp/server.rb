@@ -18,7 +18,7 @@ module Rapport
 
         configuration = MCP::Configuration.new(
           validate_tool_call_arguments: false,
-          exception_reporter: ->(error, _ctx) { Rails.logger.error("MCP error: #{error.class}: #{error.message}") }
+          exception_reporter: ->(error, _ctx) { $stderr.puts("rapport: MCP error: #{error.class}: #{error.message}") }
         )
 
         MCP::Server.new(
@@ -36,7 +36,7 @@ module Rapport
         transport_error = nil
         previous_reporter = MCP.configuration.exception_reporter
         MCP.configuration.exception_reporter = lambda do |error, context|
-          Rails.logger.error("MCP error: #{error.class}: #{error.message}")
+          $stderr.puts("rapport: MCP error: #{error.class}: #{error.message}")
           if context.is_a?(Hash) && context[:error] == "stdio frame exceeds limit"
             limit_mb = MCP::Server::Transports::StdioTransport::MAX_LINE_BYTES / (1024 * 1024)
             transport_error = "MCP request exceeds the #{limit_mb} MB line limit"
@@ -111,7 +111,7 @@ module Rapport
       rescue Rapport::Records::Error => e
         error_response(e.message)
       rescue StandardError => e
-        Rails.logger.error("MCP tool failure: #{e.class}: #{e.message}")
+        $stderr.puts("rapport: MCP tool failure: #{e.class}: #{e.message}")
         error_response("Internal error while executing tool.")
       end
 

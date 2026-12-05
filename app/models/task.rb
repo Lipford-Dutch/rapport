@@ -7,7 +7,8 @@ class Task < ApplicationRecord
 
   normalizes :title, with: ->(v) { v.strip }
 
-  validates :title, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :title, presence: true
+  validates_length_when_changed :title, maximum: SHORT_TEXT_MAX
   validates :due_on, presence: true
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
   validate :subject_must_exist, if: -> { (new_record? || will_save_change_to_subject_type? || will_save_change_to_subject_id?) && (subject_type.present? || subject_id.present?) }

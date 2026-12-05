@@ -14,6 +14,9 @@
 <%= render "imports/errors", report: @report %>
 
 <div class="actions">
+  <% if ready.zero? && @report.unchanged.positive? && @report.failed.zero? %>
+    <p class="meta">Nothing to import: every row matches what is already there.</p>
+  <% end %>
   <% if ready.positive? %>
     <%= button_to "Import #{pluralize(ready, @upload.record_type.downcase)}", run_import_path, class: "button button--primary", form: { data: { turbo: false } } %>
   <% end %>

@@ -83,4 +83,25 @@ class Rapport::Importer::DealOutcomeTest < ActiveSupport::TestCase
     deal.reload
     assert_equal [ stage_before, "open" ], [ deal.stage.key, deal.status ]
   end
+
+  test "a row whose status, reason and closing date already match is unchanged and writes nothing" do
+    rows = <<~CSV
+      same-1,Won deal,cont-jordan,long,step-3,won,,2026-11-02
+      same-2,Lost deal,cont-jordan,default,qualified,lost,Chose another supplier,2026-11-05
+      same-3,Open deal,cont-jordan,default,lead,open,,
+    CSV
+    assert import(rows).ok?
+    stamps = Deal.where(external_id: %w[same-1 same-2 same-3]).order(:id).pluck(:updated_at)
+
+    assert_no_difference -> { Activity.count } do
+      report = import(rows)
+      assert_equal [ 0, 0, 3 ], [ report.created, report.updated, report.unchanged ]
+      preview = import(rows, preview: true)
+      assert_equal [ 0, 0, 3 ], [ preview.created, preview.updated, preview.unchanged ]
+    end
+    assert_equal stamps, Deal.where(external_id: %w[same-1 same-2 same-3]).order(:id).pluck(:updated_at)
+
+    report = import(rows.sub("2026-11-02", "2026-11-03"))
+    assert_equal [ 0, 1, 2 ], [ report.created, report.updated, report.unchanged ]
+  end
 end

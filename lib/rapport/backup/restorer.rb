@@ -25,25 +25,28 @@ module Rapport
       def restore
         raise NotFound, "no file #{@archive}" unless File.file?(@archive)
 
-        refuse_if_running!
         FileUtils.mkdir_p(@location.data_dir)
-        Dir.mktmpdir(".restore-", @location.data_dir) do |staging|
-          manifest = Reader.extract(@archive, staging, label: @archive_label)
-          check_schema!(manifest, File.join(staging, DATABASE))
-          refuse_overwrite! if @location.database? && !@force
-          safety = safety_copy if @location.database?
-          @database.disconnect
-          swap(staging)
-          @database.prepare
-          Result.new(manifest: manifest, safety_copy: safety)
-        end
+        # The server's lock is held for the whole restore, not just looked at:
+        # a server already running refuses it, and none can take the lock
+        # while the files are being replaced.
+        result = Rapport::ServerLock.exclusively(@location.data_dir) { restore_locked }
+        raise Refused, "a server is running against #{@location.data_dir}; stop it first" unless result
+
+        result.first
       end
 
       private
-        def refuse_if_running!
-          return unless @location.server_running?
-
-          raise Refused, "a server is running against #{@location.data_dir}; stop it first"
+        def restore_locked
+          Dir.mktmpdir(".restore-", @location.data_dir) do |staging|
+            manifest = Reader.extract(@archive, staging, label: @archive_label)
+            check_schema!(manifest, File.join(staging, DATABASE))
+            refuse_overwrite! if @location.database? && !@force
+            safety = safety_copy if @location.database?
+            @database.disconnect
+            swap(staging)
+            @database.prepare
+            Result.new(manifest: manifest, safety_copy: safety)
+          end
         end
 
         def refuse_overwrite!

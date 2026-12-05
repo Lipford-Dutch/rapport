@@ -13,13 +13,14 @@ class CustomField < ApplicationRecord
   after_destroy :clear_custom_fields_cache
 
   validates :record_type, inclusion: { in: RECORD_TYPES }
+  validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
   validates :key,
     presence: true,
-    length: { maximum: SHORT_TEXT_MAX },
     format: { with: KEY_FORMAT, message: "must use lowercase letters, numbers, and underscores, starting with a letter" },
     uniqueness: { scope: :record_type }
-  validates :label, presence: true, length: { maximum: SHORT_TEXT_MAX }
-  validates :group_name, :pack_name, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
+  validates :label, presence: true
+  validates_length_when_changed :label, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :group_name, :pack_name, maximum: SHORT_TEXT_MAX
   validates :field_type, inclusion: { in: FIELD_TYPES }
   validate :key_is_immutable, on: :update
   validate :options_valid_for_field_type

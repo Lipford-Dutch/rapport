@@ -186,7 +186,13 @@ module HasCustomFields
         end
       end
 
-      self.custom_values = values if changed || !custom_values.is_a?(Hash)
+      return unless changed || !custom_values.is_a?(Hash)
+
+      # The setter starts a fresh record of refused values; keep this one, or
+      # a second validation (validate, then save) would forget the refusal.
+      refused = @non_finite_custom_values
+      self.custom_values = values
+      @non_finite_custom_values = refused
     end
 
     def custom_value_blank?(value)

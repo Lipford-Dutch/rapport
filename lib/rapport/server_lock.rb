@@ -1,42 +1,72 @@
 require "fileutils"
 
 module Rapport
-  # Holds an exclusive non-blocking flock on server.lock inside the data folder
-  # for the life of a web server process. The OS releases the lock automatically
-  # when the process exits or crashes, so no stale lock file can linger.
+  # An exclusive flock on server.lock inside the data folder. A web server
+  # holds it for the life of its process, and a restore holds it while it
+  # replaces the data, so neither runs under the other. The OS releases the
+  # lock when the process exits or crashes, so nothing stale can linger.
   module ServerLock
     FILENAME = "server.lock"
 
     class << self
+      # Through any symlink, so two spellings of one folder share one lock.
       def path(data_dir = DataDir.path)
-        File.join(data_dir.to_s, FILENAME)
+        dir = data_dir.to_s
+        dir = File.realpath(dir) if File.directory?(dir)
+        File.join(dir, FILENAME)
       end
 
-      def acquire!(data_dir = DataDir.path)
+      # Taken by the web server at boot. A server that cannot take it still
+      # starts (a second server on the same data, a folder that cannot hold
+      # locks) and says why; only a restore is ever refused.
+      def acquire!(data_dir = DataDir.path, warn_to: $stderr)
         return @file if @file && !@file.closed?
 
-        lock_path = path(data_dir)
-        FileUtils.mkdir_p(File.dirname(lock_path))
-        file = File.open(lock_path, File::RDWR | File::CREAT, 0o600)
-        file.flock(File::LOCK_EX | File::LOCK_NB)
-        @file = file
+        file = open_lock(data_dir)
+        if file.flock(File::LOCK_EX | File::LOCK_NB)
+          @file = file
+        else
+          file.close
+          warn_to.puts "rapport: #{path(data_dir)} is held by another server or a restore in progress; " \
+            "a restore will not see this server"
+          nil
+        end
+      rescue SystemCallError => e
+        warn_to.puts "rapport: no server lock in #{data_dir} (#{e.message}); a restore will not see this server"
+        nil
+      end
+
+      # Runs the block holding the lock; nil without running it when a server
+      # (or another restore) holds it. A folder that cannot hold a lock at all
+      # cannot have a locked server either, so the block runs.
+      def exclusively(data_dir = DataDir.path)
+        file = begin
+          open_lock(data_dir)
+        rescue SystemCallError
+          return [ yield ]
+        end
+        begin
+          return nil unless file.flock(File::LOCK_EX | File::LOCK_NB)
+        rescue SystemCallError
+          return [ yield ]
+        end
+        [ yield ]
+      ensure
+        file&.close
       end
 
       def held?(data_dir = DataDir.path)
-        lock_path = path(data_dir)
-        return false unless File.exist?(lock_path)
+        return false unless File.exist?(path(data_dir))
 
-        File.open(lock_path, File::RDONLY) do |file|
-          if file.flock(File::LOCK_EX | File::LOCK_NB)
-            file.flock(File::LOCK_UN)
-            false
-          else
-            true
-          end
-        end
-      rescue Errno::ENOENT
-        false
+        exclusively(data_dir) { true }.nil?
       end
+
+      private
+        def open_lock(data_dir)
+          lock_path = path(data_dir)
+          FileUtils.mkdir_p(File.dirname(lock_path))
+          File.open(lock_path, File::RDWR | File::CREAT, 0o600)
+        end
     end
   end
 end

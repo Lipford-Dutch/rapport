@@ -43,7 +43,7 @@ module Rapport
       def unchanged?(built)
         record = built.record
         return false if record.new_record?
-        return false if built.outcome.present?
+        return false if built.outcome&.changes?(record)
         return false if record.respond_to?(:company) && record.company&.new_record?
         return false if record.changed?
         return false if record.respond_to?(:tag_list_changed?) && record.tag_list_changed?

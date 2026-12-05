@@ -64,8 +64,10 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     upload
     patch mapping_import_path, params: { columns: columns }
     get preview_import_path
-    assert_select ".import-counts dt", text: "Unchanged"
-    assert_select ".import-counts dd", text: "4"
+    counts = css_select(".import-counts div").to_h { |div| [ div.at("dt").text, div.at("dd").text.strip ] }
+    assert_equal({ "To create" => "0", "To update" => "0", "Unchanged" => "4", "Skipped with errors" => "0" }, counts)
+    assert_select "p", text: /Nothing to import: every row matches/
+    assert_select "form[action=?] button", run_import_path, count: 0
   end
 
   test "bad rows are listed by line in the preview" do

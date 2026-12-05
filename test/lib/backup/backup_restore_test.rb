@@ -221,4 +221,42 @@ class BackupRestoreTest < ActiveSupport::TestCase
     assert_match "part of the data being backed up", error.message
     assert Rapport::Backup::Writer.create(@location, File.join(link, "ok.tar.gz")), "another file in the data directory is fine"
   end
+
+  test "restore holds the server lock while it replaces the data, and a server cannot take it meanwhile" do
+    archive = backup
+    seen = {}
+    database = FakeDatabase.new
+    data_dir = @location.data_dir
+    database.define_singleton_method(:prepare) do
+      seen[:held] = Rapport::ServerLock.held?(data_dir)
+      warnings = StringIO.new
+      seen[:server] = Rapport::ServerLock.acquire!(data_dir, warn_to: warnings)
+      seen[:warning] = warnings.string
+      super()
+    end
+
+    assert restore(archive, force: true, database: database)
+    assert_equal true, seen[:held]
+    assert_nil seen[:server]
+    assert_match "held by another server or a restore in progress", seen[:warning]
+    assert_not @location.server_running?, "the lock is released when the restore ends"
+  end
+
+  test "one lock for a data folder however it is spelled, and a folder that cannot hold a lock is not an error" do
+    link = File.join(@dir, "data-link")
+    File.symlink(@data, link)
+    assert_equal Rapport::ServerLock.path(@data), Rapport::ServerLock.path(link)
+
+    File.open(Rapport::ServerLock.path(link), File::RDWR | File::CREAT, 0o600) do |lock|
+      assert lock.flock(File::LOCK_EX | File::LOCK_NB)
+      assert @location.server_running?, "a server started on the symlinked spelling is seen"
+    end
+
+    not_a_folder = File.join(@dir, "plain-file")
+    File.write(not_a_folder, "x")
+    warnings = StringIO.new
+    assert_nil Rapport::ServerLock.acquire!(File.join(not_a_folder, "data"), warn_to: warnings)
+    assert_match(/\Arapport: no server lock in /, warnings.string)
+    assert_equal [ :ran ], Rapport::ServerLock.exclusively(File.join(not_a_folder, "data")) { :ran }
+  end
 end

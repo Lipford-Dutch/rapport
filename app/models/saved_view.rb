@@ -15,9 +15,11 @@ class SavedView < ApplicationRecord
   before_update :bump_version_if_changed
 
   validates :record_type, inclusion: { in: RECORD_TYPES }
-  validates :key, presence: true, length: { maximum: SHORT_TEXT_MAX }, format: { with: KEY_FORMAT }, uniqueness: { scope: :record_type }
-  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
-  validates :pack_name, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
+  validates :key, presence: true, format: { with: KEY_FORMAT }, uniqueness: { scope: :record_type }
+  validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
+  validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :pack_name, maximum: SHORT_TEXT_MAX
   validates :version, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validate :filters_are_valid
   validate :sort_is_valid

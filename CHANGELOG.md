@@ -11,15 +11,19 @@ Behaviour changes:
    exclusive `flock` on `server.lock` inside `RAPPORT_DATA`, replacing the
    checkout pid-file check. A server on one data folder no longer blocks a
    restore into another, and a crashed server releases the lock automatically.
+   The restore holds the lock itself while it replaces the data.
 2. When `RAPPORT_TIME_ZONE` and `TZ` are unset, "today" now defaults to the
    machine's time zone (from `/etc/localtime`), falling back to UTC. Docker
    containers run in UTC and still need `RAPPORT_TIME_ZONE`.
 3. Text length limits enforced across models and packs: 200 characters for
    names, titles, keys, labels and other one-line fields (64 for tags);
    100,000 characters for notes, activity bodies, template bodies and custom
-   text fields.
+   text fields. The limits apply when a field is written: a record that
+   already holds a longer value can still be archived, moved and edited
+   elsewhere.
 4. Imports now count matching rows that change nothing as `unchanged` instead
-   of `updated` (CLI import, `--dry-run`, and the web preview and done pages).
+   of `updated` (CLI import, `--dry-run`, and the web preview and done pages),
+   including deal rows whose status, lost reason and closing date already match.
 5. A missing `--as` / `RAPPORT_USER` on a write command now exits 2 (usage),
    while an unknown or deactivated member stays 3 (not found). `pack export`
    refusing a non-empty folder now exits 1.

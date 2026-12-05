@@ -5,8 +5,10 @@ class Stage < ApplicationRecord
 
   normalizes :key, :name, with: ->(v) { v.strip }
 
-  validates :key, presence: true, uniqueness: { scope: :pipeline_id }, length: { maximum: SHORT_TEXT_MAX }, format: { with: /\A[a-z0-9_-]+\z/ }
-  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
+  validates :key, presence: true, uniqueness: { scope: :pipeline_id }, format: { with: /\A[a-z0-9_-]+\z/ }
+  validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
+  validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
 
   def next_stage
     pipeline.stages.find { |stage| stage.position > position || (stage.position == position && stage.id > id) }

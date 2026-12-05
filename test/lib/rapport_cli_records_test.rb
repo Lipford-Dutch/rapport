@@ -264,4 +264,16 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
       end
     end
   end
+
+  test "a database file that cannot be opened is not reported as missing" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "test.sqlite3"), "NOT A SQLITE DB")
+      _out, err, status = Open3.capture3({ "RAILS_ENV" => "test", "RAPPORT_DATA" => dir }, "bin/rapport", "contacts", "list", chdir: Rails.root.to_s)
+      assert_not status.success?
+      lines = err.lines.reject { |l| l.include?("VIPS-WARNING") }.map(&:strip).reject(&:empty?)
+      assert_equal 1, lines.size, err
+      assert_match(/\Arapport: the database at .*test\.sqlite3 cannot be opened \(.+\); check the folder's permissions/, lines.first)
+      assert_equal "NOT A SQLITE DB", File.read(File.join(dir, "test.sqlite3"))
+    end
+  end
 end

@@ -17,9 +17,11 @@ class Pipeline < ApplicationRecord
 
   normalizes :key, :name, with: ->(v) { v.strip }
 
-  validates :key, presence: true, uniqueness: true, length: { maximum: SHORT_TEXT_MAX }, format: { with: /\A[a-z0-9_-]+\z/ }
-  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
-  validates :pack_name, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
+  validates :key, presence: true, uniqueness: true, format: { with: /\A[a-z0-9_-]+\z/ }
+  validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
+  validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :pack_name, maximum: SHORT_TEXT_MAX
 
   scope :ordered, -> { order(:position, :id) }
 

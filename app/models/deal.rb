@@ -23,10 +23,15 @@ class Deal < ApplicationRecord
 
   before_validation :assign_defaults, on: :create
 
-  validates :name, presence: true, length: { maximum: SHORT_TEXT_MAX }
-  validates :lost_reason, :external_id, length: { maximum: SHORT_TEXT_MAX }, allow_nil: true
+  validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :lost_reason, :external_id, maximum: SHORT_TEXT_MAX
   validates :status, inclusion: { in: STATUSES }
-  validates :value, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_VALUE }
+  validates :value, numericality: { greater_than_or_equal_to: 0 }
+  # As with the length limits, only when the value is written: a deal saved
+  # with a larger value by an earlier version can still be moved or archived.
+  validates :value, numericality: { less_than_or_equal_to: MAX_VALUE, message: "is too large (the most is 999,999,999,999.99)" },
+    if: -> { new_record? || will_save_change_to_value? }
   validates :external_id, uniqueness: true, allow_nil: true
   validates :lost_reason, presence: true, if: :lost?
   validate :company_must_exist, if: -> { company_id.present? }

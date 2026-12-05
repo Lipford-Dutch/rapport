@@ -70,8 +70,12 @@ module Rapport
       db_path = primary && File.expand_path(primary.database)
       return unless db_path
 
-      unless database_prepared?(db_path)
+      case database_state(db_path)
+      when :missing
         raise MissingDatabase, "no database at #{db_path}; run bin/setup, bin/rails db:prepare or bin/rapport restore <file>"
+      when String
+        raise MissingDatabase, "the database at #{db_path} cannot be opened (#{database_state(db_path)}); " \
+          "check the folder's permissions, or restore a backup with bin/rapport restore <file> --force"
       end
     end
 
@@ -98,8 +102,10 @@ module Rapport
     end
 
     private
-      def database_prepared?(path)
-        return false unless File.file?(path) && File.size(path).positive?
+      # :ready, :missing (no file, or a file with no schema), or the reason
+      # a file that is there could not be opened.
+      def database_state(path)
+        return :missing unless File.file?(path) && File.size(path).positive?
 
         require "sqlite3"
         db =
@@ -109,9 +115,10 @@ module Rapport
             uri = "file:#{path.gsub('%', '%25').gsub('?', '%3F').gsub('#', '%23')}?immutable=1"
             SQLite3::Database.new(uri, readonly: true)
           end
-        !db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations' LIMIT 1").nil?
-      rescue SQLite3::Exception
-        false
+        found = db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations' LIMIT 1")
+        found.nil? ? :missing : :ready
+      rescue SQLite3::Exception => e
+        e.message.lines.first.to_s.strip.delete_suffix(":")
       ensure
         db&.close
       end
