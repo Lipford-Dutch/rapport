@@ -82,7 +82,10 @@ module Rapport
         MCP::Tool::Response.new([ { type: "text", text: message.to_s } ], error: true)
       end
 
-      def safely
+      # actor: the member the server acts as. They are checked again on every
+      # call, reads included, so a deactivated member is shut out at once.
+      def safely(actor = nil)
+        Rapport::Records.resolve_user(actor) if actor
         yield
       rescue Rapport::Records::Error => e
         error_response(e.message)

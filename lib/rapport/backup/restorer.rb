@@ -43,7 +43,8 @@ module Rapport
           pid = @location.running_server_pid
           return if pid.nil?
 
-          raise Refused, "the server is running (pid #{pid} in #{@location.pid_file}); stop it first"
+          raise Refused, "the server is running (pid #{pid} in #{@location.pid_file}); stop it first. " \
+            "If it is not running, that file is left over from a crash: delete it and run the restore again"
         end
 
         def refuse_overwrite!

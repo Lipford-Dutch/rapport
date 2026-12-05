@@ -340,4 +340,17 @@ class RapportRecordsPipelinesTest < ActiveSupport::TestCase
     assert_match "archived; restore it first", error.message
     assert archived.reload.open?
   end
+
+  test "the MCP server checks its member again before a read" do
+    held = users(:member)
+    ok = Rapport::Mcp::Server.safely(held) { Rapport::Mcp::Server.json_response({ fine: true }) }
+    assert_not ok.error?
+
+    User.find(held.id).deactivate!
+    ran = false
+    refused = Rapport::Mcp::Server.safely(held) { ran = true }
+    assert refused.error?
+    assert_not ran
+    assert_match "deactivated", refused.content.first[:text]
+  end
 end

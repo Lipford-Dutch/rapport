@@ -50,11 +50,20 @@ module Rapport
         # The archive must never land on the database, a file beside it that
         # SQLite owns, or an upload: --force would replace the data with its copy.
         def part_of_install?
-          target = File.exist?(@target) ? File.realpath(@target) : @target
           databases = [ @location.database, *@location.rebuildable_databases ]
           owned = databases.flat_map { |path| [ "", "-wal", "-shm", "-journal" ].map { |suffix| path + suffix } }
           owned += @location.upload_files.map { |_name, path| path }
-          owned.any? { |path| target == (File.exist?(path) ? File.realpath(path) : path) }
+          target = resolved(@target)
+          owned.any? { |path| target == resolved(path) }
+        end
+
+        # The real path of a file that may not exist yet: its folder is resolved
+        # through any symlink, so two spellings of one place compare equal.
+        def resolved(path)
+          return File.realpath(path) if File.exist?(path)
+
+          dir = File.dirname(path)
+          File.join(File.directory?(dir) ? File.realpath(dir) : dir, File.basename(path))
         end
 
         def entry_for(name, path)

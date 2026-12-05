@@ -76,6 +76,8 @@ What a restore does:
 
 Outside Docker, the restore also refuses while the app's server is running
 (it checks the server's pid file), with or without `--force`. Stop it first.
+If the server crashed and left its pid file behind, delete the file the
+message names and run the restore again.
 
 `bin/rapport backup` will not write its file over the database or an uploaded
 file, even with `--force`.

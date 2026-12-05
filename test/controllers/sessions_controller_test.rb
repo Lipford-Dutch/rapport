@@ -136,4 +136,22 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
     assert_redirected_to companies_url
   end
+
+  test "a sign-in whose fields are not text is turned away, not an error page" do
+    post session_path, params: { email_address: [ "owner@example.com" ], password: { a: 1 } }
+    assert_redirected_to new_session_path
+    post session_path, params: {}
+    assert_redirected_to new_session_path
+  end
+
+  test "signing in removes an import the last visitor left behind" do
+    sign_in_as(users(:owner))
+    file = Rack::Test::UploadedFile.new(Rails.root.join("test/fixtures/files/contacts.csv"), "text/csv")
+    post import_path, params: { record_type: "Contact", file: file }
+    token = session[:import_token]
+    assert Rapport::Importer::Upload.find(token)
+
+    post session_path, params: { email_address: users(:member).email_address, password: "password123" }
+    assert_nil Rapport::Importer::Upload.find(token)
+  end
 end

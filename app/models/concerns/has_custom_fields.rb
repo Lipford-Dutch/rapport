@@ -190,14 +190,13 @@ module HasCustomFields
 
     def coerce_number(raw)
       if raw.is_a?(Integer)
-        [ raw, nil ]
+        storable_number(raw)
       elsif raw.is_a?(Float)
         raw.finite? ? [ raw, nil ] : [ nil, "must be a number" ]
       elsif raw.is_a?(BigDecimal)
-        raw.finite? ? [ (raw.frac.zero? ? raw.to_i : raw.to_f), nil ] : [ nil, "must be a number" ]
+        raw.finite? ? storable_number(raw.frac.zero? ? raw.to_i : raw.to_f) : [ nil, "must be a number" ]
       elsif raw.is_a?(String) && NUMERIC_FORMAT.match?(raw.strip)
-        number = parse_numeric(raw.strip)
-        number.is_a?(Float) && !number.finite? ? [ nil, "must be a number" ] : [ number, nil ]
+        storable_number(parse_numeric(raw.strip))
       else
         [ nil, "must be a number" ]
       end
@@ -222,6 +221,14 @@ module HasCustomFields
       else
         [ nil, "is not included in the list" ]
       end
+    end
+
+    # SQLite holds a whole number in 64 bits and anything else as a float.
+    MAX_WHOLE_NUMBER = (2**63) - 1
+
+    def storable_number(number)
+      fits = number.is_a?(Float) ? number.finite? : number.abs <= MAX_WHOLE_NUMBER
+      fits ? [ number, nil ] : [ nil, "is too large" ]
     end
 
     def parse_numeric(str)

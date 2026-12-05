@@ -169,4 +169,23 @@ class BackupRestoreTest < ActiveSupport::TestCase
     key = UPLOAD_KEYS.first
     assert_equal "bytes of #{key}", File.read(File.join(result.safety_copy, "uploads", key[0, 2], key[2, 2], key))
   end
+
+  test "the running-server refusal says what to do about a pid file left by a crash" do
+    archive = backup
+    File.write(@location.pid_file, Process.pid.to_s)
+    error = assert_raises(Rapport::Backup::Refused) { restore(archive, force: true) }
+    assert_match "left over from a crash: delete it", error.message
+    assert_match @location.pid_file, error.message
+  end
+
+  test "a target beside the database is recognised through a symlinked data directory" do
+    link = File.join(@dir, "data-link")
+    File.symlink(@data, link)
+    wal = File.join(link, "production.sqlite3-journal")
+    assert_not File.exist?(wal)
+
+    error = assert_raises(Rapport::Backup::Refused) { Rapport::Backup::Writer.create(@location, wal) }
+    assert_match "part of the data being backed up", error.message
+    assert Rapport::Backup::Writer.create(@location, File.join(link, "ok.tar.gz")), "another file in the data directory is fine"
+  end
 end

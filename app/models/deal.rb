@@ -28,6 +28,7 @@ class Deal < ApplicationRecord
   validates :lost_reason, presence: true, if: :lost?
   validate :stage_in_pipeline
   validate :stage_frozen_once_closed
+  validate :put_away_while_archived, on: :update
   validate :pipeline_active, if: -> { new_record? || will_save_change_to_pipeline_id? }
 
   scope :open, -> { where(status: "open") }
@@ -60,9 +61,10 @@ class Deal < ApplicationRecord
   end
 
   def move_to!(new_stage, by: Current.user, agent_name: nil)
-    refuse_if_archived!
     from = stage
     return true if new_stage == from
+
+    refuse_if_archived!
 
     transaction do
       update!(stage: new_stage)
@@ -128,11 +130,22 @@ class Deal < ApplicationRecord
   private
     # An archived deal is put away: its stage and outcome stay as they were
     # until it is restored, on every surface.
+    ARCHIVED_MESSAGE = "This deal is archived; restore it first"
+
     def refuse_if_archived!
       return unless archived?
 
-      errors.add(:base, "This deal is archived; restore it first")
+      errors.add(:base, ARCHIVED_MESSAGE)
       raise ActiveRecord::RecordInvalid, self
+    end
+
+    # The same rule for a save that changes the stage or outcome directly (an
+    # import, an edit): only archiving or restoring may accompany it.
+    def put_away_while_archived
+      return unless archived? && !will_save_change_to_archived_at?
+      return unless will_save_change_to_stage_id? || will_save_change_to_status?
+
+      errors.add(:base, ARCHIVED_MESSAGE)
     end
 
     def close!(new_status, reason, entry, by, agent_name: nil)

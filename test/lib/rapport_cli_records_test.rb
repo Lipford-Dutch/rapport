@@ -193,4 +193,10 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_equal Rapport::CLI::USAGE, code
     assert_match "bin/rapport contacts", err
   end
+
+  test "-h after another option is that option's value, not a request for help" do
+    out, err, code = run_cli([ "deals", "lose", "301", "--reason", "-h", "--as", "member@example.com", "--json" ])
+    assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
+    assert_equal [ "lost", "-h" ], JSON.parse(out).values_at("status", "lost_reason")
+  end
 end

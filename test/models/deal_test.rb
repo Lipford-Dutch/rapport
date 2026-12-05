@@ -175,4 +175,20 @@ class DealTest < ActiveSupport::TestCase
     deal.move_to!(other, by: @user)
     assert_equal other, deal.reload.stage
   end
+
+  test "an archived deal's stage and outcome cannot be changed by a plain save, but it can be edited and restored" do
+    deal = deals(:archived_deal)
+    other = (deal.pipeline.stages.to_a - [ deal.stage ]).first
+
+    assert deal.move_to!(deal.stage, by: @user), "its own stage is a no-op, not an error"
+    assert_not deal.update(stage: other)
+    assert_includes deal.errors.full_messages, "This deal is archived; restore it first"
+    assert_not deal.reload.update(status: "won", closed_at: Time.current)
+    assert deal.reload.update(name: "Renamed while archived")
+
+    deal.restore!
+    assert deal.update(stage: other)
+    deal.archive!
+    assert deal.reload.archived?
+  end
 end

@@ -8,7 +8,8 @@ Fixes from the first sceptical review of 0.1.0 (issues labelled `skeptic`).
 2. Signing in or out empties the browser session, so an import one person
    started is not shown to the next person on the same browser.
 3. Sign-in attempts are limited per account as well as per address.
-4. A member deactivated while `bin/rapport mcp` is running can no longer write.
+4. A member deactivated while `bin/rapport mcp` is running can no longer read
+   or write through it.
 5. `restore --force` over a damaged database works; it keeps the damaged files
    in a `pre-restore-<time>-damaged` folder. A running server is refused with
    or without `--force`.
@@ -21,12 +22,15 @@ Fixes from the first sceptical review of 0.1.0 (issues labelled `skeptic`).
 9. A deal created with an unknown `pipeline_key` or `pipeline_id` is refused.
 10. Timeline entries written by rapport (stage moves, won, lost) cannot be
     edited through the command line or MCP.
-11. An archived deal cannot be moved, won, lost or reopened until restored;
-    reopening an open deal is refused.
+11. An archived deal cannot be moved, won, lost or reopened until restored,
+    by any route including an import; reopening an open deal is refused.
 12. A number too large to store in a number field is refused.
 13. List pages no longer scroll sideways when the row of view tabs is wider
     than the window.
 14. Every command prints its own usage for `--help` and exits 0.
+15. A sign-in request whose fields are not text is turned away instead of
+    failing; `pack install --primary` never promotes a pipeline another pack
+    owns.
 
 ## 0.1.0 (2026-12-04)
 

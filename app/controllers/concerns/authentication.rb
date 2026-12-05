@@ -68,6 +68,7 @@ module Authentication
     # person left in it (an import in progress, for one) reaches the next.
     def start_new_session_for(user)
       return_to = session[:return_to_after_authenticating]
+      discard_import_in_progress
       reset_session
       session[:return_to_after_authenticating] = return_to if return_to
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
@@ -80,7 +81,11 @@ module Authentication
       Current.session&.destroy
       Current.session = nil
       cookies.delete(:session_id)
-      Rapport::Importer::Upload.find(session[:import_token])&.destroy
+      discard_import_in_progress
       reset_session
+    end
+
+    def discard_import_in_progress
+      Rapport::Importer::Upload.find(session[:import_token])&.destroy
     end
 end

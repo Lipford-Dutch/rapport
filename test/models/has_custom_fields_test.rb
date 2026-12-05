@@ -194,9 +194,17 @@ class HasCustomFieldsTest < ActiveSupport::TestCase
   test "a number too large to hold is refused, not saved as nothing" do
     contact = Contact.new(first_name: "Huge", custom_fields: { priority_score: ("9" * 310) + ".0" })
     assert_not contact.valid?
-    assert_includes contact.errors[:custom_priority_score], "must be a number"
+    assert_includes contact.errors[:custom_priority_score], "is too large"
 
-    contact.custom_fields = { priority_score: "12.5" }
-    assert contact.valid?
+    [ "9" * 400, 10**400, 2**63, -(2**63) - 1 ].each do |huge|
+      contact.custom_fields = { priority_score: huge }
+      assert_not contact.valid?, huge.to_s.first(12)
+      assert_includes contact.errors[:custom_priority_score], "is too large"
+    end
+
+    [ "12.5", (2**63) - 1, -(2**63) + 1, 1.0e300 ].each do |fine|
+      contact.custom_fields = { priority_score: fine }
+      assert contact.valid?, fine.to_s
+    end
   end
 end

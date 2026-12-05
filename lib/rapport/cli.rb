@@ -40,7 +40,9 @@ module Rapport
       command = COMMANDS[name]
       return usage_error(name ? "unknown command: #{name}" : nil) unless command
 
-      if command.usage && args.take_while { |arg| arg != "--" }.intersect?(HELP_FLAGS)
+      # Only as the first option on the line: after another option, -h may be
+      # that option's value (--reason -h).
+      if command.usage && HELP_FLAGS.include?(args.find { |arg| arg.start_with?("-") })
         out.puts command.usage
         return OK
       end

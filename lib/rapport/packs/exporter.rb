@@ -146,7 +146,8 @@ module Rapport
         end
 
         def retired_field?(name, exported)
-          name.to_s.start_with?("custom.") && !exported.include?(name)
+          key = Rapport::Views::Query.extract_custom_key(name)
+          key.present? && !exported.include?("custom.#{key}")
         end
 
         def write_templates
