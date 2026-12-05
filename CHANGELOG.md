@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-05)
 
-Fixes from the first sceptical review of 0.1.0 (issues labelled `skeptic`).
+Fixes from the first sceptical review of 0.1.0 (issues labelled `skeptic`),
+and from an independent read of those fixes. No new features.
 
 1. First-run setup: two requests at once can no longer create two owners.
 2. Signing in or out empties the browser session, so an import one person

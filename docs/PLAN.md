@@ -1,9 +1,10 @@
 # rapport — Build Plan
 
-Status: **v0.1.0 released** (2026-12-04) as an early release: M0 to M8 are done
-and every v1 row in §3 passes `scripts/accept.sh` on Linux and macOS;
-`CHANGELOG.md` lists what it contains. The sceptical review in §10 was not run
-before this tag, and bugs are expected. Written from the
+Status: **v0.1.1 released** (2026-12-05), after v0.1.0 (2026-12-04), as an
+early release: M0 to M8 are done and every v1 row in §3 passes
+`scripts/accept.sh` on Linux and macOS; `CHANGELOG.md` lists what it contains.
+The sceptical review in §10 was run on Linux after the v0.1.0 tag and its
+fixes are in v0.1.1; the macOS pass is still to come, and bugs are expected. Written from the
 original idea brief,
 a read of `contractorcrm` (an earlier desktop CRM for contractors by one of the
 maintainers), and the research in `docs/RESEARCH.md`, which says what was checked and what

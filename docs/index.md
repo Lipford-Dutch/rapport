@@ -74,6 +74,6 @@ and an MCP server.
 | Member | A person who signs in. Each is an owner or a member. |
 
 !!! note "Status"
-    rapport is at version 0.1.0, its first release. Every feature planned
+    rapport is at version 0.1.1, an early release. Every feature planned
     for the first version is built and passes its tests on Linux and macOS,
     but no real team has used it yet. Expect bugs, and keep backups.
