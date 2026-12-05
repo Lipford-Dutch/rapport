@@ -67,4 +67,73 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   ensure
     limiter.singleton_class.remove_method(:increment)
   end
+
+  test "the limit follows the account when the address changes" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    limiter = SessionsController.cache_store
+    limiter.singleton_class.define_method(:increment) { |*args, **options| store.increment(*args, **options) }
+    10.times do |n|
+      post session_path, params: { email_address: " Owner@Example.com ", password: "wrongpassword" },
+        headers: { "X-Forwarded-For" => "198.51.100.#{n + 1}" }
+      assert_redirected_to new_session_path
+    end
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" },
+      headers: { "X-Forwarded-For" => "198.51.100.99" }
+    assert_response :too_many_requests
+
+    post session_path, params: { email_address: users(:member).email_address, password: "password123" },
+      headers: { "X-Forwarded-For" => "198.51.100.98" }
+    assert_redirected_to root_url
+  ensure
+    limiter.singleton_class.remove_method(:increment)
+  end
+
+  test "a session whose member is no longer active is refused and removed" do
+    member = users(:member)
+    sign_in_as(member)
+    session_id = Current.session.id
+    member.update_columns(deactivated_at: Time.current)
+
+    get contacts_path
+    assert_redirected_to new_session_path
+    assert_not Session.exists?(session_id)
+  end
+
+  test "signing in and out empties the cookie session" do
+    sign_in_as(users(:owner))
+    file = Rack::Test::UploadedFile.new(Rails.root.join("test/fixtures/files/contacts.csv"), "text/csv")
+    post import_path, params: { record_type: "Contact", file: file }
+    assert_redirected_to mapping_import_path
+    token = session[:import_token]
+    assert Rapport::Importer::Upload.find(token)
+
+    delete session_path
+    assert_nil Rapport::Importer::Upload.find(token)
+
+    post session_path, params: { email_address: users(:member).email_address, password: "password123" }
+    get mapping_import_path
+    assert_redirected_to new_import_path
+  end
+
+  test "sign-in drops what an earlier visitor left in the cookie session" do
+    sign_in_as(users(:owner))
+    file = Rack::Test::UploadedFile.new(Rails.root.join("test/fixtures/files/contacts.csv"), "text/csv")
+    post import_path, params: { record_type: "Contact", file: file }
+    token = session[:import_token]
+
+    post session_path, params: { email_address: users(:member).email_address, password: "password123" }
+    assert_redirected_to root_url
+    assert_nil session[:import_token]
+    get mapping_import_path
+    assert_redirected_to new_import_path
+  ensure
+    Rapport::Importer::Upload.find(token)&.destroy
+  end
+
+  test "sign-in still returns to the page that asked for it" do
+    get companies_path
+    assert_redirected_to new_session_path
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+    assert_redirected_to companies_url
+  end
 end

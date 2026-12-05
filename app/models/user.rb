@@ -17,9 +17,13 @@ class User < ApplicationRecord
   scope :ordered, -> { order(:id) }
 
   # Creates the first owner atomically; returns nil if any user already exists.
+  # The transaction takes SQLite's write lock before the check, and the check
+  # skips the query cache: a request that saw no users earlier would otherwise
+  # be answered from the cache after another request created the owner.
   def self.create_initial_owner(attributes)
     transaction do
-      return nil if exists?
+      connection.materialize_transactions
+      return nil if uncached { exists? }
 
       create(attributes.to_h.merge(role: "owner"))
     end

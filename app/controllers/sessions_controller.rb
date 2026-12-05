@@ -1,6 +1,11 @@
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
-  rate_limit to: 10, within: 3.minutes, only: :create, with: :too_many_attempts
+  # Two limits: by address, and by the account being tried, so changing the
+  # address (a forged X-Forwarded-For from inside the network, say) does not
+  # buy more guesses at one account.
+  rate_limit to: 10, within: 3.minutes, only: :create, with: :too_many_attempts, name: "address"
+  rate_limit to: 10, within: 3.minutes, only: :create, with: :too_many_attempts, name: "account",
+    by: -> { Digest::SHA256.hexdigest(params[:email_address].to_s.strip.downcase) }
   layout "auth"
 
   def new

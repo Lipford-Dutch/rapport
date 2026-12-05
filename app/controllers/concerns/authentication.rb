@@ -64,7 +64,12 @@ module Authentication
       session.delete(:return_to_after_authenticating) || root_url
     end
 
+    # The cookie session is emptied on sign-in and sign-out, so nothing one
+    # person left in it (an import in progress, for one) reaches the next.
     def start_new_session_for(user)
+      return_to = session[:return_to_after_authenticating]
+      reset_session
+      session[:return_to_after_authenticating] = return_to if return_to
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
         cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
@@ -75,5 +80,7 @@ module Authentication
       Current.session&.destroy
       Current.session = nil
       cookies.delete(:session_id)
+      Rapport::Importer::Upload.find(session[:import_token])&.destroy
+      reset_session
     end
 end
