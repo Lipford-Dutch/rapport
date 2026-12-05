@@ -109,6 +109,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "deals", "Manage deals (list, show, create, update, move, win, lose)" do |args, cli|
+Rapport::CLI.command "deals", "Manage deals (list, show, create, update, move, win, lose)", usage: Rapport::CLI::DealsCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::DealsCommand.call(args, cli)
 end

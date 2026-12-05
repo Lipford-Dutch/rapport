@@ -113,6 +113,6 @@ module Rapport
       end
     end
 
-    command("pack", "Validate, list, install or export packs") { |args, cli| PackCommand.call(args, cli) }
+    command("pack", "Validate, list, install or export packs", usage: PackCommand::USAGE.chomp) { |args, cli| PackCommand.call(args, cli) }
   end
 end

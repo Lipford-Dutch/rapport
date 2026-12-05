@@ -126,6 +126,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "user", "Manage user accounts (add, list, passwd)" do |args, cli|
+Rapport::CLI.command "user", "Manage user accounts (add, list, passwd)", usage: Rapport::CLI::UserCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::UserCommand.call(args, cli)
 end

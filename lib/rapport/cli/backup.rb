@@ -111,10 +111,10 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "backup", "Back up the database and uploads (backup <file.tar.gz>)" do |args, cli|
+Rapport::CLI.command "backup", "Back up the database and uploads (backup <file.tar.gz>)", usage: Rapport::CLI::BackupCommand::BACKUP_USAGE do |args, cli|
   Rapport::CLI::BackupCommand.backup(args, cli)
 end
 
-Rapport::CLI.command "restore", "Restore a backup (restore <file.tar.gz> [--force])" do |args, cli|
+Rapport::CLI.command "restore", "Restore a backup (restore <file.tar.gz> [--force])", usage: Rapport::CLI::BackupCommand::RESTORE_USAGE do |args, cli|
   Rapport::CLI::BackupCommand.restore(args, cli)
 end
