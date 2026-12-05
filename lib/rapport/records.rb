@@ -62,8 +62,15 @@ module Rapport
       end
     end
 
+    # A User passed in is read again: a long-running caller (the MCP server)
+    # holds one from its start, and the member may have been deactivated since.
     def resolve_user(actor)
-      return validate_active_user!(actor) if actor.is_a?(User)
+      if actor.is_a?(User)
+        current = actor.persisted? ? User.find_by(id: actor.id) : actor
+        raise UserNotFound.new("User not found: #{actor.email_address}") unless current
+
+        return validate_active_user!(current)
+      end
 
       email = actor.to_s.strip.downcase
       raise UserNotFound.new("Acting user required (--as <email> or RAPPORT_USER)") if email.empty?

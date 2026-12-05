@@ -295,4 +295,17 @@ class RapportRecordsPipelinesTest < ActiveSupport::TestCase
     unattended = JSON.parse(Rapport::Mcp::ReadTools.list_records_tool(nil).call(type: "deal", view: "mine").content.first[:text])
     assert_equal({ "records" => [], "notes" => [ Rapport::Views::Tokens::NO_USER_NOTE ] }, unattended)
   end
+
+  test "a member deactivated after the caller loaded them can no longer write" do
+    held = users(:member)
+    assert held.active?
+    User.find(held.id).deactivate!
+    assert held.active?, "the caller's copy is stale"
+
+    error = assert_raises(Rapport::Records::UserNotFound) do
+      Rapport::Records.create("contact", { "first_name" => "Ghost", "last_name" => "Write" }, actor: held)
+    end
+    assert_match(/deactivated/, error.message)
+    assert_not Contact.exists?(first_name: "Ghost")
+  end
 end
