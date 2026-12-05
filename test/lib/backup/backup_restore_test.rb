@@ -83,7 +83,10 @@ class BackupRestoreTest < ActiveSupport::TestCase
     File.write(@location.pid_file, Process.pid.to_s)
     error = assert_raises(Rapport::Backup::Refused) { restore(archive) }
     assert_match "server is running (pid #{Process.pid}", error.message
-    assert restore(archive, force: true)
+    before = data_state
+    error = assert_raises(Rapport::Backup::Refused) { restore(archive, force: true) }
+    assert_match "stop it first", error.message
+    assert_equal before, data_state, "force does not override a running server"
 
     File.write(@location.pid_file, "999999999")
     assert_nil @location.running_server_pid, "a stale pid file is ignored"
@@ -109,5 +112,61 @@ class BackupRestoreTest < ActiveSupport::TestCase
       assert_equal %w[first second], notes(snapshot)
     end
     assert_equal 502, notes.size, "the writer's transaction still committed"
+  end
+
+  test "backup refuses a target that is the database, a file SQLite keeps beside it, or an upload" do
+    upload = @location.upload_files.first.last
+    link = File.join(@dir, "link.tar.gz")
+    File.symlink(@location.database, link)
+    before = data_state
+
+    [ @location.database, "#{@location.database}-wal", @location.rebuildable_databases.first, upload, link ].each do |target|
+      error = assert_raises(Rapport::Backup::Refused, target) { Rapport::Backup::Writer.create(@location, target, force: true) }
+      assert_match "part of the data being backed up", error.message
+    end
+    assert_equal before, data_state
+    assert_equal %w[first second], notes
+  end
+
+  test "backup refuses a directory as its target" do
+    error = assert_raises(Rapport::Backup::Refused) { Rapport::Backup::Writer.create(@location, @dir, force: true) }
+    assert_match "is a directory", error.message
+  end
+
+  test "backup stages its snapshot beside the archive and leaves the data directory alone" do
+    before = Dir.children(@data).sort
+    seen = nil
+    original = Rapport::Backup::Snapshot.method(:copy)
+    Rapport::Backup::Snapshot.define_singleton_method(:copy) do |source, target|
+      seen = target
+      original.call(source, target)
+    end
+    backup
+    assert seen.start_with?(@dir + "/.backup-"), seen
+    assert_equal before, Dir.children(@data).sort - %w[production.sqlite3-shm production.sqlite3-wal] | before
+    assert_empty Dir.glob(File.join(@dir, ".backup-*"))
+  ensure
+    Rapport::Backup::Snapshot.define_singleton_method(:copy, original) if original
+  end
+
+  test "backup of a damaged database is refused with a sentence" do
+    File.write(@location.database, "NOT A SQLITE DB")
+    error = assert_raises(Rapport::Backup::Invalid) { backup("damaged.tar.gz") }
+    assert_match "is damaged", error.message
+    assert_not File.exist?(File.join(@dir, "damaged.tar.gz"))
+  end
+
+  test "restore with force over a damaged database keeps a raw copy and restores" do
+    archive = backup
+    File.write(@location.database, "NOT A SQLITE DB")
+
+    result = restore(archive, force: true)
+
+    assert_equal %w[first second], notes
+    assert File.directory?(result.safety_copy), result.safety_copy
+    assert_match(/pre-restore-\d{8}-\d{6}-damaged\z/, result.safety_copy)
+    assert_equal "NOT A SQLITE DB", File.read(File.join(result.safety_copy, "production.sqlite3"))
+    key = UPLOAD_KEYS.first
+    assert_equal "bytes of #{key}", File.read(File.join(result.safety_copy, "uploads", key[0, 2], key[2, 2], key))
   end
 end

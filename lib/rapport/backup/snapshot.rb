@@ -13,6 +13,10 @@ module Rapport
         db = SQLite3::Database.new(source)
         db.busy_timeout = BUSY_TIMEOUT_MS
         db.execute("VACUUM INTO ?", [ target ])
+      rescue SQLite3::NotADatabaseException, SQLite3::CorruptException => e
+        raise Invalid, "the database at #{source} is damaged (#{e.message})"
+      rescue SQLite3::Exception => e
+        raise Refused, "the database at #{source} cannot be read (#{e.message})"
       ensure
         db&.close
       end

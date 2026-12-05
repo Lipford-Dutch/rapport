@@ -20,8 +20,9 @@ module Rapport
 
         Checks the archive completely, then replaces the database and uploads
         with its contents, runs pending migrations and rebuilds search. Stop the
-        app first. Refuses to replace existing data unless --force, which first
-        writes a safety copy (pre-restore-<time>.tar.gz) next to the database.
+        app first: a running server is always refused. Refuses to replace
+        existing data unless --force, which first writes a safety copy
+        (pre-restore-<time>.tar.gz) next to the database.
         Exits 3 if the file is missing, 4 if it is damaged or was changed.
       TEXT
 
@@ -93,7 +94,7 @@ module Rapport
         fail_with(cli, e, NOT_FOUND)
       rescue Rapport::Backup::Invalid => e
         fail_with(cli, e, INVALID)
-      rescue Rapport::Backup::Refused => e
+      rescue Rapport::Backup::Refused, SystemCallError => e
         fail_with(cli, e, ERROR)
       end
 
