@@ -35,12 +35,13 @@ module Rapport
             actor = Rapport::Records.resolve_user(opts[:as])
           end
 
-          Rapport::Mcp::Server.run_stdio(
+          ok = Rapport::Mcp::Server.run_stdio(
             actor: actor,
             agent_name: opts[:agent],
-            read_only: opts[:read_only] || actor.nil?
+            read_only: opts[:read_only] || actor.nil?,
+            err: cli.err
           )
-          OK
+          ok ? OK : ERROR
         rescue Rapport::Records::NotFound => e
           cli.err.puts "rapport: #{e.message}"
           NOT_FOUND

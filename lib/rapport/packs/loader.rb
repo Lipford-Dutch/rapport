@@ -53,7 +53,7 @@ module Rapport
           count = 0
           Dir.glob(File.join(@root, "**", "*"), File::FNM_DOTMATCH).sort.each do |entry|
             base = File.basename(entry)
-            next if base == "." || base == ".."
+            next if base.start_with?(".")
 
             rel = entry.delete_prefix("#{@root}/")
             if File.symlink?(entry)
@@ -118,6 +118,8 @@ module Rapport
 
           entries = []
           Dir.children(dir).sort.each do |filename|
+            next if filename.start_with?(".")
+
             rel = "templates/#{filename}"
             path = safe_file_path(rel)
             next unless path
@@ -154,6 +156,8 @@ module Rapport
 
           result = {}
           Dir.children(dir).sort.each do |filename|
+            next if filename.start_with?(".")
+
             rel = "sample/#{filename}"
             path = safe_file_path(rel)
             next unless path

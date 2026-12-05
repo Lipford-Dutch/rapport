@@ -155,13 +155,63 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_nil Rapport::Importer::Upload.find(token)
   end
 
-  test "a background fragment or a form post is not where sign-in returns to" do
+  test "a background fragment, xhr request or a form post is not where sign-in returns to" do
     get search_path(q: "cedar"), headers: { "Turbo-Frame" => "search_results" }
+    assert_redirected_to new_session_path
+    get contacts_path, headers: { "X-Requested-With" => "XMLHttpRequest" }
     assert_redirected_to new_session_path
     post contacts_path, params: { contact: { first_name: "X" } }
     assert_redirected_to new_session_path
 
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
     assert_redirected_to root_url
+  end
+
+  test "a stale CSRF token while signed in redirects back with a message without writing; unauthenticated keeps 422" do
+    previous = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+
+    # Unauthenticated request with a bad token still gets 422.
+    post contacts_path, params: { contact: { first_name: "Anon" }, authenticity_token: "stale" }
+    assert_response :unprocessable_entity
+
+    # Signed-in user with a stale token gets redirected back with a plain sentence and no write.
+    get new_session_path
+    token = response.body[/name="authenticity_token" value="([^"]+)"/, 1]
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123", authenticity_token: token }
+    assert_redirected_to root_url
+
+    assert_no_difference "Contact.count" do
+      post contacts_path,
+           params: { contact: { first_name: "Stale" }, authenticity_token: "stale-token" },
+           headers: { "HTTP_REFERER" => new_contact_url }
+    end
+    assert_redirected_to new_contact_url
+    assert_equal 303, response.status
+    assert_equal "Your session changed; please try again.", flash[:alert]
+  ensure
+    ActionController::Base.allow_forgery_protection = previous
+  end
+
+  test "abandoned import uploads are swept at sign-in and when visiting the import page" do
+    stale_dir = Rapport::Importer::Upload.root.join(SecureRandom.hex(16))
+    FileUtils.mkdir_p(stale_dir)
+    File.write(stale_dir.join("data.csv"), "Name\nOld\n")
+    old_time = 2.days.ago.to_time
+    File.utime(old_time, old_time, stale_dir)
+
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+    assert_redirected_to root_url
+    assert_not stale_dir.exist?, "sign-in sweeps abandoned uploads"
+
+    FileUtils.mkdir_p(stale_dir)
+    File.write(stale_dir.join("data.csv"), "Name\nOld\n")
+    File.utime(old_time, old_time, stale_dir)
+
+    get new_import_path
+    assert_response :success
+    assert_not stale_dir.exist?, "visiting /import/new sweeps abandoned uploads"
+  ensure
+    FileUtils.rm_rf(stale_dir) if stale_dir&.exist?
   end
 end

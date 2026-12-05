@@ -4,6 +4,7 @@ class ImportsController < ApplicationController
   RECORD_TYPES = Rapport::Importer::Mapping::RECORD_TYPES
   LIST_PATHS = { "Contact" => :contacts_path, "Company" => :companies_path, "Deal" => :deals_path }.freeze
 
+  before_action :sweep_abandoned_uploads
   before_action :set_upload, except: %i[ new create ]
 
   def new
@@ -65,6 +66,10 @@ class ImportsController < ApplicationController
   end
 
   private
+    def sweep_abandoned_uploads
+      Rapport::Importer::Upload.sweep
+    end
+
     def set_upload
       @upload = Rapport::Importer::Upload.find(session[:import_token])
       redirect_to new_import_path, alert: "Upload a CSV file to start an import." unless @upload

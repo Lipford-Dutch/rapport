@@ -23,7 +23,7 @@ module Rapport
       end
 
       def export
-        if Dir.exist?(@dir) && !Dir.empty?(@dir) && !@force
+        if Dir.exist?(@dir) && Dir.children(@dir).any? { |name| !name.start_with?(".") } && !@force
           return Result.new(success?: false, dir: @dir, files: [], notes: [],
             error: "target directory is not empty (use --force to overwrite): #{@dir}")
         end

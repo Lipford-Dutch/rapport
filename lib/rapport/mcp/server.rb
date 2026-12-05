@@ -30,11 +30,24 @@ module Rapport
         )
       end
 
-      def run_stdio(actor: nil, agent_name: nil, read_only: false)
+      def run_stdio(actor: nil, agent_name: nil, read_only: false, err: $stderr)
         $stdout.sync = true
         server = build(actor: actor, agent_name: agent_name, read_only: read_only)
+        transport_error = nil
+        previous_reporter = MCP.configuration.exception_reporter
+        MCP.configuration.exception_reporter = lambda do |error, context|
+          Rails.logger.error("MCP error: #{error.class}: #{error.message}")
+          if context.is_a?(Hash) && context[:error] == "stdio frame exceeds limit"
+            limit_mb = MCP::Server::Transports::StdioTransport::MAX_LINE_BYTES / (1024 * 1024)
+            transport_error = "MCP request exceeds the #{limit_mb} MB line limit"
+            err.puts "rapport: #{transport_error}"
+          end
+        end
         transport = MCP::Server::Transports::StdioTransport.new(server)
         transport.open
+        transport_error.nil?
+      ensure
+        MCP.configuration.exception_reporter = previous_reporter
       end
 
       def registered_tool_names(read_only: false)
@@ -80,6 +93,14 @@ module Rapport
 
       def error_response(message)
         MCP::Tool::Response.new([ { type: "text", text: message.to_s } ], error: true)
+      end
+
+      def reject_extra!(tool_name, extra)
+        return if extra.nil? || extra.empty?
+
+        keys = extra.keys.map(&:to_s).sort
+        label = keys.size == 1 ? "Unknown argument" : "Unknown arguments"
+        raise Rapport::Records::ValidationError.new("#{label} for #{tool_name}: #{keys.join(', ')}")
       end
 
       # actor: the member the server acts as. They are checked again on every

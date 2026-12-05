@@ -79,6 +79,7 @@ module Rapport
           return INVALID
         end
 
+        result.notes.each { |note| cli.err.puts "note: #{note}" }
         status = result.unchanged? ? "already installed (unchanged)" : "installed"
         cli.out.puts "#{result.pack.name} #{result.pack.version} #{status}"
         OK
@@ -104,7 +105,7 @@ module Rapport
         result = Rapport::Packs::Exporter.export(remaining.first, force: force, name: name)
         unless result.success?
           cli.err.puts result.error
-          return INVALID
+          return ERROR
         end
         result.notes.each { |note| cli.err.puts "note: #{note}" }
 

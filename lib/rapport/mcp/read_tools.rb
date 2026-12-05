@@ -25,8 +25,9 @@ module Rapport
             },
             required: [ "query" ]
           }
-        ) do |query:, limit: nil, server_context: nil|
+        ) do |query:, limit: nil, server_context: nil, **extra|
           Server.safely(actor) do
+            Server.reject_extra!("search", extra)
             results = Rapport::Records.search(query, limit: limit)
             Server.json_response(results)
           end
@@ -52,8 +53,9 @@ module Rapport
             },
             required: [ "type" ]
           }
-        ) do |type:, include_all: false, limit: nil, offset: 0, view: nil, pipeline: nil, subject_type: nil, subject_id: nil, server_context: nil|
+        ) do |type:, include_all: false, limit: nil, offset: 0, view: nil, pipeline: nil, subject_type: nil, subject_id: nil, server_context: nil, **extra|
           Server.safely(actor) do
+            Server.reject_extra!("list_records", extra)
             result = Rapport::Records.list_result(
               type,
               include_all: include_all,
@@ -82,8 +84,9 @@ module Rapport
             },
             required: [ "type", "id" ]
           }
-        ) do |type:, id:, server_context: nil|
+        ) do |type:, id:, server_context: nil, **extra|
           Server.safely(actor) do
+            Server.reject_extra!("get_record", extra)
             Server.json_response(Rapport::Records.show(type, id))
           end
         end
@@ -103,8 +106,9 @@ module Rapport
               }
             }
           }
-        ) do |record_type: nil, server_context: nil|
+        ) do |record_type: nil, server_context: nil, **extra|
           Server.safely(actor) do
+            Server.reject_extra!("describe_fields", extra)
             payload = {
               custom_fields: Rapport::Records.describe_fields(record_type),
               pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
