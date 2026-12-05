@@ -6,7 +6,7 @@ module Rapport
           bin/rapport pack list
           bin/rapport pack validate <dir>
           bin/rapport pack install <dir> [--sample] [--primary] [--force]
-          bin/rapport pack export <dir> [--force]
+          bin/rapport pack export <dir> [--force] [--name <name>]
       TEXT
 
       def self.call(args, cli)
@@ -87,26 +87,32 @@ module Rapport
 
       def self.export(args, cli)
         force = false
+        name = nil
         parser = OptionParser.new do |o|
           o.on("--force", "Overwrite files in a non-empty directory") { force = true }
+          o.on("--name NAME", "The exported pack's name") { |value| name = value }
         end
         remaining = parser.parse(args)
         return cli.usage_error("pack export requires <dir>", text: USAGE) unless remaining.size == 1
 
         cli.boot_rails
-        result = Rapport::Packs::Exporter.export(remaining.first, force: force)
+        if name && !Rapport::Packs::Schema::NAME_FORMAT.match?(name)
+          return cli.usage_error("--name must use lowercase letters, numbers and hyphens", text: USAGE)
+        end
+        result = Rapport::Packs::Exporter.export(remaining.first, force: force, name: name)
         unless result.success?
           cli.err.puts result.error
           return INVALID
         end
+        result.notes.each { |note| cli.err.puts "note: #{note}" }
 
         cli.out.puts "Exported #{result.files.join(', ')} to #{result.dir}"
         OK
-      rescue OptionParser::InvalidOption => e
+      rescue OptionParser::ParseError => e
         cli.usage_error(e.message, text: USAGE)
       end
     end
 
-    command("pack", "Validate, list, install or export packs") { |args, cli| PackCommand.call(args, cli) }
+    command("pack", "Validate, list, install or export packs", usage: PackCommand::USAGE.chomp) { |args, cli| PackCommand.call(args, cli) }
   end
 end

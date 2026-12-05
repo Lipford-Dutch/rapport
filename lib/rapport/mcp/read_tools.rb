@@ -10,10 +10,10 @@ module Rapport
       module_function
 
       def build(actor: nil)
-        [ search_tool, list_records_tool(actor), get_record_tool, describe_fields_tool ]
+        [ search_tool(actor), list_records_tool(actor), get_record_tool(actor), describe_fields_tool(actor) ]
       end
 
-      def search_tool
+      def search_tool(actor = nil)
         MCP::Tool.define(
           name: "search",
           description: "Full-text search across contacts, companies, deals, and activities (including custom field values and tags).",
@@ -26,7 +26,7 @@ module Rapport
             required: [ "query" ]
           }
         ) do |query:, limit: nil, server_context: nil|
-          Server.safely do
+          Server.safely(actor) do
             results = Rapport::Records.search(query, limit: limit)
             Server.json_response(results)
           end
@@ -53,7 +53,7 @@ module Rapport
             required: [ "type" ]
           }
         ) do |type:, include_all: false, limit: nil, offset: 0, view: nil, pipeline: nil, subject_type: nil, subject_id: nil, server_context: nil|
-          Server.safely do
+          Server.safely(actor) do
             result = Rapport::Records.list_result(
               type,
               include_all: include_all,
@@ -70,7 +70,7 @@ module Rapport
         end
       end
 
-      def get_record_tool
+      def get_record_tool(actor = nil)
         MCP::Tool.define(
           name: "get_record",
           description: "Fetch a single CRM record by type and id.",
@@ -83,13 +83,13 @@ module Rapport
             required: [ "type", "id" ]
           }
         ) do |type:, id:, server_context: nil|
-          Server.safely do
+          Server.safely(actor) do
             Server.json_response(Rapport::Records.show(type, id))
           end
         end
       end
 
-      def describe_fields_tool
+      def describe_fields_tool(actor = nil)
         MCP::Tool.define(
           name: "describe_fields",
           description: "Describe the installed active custom fields (key, label, type, select options, required, group) and pipeline stages.",
@@ -104,7 +104,7 @@ module Rapport
             }
           }
         ) do |record_type: nil, server_context: nil|
-          Server.safely do
+          Server.safely(actor) do
             payload = {
               custom_fields: Rapport::Records.describe_fields(record_type),
               pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|

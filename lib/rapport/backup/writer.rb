@@ -23,7 +23,9 @@ module Rapport
 
       def create
         check!
-        Dir.mktmpdir(".backup-", @location.data_dir) do |work|
+        # The snapshot is staged beside the archive, not in the data directory,
+        # so a backup needs nothing written where the data lives.
+        Dir.mktmpdir(".backup-", File.dirname(@target)) do |work|
           snapshot = File.join(work, "primary.sqlite3")
           Snapshot.copy(@location.database, snapshot)
           members = [ [ DATABASE, snapshot ], *@location.upload_files ]
@@ -40,7 +42,28 @@ module Rapport
         def check!
           raise NotFound, "no database at #{@location.database}" unless @location.database?
           raise NotFound, "no directory #{File.dirname(@target)}" unless File.directory?(File.dirname(@target))
+          raise Refused, "#{@target} is a directory; give the name of a file to write" if File.directory?(@target)
+          raise Refused, "#{@target} is part of the data being backed up; choose another file" if part_of_install?
           raise Refused, "#{@target} already exists; pass --force to replace it" if File.exist?(@target) && !@force
+        end
+
+        # The archive must never land on the database, a file beside it that
+        # SQLite owns, or an upload: --force would replace the data with its copy.
+        def part_of_install?
+          databases = [ @location.database, *@location.rebuildable_databases ]
+          owned = databases.flat_map { |path| [ "", "-wal", "-shm", "-journal" ].map { |suffix| path + suffix } }
+          owned += @location.upload_files.map { |_name, path| path }
+          target = resolved(@target)
+          owned.any? { |path| target == resolved(path) }
+        end
+
+        # The real path of a file that may not exist yet: its folder is resolved
+        # through any symlink, so two spellings of one place compare equal.
+        def resolved(path)
+          return File.realpath(path) if File.exist?(path)
+
+          dir = File.dirname(path)
+          File.join(File.directory?(dir) ? File.realpath(dir) : dir, File.basename(path))
         end
 
         def entry_for(name, path)

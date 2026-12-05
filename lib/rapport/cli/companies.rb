@@ -34,6 +34,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "companies", "Manage companies (list, show, create, update)" do |args, cli|
+Rapport::CLI.command "companies", "Manage companies (list, show, create, update)", usage: Rapport::CLI::CompaniesCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::CompaniesCommand.call(args, cli)
 end

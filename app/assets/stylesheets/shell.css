@@ -29,7 +29,7 @@
 .sidebar__member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar__signout { margin-left: auto; }
 
-.main { min-width: 0; display: grid; align-content: start; gap: var(--space-4); padding: var(--space-6); }
+.main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); padding: var(--space-6); }
 
 /* Sign-in and first-run owner setup */
 .auth-shell { display: grid; place-items: center; min-height: 100dvh; padding: var(--space-6); background: var(--surface-100); }

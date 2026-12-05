@@ -68,12 +68,19 @@ What a restore does:
    code 1). A new install already has a database, so a restore into it needs
    `--force` too.
 3. With `--force` it first writes a safety copy of the current data,
-   `pre-restore-<time>.tar.gz`, next to the database, and prints its name.
+   `pre-restore-<time>.tar.gz`, next to the database, and prints its name. If
+   the current database is too damaged to read, the copy is a folder,
+   `pre-restore-<time>-damaged`, holding the files as they were.
 4. It puts the backup's database and files in place, runs any migrations, and
    rebuilds the search index.
 
 Outside Docker, the restore also refuses while the app's server is running
-(it checks the server's pid file), unless you pass `--force`.
+(it checks the server's pid file), with or without `--force`. Stop it first.
+If the server crashed and left its pid file behind, delete the file the
+message names and run the restore again.
+
+`bin/rapport backup` will not write its file over the database or an uploaded
+file, even with `--force`.
 
 ## Try it
 

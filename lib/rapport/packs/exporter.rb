@@ -5,7 +5,9 @@ module Rapport
     # Exports the current database's pipelines, active custom fields, saved views,
     # and message templates as a canonical pack folder.
     class Exporter
-      Result = Data.define(:success?, :dir, :files, :error)
+      # notes: sentences about what was left out, for the person exporting.
+      Result = Data.define(:success?, :dir, :files, :error, :notes)
+      MIXED_NAME = "custom-pack"
 
       def self.export(dir, force: false, name: nil, version: nil, description: nil, source_note: nil)
         new(dir, force: force, name: name, version: version, description: description, source_note: source_note).export
@@ -22,11 +24,13 @@ module Rapport
 
       def export
         if Dir.exist?(@dir) && !Dir.empty?(@dir) && !@force
-          return Result.new(success?: false, dir: @dir, files: [], error: "target directory is not empty (use --force to overwrite): #{@dir}")
+          return Result.new(success?: false, dir: @dir, files: [], notes: [],
+            error: "target directory is not empty (use --force to overwrite): #{@dir}")
         end
 
         FileUtils.mkdir_p(@dir)
         written = []
+        @notes = []
 
         written << write_yaml("pack.yml", build_meta)
 
@@ -41,7 +45,7 @@ module Rapport
 
         written.concat(write_templates)
 
-        Result.new(success?: true, dir: @dir, files: written, error: nil)
+        Result.new(success?: true, dir: @dir, files: written, error: nil, notes: @notes)
       end
 
       private
@@ -51,10 +55,12 @@ module Rapport
           rel
         end
 
+        # A setup with pipelines from more than one pack is no longer any one of
+        # them: it is exported under a name of its own, never the latest pack's.
         def build_meta
-          latest = InstalledPack.latest
+          latest = mixed? ? nil : InstalledPack.latest
           meta = {
-            "name" => @name || latest&.name || "custom-pack",
+            "name" => @name || latest&.name || MIXED_NAME,
             "version" => @version || latest&.version || "1.0.0",
             "description" => @description || latest&.description || "Exported from rapport",
             "format" => Schema::FORMAT_VERSION
@@ -62,6 +68,10 @@ module Rapport
           note = @source_note || latest&.source_note
           meta["source_note"] = note if note.present?
           meta
+        end
+
+        def mixed?
+          Pipeline.active.where.not(pack_name: [ nil, "" ]).distinct.count(:pack_name) > 1
         end
 
         def build_pipelines
@@ -92,7 +102,14 @@ module Rapport
         def build_views
           result = {}
           Schema::RECORD_TYPE_MAP.each do |type_key, record_type|
-            views = SavedView.for_record_type(record_type).ordered.map do |v|
+            exported = exported_field_names(record_type)
+            views = SavedView.for_record_type(record_type).ordered.filter_map do |v|
+              retired = v.filter_list.map { |f| f["field"] }.select { |name| retired_field?(name, exported) }
+              if retired.any?
+                @notes << "left out the #{type_key} view #{v.key.inspect}: it filters on #{retired.uniq.join(', ')}, which is retired"
+                next
+              end
+
               entry = { "key" => v.key, "name" => v.name }
               if v.filter_list.any?
                 entry["filters"] = v.filter_list.map do |f|
@@ -101,15 +118,36 @@ module Rapport
                   fh
                 end
               end
+              dropped = []
               if v.sort_field.present?
-                entry["sort"] = { "field" => v.sort_field, "direction" => v.sort_direction || "asc" }
+                if retired_field?(v.sort_field, exported)
+                  dropped << v.sort_field
+                else
+                  entry["sort"] = { "field" => v.sort_field, "direction" => v.sort_direction || "asc" }
+                end
               end
-              entry["columns"] = v.column_list if v.column_list.any?
+              columns = v.column_list.reject { |name| retired_field?(name, exported) }
+              dropped.concat(v.column_list - columns)
+              entry["columns"] = columns if columns.any?
+              if dropped.any?
+                @notes << "the #{type_key} view #{v.key.inspect} is exported without #{dropped.uniq.join(', ')}, which is retired"
+              end
               entry
             end
             result[type_key] = views if views.any?
           end
           result
+        end
+
+        # A view may still name a custom field that has since been retired; the
+        # export holds active fields only, so the pack would not validate.
+        def exported_field_names(record_type)
+          CustomField.for_record_type(record_type).active.pluck(:key).map { |key| "custom.#{key}" }
+        end
+
+        def retired_field?(name, exported)
+          key = Rapport::Views::Query.extract_custom_key(name)
+          key.present? && !exported.include?("custom.#{key}")
         end
 
         def write_templates

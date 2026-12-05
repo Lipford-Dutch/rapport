@@ -58,6 +58,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "search", "Search records (search <query>, --rebuild)" do |args, cli|
+Rapport::CLI.command "search", "Search records (search <query>, --rebuild)", usage: Rapport::CLI::SearchCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::SearchCommand.call(args, cli)
 end

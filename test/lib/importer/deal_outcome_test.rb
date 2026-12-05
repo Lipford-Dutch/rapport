@@ -69,4 +69,18 @@ class Rapport::Importer::DealOutcomeTest < ActiveSupport::TestCase
     assert report.ok?, report.error_lines.inspect
     assert_equal [ "lost", "Budget cut" ], deals(:renewal).reload.values_at(:status, :lost_reason)
   end
+
+  test "a row for an archived deal that would move or close it is refused whole" do
+    deal = deals(:archived_deal)
+    deal.update_columns(external_id: "arch-1")
+    stage_before = deal.stage.key
+
+    report = import(<<~CSV)
+      arch-1,Cedar Mill expansion,cont-jordan,default,negotiation,won,,2026-11-02
+    CSV
+    assert_not report.ok?
+    assert_match "archived; restore it first", report.error_lines.inspect
+    deal.reload
+    assert_equal [ stage_before, "open" ], [ deal.stage.key, deal.status ]
+  end
 end

@@ -34,6 +34,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "activities", "Manage activities (list, show, create, update)" do |args, cli|
+Rapport::CLI.command "activities", "Manage activities (list, show, create, update)", usage: Rapport::CLI::ActivitiesCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::ActivitiesCommand.call(args, cli)
 end

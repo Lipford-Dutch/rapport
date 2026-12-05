@@ -58,6 +58,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "tasks", "Manage tasks (list, show, create, update, complete)" do |args, cli|
+Rapport::CLI.command "tasks", "Manage tasks (list, show, create, update, complete)", usage: Rapport::CLI::TasksCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::TasksCommand.call(args, cli)
 end

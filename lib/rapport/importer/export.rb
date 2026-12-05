@@ -44,12 +44,14 @@ module Rapport
       }.freeze
 
       # A saved view as the list shows it: active records, its filters and sort, its custom columns.
-      def self.for_saved_view(view)
+      # user: the member @me means; without one the view's notes say so.
+      def self.for_saved_view(view, user: Current.user)
         model = Rapport::Views::Query.model_for(view.record_type)
         base = model.active.includes(*INCLUDES.fetch(view.record_type))
-        scope = Rapport::Views::Query.from_view(view, base_scope: base).relation
+        query = Rapport::Views::Query.from_view(view, base_scope: base, user: user)
+        scope = query.relation
         fields = model.active_custom_fields.select { |f| view.custom_column_keys.include?(f.key) }
-        new(view.record_type, scope, custom_fields: fields)
+        new(view.record_type, scope, custom_fields: fields, notes: query.notes)
       end
 
       def self.escape(value)
@@ -57,7 +59,10 @@ module Rapport
       end
 
       # custom_fields: the custom columns to add, in order (none for tasks).
-      def initialize(record_type, scope, custom_fields: [])
+      attr_reader :notes
+
+      def initialize(record_type, scope, custom_fields: [], notes: [])
+        @notes = notes
         @columns = COLUMNS.fetch(record_type)
         @scope = scope
         @custom_fields = custom_fields

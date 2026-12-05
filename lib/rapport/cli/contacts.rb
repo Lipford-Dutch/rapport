@@ -37,6 +37,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "contacts", "Manage contacts (list, show, create, update)" do |args, cli|
+Rapport::CLI.command "contacts", "Manage contacts (list, show, create, update)", usage: Rapport::CLI::ContactsCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::ContactsCommand.call(args, cli)
 end

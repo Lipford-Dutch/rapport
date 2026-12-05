@@ -41,9 +41,10 @@ module Rapport
       private
         def refuse_if_running!
           pid = @location.running_server_pid
-          return if pid.nil? || @force
+          return if pid.nil?
 
-          raise Refused, "the server is running (pid #{pid} in #{@location.pid_file}); stop it first, or pass --force"
+          raise Refused, "the server is running (pid #{pid} in #{@location.pid_file}); stop it first. " \
+            "If it is not running, that file is left over from a crash: delete it and run the restore again"
         end
 
         def refuse_overwrite!
@@ -67,6 +68,27 @@ module Rapport
           path = File.join(@location.data_dir, "pre-restore-#{stamp}-#{Process.pid}.tar.gz") if File.exist?(path)
           Writer.create(@location, path)
           path
+        rescue Invalid
+          raw_safety_copy(stamp)
+        end
+
+        # The current database cannot be read as SQLite, so no archive can be
+        # made of it; restoring is the way out. Its files and the uploads are
+        # copied as they are instead.
+        def raw_safety_copy(stamp)
+          dir = File.join(@location.data_dir, "pre-restore-#{stamp}-damaged")
+          dir += "-#{Process.pid}" if File.exist?(dir)
+          FileUtils.mkdir_p(dir)
+          [ "", "-wal", "-shm", "-journal" ].each do |suffix|
+            source = @location.database + suffix
+            FileUtils.cp(source, File.join(dir, File.basename(source))) if File.file?(source)
+          end
+          @location.upload_files.each do |name, source|
+            target = File.join(dir, name)
+            FileUtils.mkdir_p(File.dirname(target))
+            FileUtils.cp(source, target)
+          end
+          dir
         end
 
         def swap(staging)

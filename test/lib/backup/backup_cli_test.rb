@@ -101,4 +101,21 @@ class BackupCliTest < ActiveSupport::TestCase
     assert_equal 4, code, err
     assert_equal 2, run_child("bin/rapport", "backup").last
   end
+
+  test "a failure from the file system is a sentence, not a backtrace" do
+    rails_runner("ActiveRecord::Tasks::DatabaseTasks.prepare_all")
+    out, err, code = run_child("bin/rapport", "backup", @dir, "--force")
+    assert_equal 1, code, out + err
+    assert_match(/^rapport: .*is a directory; give/, err)
+    assert_no_match(/\.rb:\d+:in /, err)
+
+    locked = File.join(@dir, "locked")
+    Dir.mkdir(locked, 0o555)
+    out, err, code = run_child("bin/rapport", "backup", File.join(locked, "b.tar.gz"))
+    assert_equal 1, code, out + err
+    assert_match(/^rapport: /, err)
+    assert_no_match(/\.rb:\d+:in /, err)
+  ensure
+    File.chmod(0o755, locked) if locked && File.directory?(locked)
+  end
 end

@@ -113,7 +113,7 @@ marked. `--rebuild` fills the search index again from the records.
 ```sh
 bin/rapport import <contacts|companies|deals> <file.csv> [--map <file>] [--dry-run]
 bin/rapport export <contacts|companies|deals|tasks> [--csv|--json] [--all]
-bin/rapport export <contacts|companies|deals> --view <key> [--csv|--json]
+bin/rapport export <contacts|companies|deals> --view <key> [--as <email>] [--csv|--json]
 ```
 
 See [Import and export](../guide/import-export.md) and the
@@ -136,7 +136,7 @@ line. See [Members and roles](../guide/members.md).
 bin/rapport pack list
 bin/rapport pack validate <dir>
 bin/rapport pack install <dir> [--sample] [--primary] [--force]
-bin/rapport pack export <dir> [--force]
+bin/rapport pack export <dir> [--force] [--name <name>]
 ```
 
 See [Installing a pack](../packs/installing.md) and the

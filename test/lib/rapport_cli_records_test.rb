@@ -175,4 +175,28 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_match "auto-dealer 1.1.0 installed", out
     assert_equal "road_to_the_sale", Pipeline.current.key
   end
+
+  test "every command prints its own usage for --help and -h on stdout and exits 0" do
+    lines = [
+      %w[contacts --help], %w[contacts list --help], %w[contacts create -h], %w[companies list --help],
+      %w[deals move --help], %w[deals list -h], %w[tasks complete --help], %w[activities list --help],
+      %w[backup --help], %w[restore --help], %w[export --help], %w[import --help], %w[search --help],
+      %w[user --help], %w[user add --help], %w[mcp --help], %w[pack --help], %w[pack export --help]
+    ]
+    lines.each do |argv|
+      out, err, code = run_cli(argv)
+      assert_equal [ Rapport::CLI::OK, "" ], [ code, err ], argv.join(" ")
+      assert_match(/\AUsage:\n  bin\/rapport #{argv.first}\b/, out, argv.join(" "))
+    end
+
+    _out, err, code = run_cli(%w[contacts])
+    assert_equal Rapport::CLI::USAGE, code
+    assert_match "bin/rapport contacts", err
+  end
+
+  test "-h after another option is that option's value, not a request for help" do
+    out, err, code = run_cli([ "deals", "lose", "301", "--reason", "-h", "--as", "member@example.com", "--json" ])
+    assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
+    assert_equal [ "lost", "-h" ], JSON.parse(out).values_at("status", "lost_reason")
+  end
 end

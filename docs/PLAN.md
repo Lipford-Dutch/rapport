@@ -162,9 +162,9 @@ packs/auto-dealer/
 bin/setup                              install gems, prepare the database
 bin/dev                                run the web app on localhost
 bin/rapport user add|list|passwd
-bin/rapport pack list|validate <dir>|install <dir> [--sample] [--primary]|export <dir>
+bin/rapport pack list|validate <dir>|install <dir> [--sample] [--primary]|export <dir> [--name <name>]
 bin/rapport import <type> <file.csv> [--map <file>] [--dry-run]
-bin/rapport export <type> [--json|--csv] [--all | --view <key>]
+bin/rapport export <type> [--json|--csv] [--all | --view <key> [--as <email>]]
 bin/rapport contacts|companies|deals|tasks|activities list|show <id>|create|update <id> [--json]
 bin/rapport deals list [--pipeline <key>] [--view <key> [--as <email>]]   @me in a view is the acting member
 bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
@@ -226,7 +226,7 @@ companies, deals, activities or tasks. Won and lost are a deal's status, never
 stages; a deal's stage moves, wins, losses and reopenings are activities of
 kind `note` with `system_entry` set. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
 failed. `restore` exits 1 when it refuses to replace data without `--force`
-(or while the server runs), 3 for a missing file and 4 for a damaged or altered
+(or while the server runs, with or without `--force`), 3 for a missing file and 4 for a damaged or altered
 archive. Configuration is by environment variables (no credentials file):
 `SECRET_KEY_BASE` (required in production), `RAPPORT_HOSTS`,
 `RAPPORT_TIME_ZONE`, `RAPPORT_ASSUME_SSL`, and for Docker `RAPPORT_PORT` and

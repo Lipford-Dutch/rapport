@@ -31,4 +31,18 @@ class ActivityTest < ActiveSupport::TestCase
     newer = deal.activities.create!(kind: "note", body: "Later", user: users(:owner), occurred_at: Time.utc(2026, 2, 1))
     assert_equal [ newer.id, 502 ], deal.timeline.map(&:id)
   end
+
+  test "a system entry cannot be changed, an ordinary entry can" do
+    deal = deals(:renewal)
+    deal.move_to!((deal.pipeline.stages.to_a - [ deal.stage ]).first, by: users(:owner))
+    entry = deal.activities.where(system_entry: true).last
+
+    assert_not entry.update(body: "Rewritten")
+    assert_includes entry.errors.full_messages, "This entry was written by rapport and cannot be changed"
+    assert_no_match(/Rewritten/, entry.reload.body)
+    assert_not entry.update(occurred_at: 1.year.ago)
+
+    note = deal.activities.create!(kind: "note", body: "Called", user: users(:owner))
+    assert note.update(body: "Called twice")
+  end
 end

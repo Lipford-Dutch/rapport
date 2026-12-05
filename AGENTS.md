@@ -15,6 +15,10 @@ pre-release, no published image): M0 to M8 are done and every v1 row in
 bugs; the sceptical review of main that `docs/PLAN.md` §10 asks for before a
 tag was not run for this one, so fixes come as they are found.
 
+Sceptical review round 1, 2026-12-05: main at `5f8652e` on Linux (Gemini 4
+Neon, a fresh session); 16 bugs confirmed and fixed on `fix/skeptic-round-1`,
+each with a test, one `skeptic` issue per bug. macOS was read for, not run.
+
 M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
 `lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
 database, the Active Storage blobs and a checksummed `manifest.json`; restore
@@ -113,6 +117,9 @@ production `SECRET_KEY_BASE` is required and `RAPPORT_HOSTS`,
 - Business rules live in models and plain Ruby objects; the web UI,
   `bin/rapport` and the MCP server call the same code.
 - One milestone = one issue = one branch = one PR = one worker thread in its own worktree.
+- CI runs `scripts/accept.sh` on Linux for every pull request and push to main.
+  macOS runs by hand only (Actions > CI > Run workflow) and does not gate a
+  merge; run it before a release tag.
 - Commits: `<type>: <description>`. The author is the person who ran the
   session; no tool credits and no co-author trailers.
 

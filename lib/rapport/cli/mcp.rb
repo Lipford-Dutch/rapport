@@ -49,6 +49,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "mcp", "Run the stdio MCP server" do |args, cli|
+Rapport::CLI.command "mcp", "Run the stdio MCP server", usage: Rapport::CLI::McpCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::McpCommand.call(args, cli)
 end

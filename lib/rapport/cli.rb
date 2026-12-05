@@ -14,12 +14,14 @@ module Rapport
     NOT_FOUND = 3
     INVALID = 4
 
-    Command = Struct.new(:name, :summary, :action)
+    Command = Struct.new(:name, :summary, :usage, :action)
+    HELP_FLAGS = %w[-h --help].freeze
 
     COMMANDS = {}
 
-    def self.command(name, summary, &action)
-      COMMANDS[name] = Command.new(name, summary, action)
+    # usage: the command's own help, printed for -h or --help anywhere on its line.
+    def self.command(name, summary, usage: nil, &action)
+      COMMANDS[name] = Command.new(name, summary, usage, action)
     end
 
     attr_reader :out, :err, :input
@@ -37,6 +39,13 @@ module Rapport
 
       command = COMMANDS[name]
       return usage_error(name ? "unknown command: #{name}" : nil) unless command
+
+      # Only as the first option on the line: after another option, -h may be
+      # that option's value (--reason -h).
+      if command.usage && HELP_FLAGS.include?(args.find { |arg| arg.start_with?("-") })
+        out.puts command.usage
+        return OK
+      end
 
       command.action.call(args, self)
     end

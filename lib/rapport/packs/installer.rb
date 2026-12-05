@@ -72,6 +72,8 @@ module Rapport
           key = Array(pack.pipelines).first&.dig("key")
           pipeline = key && Pipeline.find_by(key: key)
           return false if !@primary || pipeline.nil? || pipeline.primary?
+          # A pack may carry another pack's pipeline as it stands, never promote it.
+          return false if pipeline.pack_name.present? && pipeline.pack_name != pack.name
 
           pipeline.restore! if pipeline.archived?
           pipeline.make_primary!

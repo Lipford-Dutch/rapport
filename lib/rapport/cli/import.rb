@@ -92,6 +92,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "import", "Import records from CSV (import <type> <file.csv>)" do |args, cli|
+Rapport::CLI.command "import", "Import records from CSV (import <type> <file.csv>)", usage: Rapport::CLI::ImportCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::ImportCommand.call(args, cli)
 end

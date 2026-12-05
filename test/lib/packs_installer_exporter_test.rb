@@ -242,4 +242,113 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert again.success?
     assert_equal counts, [ Company.count, Contact.count, Deal.count ]
   end
+
+  AUTO_DEALER_DIR = Rails.root.join("packs/auto-dealer")
+
+  test "a setup with two packs' pipelines exports under its own name and installs over a fresh general install" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    assert Rapport::Packs::Installer.install(AUTO_DEALER_DIR, primary: true).success?
+
+    Dir.mktmpdir do |out|
+      assert Rapport::Packs::Exporter.export(out).success?
+      meta = YAML.safe_load_file(File.join(out, "pack.yml"))
+      assert_equal "custom-pack", meta["name"]
+      assert_equal "1.0.0", meta["version"]
+      assert_not meta.key?("source_note")
+      assert_equal %w[road_to_the_sale default], YAML.safe_load_file(File.join(out, "pipelines.yml")).map { |p| p["key"] }
+
+      clear_pack_tables!
+      assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+      result = Rapport::Packs::Installer.install(out)
+      assert result.success?, result.errors.inspect
+      assert_equal [ [ "default", "general" ], [ "road_to_the_sale", "custom-pack" ] ], Pipeline.ordered.pluck(:key, :pack_name)
+    end
+
+    Dir.mktmpdir do |out|
+      assert Rapport::Packs::Exporter.export(out, name: "our-store").success?
+      assert_equal "our-store", YAML.safe_load_file(File.join(out, "pack.yml"))["name"]
+    end
+  end
+
+  test "another pack's pipeline is accepted only exactly as it stands" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    same = "---\n- key: default\n  name: Sales pipeline\n  stages:\n" +
+      Pipeline.find_by!(key: "default").stages.map { |s| "  - key: #{s.key}\n    name: #{s.name}\n" }.join
+    assert_equal "Sales pipeline", Pipeline.find_by!(key: "default").name
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), same)
+      assert Rapport::Packs::Installer.install(dir).success?
+      assert_equal "general", Pipeline.find_by!(key: "default").pack_name
+
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.1\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), same + "  - key: extra\n    name: Extra\n")
+      result = Rapport::Packs::Installer.install(dir)
+      assert_not result.success?
+      assert_match "belongs to the general pack", result.errors.first
+    end
+  end
+
+  test "export leaves out what depends on a retired field, says so, and the result validates" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(AUTO_DEALER_DIR).success?
+    CustomField.find_by!(record_type: "Deal", key: "next_follow_up_on").retire!
+    Current.clear_custom_fields_cache
+
+    Dir.mktmpdir do |out|
+      result = Rapport::Packs::Exporter.export(out)
+      assert result.success?
+      views = YAML.safe_load_file(File.join(out, "views.yml")).fetch("deal")
+      assert_no_match(/next_follow_up_on/, File.read(File.join(out, "views.yml")))
+      assert_operator views.size, :<, SavedView.for_record_type("Deal").count
+      assert result.notes.any? { |n| n.match?(/\Aleft out the deal view "[a-z_]+": it filters on custom\.next_follow_up_on, which is retired\z/) }, result.notes.inspect
+      assert result.notes.any? { |n| n.match?(/is exported without custom\.next_follow_up_on, which is retired\z/) }, result.notes.inspect
+
+      pack = Rapport::Packs::Loader.load(out)
+      assert_empty Rapport::Packs::Validator.validate(pack)
+    end
+  end
+
+  test "an export with nothing retired has no notes" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    Dir.mktmpdir { |out| assert_empty Rapport::Packs::Exporter.export(out).notes }
+  end
+
+  test "export treats custom:<key> like custom.<key> when the field is retired" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(AUTO_DEALER_DIR).success?
+    view = SavedView.for_record_type("Deal").ordered.first
+    view.update_columns(sort: { "field" => "custom:next_follow_up_on", "direction" => "asc" },
+      columns: view.column_list + [ "custom:next_follow_up_on" ])
+    CustomField.find_by!(record_type: "Deal", key: "next_follow_up_on").retire!
+    Current.clear_custom_fields_cache
+
+    Dir.mktmpdir do |out|
+      assert Rapport::Packs::Exporter.export(out).success?
+      assert_no_match(/next_follow_up_on/, File.read(File.join(out, "views.yml")))
+      assert_empty Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(out))
+    end
+  end
+
+  test "--primary never promotes or restores a pipeline another pack owns" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    assert Rapport::Packs::Installer.install(AUTO_DEALER_DIR, primary: true).success?
+    general = Pipeline.find_by!(key: "default")
+    general.archive!
+    copy = "---\n- key: default\n  name: #{general.name}\n  stages:\n" +
+      general.stages.map { |s| "  - key: #{s.key}\n    name: #{s.name}\n" }.join
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), copy)
+      assert Rapport::Packs::Installer.install(dir, primary: true).success?
+    end
+    assert general.reload.archived?
+    assert_equal "road_to_the_sale", Pipeline.current.key
+  end
 end

@@ -252,7 +252,7 @@ rebuilds the search index.
 Outside Docker the same commands work against `RAPPORT_DATA` (or `storage/`):
 `bin/rapport backup <file>`, `bin/rapport restore <file> [--force]`. Stop the
 server first; the restore refuses while the server's pid file names a running
-process, unless `--force`.
+process, with or without `--force`.
 
 ## 9. When something is wrong
 

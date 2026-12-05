@@ -5,13 +5,14 @@ module Rapport
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
           bin/rapport export <contacts|companies|deals|tasks> [--csv|--json] [--all]
-          bin/rapport export <contacts|companies|deals> --view <key> [--csv|--json]
+          bin/rapport export <contacts|companies|deals> --view <key> [--as <email>] [--csv|--json]
 
         Writes every active record (open tasks) to stdout, by id, as CSV (the
         default, with every custom field) or JSON. --all adds archived records
         (and done tasks). --view exports a saved view as its list shows it: its
-        filters, sort and custom columns (exit 3 for an unknown key). CSV cells
-        that start with = + - @ are prefixed with '.
+        filters, sort and custom columns (exit 3 for an unknown key); @me in the
+        view is the member named by --as or RAPPORT_USER. CSV cells that start
+        with = + - @ are prefixed with '.
       TEXT
 
       module_function
@@ -20,11 +21,13 @@ module Rapport
         format = "csv"
         include_all = false
         view_key = nil
+        as = ENV["RAPPORT_USER"]
         parser = OptionParser.new do |o|
           o.on("--csv") { format = "csv" }
           o.on("--json") { format = "json" }
           o.on("--all") { include_all = true }
           o.on("--view KEY") { |key| view_key = key }
+          o.on("--as EMAIL") { |email| as = email }
           o.on("-h", "--help") { return cli.usage_error(nil, text: USAGE_TEXT) }
         end
 
@@ -49,13 +52,18 @@ module Rapport
             view = SavedView.find_by(record_type: record_type, key: view_key)
             return not_found(cli, type, view_key) unless view
 
-            Rapport::Importer::Export.for_saved_view(view)
+            user = as.present? ? Rapport::Records.resolve_user(as) : nil
+            Rapport::Importer::Export.for_saved_view(view, user: user)
           else
             custom = record_type == "Task" ? [] : CustomField.active_for(record_type)
             Rapport::Importer::Export.new(record_type, scope_for(record_type, include_all), custom_fields: custom)
           end
+        export.notes.each { |note| cli.err.puts "note: #{note}" }
         write(cli, export, format)
         OK
+      rescue Rapport::Records::NotFound => e
+        cli.err.puts "rapport: #{e.message}"
+        NOT_FOUND
       end
 
       def write(cli, export, format)
@@ -83,6 +91,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "export", "Export records as CSV or JSON (export <type>)" do |args, cli|
+Rapport::CLI.command "export", "Export records as CSV or JSON (export <type>)", usage: Rapport::CLI::ExportCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::ExportCommand.call(args, cli)
 end

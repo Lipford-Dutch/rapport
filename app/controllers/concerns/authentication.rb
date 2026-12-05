@@ -55,8 +55,13 @@ module Authentication
       end
     end
 
+    # Only a page the person asked for is worth returning to: not a form post,
+    # and not a piece of a page fetched in the background (the search dialog's
+    # results), which would land them on that fragment's page after sign-in.
     def request_authentication
-      session[:return_to_after_authenticating] = request.url
+      if request.get? && request.headers["Turbo-Frame"].blank? && !request.xhr?
+        session[:return_to_after_authenticating] = request.url
+      end
       redirect_to new_session_path
     end
 
@@ -64,7 +69,13 @@ module Authentication
       session.delete(:return_to_after_authenticating) || root_url
     end
 
+    # The cookie session is emptied on sign-in and sign-out, so nothing one
+    # person left in it (an import in progress, for one) reaches the next.
     def start_new_session_for(user)
+      return_to = session[:return_to_after_authenticating]
+      discard_import_in_progress
+      reset_session
+      session[:return_to_after_authenticating] = return_to if return_to
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
         cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
@@ -75,5 +86,11 @@ module Authentication
       Current.session&.destroy
       Current.session = nil
       cookies.delete(:session_id)
+      discard_import_in_progress
+      reset_session
+    end
+
+    def discard_import_in_progress
+      Rapport::Importer::Upload.find(session[:import_token])&.destroy
     end
 end
