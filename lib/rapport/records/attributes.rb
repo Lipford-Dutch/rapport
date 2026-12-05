@@ -222,11 +222,14 @@ module Rapport
         end
       end
 
+      # A pipeline that was named but does not exist is an error, never a
+      # reason to fall back to the main pipeline.
       def resolve_pipeline(pipeline_id, pipeline_key)
         if pipeline_id.present?
-          Pipeline.find_by(id: pipeline_id)
+          Pipeline.find_by(id: pipeline_id) || raise(ValidationError.new("Pipeline #{pipeline_id} not found"))
         elsif pipeline_key.present?
-          Pipeline.find_by(key: pipeline_key.to_s.strip)
+          key = pipeline_key.to_s.strip
+          Pipeline.find_by(key: key) || raise(ValidationError.new("Pipeline '#{key}' not found"))
         end
       end
     end

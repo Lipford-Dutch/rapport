@@ -308,4 +308,36 @@ class RapportRecordsPipelinesTest < ActiveSupport::TestCase
     assert_match(/deactivated/, error.message)
     assert_not Contact.exists?(first_name: "Ghost")
   end
+
+  test "a deal created in a pipeline that does not exist is refused, by key and by id" do
+    attrs = { "name" => "Ghost pipeline", "contact_id" => contacts(:jordan).id }
+    assert_no_difference -> { Deal.count } do
+      error = assert_raises(Rapport::Records::ValidationError) do
+        Rapport::Records.create("deal", attrs.merge("pipeline_key" => "does_not_exist"), actor: users(:owner))
+      end
+      assert_match "Pipeline 'does_not_exist' not found", error.message
+
+      error = assert_raises(Rapport::Records::ValidationError) do
+        Rapport::Records.create("deal", attrs.merge("pipeline_id" => 999_999), actor: users(:owner))
+      end
+      assert_match "Pipeline 999999 not found", error.message
+    end
+
+    created = Rapport::Records.create("deal", attrs.merge("pipeline_key" => "default"), actor: users(:owner))
+    assert_equal pipelines(:default).id, created[:pipeline_id]
+  end
+
+  test "system entries are read-only and archived deals stay put through the service layer" do
+    moved = Rapport::Records.move_deal(deals(:renewal).id, stage: "proposal", actor: users(:owner))
+    entry = Activity.where(subject_type: "Deal", subject_id: moved[:id], system_entry: true).last
+    error = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.update("activity", entry.id, { "body" => "Tampered" }, actor: users(:owner))
+    end
+    assert_match "cannot be changed", error.message
+
+    archived = deals(:archived_deal)
+    error = assert_raises(Rapport::Records::ValidationError) { Rapport::Records.win_deal(archived.id, actor: users(:owner)) }
+    assert_match "archived; restore it first", error.message
+    assert archived.reload.open?
+  end
 end

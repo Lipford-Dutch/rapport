@@ -196,7 +196,8 @@ module HasCustomFields
       elsif raw.is_a?(BigDecimal)
         raw.finite? ? [ (raw.frac.zero? ? raw.to_i : raw.to_f), nil ] : [ nil, "must be a number" ]
       elsif raw.is_a?(String) && NUMERIC_FORMAT.match?(raw.strip)
-        [ parse_numeric(raw.strip), nil ]
+        number = parse_numeric(raw.strip)
+        number.is_a?(Float) && !number.finite? ? [ nil, "must be a number" ] : [ number, nil ]
       else
         [ nil, "must be a number" ]
       end

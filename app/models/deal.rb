@@ -60,6 +60,7 @@ class Deal < ApplicationRecord
   end
 
   def move_to!(new_stage, by: Current.user, agent_name: nil)
+    refuse_if_archived!
     from = stage
     return true if new_stage == from
 
@@ -81,6 +82,12 @@ class Deal < ApplicationRecord
   end
 
   def reopen!(by: Current.user, agent_name: nil)
+    refuse_if_archived!
+    if open?
+      errors.add(:status, "is already open")
+      raise ActiveRecord::RecordInvalid, self
+    end
+
     transaction do
       update!(status: "open", closed_at: nil, lost_reason: nil)
       log!("Reopened", by, agent_name: agent_name)
@@ -119,7 +126,17 @@ class Deal < ApplicationRecord
   end
 
   private
+    # An archived deal is put away: its stage and outcome stay as they were
+    # until it is restored, on every surface.
+    def refuse_if_archived!
+      return unless archived?
+
+      errors.add(:base, "This deal is archived; restore it first")
+      raise ActiveRecord::RecordInvalid, self
+    end
+
     def close!(new_status, reason, entry, by, agent_name: nil)
+      refuse_if_archived!
       unless open?
         errors.add(:status, "is already #{status}; reopen the deal first")
         raise ActiveRecord::RecordInvalid, self

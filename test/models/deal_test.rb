@@ -144,4 +144,35 @@ class DealTest < ActiveSupport::TestCase
     assert_equal "4200.00", hash[:value]
     assert_equal "2026-01-22T10:00:00Z", hash[:updated_at]
   end
+
+  test "reopening an open deal is refused and writes nothing on the timeline" do
+    assert @deal.open?
+    assert_no_difference -> { @deal.activities.count } do
+      error = assert_raises(ActiveRecord::RecordInvalid) { @deal.reopen!(by: @user) }
+      assert_match "is already open", error.message
+    end
+  end
+
+  test "an archived deal cannot be moved, advanced, won, lost or reopened until it is restored" do
+    deal = deals(:archived_deal)
+    before = deal.attributes
+    other = (deal.pipeline.stages.to_a - [ deal.stage ]).first
+
+    assert_no_difference -> { deal.activities.count } do
+      [
+        -> { deal.move_to!(other, by: @user) },
+        -> { deal.win!(by: @user) },
+        -> { deal.lose!(reason: "Budget", by: @user) },
+        -> { deal.reopen!(by: @user) }
+      ].each do |action|
+        error = assert_raises(ActiveRecord::RecordInvalid) { action.call }
+        assert_match "archived; restore it first", error.message
+      end
+    end
+    assert_equal before, deal.reload.attributes
+
+    deal.restore!
+    deal.move_to!(other, by: @user)
+    assert_equal other, deal.reload.stage
+  end
 end

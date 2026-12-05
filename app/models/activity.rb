@@ -18,6 +18,7 @@ class Activity < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }
   validates :body, presence: true
+  validate :system_entry_unchanged, on: :update
 
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }
 
@@ -32,6 +33,13 @@ class Activity < ApplicationRecord
 
   def search_body
     body
+  end
+
+  # A system entry is the record of what happened to a deal; nobody edits it.
+  def system_entry_unchanged
+    return unless system_entry_in_database && changed?
+
+    errors.add(:base, "This entry was written by rapport and cannot be changed")
   end
 
   # "<Agent> · <Member>" for agent-written entries, the member's name otherwise.

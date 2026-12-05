@@ -190,4 +190,13 @@ class HasCustomFieldsTest < ActiveSupport::TestCase
     assert_not fresh.valid?
     assert_includes fresh.errors[:custom_budget_code], "can't be blank"
   end
+
+  test "a number too large to hold is refused, not saved as nothing" do
+    contact = Contact.new(first_name: "Huge", custom_fields: { priority_score: ("9" * 310) + ".0" })
+    assert_not contact.valid?
+    assert_includes contact.errors[:custom_priority_score], "must be a number"
+
+    contact.custom_fields = { priority_score: "12.5" }
+    assert contact.valid?
+  end
 end

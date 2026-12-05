@@ -122,4 +122,23 @@ class RapportImportExportCliTest < ActiveSupport::TestCase
     assert_equal [ Rapport::CLI::OK, "" ], [ code, out ]
     assert_equal 2, run_cli("search").last
   end
+
+  test "export --view follows --as or RAPPORT_USER for @me, and says so when there is nobody" do
+    SavedView.create!(record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
+    mine = Deal.active.where(owner: users(:owner)).order(:id).pluck(:id)
+    assert mine.any?
+
+    out, err, code = run_cli("export", "deals", "--view", "mine", "--as", "owner@example.com", "--json")
+    assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
+    assert_equal mine, JSON.parse(out).map { |d| d["id"] }
+
+    out, err, code = run_cli("export", "deals", "--view", "mine", "--json")
+    assert_equal Rapport::CLI::OK, code
+    assert_match "note: @me matches nothing", err
+    assert_empty JSON.parse(out)
+
+    _out, err, code = run_cli("export", "deals", "--view", "mine", "--as", "nobody@example.com")
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match "User not found", err
+  end
 end
