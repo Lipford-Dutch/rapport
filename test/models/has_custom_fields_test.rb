@@ -202,9 +202,48 @@ class HasCustomFieldsTest < ActiveSupport::TestCase
       assert_includes contact.errors[:custom_priority_score], "is too large"
     end
 
-    [ "12.5", (2**63) - 1, -(2**63) + 1, 1.0e300 ].each do |fine|
+    [ "12.5", (2**63) - 1, -(2**63), 1.0e300 ].each do |fine|
       contact.custom_fields = { priority_score: fine }
       assert contact.valid?, fine.to_s
     end
+  end
+
+  test "non-finite numbers in custom_fields or custom_values are refused and keep the stored value" do
+    contact = contacts(:jordan)
+    assert_equal 80, contact.custom_value(:priority_score)
+
+    [ Float::INFINITY, -Float::INFINITY, Float::NAN, BigDecimal::INFINITY ].each do |bad|
+      contact.reload
+      contact.custom_fields = { priority_score: bad }
+      assert_not contact.valid?, "custom_fields= with #{bad.inspect}"
+      assert_includes contact.errors[:custom_priority_score], "must be a number"
+      assert_equal 80, contact.reload.custom_value(:priority_score)
+
+      contact.custom_values = contact.custom_values.merge("priority_score" => bad)
+      assert_not contact.valid?, "custom_values= with #{bad.inspect}"
+      assert_includes contact.errors[:custom_priority_score], "must be a number"
+      assert_equal 80, contact.reload.custom_value(:priority_score)
+    end
+  end
+
+  test "BigDecimal values coerce to whole integers, floats, or too-large errors" do
+    contact = Contact.new(first_name: "Decimal")
+
+    value, error = contact.send(:coerce_number, BigDecimal("42.0"))
+    assert_nil error
+    assert_equal 42, value
+    assert_kind_of Integer, value
+
+    value, error = contact.send(:coerce_number, BigDecimal("12.5"))
+    assert_nil error
+    assert_equal 12.5, value
+
+    value, error = contact.send(:coerce_number, BigDecimal("99999999999999999999999"))
+    assert_nil value
+    assert_equal "is too large", error
+
+    value, error = contact.send(:coerce_number, BigDecimal::INFINITY)
+    assert_nil value
+    assert_equal "must be a number", error
   end
 end

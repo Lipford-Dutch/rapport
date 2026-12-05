@@ -31,4 +31,15 @@ class TagTest < ActiveSupport::TestCase
 
     assert_equal [ companies(:northstar).id ], Company.active.tagged_with("partner").pluck(:id)
   end
+
+  test "normalizes Unicode to NFC so NFC and NFD forms become one tag" do
+    nfc = "Caf\u00e9"
+    nfd = "Cafe\u0301"
+    assert_not_equal nfc.bytes, nfd.bytes
+
+    contact = Contact.create!(first_name: "Unicode", tag_list: "#{nfc}, #{nfd}")
+    assert_equal [ "caf\u00e9" ], contact.reload.tag_names
+    assert_equal [ contact.id ], Contact.active.tagged_with(nfd).pluck(:id)
+    assert_equal [ contact.id ], Contact.active.tagged_with(nfc).pluck(:id)
+  end
 end

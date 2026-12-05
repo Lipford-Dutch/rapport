@@ -68,6 +68,26 @@ module HasCustomFields
     end
   end
 
+  def custom_values=(incoming)
+    @non_finite_custom_values = {}
+    if incoming.is_a?(Hash)
+      previous = custom_values.is_a?(Hash) ? custom_values.stringify_keys : {}
+      sanitized = {}
+      incoming.each do |raw_key, value|
+        key = raw_key.to_s
+        if non_finite_number?(value)
+          @non_finite_custom_values[key] = value
+          sanitized[key] = previous[key] if previous.key?(key)
+        else
+          sanitized[key] = value
+        end
+      end
+      super(sanitized)
+    else
+      super
+    end
+  end
+
   def custom_values_hash
     custom_values.is_a?(Hash) ? custom_values.stringify_keys : {}
   end
@@ -132,6 +152,12 @@ module HasCustomFields
       changed = false
 
       self.class.active_custom_fields.each do |field|
+        if @non_finite_custom_values&.key?(field.key)
+          _normalized, error = coerce_custom_value(field, @non_finite_custom_values[field.key])
+          errors.add(:"custom_#{field.key}", error || "must be a number")
+          next
+        end
+
         raw = values[field.key]
         raw_blank = custom_value_blank?(raw)
 
@@ -183,7 +209,7 @@ module HasCustomFields
     end
 
     def coerce_text(raw)
-      return [ nil, "must be text" ] unless raw.is_a?(String) || raw.is_a?(Numeric)
+      return [ nil, "must be text" ] unless raw.is_a?(String) || (raw.is_a?(Numeric) && !non_finite_number?(raw))
 
       [ raw.to_s.strip, nil ]
     end
@@ -223,12 +249,17 @@ module HasCustomFields
       end
     end
 
-    # SQLite holds a whole number in 64 bits and anything else as a float.
+    # SQLite holds a whole number in signed 64 bits and anything else as a float.
+    MIN_WHOLE_NUMBER = -(2**63)
     MAX_WHOLE_NUMBER = (2**63) - 1
 
     def storable_number(number)
-      fits = number.is_a?(Float) ? number.finite? : number.abs <= MAX_WHOLE_NUMBER
+      fits = number.is_a?(Float) ? number.finite? : number.between?(MIN_WHOLE_NUMBER, MAX_WHOLE_NUMBER)
       fits ? [ number, nil ] : [ nil, "is too large" ]
+    end
+
+    def non_finite_number?(value)
+      (value.is_a?(Float) || value.is_a?(BigDecimal)) && !value.finite?
     end
 
     def parse_numeric(str)

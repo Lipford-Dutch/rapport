@@ -47,7 +47,7 @@ module Rapport
       def self.validate(args, cli)
         return cli.usage_error("pack validate requires <dir>", text: USAGE) unless args.size == 1
 
-        cli.boot_rails
+        cli.boot_rails(require_database: false)
         pack = Rapport::Packs::Loader.load(args.first)
         errors = Rapport::Packs::Validator.validate(pack)
         if errors.any?
@@ -67,6 +67,7 @@ module Rapport
           o.on("--sample", "Load sample CSV data") { sample = true }
           o.on("--primary", "Make the pack's first pipeline the main one") { primary = true }
           o.on("--force", "Allow reinstall or downgrade") { force = true }
+          o.on("-h", "--help") { return cli.show_help(USAGE.chomp) }
         end
         remaining = parser.parse(args)
         return cli.usage_error("pack install requires <dir>", text: USAGE) unless remaining.size == 1
@@ -91,6 +92,7 @@ module Rapport
         parser = OptionParser.new do |o|
           o.on("--force", "Overwrite files in a non-empty directory") { force = true }
           o.on("--name NAME", "The exported pack's name") { |value| name = value }
+          o.on("-h", "--help") { return cli.show_help(USAGE.chomp) }
         end
         remaining = parser.parse(args)
         return cli.usage_error("pack export requires <dir>", text: USAGE) unless remaining.size == 1

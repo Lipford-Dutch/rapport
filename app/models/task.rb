@@ -10,6 +10,7 @@ class Task < ApplicationRecord
   validates :title, presence: true
   validates :due_on, presence: true
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
+  validate :subject_must_exist, if: -> { (new_record? || will_save_change_to_subject_type? || will_save_change_to_subject_id?) && (subject_type.present? || subject_id.present?) }
 
   scope :open, -> { where(completed_at: nil) }
   scope :done, -> { where.not(completed_at: nil) }
@@ -58,4 +59,11 @@ class Task < ApplicationRecord
       updated_at: updated_at.utc.iso8601
     }
   end
+
+  private
+    def subject_must_exist
+      return if subject_type.present? && !SUBJECT_TYPES.include?(subject_type)
+
+      errors.add(:subject, :required) if subject_type.blank? || subject_id.blank? || subject.nil?
+    end
 end

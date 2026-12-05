@@ -21,7 +21,7 @@ module Rapport
           o.on("--json") { json = true }
           o.on("--rebuild") { rebuild = true }
           o.on("--limit N", Integer) { |n| limit = n }
-          o.on("-h", "--help") { return cli.usage_error(nil, text: USAGE_TEXT) }
+          o.on("-h", "--help") { return cli.show_help(USAGE_TEXT) }
         end
 
         begin

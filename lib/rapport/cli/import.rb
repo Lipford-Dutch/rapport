@@ -22,7 +22,7 @@ module Rapport
         parser = OptionParser.new do |o|
           o.on("--map FILE") { |path| map_path = path }
           o.on("--dry-run") { dry_run = true }
-          o.on("-h", "--help") { return cli.usage_error(nil, text: USAGE_TEXT) }
+          o.on("-h", "--help") { return cli.show_help(USAGE_TEXT) }
         end
 
         begin

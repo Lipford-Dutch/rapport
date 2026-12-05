@@ -54,7 +54,8 @@ module Rapport
           o.on("--json") { opts[:json] = true }
         end
 
-        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        parsed = RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return parsed if parsed.is_a?(Integer)
         return cli.usage_error("deal id is required", text: USAGE_TEXT) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
         return cli.usage_error("--stage is required", text: USAGE_TEXT) if opts[:stage].to_s.strip.empty?
@@ -74,7 +75,8 @@ module Rapport
           o.on("--json") { opts[:json] = true }
         end
 
-        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        parsed = RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return parsed if parsed.is_a?(Integer)
         return cli.usage_error("deal id is required", text: USAGE_TEXT) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
@@ -94,7 +96,8 @@ module Rapport
           o.on("--json") { opts[:json] = true }
         end
 
-        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        parsed = RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return parsed if parsed.is_a?(Integer)
         return cli.usage_error("deal id is required", text: USAGE_TEXT) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
         return cli.usage_error("--reason is required", text: USAGE_TEXT) if opts[:reason].nil?

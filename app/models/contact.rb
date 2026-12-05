@@ -18,6 +18,7 @@ class Contact < ApplicationRecord
   validates :first_name, presence: true
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
   validates :external_id, uniqueness: true, allow_nil: true
+  validate :company_must_exist, if: -> { company_id.present? }
 
   scope :sorted_by, ->(column, direction = "asc") {
     col = sort_column(column)
@@ -78,4 +79,9 @@ class Contact < ApplicationRecord
       updated_at: updated_at.utc.iso8601
     }
   end
+
+  private
+    def company_must_exist
+      errors.add(:company, :required) if company.nil?
+    end
 end

@@ -28,7 +28,7 @@ module Rapport
           o.on("--all") { include_all = true }
           o.on("--view KEY") { |key| view_key = key }
           o.on("--as EMAIL") { |email| as = email }
-          o.on("-h", "--help") { return cli.usage_error(nil, text: USAGE_TEXT) }
+          o.on("-h", "--help") { return cli.show_help(USAGE_TEXT) }
         end
 
         begin
@@ -47,23 +47,25 @@ module Rapport
         return cli.usage_error("--view and --all cannot be combined", text: USAGE_TEXT) if view_key && include_all
 
         cli.boot_rails
-        export =
-          if view_key
-            view = SavedView.find_by(record_type: record_type, key: view_key)
-            return not_found(cli, type, view_key) unless view
+        begin
+          export =
+            if view_key
+              view = SavedView.find_by(record_type: record_type, key: view_key)
+              return not_found(cli, type, view_key) unless view
 
-            user = as.present? ? Rapport::Records.resolve_user(as) : nil
-            Rapport::Importer::Export.for_saved_view(view, user: user)
-          else
-            custom = record_type == "Task" ? [] : CustomField.active_for(record_type)
-            Rapport::Importer::Export.new(record_type, scope_for(record_type, include_all), custom_fields: custom)
-          end
-        export.notes.each { |note| cli.err.puts "note: #{note}" }
-        write(cli, export, format)
-        OK
-      rescue Rapport::Records::NotFound => e
-        cli.err.puts "rapport: #{e.message}"
-        NOT_FOUND
+              user = as.present? ? Rapport::Records.resolve_user(as) : nil
+              Rapport::Importer::Export.for_saved_view(view, user: user)
+            else
+              custom = record_type == "Task" ? [] : CustomField.active_for(record_type)
+              Rapport::Importer::Export.new(record_type, scope_for(record_type, include_all), custom_fields: custom)
+            end
+          export.notes.each { |note| cli.err.puts "note: #{note}" }
+          write(cli, export, format)
+          OK
+        rescue Rapport::Records::NotFound => e
+          cli.err.puts "rapport: #{e.message}"
+          NOT_FOUND
+        end
       end
 
       def write(cli, export, format)

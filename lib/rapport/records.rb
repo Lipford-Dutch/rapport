@@ -22,6 +22,12 @@ module Rapport
     class UserNotFound < NotFound
     end
 
+    class MissingActor < UserNotFound
+      def initialize(message = "Acting user required (--as <email> or RAPPORT_USER)")
+        super(message)
+      end
+    end
+
     class ValidationError < Error
       def initialize(messages)
         super(messages, code: :invalid)
@@ -73,7 +79,7 @@ module Rapport
       end
 
       email = actor.to_s.strip.downcase
-      raise UserNotFound.new("Acting user required (--as <email> or RAPPORT_USER)") if email.empty?
+      raise MissingActor.new if email.empty?
 
       user = User.find_by(email_address: email)
       raise UserNotFound.new("User not found: #{actor}") unless user

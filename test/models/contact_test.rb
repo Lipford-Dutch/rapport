@@ -44,4 +44,21 @@ class ContactTest < ActiveSupport::TestCase
     fallback = Contact.active.sorted_by("email; DROP TABLE contacts", "asc").pluck(:id)
     assert_equal asc, fallback
   end
+
+  test "company_id must refer to an existing company on create and update, and blank clears it" do
+    [ 99_999, -1, "abc" ].each do |bad_id|
+      created = Contact.new(first_name: "Bad", company_id: bad_id)
+      assert_not created.valid?, "create with company_id=#{bad_id.inspect}"
+      assert_includes created.errors.full_messages, "Company must exist"
+
+      contact = contacts(:jordan)
+      contact.company_id = bad_id
+      assert_not contact.valid?, "update with company_id=#{bad_id.inspect}"
+      assert_includes contact.errors.full_messages, "Company must exist"
+    end
+
+    contact = contacts(:jordan)
+    assert contact.update(company_id: "")
+    assert_nil contact.reload.company_id
+  end
 end

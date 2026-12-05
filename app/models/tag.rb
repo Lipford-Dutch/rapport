@@ -8,6 +8,9 @@ class Tag < ApplicationRecord
   scope :ordered, -> { order(:name) }
 
   def self.normalize_name(value)
-    value.to_s.strip.sub(/\A#+/, "").strip.downcase.gsub(/\s+/, " ")
+    str = value.to_s
+    str = str.unicode_normalize(:nfc) if str.encoding == Encoding::UTF_8 && str.valid_encoding?
+    str = str.strip.sub(/\A#+/, "").strip.downcase.gsub(/\s+/, " ")
+    str.encoding == Encoding::UTF_8 && str.valid_encoding? ? str.unicode_normalize(:nfc) : str
   end
 end
