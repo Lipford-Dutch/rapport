@@ -110,7 +110,7 @@ class DealsTest < ApplicationSystemTestCase
       visit deals_path
       assert_selector ".view-tabs a", text: "A long view name number 15"
       assert_equal 0, page.evaluate_script(overflow), "#{width}px wide"
-      assert_operator page.evaluate_script("document.querySelector('.view-tabs').scrollWidth"), :>, width
+      assert_operator page.evaluate_script("document.querySelector('nav[aria-label=\"Deal views\"]').scrollWidth"), :>, width
     end
   ensure
     page.driver.browser.manage.window.resize_to(1400, 900)
