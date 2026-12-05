@@ -88,6 +88,10 @@ class BackupTamperTest < ActiveSupport::TestCase
     assert_refused @archive, /after its end|not an intact/
   end
 
+  test "an AppleDouble member from macOS tar is refused with a COPYFILE_DISABLE hint" do
+    assert_refused tampered([ [ "._manifest.json", "x" ], *@members ]), /AppleDouble.*COPYFILE_DISABLE=1 tar/
+  end
+
   test "a file that is not gzip at all" do
     File.write(@archive, "just text")
     assert_refused @archive, "not an intact .tar.gz"

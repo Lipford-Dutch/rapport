@@ -1,5 +1,6 @@
 require "test_helper"
 require "json"
+require "socket"
 require "tmpdir"
 
 # The whole cycle through bin/rapport in child processes against a scratch
@@ -99,7 +100,56 @@ class BackupCliTest < ActiveSupport::TestCase
     File.write(File.join(@dir, "bad.tar.gz"), "not a backup")
     _out, err, code = run_child("bin/rapport", "restore", File.join(@dir, "bad.tar.gz"), "--force")
     assert_equal 4, code, err
+
+    _out, err, code = run_child("bin/rapport", "restore", "-", "--force", stdin: File.join(@dir, "bad.tar.gz"))
+    assert_equal 4, code, err
+    assert_match "standard input is not an intact .tar.gz", err
+    assert_no_match(/\.restore-input-/, err)
+
     assert_equal 2, run_child("bin/rapport", "backup").last
+  end
+
+  test "a live server blocks restore on its data folder, not on another" do
+    _out, err, code = run_child("bin/rails", "db:prepare")
+    assert_equal 0, code, err
+    archive = File.join(@dir, "live.tar.gz")
+    _out, err, code = run_child("bin/rapport", "backup", archive)
+    assert_equal 0, code, err
+
+    port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
+    pid = Process.spawn(
+      @env,
+      "bin/rails", "server", "-b", "127.0.0.1", "-p", port.to_s, "-P", File.join(@dir, "custom.pid"),
+      chdir: Rails.root.to_s,
+      out: File.join(@dir, "srv.out"),
+      err: File.join(@dir, "srv.err"),
+      in: File::NULL,
+      pgroup: true
+    )
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 30
+    until Rapport::ServerLock.held?(@env["RAPPORT_DATA"])
+      flunk "server did not acquire server.lock:\n#{File.read(File.join(@dir, 'srv.err'))}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.1
+    end
+
+    # Refused on the same data folder, even with a custom pid file and --force
+    _out, err, code = run_child("bin/rapport", "restore", archive, "--force")
+    assert_equal 1, code, err
+    assert_match @env["RAPPORT_DATA"], err
+    assert_match "stop it first", err
+
+    # Allowed on a different data folder while the server still runs
+    other_env = @env.merge("RAPPORT_DATA" => File.join(@dir, "other_data"))
+    out_path = File.join(@dir, "other.out")
+    err_path = File.join(@dir, "other.err")
+    other_pid = Process.spawn(other_env, "bin/rapport", "restore", archive, chdir: Rails.root.to_s, out: out_path, err: err_path, in: File::NULL)
+    _, status = Process.wait2(other_pid)
+    assert_equal 0, status.exitstatus, File.read(err_path)
+  ensure
+    if pid
+      Process.kill("TERM", -pid) rescue nil
+      Process.wait(pid) rescue nil
+    end
   end
 
   test "a failure from the file system is a sentence, not a backtrace" do

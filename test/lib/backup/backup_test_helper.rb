@@ -28,8 +28,7 @@ module BackupTestHelper
     @location = Rapport::Backup::Location.new(
       database: File.join(@data, "production.sqlite3"),
       uploads_root: @data,
-      rebuildable_databases: [ File.join(@data, "production_cache.sqlite3") ],
-      pid_file: File.join(@dir, "server.pid")
+      rebuildable_databases: [ File.join(@data, "production_cache.sqlite3") ]
     )
     with_db do |db|
       db.execute("PRAGMA journal_mode = WAL")

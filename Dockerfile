@@ -29,8 +29,7 @@ ENV RAILS_ENV="production" \
     BUNDLE_WITHOUT="development" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
     RAPPORT_DATA="/data" \
-    SOLID_QUEUE_IN_PUMA="1" \
-    PIDFILE="/rails/tmp/pids/server.pid"
+    SOLID_QUEUE_IN_PUMA="1"
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build

@@ -13,12 +13,42 @@ ROUNDTRIP_PACKS="packs/general packs/auto-dealer"
 cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
 server_pid=""
+server_pidfile=""
 
-cleanup() {
+stop_server() {
+  file_pid=""
+  if [ -n "$server_pidfile" ] && [ -f "$server_pidfile" ]; then
+    file_pid="$(cat "$server_pidfile" 2>/dev/null || true)"
+  fi
+  pids=""
+  if [ -n "$file_pid" ]; then
+    pids="$file_pid"
+  fi
+  if [ -n "$server_pid" ] && [ "$server_pid" != "$file_pid" ]; then
+    pids="$pids $server_pid"
+  fi
+  for p in $pids; do
+    kill "$p" 2>/dev/null || true
+  done
   if [ -n "$server_pid" ]; then
-    kill "$server_pid" 2>/dev/null || true
     wait "$server_pid" 2>/dev/null || true
   fi
+  for p in $pids; do
+    w=0
+    while [ "$w" -lt 20 ] && kill -0 "$p" 2>/dev/null; do
+      sleep 0.2
+      w=$((w + 1))
+    done
+    if kill -0 "$p" 2>/dev/null; then
+      kill -9 "$p" 2>/dev/null || true
+    fi
+  done
+  server_pid=""
+  server_pidfile=""
+}
+
+cleanup() {
+  stop_server
   rm -rf "$scratch"
 }
 trap cleanup EXIT
@@ -39,10 +69,11 @@ echo "== gate"
 bin/rubocop
 bin/brakeman --quiet --no-pager
 bin/rails db:test:prepare
-bin/rails test
 if [ -n "${TMPDIR:-}" ] && [ "${#TMPDIR}" -gt 60 ] && [ -d /tmp ]; then
+  TMPDIR=/tmp bin/rails test
   TMPDIR=/tmp bin/rails test:system
 else
+  bin/rails test
   bin/rails test:system
 fi
 
@@ -133,7 +164,8 @@ if [ "$ad_summary" != "60 10 true true" ]; then
 fi
 
 port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"
-bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" > "$scratch/server.log" 2>&1 &
+server_pidfile="$scratch/server.pid"
+bin/rails server -b 127.0.0.1 -p "$port" -P "$server_pidfile" > "$scratch/server.log" 2>&1 &
 server_pid="$!"
 
 ready=0
@@ -178,14 +210,6 @@ if [ "$first" != "$second" ]; then
   exit 1
 fi
 echo "import twice: $first contacts both times"
-
-stop_server() {
-  if [ -n "$server_pid" ]; then
-    kill "$server_pid" 2>/dev/null || true
-    wait "$server_pid" 2>/dev/null || true
-    server_pid=""
-  fi
-}
 
 # Waits for /up on the given port; prints the log and fails if it never answers.
 wait_for_up() {
@@ -250,7 +274,10 @@ prod_run() {
 prod_run bin/rails db:prepare > /dev/null
 printf 'accept-owner-1\n' | prod_run bin/rapport user add --name Owner --email owner@example.test --role owner > /dev/null
 prod_port="$(ruby -rsocket -e 's = TCPServer.new("127.0.0.1", 0); puts s.addr[1]; s.close')"
-prod_run bin/rails server -b 127.0.0.1 -p "$prod_port" -P "$scratch/prod.pid" > "$scratch/prod.log" 2>&1 &
+server_pidfile="$scratch/prod.pid"
+RAILS_ENV=production RAPPORT_DATA="$prod_data" RAPPORT_HOSTS=crm.example.test \
+  SECRET_KEY_BASE="$(printf 'accept%.0s' 1 2 3 4 5 6 7 8)" \
+  bin/rails server -b 127.0.0.1 -p "$prod_port" -P "$server_pidfile" > "$scratch/prod.log" 2>&1 &
 server_pid="$!"
 wait_for_up "$prod_port" "$scratch/prod.log"
 prod_url="http://127.0.0.1:$prod_port"

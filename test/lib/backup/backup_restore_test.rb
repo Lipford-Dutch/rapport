@@ -80,16 +80,22 @@ class BackupRestoreTest < ActiveSupport::TestCase
     error = assert_raises(Rapport::Backup::Refused) { restore(archive, force: true, app_schema_version: SCHEMA_VERSION - 1) }
     assert_match "newer than this app's", error.message
 
-    File.write(@location.pid_file, Process.pid.to_s)
-    error = assert_raises(Rapport::Backup::Refused) { restore(archive) }
-    assert_match "server is running (pid #{Process.pid}", error.message
-    before = data_state
-    error = assert_raises(Rapport::Backup::Refused) { restore(archive, force: true) }
-    assert_match "stop it first", error.message
-    assert_equal before, data_state, "force does not override a running server"
+    File.open(@location.lock_file, File::RDWR | File::CREAT, 0o600) do |lock|
+      assert lock.flock(File::LOCK_EX | File::LOCK_NB)
+      error = assert_raises(Rapport::Backup::Refused) { restore(archive) }
+      assert_match @location.data_dir, error.message
+      assert_match "stop it first", error.message
+      before = data_state
+      error = assert_raises(Rapport::Backup::Refused) { restore(archive, force: true) }
+      assert_match "stop it first", error.message
+      assert_equal before, data_state, "force does not override a running server"
 
-    File.write(@location.pid_file, "999999999")
-    assert_nil @location.running_server_pid, "a stale pid file is ignored"
+      # backup still works while the server holds the lock and never includes server.lock
+      live_archive = backup("while-locked.tar.gz")
+      refute read_archive(live_archive).map(&:first).any? { |name| name.include?("server.lock") }
+    end
+
+    refute @location.server_running?, "releasing the lock clears the running-server state"
   end
 
   test "a backup taken while another connection holds a write transaction is consistent" do
@@ -170,12 +176,39 @@ class BackupRestoreTest < ActiveSupport::TestCase
     assert_equal "bytes of #{key}", File.read(File.join(result.safety_copy, "uploads", key[0, 2], key[2, 2], key))
   end
 
-  test "the running-server refusal says what to do about a pid file left by a crash" do
+  test "a lock on another data folder does not block restore here" do
     archive = backup
-    File.write(@location.pid_file, Process.pid.to_s)
-    error = assert_raises(Rapport::Backup::Refused) { restore(archive, force: true) }
-    assert_match "left over from a crash: delete it", error.message
-    assert_match @location.pid_file, error.message
+    other_data = File.join(@dir, "other_data")
+    FileUtils.mkdir_p(other_data)
+    File.open(Rapport::ServerLock.path(other_data), File::RDWR | File::CREAT, 0o600) do |lock|
+      assert lock.flock(File::LOCK_EX | File::LOCK_NB)
+      result = restore(archive, force: true)
+      assert result.manifest
+    end
+  end
+
+  test "restore into a folder with a schema-less sqlite file needs no force and writes no damaged copy" do
+    archive = backup
+    FileUtils.rm_rf(Dir.glob("#{@data}/*"))
+    # Create a valid SQLite file with no tables (what opening a missing DB leaves behind).
+    db = SQLite3::Database.new(@location.database)
+    db.execute("PRAGMA journal_mode = WAL")
+    db.close
+    assert File.size(@location.database).positive?
+
+    result = restore(archive)
+    assert_nil result.safety_copy
+    assert_empty Dir.glob("pre-restore-*", base: @data)
+    assert_equal %w[first second], notes
+  end
+
+  test "backup of a read-only data folder reports that the folder is read-only" do
+    File.chmod(0o555, @data)
+    error = assert_raises(Rapport::Backup::Refused) { backup("ro.tar.gz") }
+    assert_match "is read-only", error.message
+    assert_no_match(/cannot be read/, error.message)
+  ensure
+    File.chmod(0o755, @data) if File.directory?(@data)
   end
 
   test "a target beside the database is recognised through a symlinked data directory" do

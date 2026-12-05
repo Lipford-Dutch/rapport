@@ -24,7 +24,7 @@ module Rapport
       def create
         check!
         # The snapshot is staged beside the archive, not in the data directory,
-        # so a backup needs nothing written where the data lives.
+        # though SQLite still needs a writable data folder for WAL shared memory.
         Dir.mktmpdir(".backup-", File.dirname(@target)) do |work|
           snapshot = File.join(work, "primary.sqlite3")
           Snapshot.copy(@location.database, snapshot)
@@ -52,6 +52,7 @@ module Rapport
         def part_of_install?
           databases = [ @location.database, *@location.rebuildable_databases ]
           owned = databases.flat_map { |path| [ "", "-wal", "-shm", "-journal" ].map { |suffix| path + suffix } }
+          owned << @location.lock_file
           owned += @location.upload_files.map { |_name, path| path }
           target = resolved(@target)
           owned.any? { |path| target == resolved(path) }

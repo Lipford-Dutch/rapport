@@ -40,3 +40,9 @@ plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# Hold the data-folder lock in the Puma process (inherited by any workers) so
+# bin/rapport restore refuses while this server runs against the same data.
+require_relative "../lib/rapport/data_dir"
+require_relative "../lib/rapport/server_lock"
+Rapport::ServerLock.acquire!

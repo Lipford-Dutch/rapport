@@ -13,9 +13,10 @@ module Rapport
         new(location, archive, **options).restore
       end
 
-      def initialize(location, archive, app_schema_version:, force: false, database: Database)
+      def initialize(location, archive, app_schema_version:, force: false, database: Database, archive_label: nil)
         @location = location
         @archive = File.expand_path(archive)
+        @archive_label = archive_label
         @app_schema_version = app_schema_version
         @force = force
         @database = database
@@ -27,7 +28,7 @@ module Rapport
         refuse_if_running!
         FileUtils.mkdir_p(@location.data_dir)
         Dir.mktmpdir(".restore-", @location.data_dir) do |staging|
-          manifest = Reader.extract(@archive, staging)
+          manifest = Reader.extract(@archive, staging, label: @archive_label)
           check_schema!(manifest, File.join(staging, DATABASE))
           refuse_overwrite! if @location.database? && !@force
           safety = safety_copy if @location.database?
@@ -40,11 +41,9 @@ module Rapport
 
       private
         def refuse_if_running!
-          pid = @location.running_server_pid
-          return if pid.nil?
+          return unless @location.server_running?
 
-          raise Refused, "the server is running (pid #{pid} in #{@location.pid_file}); stop it first. " \
-            "If it is not running, that file is left over from a crash: delete it and run the restore again"
+          raise Refused, "a server is running against #{@location.data_dir}; stop it first"
         end
 
         def refuse_overwrite!

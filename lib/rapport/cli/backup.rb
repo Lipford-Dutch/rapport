@@ -50,7 +50,10 @@ module Rapport
         report(cli) do
           result = with_archive(path, location, cli) do |archive|
             Rapport::Backup::Restorer.restore(
-              location, archive, force: force, app_schema_version: Rapport::Backup::Database.app_schema_version
+              location, archive,
+              force: force,
+              app_schema_version: Rapport::Backup::Database.app_schema_version,
+              archive_label: (path == "-" ? "standard input" : nil)
             )
           end
           cli.out.puts "Safety copy of the earlier data: #{result.safety_copy}" if result.safety_copy
