@@ -83,13 +83,26 @@ module Rapport
           end
         end
 
-        # A pipeline belongs to the pack that installed it; packs never merge pipelines.
-        def validate_pipeline_owner(p_path, pkey)
-          owner = Pipeline.where(key: pkey).pick(:pack_name)
+        # A pipeline belongs to the pack that installed it; packs never merge
+        # pipelines. A pack may carry another pack's pipeline only exactly as it
+        # stands (an export of a setup with several packs does), since installing
+        # it then changes nothing.
+        def validate_pipeline_owner(p_path, pkey, entry)
+          existing = Pipeline.includes(:stages).find_by(key: pkey)
+          owner = existing&.pack_name
           return if owner.blank? || owner == @pack.name
+          return if same_pipeline?(existing, entry)
 
           add_error("pipelines.yml", "#{p_path}.key",
             "pipeline #{pkey.inspect} belongs to the #{owner} pack; the #{@pack.name} pack must use its own pipeline key")
+        end
+
+        def same_pipeline?(existing, entry)
+          stages = entry["stages"]
+          return false unless stages.is_a?(Array) && stages.all?(Hash)
+
+          existing.name == entry["name"] &&
+            existing.stages.map { |s| [ s.key, s.name ] } == stages.map { |s| [ s["key"], s["name"] ] }
         end
 
         def validate_pipeline_entry(pipeline, idx, seen_pipelines)
@@ -108,7 +121,7 @@ module Rapport
             add_error("pipelines.yml", "#{p_path}.key", "duplicate pipeline key #{pkey.inspect}")
           else
             seen_pipelines[pkey] = true
-            validate_pipeline_owner(p_path, pkey) if @check_db
+            validate_pipeline_owner(p_path, pkey, pipeline) if @check_db
           end
 
           if !pipeline["name"].is_a?(String) || pipeline["name"].strip.empty?

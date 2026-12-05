@@ -136,7 +136,7 @@ line. See [Members and roles](../guide/members.md).
 bin/rapport pack list
 bin/rapport pack validate <dir>
 bin/rapport pack install <dir> [--sample] [--primary] [--force]
-bin/rapport pack export <dir> [--force]
+bin/rapport pack export <dir> [--force] [--name <name>]
 ```
 
 See [Installing a pack](../packs/installing.md) and the

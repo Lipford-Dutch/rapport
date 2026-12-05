@@ -286,7 +286,16 @@ bin/rapport pack install packs/studio --sample --primary
 
 # Export your current setup as a canonical pack folder
 bin/rapport pack export ./my-exported-pack
+bin/rapport pack export ./my-exported-pack --name our-store
 ```
+
+An export takes the name of the installed pack. When the setup holds pipelines
+from more than one pack it is no longer any one of them, so it is exported as
+`custom-pack` (or the `--name` you give). Such a pack carries the other packs'
+pipelines exactly as they stand, which is the one case where a pack may name a
+pipeline it does not own: installing it changes nothing in that pipeline. A
+view that filters on a retired field is left out of the export, and a retired
+field is dropped from a view's columns and sort; the command says which.
 
 To share a pack, distribute the folder (for example as a git repository or zip
 archive). Drop any pack folder under `packs/` and it appears automatically in
