@@ -51,9 +51,11 @@ select options by name (in any case).
 ## external_id
 
 `external_id` is the duplicate key. A row whose `external_id` belongs to an
-existing record updates that record, so importing the same file again changes
-nothing new. A row without one always creates a record. The same
-`external_id` twice in one file is an error on the later line.
+existing record updates that record when any mapped value differs, or is counted
+as `unchanged` when nothing changed, so importing the same file again changes
+nothing new (`Imported: 0 created, 0 updated, N unchanged, 0 failed.`). A row
+without one always creates a record. The same `external_id` twice in one file is
+an error on the later line.
 
 ## Bad rows
 

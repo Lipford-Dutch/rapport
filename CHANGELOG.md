@@ -1,5 +1,67 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the second sceptical review of 0.1.1 on macOS (issues #45 to #58,
+labelled `skeptic`) and maintainer decisions from that review.
+
+Behaviour changes:
+
+1. Running-server check for `restore` now follows the data folder via an
+   exclusive `flock` on `server.lock` inside `RAPPORT_DATA`, replacing the
+   checkout pid-file check. A server on one data folder no longer blocks a
+   restore into another, and a crashed server releases the lock automatically.
+2. When `RAPPORT_TIME_ZONE` and `TZ` are unset, "today" now defaults to the
+   machine's time zone (from `/etc/localtime`), falling back to UTC. Docker
+   containers run in UTC and still need `RAPPORT_TIME_ZONE`.
+3. Text length limits enforced across models and packs: 200 characters for
+   names, titles, keys, labels and other one-line fields (64 for tags);
+   100,000 characters for notes, activity bodies, template bodies and custom
+   text fields.
+4. Imports now count matching rows that change nothing as `unchanged` instead
+   of `updated` (CLI import, `--dry-run`, and the web preview and done pages).
+5. A missing `--as` / `RAPPORT_USER` on a write command now exits 2 (usage),
+   while an unknown or deactivated member stays 3 (not found). `pack export`
+   refusing a non-empty folder now exits 1.
+
+Bug fixes:
+
+6. `scripts/accept.sh` now runs both `bin/rails test` and `test:system` with
+   `TMPDIR=/tmp` when `TMPDIR` is long, and stops its production server cleanly
+   under Bash 3.2 without leaking a process.
+7. Deal `value` is bounded to `decimal(14, 2)` and refuses infinite, `NaN` and
+   oversized values on every surface.
+8. Non-finite JSON numbers (`1e400`, `-1e400`, `NaN`) in number custom fields
+   are refused before JSON encoding can turn them into null, leaving stored
+   values unchanged; `-9223372036854775808` is accepted.
+9. A nonexistent `company_id` on contacts or deals (`99999`, `-1`, `abc`) is a
+   "Company must exist" validation error on create and update; blank still
+   clears it.
+10. Record CLI commands print one sentence without a `NameError` backtrace when
+    Rails fails to boot.
+11. CLI commands that need the database refuse an unprepared data folder with
+    one sentence and leave no database file behind; `restore` treats a
+    schema-less SQLite file as empty.
+12. Every MCP tool rejects unknown arguments with `isError: true` naming the
+    argument; an MCP request line over 4 MB prints the reason on stderr and
+    exits non-zero.
+13. Tasks require their subject to exist whenever a subject type or id is given.
+14. Dot-files (`.DS_Store`, `._*`) in a pack's `templates/` and `sample/` are
+    ignored on load, validate, install and export, and a folder holding only
+    dot-files is treated as empty by `pack export`.
+15. Tag names are NFC-normalized before comparison and storage on every surface
+    including import.
+16. Other fixes: `bin/setup` checks the Ruby version first; `--help` after
+    valueless flags prints usage and exits 0; `pack install --primary` prints a
+    note when another pack owns the pipeline; `deals create` requires
+    whole-number `pipeline_id`/`stage_id` and names unknown stages; backup
+    reports read-only data folders accurately, `restore -` names standard input
+    in errors, and AppleDouble (`._*`) archive members suggest
+    `COPYFILE_DISABLE=1 tar`; stale CSRF tokens while signed in redirect back
+    with a message; abandoned import uploads are swept on import page visits
+    and at sign-in; docs updated for macOS Ruby, GUI MCP clients, cron `PATH=`,
+    per-account sign-in limits and `updating.md --force`.
+
 ## 0.1.1 (2026-12-05)
 
 Fixes from the first sceptical review of 0.1.0 (issues labelled `skeptic`),

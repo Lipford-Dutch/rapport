@@ -43,7 +43,7 @@ Then edit `.env` with any text editor:
 |---|---|
 | `SECRET_KEY_BASE` | Required. The app refuses to start without it and says how to make one. |
 | `RAPPORT_HOSTS` | The host names the app answers to, comma-separated, such as `crm.example.com`. A request for any other host is refused (403); a leading dot (`.example.com`) allows subdomains. Empty allows any host. |
-| `RAPPORT_TIME_ZONE` | The zone for "today" (due dates, Overdue), such as `America/Chicago`. Empty uses `TZ` if set, else UTC, which is already tomorrow on a US evening. Database timestamps stay UTC. |
+| `RAPPORT_TIME_ZONE` | The zone for "today" (due dates, Overdue), such as `America/Chicago`. Empty uses `TZ`, else the machine's zone, else UTC. The Docker image runs in UTC, so set this in `.env` (UTC is already tomorrow on a US evening). Database timestamps stay UTC. |
 | `RAPPORT_PORT` | The port on `127.0.0.1` where the app listens on this machine (default `3000`). |
 | `RAPPORT_ASSUME_SSL` | `true` (the default) behind a tunnel or proxy that serves HTTPS: sessions get secure cookies and HSTS. `false` only for a plain-HTTP trial on localhost (§7). |
 | `TUNNEL_TOKEN` | Only for the Cloudflare Tunnel (§4). |
@@ -224,9 +224,12 @@ them where only you can read them, such as an encrypted disk or another
 machine you control, and keep more than one.
 
 A nightly backup with cron (`crontab -e` on the host; `%` must be escaped in a
-crontab; change `/srv/rapport` and `/srv/rapport-backups` to your paths):
+crontab; change `/srv/rapport` and `/srv/rapport-backups` to your paths). Put
+the `PATH=` line above the job because cron runs with a minimal `PATH`
+(`/usr/bin:/bin`) that does not include Docker on macOS:
 
 ```
+PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 15 2 * * * cd /srv/rapport && docker compose exec -T rapport bin/rapport backup /rails/tmp/nightly.tar.gz --force && docker compose cp rapport:/rails/tmp/nightly.tar.gz /srv/rapport-backups/rapport-$(date +\%F).tar.gz
 ```
 
@@ -251,8 +254,8 @@ rebuilds the search index.
 
 Outside Docker the same commands work against `RAPPORT_DATA` (or `storage/`):
 `bin/rapport backup <file>`, `bin/rapport restore <file> [--force]`. Stop the
-server first; the restore refuses while the server's pid file names a running
-process, with or without `--force`.
+server first; the restore refuses while a server holds the lock on that data
+folder, with or without `--force`.
 
 ## 9. When something is wrong
 

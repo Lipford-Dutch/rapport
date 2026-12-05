@@ -18,7 +18,7 @@ does not know.
 | Variable | Default | What it does |
 |---|---|---|
 | `RAPPORT_DATA` | `storage/` in the rapport folder | The folder for every database and uploaded file. In the Docker image it is `/data`, the `rapport-data` volume. Point it somewhere else to keep data apart from the code, or to try things on a scratch copy. |
-| `RAPPORT_TIME_ZONE` | `TZ` if set, else UTC | The zone for "today": due dates, Overdue, Needs attention and `@today` in views. An IANA name such as `America/Chicago`, or a Rails name such as `Central Time (US & Canada)`. Times are stored in UTC either way. |
+| `RAPPORT_TIME_ZONE` | `TZ`, else machine zone, else UTC | The zone for "today": due dates, Overdue, Needs attention and `@today` in views. An IANA name such as `America/Chicago`, or a Rails name such as `Central Time (US & Canada)`. Unset, rapport reads `TZ`, then the machine's `/etc/localtime` zone, then falls back to UTC. The Docker image runs in UTC, so set this in `.env` when using Docker. Times are stored in UTC either way. |
 | `RAPPORT_USER` | unset | For `bin/rapport` and the MCP server: the email of the member to act as, the same as `--as`. |
 
 ## Production only

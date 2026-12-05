@@ -29,8 +29,8 @@ prints its own usage with `--help`.
 |---|---|
 | 0 | It worked. |
 | 1 | It failed, for example a restore that would replace data without `--force`. |
-| 2 | The command was typed wrong: an unknown option or a missing argument. |
-| 3 | Something named was not found: a record id, a file, a saved view key, a member. |
+| 2 | The command was typed wrong: an unknown option or a missing argument (including a missing `--as` / `RAPPORT_USER` on a write). |
+| 3 | Something named was not found: a record id, a file, a saved view key, or an unknown or deactivated member. |
 | 4 | The input was refused: a record that does not validate, a bad pack, a damaged backup, an import row that failed. |
 
 ## Acting as a member

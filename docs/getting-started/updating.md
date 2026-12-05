@@ -32,7 +32,7 @@ docker compose logs --tail 50 rapport
 Stop the app, then:
 
 ```sh
-bin/rapport backup ~/rapport-backup.tar.gz
+bin/rapport backup ~/rapport-backup.tar.gz --force
 git pull
 bin/setup --skip-server
 bin/dev

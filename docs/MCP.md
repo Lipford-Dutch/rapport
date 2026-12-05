@@ -39,6 +39,21 @@ Invalid writes return `isError: true` with the model's validation messages (neve
 
 To keep responses bounded, any single text field longer than 4,000 characters in an MCP response (such as long activity bodies or record notes) is truncated to 4,000 characters with `"truncated": true` beside it.
 
+A single JSON-RPC request line over stdio is limited to 4 MB; a larger line causes the server to write an error to `stderr` and exit non-zero.
+
+## Ruby path in GUI MCP clients
+
+`bin/rapport` uses `#!/usr/bin/env ruby`. On macOS, a client started from a GUI or `launchd` often inherits a minimal `PATH` (`/usr/bin:/bin`) and finds the system Ruby 2.6 instead of Ruby 3.4. Point the client at the full Ruby 3.4 binary (or a small wrapper script that sets `PATH`):
+
+```toml
+[mcp_servers.rapport]
+command = "/Users/you/.local/share/mise/installs/ruby/3.4.13/bin/ruby"
+args = ["/path/to/rapport/bin/rapport", "mcp", "--as", "member@example.com", "--agent", "Codex"]
+
+[mcp_servers.rapport.env]
+RAPPORT_DATA = "/path/to/rapport-data"
+```
+
 ## Connecting to Claude Code
 
 Read-write (attributed to a team member, with a custom `RAPPORT_DATA` directory):

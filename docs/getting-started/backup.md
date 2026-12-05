@@ -34,9 +34,12 @@ docker compose exec rapport rm /rails/tmp/rapport-backup.tar.gz
 
 A crontab line (`crontab -e` on the host) that takes a backup at 2:15 each
 night. `%` must be escaped in a crontab; change `/srv/rapport` and
-`/srv/rapport-backups` to your own folders:
+`/srv/rapport-backups` to your own folders. Put the `PATH=` line above the job
+because cron runs with a minimal `PATH` (`/usr/bin:/bin`) that does not include
+Docker on macOS:
 
 ```
+PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 15 2 * * * cd /srv/rapport && docker compose exec -T rapport bin/rapport backup /rails/tmp/nightly.tar.gz --force && docker compose cp rapport:/rails/tmp/nightly.tar.gz /srv/rapport-backups/rapport-$(date +\%F).tar.gz
 ```
 
@@ -74,10 +77,11 @@ What a restore does:
 4. It puts the backup's database and files in place, runs any migrations, and
    rebuilds the search index.
 
-Outside Docker, the restore also refuses while the app's server is running
-(it checks the server's pid file), with or without `--force`. Stop it first.
-If the server crashed and left its pid file behind, delete the file the
-message names and run the restore again.
+The restore also refuses while a server is running against that data folder
+(each running server holds a lock on `server.lock` in its data folder, released
+automatically when it stops or exits), with or without `--force`. Stop the
+server first. A server running on one data folder never blocks a restore into
+another.
 
 `bin/rapport backup` will not write its file over the database or an uploaded
 file, even with `--force`.
