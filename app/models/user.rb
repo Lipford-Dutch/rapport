@@ -8,7 +8,9 @@ class User < ApplicationRecord
   normalizes :name, with: ->(n) { n.strip }
 
   validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
   validates :email_address, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates_length_when_changed :email_address, maximum: SHORT_TEXT_MAX
   validates :role, inclusion: { in: ROLES }
   validates :password, length: { minimum: 8 }, allow_nil: true
 

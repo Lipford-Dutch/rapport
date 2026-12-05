@@ -9,6 +9,8 @@ class Deal < ApplicationRecord
   include Deal::Sorting
 
   STATUSES = %w[open won lost].freeze
+  # decimal(14, 2) holds up to 12 digits before the decimal point.
+  MAX_VALUE = BigDecimal("999999999999.99")
 
   belongs_to :contact
   belongs_to :company, optional: true
@@ -22,10 +24,17 @@ class Deal < ApplicationRecord
   before_validation :assign_defaults, on: :create
 
   validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :lost_reason, :external_id, maximum: SHORT_TEXT_MAX
   validates :status, inclusion: { in: STATUSES }
   validates :value, numericality: { greater_than_or_equal_to: 0 }
+  # As with the length limits, only when the value is written: a deal saved
+  # with a larger value by an earlier version can still be moved or archived.
+  validates :value, numericality: { less_than_or_equal_to: MAX_VALUE, message: "is too large (the most is 999,999,999,999.99)" },
+    if: -> { new_record? || will_save_change_to_value? }
   validates :external_id, uniqueness: true, allow_nil: true
   validates :lost_reason, presence: true, if: :lost?
+  validate :company_must_exist, if: -> { company_id.present? }
   validate :stage_in_pipeline
   validate :stage_frozen_once_closed
   validate :put_away_while_archived, on: :update
@@ -64,8 +73,6 @@ class Deal < ApplicationRecord
     from = stage
     return true if new_stage == from
 
-    refuse_if_archived!
-
     transaction do
       update!(stage: new_stage)
       log!("Moved from #{from.name} to #{new_stage.name}", by, agent_name: agent_name)
@@ -84,7 +91,6 @@ class Deal < ApplicationRecord
   end
 
   def reopen!(by: Current.user, agent_name: nil)
-    refuse_if_archived!
     if open?
       errors.add(:status, "is already open")
       raise ActiveRecord::RecordInvalid, self
@@ -132,15 +138,7 @@ class Deal < ApplicationRecord
     # until it is restored, on every surface.
     ARCHIVED_MESSAGE = "This deal is archived; restore it first"
 
-    def refuse_if_archived!
-      return unless archived?
-
-      errors.add(:base, ARCHIVED_MESSAGE)
-      raise ActiveRecord::RecordInvalid, self
-    end
-
-    # The same rule for a save that changes the stage or outcome directly (an
-    # import, an edit): only archiving or restoring may accompany it.
+    # Only archiving or restoring may accompany a stage or outcome change.
     def put_away_while_archived
       return unless archived? && !will_save_change_to_archived_at?
       return unless will_save_change_to_stage_id? || will_save_change_to_status?
@@ -149,7 +147,6 @@ class Deal < ApplicationRecord
     end
 
     def close!(new_status, reason, entry, by, agent_name: nil)
-      refuse_if_archived!
       unless open?
         errors.add(:status, "is already #{status}; reopen the deal first")
         raise ActiveRecord::RecordInvalid, self
@@ -177,7 +174,11 @@ class Deal < ApplicationRecord
 
     def assign_defaults
       self.pipeline ||= stage&.pipeline
-      self.company ||= contact&.company
+      self.company ||= contact&.company if company_id.nil?
+    end
+
+    def company_must_exist
+      errors.add(:company, :required) if company.nil?
     end
 
     def stage_in_pipeline

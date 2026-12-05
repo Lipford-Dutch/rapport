@@ -32,7 +32,7 @@ module Rapport
         path, force = parse(args, cli, BACKUP_USAGE)
         return path if path.is_a?(Integer)
 
-        cli.boot_rails
+        cli.boot_rails(require_database: false)
         report(cli) do
           manifest = Rapport::Backup::Writer.create(Rapport::Backup::Location.current, path, force: force)
           cli.out.puts "Backed up #{manifest.files.size - 1} uploads and the database " \
@@ -45,12 +45,15 @@ module Rapport
         return path if path.is_a?(Integer)
         return not_found(cli, path) unless path == "-" || File.file?(path)
 
-        cli.boot_rails
+        cli.boot_rails(require_database: false)
         location = Rapport::Backup::Location.current
         report(cli) do
           result = with_archive(path, location, cli) do |archive|
             Rapport::Backup::Restorer.restore(
-              location, archive, force: force, app_schema_version: Rapport::Backup::Database.app_schema_version
+              location, archive,
+              force: force,
+              app_schema_version: Rapport::Backup::Database.app_schema_version,
+              archive_label: (path == "-" ? "standard input" : nil)
             )
           end
           cli.out.puts "Safety copy of the earlier data: #{result.safety_copy}" if result.safety_copy
@@ -77,7 +80,7 @@ module Rapport
         force = false
         parser = OptionParser.new do |o|
           o.on("--force") { force = true }
-          o.on("-h", "--help") { return [ cli.usage_error(nil, text: usage), nil ] }
+          o.on("-h", "--help") { return [ cli.show_help(usage), nil ] }
         end
         parser.parse!(args)
         return [ cli.usage_error("give one file", text: usage), nil ] unless args.size == 1

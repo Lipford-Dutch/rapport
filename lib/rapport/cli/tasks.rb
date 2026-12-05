@@ -44,7 +44,8 @@ module Rapport
           o.on("--json") { opts[:json] = true }
         end
 
-        return USAGE unless RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        parsed = RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
+        return parsed if parsed.is_a?(Integer)
         return cli.usage_error("task id is required", text: USAGE_TEXT) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 

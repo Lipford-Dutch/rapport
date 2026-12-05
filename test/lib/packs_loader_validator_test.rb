@@ -98,4 +98,24 @@ class PacksLoaderValidatorTest < ActiveSupport::TestCase
       assert errors.any? { |e| e.include?("pack.yml: invalid YAML") }
     end
   end
+
+  test "pack fields exceeding length limits fail validation naming file and key" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), <<~YAML)
+        name: long-pack
+        version: "1.0.0"
+        description: #{"d" * 201}
+        format: 1
+      YAML
+      File.write(File.join(dir, "views.yml"), <<~YAML)
+        contact:
+          - key: long_view
+            name: #{"v" * 201}
+      YAML
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("pack.yml: description: is too long") }, errors.inspect
+      assert errors.any? { |e| e.include?("views.yml: contact[0].name: is too long") }, errors.inspect
+    end
+  end
 end

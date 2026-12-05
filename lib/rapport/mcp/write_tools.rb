@@ -83,8 +83,9 @@ module Rapport
             },
             required: [ "deal_id", "stage_key" ]
           }
-        ) do |deal_id:, stage_key:, server_context: nil|
+        ) do |deal_id:, stage_key:, server_context: nil, **extra|
           Server.safely do
+            Server.reject_extra!("move_deal_stage", extra)
             agent = Server.resolve_agent_name(explicit_agent, server_context)
             Server.json_response(Rapport::Records.move_deal(deal_id, stage: stage_key, actor: actor, agent_name: agent))
           end
@@ -104,8 +105,9 @@ module Rapport
             },
             required: [ "deal_id", "outcome" ]
           }
-        ) do |deal_id:, outcome:, reason: nil, server_context: nil|
+        ) do |deal_id:, outcome:, reason: nil, server_context: nil, **extra|
           Server.safely do
+            Server.reject_extra!("close_deal", extra)
             agent = Server.resolve_agent_name(explicit_agent, server_context)
             result = case outcome.to_s.strip.downcase
             when "won"
@@ -135,8 +137,9 @@ module Rapport
             },
             required: [ "subject_type", "subject_id", "kind", "body" ]
           }
-        ) do |subject_type:, subject_id:, kind:, body:, occurred_at: nil, server_context: nil|
+        ) do |subject_type:, subject_id:, kind:, body:, occurred_at: nil, server_context: nil, **extra|
           Server.safely do
+            Server.reject_extra!("log_activity", extra)
             agent = Server.resolve_agent_name(explicit_agent, server_context)
             activity = Rapport::Records.log_activity(
               subject_type: subject_type,
@@ -163,8 +166,9 @@ module Rapport
             },
             required: [ "task_id" ]
           }
-        ) do |task_id:, server_context: nil|
+        ) do |task_id:, server_context: nil, **extra|
           Server.safely do
+            Server.reject_extra!("complete_task", extra)
             Server.json_response(Rapport::Records.complete_task(task_id, actor: actor))
           end
         end

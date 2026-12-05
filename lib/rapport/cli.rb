@@ -14,6 +14,8 @@ module Rapport
     NOT_FOUND = 3
     INVALID = 4
 
+    class MissingDatabase < StandardError; end
+
     Command = Struct.new(:name, :summary, :usage, :action)
     HELP_FLAGS = %w[-h --help].freeze
 
@@ -48,6 +50,9 @@ module Rapport
       end
 
       command.action.call(args, self)
+    rescue MissingDatabase => e
+      err.puts "rapport: #{e.message}"
+      ERROR
     end
 
     def usage
@@ -56,8 +61,27 @@ module Rapport
       [ "Usage: bin/rapport <command> [options]", "", "Commands:", *lines ].join("\n")
     end
 
-    def boot_rails
+    def boot_rails(require_database: true)
       require File.expand_path("../../config/environment", __dir__)
+      return unless require_database
+
+      primary = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env, name: "primary") ||
+                ActiveRecord::Base.configurations.configs_for(env_name: Rails.env).first
+      db_path = primary && File.expand_path(primary.database)
+      return unless db_path
+
+      case database_state(db_path)
+      when :missing
+        raise MissingDatabase, "no database at #{db_path}; run bin/setup, bin/rails db:prepare or bin/rapport restore <file>"
+      when String
+        raise MissingDatabase, "the database at #{db_path} cannot be opened (#{database_state(db_path)}); " \
+          "check the folder's permissions, or restore a backup with bin/rapport restore <file> --force"
+      end
+    end
+
+    def show_help(text)
+      out.puts text
+      OK
     end
 
     def read_password(prompt = "Password: ")
@@ -76,6 +100,28 @@ module Rapport
       err.puts text if text
       USAGE
     end
+
+    private
+      # :ready, :missing (no file, or a file with no schema), or the reason
+      # a file that is there could not be opened.
+      def database_state(path)
+        return :missing unless File.file?(path) && File.size(path).positive?
+
+        require "sqlite3"
+        db =
+          if File.file?("#{path}-wal") && File.size("#{path}-wal").positive?
+            SQLite3::Database.new(path, readonly: true)
+          else
+            uri = "file:#{path.gsub('%', '%25').gsub('?', '%3F').gsub('#', '%23')}?immutable=1"
+            SQLite3::Database.new(uri, readonly: true)
+          end
+        found = db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations' LIMIT 1")
+        found.nil? ? :missing : :ready
+      rescue SQLite3::Exception => e
+        e.message.lines.first.to_s.strip.delete_suffix(":")
+      ensure
+        db&.close
+      end
   end
 end
 

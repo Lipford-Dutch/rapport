@@ -9,6 +9,7 @@ Bundler.require(*Rails.groups)
 # Loaded before boot: database.yml, storage.yml and bin/rapport use them.
 require_relative "../lib/rapport/version"
 require_relative "../lib/rapport/data_dir"
+require_relative "../lib/rapport/server_lock"
 require_relative "../lib/rapport/settings"
 
 module Rapport
@@ -19,7 +20,11 @@ module Rapport
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks rapport/version.rb rapport/data_dir.rb rapport/settings.rb rapport/cli.rb rapport/cli])
+    config.autoload_lib(ignore: %w[assets tasks rapport/version.rb rapport/data_dir.rb rapport/server_lock.rb rapport/settings.rb rapport/cli.rb rapport/cli])
+
+    server do
+      Rapport::ServerLock.acquire!
+    end
 
     # Configuration for the application, engines, and railties goes here.
     #

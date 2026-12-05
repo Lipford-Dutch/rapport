@@ -29,21 +29,23 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
 
         cli.boot_rails
+        begin
+          actor = nil
+          if opts[:as].to_s.strip.present?
+            actor = Rapport::Records.resolve_user(opts[:as])
+          end
 
-        actor = nil
-        if opts[:as].to_s.strip.present?
-          actor = Rapport::Records.resolve_user(opts[:as])
+          ok = Rapport::Mcp::Server.run_stdio(
+            actor: actor,
+            agent_name: opts[:agent],
+            read_only: opts[:read_only] || actor.nil?,
+            err: cli.err
+          )
+          ok ? OK : ERROR
+        rescue Rapport::Records::NotFound => e
+          cli.err.puts "rapport: #{e.message}"
+          NOT_FOUND
         end
-
-        Rapport::Mcp::Server.run_stdio(
-          actor: actor,
-          agent_name: opts[:agent],
-          read_only: opts[:read_only] || actor.nil?
-        )
-        OK
-      rescue Rapport::Records::NotFound => e
-        cli.err.puts "rapport: #{e.message}"
-        NOT_FOUND
       end
     end
   end

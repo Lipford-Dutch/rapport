@@ -1,10 +1,11 @@
 require "find"
+require "sqlite3"
 
 module Rapport
   module Backup
     # Where one install keeps what a backup holds: the primary database, the
-    # Active Storage root, the rebuildable databases and the server's pid file.
-    Location = Data.define(:database, :uploads_root, :rebuildable_databases, :pid_file) do
+    # Active Storage root and the rebuildable databases.
+    Location = Data.define(:database, :uploads_root, :rebuildable_databases) do
       # The paths of the running Rails environment.
       def self.current
         configs = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
@@ -13,8 +14,7 @@ module Rapport
         new(
           database: File.expand_path(primary.database),
           uploads_root: service.respond_to?(:root) ? File.expand_path(service.root) : nil,
-          rebuildable_databases: (configs - [ primary ]).map { |c| File.expand_path(c.database) },
-          pid_file: File.expand_path(ENV.fetch("PIDFILE", "tmp/pids/server.pid"), Rails.root)
+          rebuildable_databases: (configs - [ primary ]).map { |c| File.expand_path(c.database) }
         )
       end
 
@@ -22,8 +22,24 @@ module Rapport
         File.dirname(database)
       end
 
+      def lock_file
+        Rapport::ServerLock.path(data_dir)
+      end
+
+      # True when the database holds a schema or cannot be opened as SQLite
+      # (damaged files still need --force and a raw safety copy). A missing,
+      # zero-byte, or schema-less SQLite file is treated as empty.
       def database?
-        File.file?(database) && File.size(database).positive?
+        return false unless File.file?(database) && File.size(database).positive?
+        return true if File.file?("#{database}-wal") && File.size("#{database}-wal").positive?
+
+        uri = "file:#{database.gsub('%', '%25').gsub('?', '%3F').gsub('#', '%23')}?immutable=1"
+        db = SQLite3::Database.new(uri, readonly: true)
+        !db.get_first_value("SELECT 1 FROM sqlite_master LIMIT 1").nil?
+      rescue SQLite3::Exception
+        true
+      ensure
+        db&.close
       end
 
       # Blob files under the uploads root, as [member name, absolute path].
@@ -39,17 +55,8 @@ module Rapport
         found
       end
 
-      # The pid of a running server, when the pid file names a live process.
-      def running_server_pid
-        pid = File.read(pid_file).to_i if File.file?(pid_file)
-        return nil unless pid&.positive?
-
-        Process.kill(0, pid)
-        pid
-      rescue Errno::ESRCH
-        nil
-      rescue Errno::EPERM
-        pid
+      def server_running?
+        Rapport::ServerLock.held?(data_dir)
       end
     end
   end

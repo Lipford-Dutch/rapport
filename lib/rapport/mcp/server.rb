@@ -18,7 +18,7 @@ module Rapport
 
         configuration = MCP::Configuration.new(
           validate_tool_call_arguments: false,
-          exception_reporter: ->(error, _ctx) { Rails.logger.error("MCP error: #{error.class}: #{error.message}") }
+          exception_reporter: ->(error, _ctx) { $stderr.puts("rapport: MCP error: #{error.class}: #{error.message}") }
         )
 
         MCP::Server.new(
@@ -30,11 +30,24 @@ module Rapport
         )
       end
 
-      def run_stdio(actor: nil, agent_name: nil, read_only: false)
+      def run_stdio(actor: nil, agent_name: nil, read_only: false, err: $stderr)
         $stdout.sync = true
         server = build(actor: actor, agent_name: agent_name, read_only: read_only)
+        transport_error = nil
+        previous_reporter = MCP.configuration.exception_reporter
+        MCP.configuration.exception_reporter = lambda do |error, context|
+          $stderr.puts("rapport: MCP error: #{error.class}: #{error.message}")
+          if context.is_a?(Hash) && context[:error] == "stdio frame exceeds limit"
+            limit_mb = MCP::Server::Transports::StdioTransport::MAX_LINE_BYTES / (1024 * 1024)
+            transport_error = "MCP request exceeds the #{limit_mb} MB line limit"
+            err.puts "rapport: #{transport_error}"
+          end
+        end
         transport = MCP::Server::Transports::StdioTransport.new(server)
         transport.open
+        transport_error.nil?
+      ensure
+        MCP.configuration.exception_reporter = previous_reporter
       end
 
       def registered_tool_names(read_only: false)
@@ -82,6 +95,14 @@ module Rapport
         MCP::Tool::Response.new([ { type: "text", text: message.to_s } ], error: true)
       end
 
+      def reject_extra!(tool_name, extra)
+        return if extra.nil? || extra.empty?
+
+        keys = extra.keys.map(&:to_s).sort
+        label = keys.size == 1 ? "Unknown argument" : "Unknown arguments"
+        raise Rapport::Records::ValidationError.new("#{label} for #{tool_name}: #{keys.join(', ')}")
+      end
+
       # actor: the member the server acts as. They are checked again on every
       # call, reads included, so a deactivated member is shut out at once.
       def safely(actor = nil)
@@ -90,7 +111,7 @@ module Rapport
       rescue Rapport::Records::Error => e
         error_response(e.message)
       rescue StandardError => e
-        Rails.logger.error("MCP tool failure: #{e.class}: #{e.message}")
+        $stderr.puts("rapport: MCP tool failure: #{e.class}: #{e.message}")
         error_response("Internal error while executing tool.")
       end
 

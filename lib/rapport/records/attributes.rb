@@ -202,6 +202,10 @@ module Rapport
         permitted["subject_type"] = normalize_subject_type(permitted["subject_type"])
       end
 
+      def blank_id?(raw)
+        raw.nil? || (raw.is_a?(String) && raw.strip.empty?)
+      end
+
       def apply_deal_stage_defaults(permitted, attrs)
         pipeline = resolve_pipeline(permitted["pipeline_id"], attrs["pipeline_key"])
         stage_key = attrs["stage_key"].to_s.strip.presence
@@ -213,11 +217,18 @@ module Rapport
 
           permitted["stage_id"] = stage.id
           permitted["pipeline_id"] = stage.pipeline_id
-        elsif permitted["stage_id"].blank?
+        elsif !blank_id?(permitted["stage_id"])
+          id = parse_id(permitted["stage_id"])
+          stage = id && Stage.find_by(id: id)
+          raise ValidationError.new("Stage #{permitted['stage_id']} not found") unless stage
+
+          permitted["stage_id"] = stage.id
+          permitted["pipeline_id"] = pipeline ? pipeline.id : stage.pipeline_id
+        else
           target_pipeline = pipeline || Pipeline.current
           if (first_stage = target_pipeline&.stages&.first)
             permitted["stage_id"] = first_stage.id
-            permitted["pipeline_id"] ||= first_stage.pipeline_id
+            permitted["pipeline_id"] = pipeline ? pipeline.id : first_stage.pipeline_id
           end
         end
       end
@@ -225,8 +236,9 @@ module Rapport
       # A pipeline that was named but does not exist is an error, never a
       # reason to fall back to the main pipeline.
       def resolve_pipeline(pipeline_id, pipeline_key)
-        if pipeline_id.present?
-          Pipeline.find_by(id: pipeline_id) || raise(ValidationError.new("Pipeline #{pipeline_id} not found"))
+        if !blank_id?(pipeline_id)
+          id = parse_id(pipeline_id)
+          (id && Pipeline.find_by(id: id)) || raise(ValidationError.new("Pipeline #{pipeline_id} not found"))
         elsif pipeline_key.present?
           key = pipeline_key.to_s.strip
           Pipeline.find_by(key: key) || raise(ValidationError.new("Pipeline '#{key}' not found"))

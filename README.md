@@ -42,6 +42,11 @@ Choose a pack on the first-run screen, on the Packs page, or with
 Needs Ruby 3.4 (see `.ruby-version`) with the tools to build native gems. No
 Node, no Redis, no database server.
 
+On macOS, install the Xcode Command Line Tools (`xcode-select --install`) and
+Ruby 3.4 with `mise` or `rbenv` (the system `/usr/bin/ruby` is 2.6 and will not
+run rapport). With `mise`, enable `.ruby-version` reading once:
+`mise settings add idiomatic_version_file_enable_tools ruby`, then `mise install`.
+
 ```bash
 git clone https://github.com/Lipford-Dutch/rapport.git
 cd rapport
@@ -50,7 +55,8 @@ bin/setup      # installs gems, prepares the database, starts http://localhost:3
 
 The first visit asks for the owner account and offers the sample data. Later,
 `bin/dev` starts the app. `RAPPORT_DATA` sets where the databases and uploads
-live (default `storage/`).
+live (default `storage/`), and "today" for due dates follows `RAPPORT_TIME_ZONE`,
+then `TZ`, then your machine's time zone (falling back to UTC).
 
 ## Quick start in Docker
 

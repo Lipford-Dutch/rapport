@@ -191,4 +191,49 @@ class DealTest < ActiveSupport::TestCase
     deal.archive!
     assert deal.reload.archived?
   end
+
+  test "value is bounded to decimal(14, 2) and refuses non-finite values" do
+    deal = deals(:renewal)
+    assert deal.update(value: Deal::MAX_VALUE)
+    assert_equal BigDecimal("999999999999.99"), deal.reload.value
+
+    [ BigDecimal("1000000000000.00"), "9" * 310, "1e400", Float::INFINITY, -Float::INFINITY, Float::NAN ].each do |bad|
+      deal.value = bad
+      assert_not deal.valid?, "expected #{bad.inspect} to be invalid"
+      assert deal.errors[:value].any?, "expected value error for #{bad.inspect}"
+    end
+  end
+
+  test "company_id must refer to an existing company on create and update, and blank clears it" do
+    [ 99_999, -1, "abc" ].each do |bad_id|
+      created = Deal.new(name: "Bad Co", contact: contacts(:jordan), owner: @user, stage: stages(:lead), company_id: bad_id)
+      assert_not created.valid?, "create with company_id=#{bad_id.inspect}"
+      assert_includes created.errors.full_messages, "Company must exist"
+
+      deal = deals(:renewal)
+      deal.company_id = bad_id
+      assert_not deal.valid?, "update with company_id=#{bad_id.inspect}"
+      assert_includes deal.errors.full_messages, "Company must exist"
+    end
+
+    deal = deals(:renewal)
+    assert deal.update(company_id: "")
+    assert_nil deal.reload.company_id
+  end
+
+  test "a deal saved before the limits can still be moved and archived; writing the field must fit" do
+    deal = deals(:renewal)
+    deal.update_columns(value: 5_000_000_000_000, name: "n" * 300)
+    deal.reload
+    other = (deal.pipeline.stages.to_a - [ deal.stage ]).first
+
+    deal.move_to!(other, by: @user)
+    deal.archive!
+    assert deal.reload.archived?
+
+    assert_not deal.update(value: 6_000_000_000_000)
+    assert_includes deal.errors[:value], "is too large (the most is 999,999,999,999.99)"
+    assert_not deal.reload.update(name: "m" * 201)
+    assert deal.reload.update(name: "Short again", value: 10)
+  end
 end

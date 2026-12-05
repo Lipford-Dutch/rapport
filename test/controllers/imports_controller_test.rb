@@ -55,10 +55,19 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
       post run_import_path
     end
     assert_response :success
-    assert_select ".flash", /3 created, 1 updated, 0 skipped/
+    assert_select ".flash", /3 created, 1 updated, 0 unchanged, 0 skipped/
     assert_nil Contact.find_by!(external_id: "cont-1001").phone, "an unmapped column is not imported"
     assert_not upload_dir.exist?
     assert_nil token
+
+    # Re-importing the same file reports unchanged rows in preview and done.
+    upload
+    patch mapping_import_path, params: { columns: columns }
+    get preview_import_path
+    counts = css_select(".import-counts div").to_h { |div| [ div.at("dt").text, div.at("dd").text.strip ] }
+    assert_equal({ "To create" => "0", "To update" => "0", "Unchanged" => "4", "Skipped with errors" => "0" }, counts)
+    assert_select "p", text: /Nothing to import: every row matches/
+    assert_select "form[action=?] button", run_import_path, count: 0
   end
 
   test "bad rows are listed by line in the preview" do

@@ -16,8 +16,12 @@ class Contact < ApplicationRecord
   normalizes :email, with: ->(v) { v.strip.downcase.presence }
 
   validates :first_name, presence: true
+  validates_length_when_changed :first_name, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :last_name, :email, :phone, :title, :external_id, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :notes, maximum: LONG_TEXT_MAX
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
   validates :external_id, uniqueness: true, allow_nil: true
+  validate :company_must_exist, if: -> { company_id.present? }
 
   scope :sorted_by, ->(column, direction = "asc") {
     col = sort_column(column)
@@ -78,4 +82,9 @@ class Contact < ApplicationRecord
       updated_at: updated_at.utc.iso8601
     }
   end
+
+  private
+    def company_must_exist
+      errors.add(:company, :required) if company.nil?
+    end
 end

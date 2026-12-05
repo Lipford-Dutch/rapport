@@ -15,6 +15,8 @@ module Rapport
         db.execute("VACUUM INTO ?", [ target ])
       rescue SQLite3::NotADatabaseException, SQLite3::CorruptException => e
         raise Invalid, "the database at #{source} is damaged (#{e.message})"
+      rescue SQLite3::ReadOnlyException => e
+        raise Refused, "the data folder #{File.dirname(source)} is read-only (#{e.message})"
       rescue SQLite3::Exception => e
         raise Refused, "the database at #{source} cannot be read (#{e.message})"
       ensure

@@ -5,4 +5,18 @@ class ApplicationController < ActionController::Base
 
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
+
+  rescue_from ActionController::InvalidAuthenticityToken, with: :handle_invalid_authenticity_token
+
+  private
+    # A form posted from a stale tab (after signing out and back in elsewhere)
+    # gets a plain sentence and a redirect back instead of Rails' stock 422.
+    # Unauthenticated requests keep the 422.
+    def handle_invalid_authenticity_token
+      raise unless authenticated?
+
+      redirect_back fallback_location: root_path,
+                    alert: "Your session changed; please try again.",
+                    status: :see_other
+    end
 end

@@ -346,9 +346,40 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
       File.write(File.join(dir, "pipelines.yml"), copy)
-      assert Rapport::Packs::Installer.install(dir, primary: true).success?
+      result = Rapport::Packs::Installer.install(dir, primary: true)
+      assert result.success?
+      assert result.notes.any? { |n| n.include?("did not make pipeline \"default\" primary") && n.include?("general") }, result.notes.inspect
     end
     assert general.reload.archived?
     assert_equal "road_to_the_sale", Pipeline.current.key
+  end
+
+  test "dot-files in templates/ and sample/ are ignored on load, validate, install and export" do
+    clear_pack_tables!
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r("#{GENERAL_DIR}/.", dir)
+      File.write(File.join(dir, "templates", ".DS_Store"), "finder junk")
+      File.write(File.join(dir, "templates", "._intro.md"), "\x00\x05\x16\x07".b)
+      File.write(File.join(dir, "sample", ".DS_Store"), "finder junk")
+      File.write(File.join(dir, "sample", "._contacts.csv"), "\x00\x05\x16\x07".b)
+
+      pack = Rapport::Packs::Loader.load(dir)
+      assert_empty Rapport::Packs::Validator.validate(pack)
+      result = Rapport::Packs::Installer.install(dir, sample: true, owner: users(:owner))
+      assert result.success?, result.errors.inspect
+    end
+
+    Dir.mktmpdir do |out|
+      File.write(File.join(out, ".DS_Store"), "finder junk")
+      assert Rapport::Packs::Exporter.export(out).success?, "a folder holding only dot-files is treated as empty"
+
+      # A genuinely non-empty folder is refused with exit 1 from the CLI.
+      out_io = StringIO.new
+      err_io = StringIO.new
+      require Rails.root.join("lib/rapport/cli")
+      code = Rapport::CLI.new(out: out_io, err: err_io).run([ "pack", "export", out ])
+      assert_equal Rapport::CLI::ERROR, code
+      assert_match(/not empty/, err_io.string)
+    end
   end
 end

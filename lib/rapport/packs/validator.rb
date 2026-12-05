@@ -35,6 +35,12 @@ module Rapport
           end
         end
 
+        def check_length(file, path, value, max: ApplicationRecord::SHORT_TEXT_MAX)
+          return unless value.is_a?(String) && value.length > max
+
+          add_error(file, path, "is too long (maximum is #{max} characters)")
+        end
+
         def validate_meta
           meta = @pack.meta
           return if meta.nil?
@@ -49,6 +55,8 @@ module Rapport
           name = meta["name"]
           if !name.is_a?(String) || !Schema::NAME_FORMAT.match?(name)
             add_error("pack.yml", "name", "must be lowercase kebab-case (e.g. my-pack)")
+          else
+            check_length("pack.yml", "name", name)
           end
 
           version = meta["version"]
@@ -59,6 +67,8 @@ module Rapport
           desc = meta["description"]
           if !desc.is_a?(String) || desc.strip.empty?
             add_error("pack.yml", "description", "is required and must be a non-empty string")
+          else
+            check_length("pack.yml", "description", desc)
           end
 
           if meta["format"] != Schema::FORMAT_VERSION
@@ -67,6 +77,8 @@ module Rapport
 
           if meta.key?("source_note") && !meta["source_note"].is_a?(String)
             add_error("pack.yml", "source_note", "must be a string")
+          elsif meta["source_note"].is_a?(String)
+            check_length("pack.yml", "source_note", meta["source_note"], max: ApplicationRecord::LONG_TEXT_MAX)
           end
         end
 
@@ -120,12 +132,15 @@ module Rapport
           elsif seen_pipelines[pkey]
             add_error("pipelines.yml", "#{p_path}.key", "duplicate pipeline key #{pkey.inspect}")
           else
+            check_length("pipelines.yml", "#{p_path}.key", pkey)
             seen_pipelines[pkey] = true
             validate_pipeline_owner(p_path, pkey, pipeline) if @check_db
           end
 
           if !pipeline["name"].is_a?(String) || pipeline["name"].strip.empty?
             add_error("pipelines.yml", "#{p_path}.name", "is required and must be a non-empty string")
+          else
+            check_length("pipelines.yml", "#{p_path}.name", pipeline["name"])
           end
 
           stages = pipeline["stages"]
@@ -149,11 +164,14 @@ module Rapport
             elsif seen_stages[skey]
               add_error("pipelines.yml", "#{s_path}.key", "duplicate stage key #{skey.inspect}")
             else
+              check_length("pipelines.yml", "#{s_path}.key", skey)
               seen_stages[skey] = true
             end
 
             if !stage["name"].is_a?(String) || stage["name"].strip.empty?
               add_error("pipelines.yml", "#{s_path}.name", "is required and must be a non-empty string")
+            else
+              check_length("pipelines.yml", "#{s_path}.name", stage["name"])
             end
           end
         end
@@ -199,12 +217,15 @@ module Rapport
           elsif seen[fkey]
             add_error("fields.yml", "#{path}.key", "duplicate field key #{fkey.inspect}")
           else
+            check_length("fields.yml", "#{path}.key", fkey)
             seen[fkey] = true
             @pack_field_keys[record_type] << fkey
           end
 
           if !field["label"].is_a?(String) || field["label"].strip.empty?
             add_error("fields.yml", "#{path}.label", "is required and must be a non-empty string")
+          else
+            check_length("fields.yml", "#{path}.label", field["label"])
           end
 
           ftype = field["type"]
@@ -220,6 +241,8 @@ module Rapport
 
           if field.key?("group") && !field["group"].nil? && (!field["group"].is_a?(String) || field["group"].strip.empty?)
             add_error("fields.yml", "#{path}.group", "must be a non-empty string")
+          elsif field["group"].is_a?(String)
+            check_length("fields.yml", "#{path}.group", field["group"])
           end
 
           validate_field_against_db(path, record_type, fkey, ftype) if @check_db && fkey.is_a?(String) && ftype.is_a?(String)
@@ -230,6 +253,8 @@ module Rapport
             opts = field["options"]
             if !opts.is_a?(Array) || opts.empty? || opts.any? { |o| !o.is_a?(String) || o.strip.empty? }
               add_error("fields.yml", "#{path}.options", "must be a non-empty list of strings for select fields")
+            else
+              opts.each_with_index { |opt, i| check_length("fields.yml", "#{path}.options[#{i}]", opt) }
             end
           elsif field.key?("options") && !field["options"].nil? && field["options"] != []
             add_error("fields.yml", "#{path}.options", "is only allowed when type is select")

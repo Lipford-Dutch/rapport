@@ -23,7 +23,8 @@ module Rapport
           end
         end
 
-        return parse_error(parser, args, cli, usage_text) unless parse_args(parser, args, cli, usage_text)
+        parsed = parse_args(parser, args, cli, usage_text)
+        return parsed if parsed.is_a?(Integer)
         return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: usage_text) if args.any?
 
         with_records(cli) do
@@ -52,7 +53,8 @@ module Rapport
       def run_show(type, args, cli, usage_text:)
         json = false
         parser = OptionParser.new { |o| o.on("--json") { json = true } }
-        return USAGE unless parse_args(parser, args, cli, usage_text)
+        parsed = parse_args(parser, args, cli, usage_text)
+        return parsed if parsed.is_a?(Integer)
         return cli.usage_error("record id is required", text: usage_text) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
 
@@ -104,7 +106,8 @@ module Rapport
           o.on("--agent NAME") { |v| opts[:agent] = v }
         end
 
-        return USAGE unless parse_args(parser, args, cli, usage_text)
+        parsed = parse_args(parser, args, cli, usage_text)
+        return parsed if parsed.is_a?(Integer)
 
         opts
       end
@@ -152,25 +155,29 @@ module Rapport
 
       def with_records(cli)
         cli.boot_rails
-        yield
-      rescue Rapport::Records::NotFound => e
-        cli.err.puts "rapport: #{e.message}"
-        NOT_FOUND
-      rescue Rapport::Records::ValidationError => e
-        e.messages.each { |msg| cli.err.puts "rapport: #{msg}" }
-        INVALID
+        begin
+          yield
+        rescue Rapport::Records::MissingActor => e
+          cli.err.puts "rapport: #{e.message}"
+          USAGE
+        rescue Rapport::Records::NotFound => e
+          cli.err.puts "rapport: #{e.message}"
+          NOT_FOUND
+        rescue Rapport::Records::ValidationError => e
+          e.messages.each { |msg| cli.err.puts "rapport: #{msg}" }
+          INVALID
+        end
       end
 
       def parse_args(parser, args, cli, usage_text)
+        help = false
+        parser.on("-h", "--help") { help = true }
         parser.parse!(args)
+        return cli.show_help(usage_text) if help
+
         true
       rescue OptionParser::ParseError => e
         cli.usage_error(e.message, text: usage_text)
-        false
-      end
-
-      def parse_error(_parser, _args, _cli, _usage_text)
-        USAGE
       end
     end
   end

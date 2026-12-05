@@ -330,4 +330,50 @@ class RapportMcpTest < ActiveSupport::TestCase
       assert found_updated.any? { |h| h["record_type"] == "Contact" && h["record_id"] == created["id"] }
     end
   end
+
+  test "every MCP tool rejects unknown arguments with isError naming the argument" do
+    with_mcp_session("--as", "owner@example.com") do |rpc, _init_res|
+      cases = [
+        [ "search", { query: "Jordan", bogus: 1 } ],
+        [ "list_records", { type: "contact", bogus: 1 } ],
+        [ "get_record", { type: "contact", id: 201, bogus: 1 } ],
+        [ "describe_fields", { bogus: 1 } ],
+        [ "move_deal_stage", { deal_id: 301, stage_key: "negotiation", bogus: 1 } ],
+        [ "close_deal", { deal_id: 301, outcome: "won", bogus: 1 } ],
+        [ "log_activity", { subject_type: "contact", subject_id: 201, kind: "note", body: "hi", bogus: 1 } ],
+        [ "complete_task", { task_id: 401, bogus: 1 } ]
+      ]
+
+      cases.each do |tool_name, args|
+        res = rpc.call("tools/call", { name: tool_name, arguments: args })
+        assert_nil res["error"], "#{tool_name} returned protocol error: #{res.inspect}"
+        assert_equal true, res.dig("result", "isError"), "#{tool_name} should return isError: true"
+        assert_match(/bogus/, res.dig("result", "content", 0, "text"), tool_name)
+      end
+    end
+  end
+
+  test "stdio server reports an error on stderr and exits non-zero on a 4 MB+ request line" do
+    stdin, stdout, stderr, wait_thr = Open3.popen3(
+      { "RAILS_ENV" => "test", "RAPPORT_DATA" => Rapport::DataDir.path.to_s },
+      "bin/rapport", "mcp", "--read-only",
+      chdir: Rails.root.to_s
+    )
+    oversized = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"#{'a' * (4 * 1024 * 1024)}\"}}}\n"
+    begin
+      stdin.write(oversized)
+      stdin.flush
+    rescue Errno::EPIPE
+      # Expected once the server stops reading at the 4 MB limit.
+    end
+    stdin.close unless stdin.closed?
+    assert wait_thr.join(15), "mcp process did not exit"
+    err = stderr.read
+    assert_not wait_thr.value.success?, "expected non-zero exit, got #{wait_thr.value.exitstatus}"
+    assert_match(/4 MB line limit/, err)
+  ensure
+    stdin&.close unless stdin&.closed?
+    stdout&.close unless stdout&.closed?
+    stderr&.close unless stderr&.closed?
+  end
 end

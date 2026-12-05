@@ -44,9 +44,13 @@ account.
 
 ## Signing in
 
-The sign-in page asks for the email address and password. After ten tries
-from one address within three minutes it says "Too many sign-in attempts";
-wait a few minutes and try again.
+The sign-in page asks for the email address and password. Attempts are limited
+to ten within three minutes per IP address and ten within three minutes per
+account email; past either limit it says "Too many sign-in attempts" (HTTP 429)
+until the window clears. Limiting per account stops password guessing across
+changing addresses, with the trade-off that anyone who knows a member's email
+address can temporarily lock that account out for three minutes by sending ten
+wrong passwords.
 
 ## Agents
 

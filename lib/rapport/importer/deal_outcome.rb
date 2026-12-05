@@ -34,8 +34,13 @@ module Rapport
         @closed_on = closed_on
       end
 
+      # Whether applying this to the deal would change anything.
+      def changes?(deal)
+        status_changes?(deal) || (@closed_on.present? && deal.closed_at&.to_date != @closed_on)
+      end
+
       def apply(deal, by:)
-        if deal.status != @status || (@status == "lost" && @reason && @reason != deal.lost_reason)
+        if status_changes?(deal)
           reason = @reason || deal.lost_reason
           deal.reopen!(by: by) if deal.closed?
           case @status
@@ -47,6 +52,11 @@ module Rapport
 
         deal.update!(closed_at: @closed_on.in_time_zone.change(hour: 12))
       end
+
+      private
+        def status_changes?(deal)
+          deal.status != @status || (@status == "lost" && @reason.present? && @reason != deal.lost_reason)
+        end
     end
   end
 end

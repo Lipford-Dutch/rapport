@@ -28,7 +28,12 @@ module Rapport
           built = @builder.build(row)
           messages = built.messages
           messages += built.record.errors.full_messages unless built.record.valid?
-          messages.any? ? report.add(row.line, :error, messages.uniq) : report.add(row.line, built.action)
+          if messages.any?
+            report.add(row.line, :error, messages.uniq)
+          else
+            action = @builder.unchanged?(built) ? :unchanged : built.action
+            report.add(row.line, action)
+          end
         end
     end
   end

@@ -16,7 +16,10 @@ class SavedView < ApplicationRecord
 
   validates :record_type, inclusion: { in: RECORD_TYPES }
   validates :key, presence: true, format: { with: KEY_FORMAT }, uniqueness: { scope: :record_type }
+  validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
   validates :name, presence: true
+  validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :pack_name, maximum: SHORT_TEXT_MAX
   validates :version, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validate :filters_are_valid
   validate :sort_is_valid
@@ -54,7 +57,7 @@ class SavedView < ApplicationRecord
     def assign_key_from_name
       return if key.present? || name.blank?
 
-      base = name.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_+|_+\z/, "")
+      base = name.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_+|_+\z/, "").first(180)
       base = "view" if base.blank? || !base.match?(/\A[a-z]/)
       candidate = base
       n = 2

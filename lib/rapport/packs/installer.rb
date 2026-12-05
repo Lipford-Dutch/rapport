@@ -4,7 +4,7 @@ module Rapport
     # creates missing rows by key, updates labels/groups/positions/stage names,
     # never deletes anything, and never changes a custom field's type or key.
     class Installer
-      Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?)
+      Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
 
       # primary: true makes the pack's first pipeline the primary one.
       def self.install(dir, sample: false, force: false, owner: nil, primary: false)
@@ -20,6 +20,7 @@ module Rapport
       end
 
       def install
+        @notes = []
         pack = Loader.load(@dir)
         errors = Validator.validate(pack, check_db: true)
         return failure(pack, errors) if errors.any?
@@ -39,7 +40,7 @@ module Rapport
               moved = make_primary(pack)
               SampleLoader.load(pack, owner: @owner) if @sample
             end
-            return Result.new(success?: true, pack: pack, installed_pack: existing, errors: [], unchanged?: !@sample && !moved)
+            return Result.new(success?: true, pack: pack, installed_pack: existing, errors: [], unchanged?: !@sample && !moved, notes: @notes)
           end
         end
 
@@ -56,7 +57,7 @@ module Rapport
         end
 
         Current.clear_custom_fields_cache
-        Result.new(success?: true, pack: pack, installed_pack: installed, errors: [], unchanged?: false)
+        Result.new(success?: true, pack: pack, installed_pack: installed, errors: [], unchanged?: false, notes: @notes)
       rescue ActiveRecord::RecordInvalid, SampleLoader::Error => e
         Current.clear_custom_fields_cache
         failure(pack, [ e.message ])
@@ -64,7 +65,7 @@ module Rapport
 
       private
         def failure(pack, errors)
-          Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false)
+          Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false, notes: [])
         end
 
         # True when the pack's first pipeline was not already the primary one.
@@ -73,7 +74,10 @@ module Rapport
           pipeline = key && Pipeline.find_by(key: key)
           return false if !@primary || pipeline.nil? || pipeline.primary?
           # A pack may carry another pack's pipeline as it stands, never promote it.
-          return false if pipeline.pack_name.present? && pipeline.pack_name != pack.name
+          if pipeline.pack_name.present? && pipeline.pack_name != pack.name
+            @notes << "did not make pipeline #{pipeline.key.inspect} primary: it belongs to the #{pipeline.pack_name} pack"
+            return false
+          end
 
           pipeline.restore! if pipeline.archived?
           pipeline.make_primary!

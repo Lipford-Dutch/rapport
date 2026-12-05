@@ -16,13 +16,14 @@ module Rapport
                 "5" => "a directory", "6" => "a FIFO" }.freeze
       MAX_TRAILER = 1024 * 1024
 
-      def self.extract(archive, into)
-        new(archive, into).extract
+      def self.extract(archive, into, label: nil)
+        new(archive, into, label: label).extract
       end
 
-      def initialize(archive, into)
+      def initialize(archive, into, label: nil)
         @archive = archive
         @into = into
+        @label = label || File.basename(archive)
       end
 
       def extract
@@ -33,9 +34,9 @@ module Rapport
           manifest
         end
       rescue Zlib::Error => e
-        raise Invalid, "#{File.basename(@archive)} is not an intact .tar.gz (#{e.message})"
+        raise Invalid, "#{@label} is not an intact .tar.gz (#{e.message})"
       rescue Gem::Package::Error, EOFError => e
-        raise Invalid, "#{File.basename(@archive)} is not a valid tar archive (#{e.message})"
+        raise Invalid, "#{@label} is not a valid tar archive (#{e.message})"
       end
 
       private
@@ -68,6 +69,9 @@ module Rapport
           raise Invalid, "member #{name} is #{KINDS.fetch(type, "not a regular file")}" unless REGULAR.include?(type)
           raise Invalid, "member #{name} has an absolute path" if name.start_with?("/")
           raise Invalid, "member #{name} reaches outside the archive" if name.split("/").include?("..")
+          if File.basename(name).start_with?("._")
+            raise Invalid, "unexpected AppleDouble member #{name} from macOS tar; repack with COPYFILE_DISABLE=1 tar ..."
+          end
           raise Invalid, "unexpected member #{name}" unless name == MANIFEST || name == DATABASE || Backup.upload_member?(name)
 
           name

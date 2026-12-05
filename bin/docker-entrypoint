@@ -3,8 +3,6 @@
 # If running the rails server then create or migrate existing databases. On the
 # first start this also installs the general pack, exactly as bin/setup does.
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
-  # A pid file left by a container that stopped abruptly would block the start.
-  rm -f tmp/pids/server.pid
   ./bin/rails db:prepare
 fi
 

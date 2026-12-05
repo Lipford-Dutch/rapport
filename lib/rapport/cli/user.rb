@@ -33,6 +33,7 @@ module Rapport
           o.on("--name NAME") { |v| options[:name] = v }
           o.on("--email EMAIL") { |v| options[:email_address] = v }
           o.on("--role ROLE") { |v| options[:role] = v }
+          o.on("-h", "--help") { return cli.show_help(USAGE_TEXT) }
         end
 
         begin
@@ -61,6 +62,7 @@ module Rapport
         json = false
         parser = OptionParser.new do |o|
           o.on("--json") { json = true }
+          o.on("-h", "--help") { return cli.show_help(USAGE_TEXT) }
         end
 
         begin

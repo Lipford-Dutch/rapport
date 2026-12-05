@@ -44,4 +44,51 @@ class ContactTest < ActiveSupport::TestCase
     fallback = Contact.active.sorted_by("email; DROP TABLE contacts", "asc").pluck(:id)
     assert_equal asc, fallback
   end
+
+  test "company_id must refer to an existing company on create and update, and blank clears it" do
+    [ 99_999, -1, "abc" ].each do |bad_id|
+      created = Contact.new(first_name: "Bad", company_id: bad_id)
+      assert_not created.valid?, "create with company_id=#{bad_id.inspect}"
+      assert_includes created.errors.full_messages, "Company must exist"
+
+      contact = contacts(:jordan)
+      contact.company_id = bad_id
+      assert_not contact.valid?, "update with company_id=#{bad_id.inspect}"
+      assert_includes contact.errors.full_messages, "Company must exist"
+    end
+
+    contact = contacts(:jordan)
+    assert contact.update(company_id: "")
+    assert_nil contact.reload.company_id
+  end
+
+  test "enforces 200-char short text and 100,000-char long text limits across models" do
+    c = Contact.new(first_name: "a" * 201, notes: "n" * 100_001, tag_list: "t" * 65)
+    assert_not c.valid?
+    assert c.errors[:first_name].any?
+    assert c.errors[:notes].any?
+    assert c.errors[:tags].any?
+
+    v = SavedView.new(record_type: "Contact", name: "v" * 201)
+    assert_not v.valid?
+    assert v.errors[:name].any?
+
+    a = Activity.new(subject: contacts(:jordan), kind: "note", body: "b" * 100_001)
+    assert_not a.valid?
+    assert a.errors[:body].any?
+
+    c_custom = Contact.new(first_name: "Ok", custom_fields: { referral_source: "x" * 100_001 })
+    assert_not c_custom.valid?
+    assert c_custom.errors[:custom_referral_source].any?
+  end
+
+  test "a contact with notes longer than the limit, saved earlier, can still be archived and edited elsewhere" do
+    contact = contacts(:jordan)
+    contact.update_columns(notes: "x" * (ApplicationRecord::LONG_TEXT_MAX + 1))
+    contact.reload
+
+    assert contact.update(title: "Buyer")
+    contact.archive!
+    assert_not contact.reload.update(notes: "y" * (ApplicationRecord::LONG_TEXT_MAX + 1))
+  end
 end

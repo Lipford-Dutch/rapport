@@ -1,4 +1,5 @@
 require "test_helper"
+require "open3"
 
 class UserTest < ActiveSupport::TestCase
   test "normalizes email_address and name" do
@@ -79,5 +80,40 @@ class UserTest < ActiveSupport::TestCase
       assert_nil User.create_initial_owner(attributes)
     end
     assert_equal [ "first@example.com" ], User.pluck(:email_address)
+  end
+
+  test "concurrent create_initial_owner processes against a real database file create only one owner" do
+    Dir.mktmpdir do |dir|
+      env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => dir }
+      _out, err, status = Open3.capture3(env, "bin/rails", "db:prepare", chdir: Rails.root.to_s)
+      assert status.success?, err
+
+      code = <<~RUBY
+        email = ARGV[0]
+        owner = User.create_initial_owner(
+          name: email, email_address: email, password: "password123", password_confirmation: "password123"
+        )
+        puts owner ? "created" : "skipped"
+      RUBY
+
+      procs = 2.times.map do |i|
+        r, w = IO.pipe
+        pid = Process.spawn(env, "bin/rails", "runner", code, "owner#{i}@example.com", chdir: Rails.root.to_s, out: w, err: File::NULL)
+        w.close
+        [ pid, r ]
+      end
+
+      results = procs.map do |pid, r|
+        out = r.read.strip
+        r.close
+        Process.wait(pid)
+        out
+      end
+
+      assert_equal [ "created", "skipped" ], results.sort
+      count_out, err, status = Open3.capture3(env, "bin/rails", "runner", "puts User.count", chdir: Rails.root.to_s)
+      assert status.success?, err
+      assert_equal "1", count_out.strip
+    end
   end
 end

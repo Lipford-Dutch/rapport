@@ -1,7 +1,15 @@
 #!/usr/bin/env ruby
 require "fileutils"
+require "rbconfig"
+require "rubygems"
 
 APP_ROOT = File.expand_path("..", __dir__)
+
+required_ruby = File.read(File.join(APP_ROOT, ".ruby-version")).strip
+required_minor = required_ruby.split(".")[0, 2].join(".")
+if Gem::Version.new(RUBY_VERSION) < Gem::Version.new(required_minor)
+  abort "rapport: Ruby #{required_minor} (see .ruby-version: #{required_ruby}) is required, but this is Ruby #{RUBY_VERSION} (#{RbConfig.ruby}). See README.md for how to install Ruby #{required_minor}."
+end
 
 def system!(*args)
   system(*args, exception: true)

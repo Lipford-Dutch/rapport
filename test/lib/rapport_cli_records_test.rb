@@ -1,4 +1,5 @@
 require "test_helper"
+require "open3"
 require "stringio"
 require Rails.root.join("lib/rapport/cli")
 
@@ -32,7 +33,7 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
 
   test "create and update contacts via --set and --json-input with --as and RAPPORT_USER" do
     _out, err, code = run_cli(%w[contacts create --set first_name=MissingActor])
-    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_equal Rapport::CLI::USAGE, code
     assert_match(/Acting user required/, err)
 
     _out, err, code = run_cli(%w[contacts create --as inactive@example.com --set first_name=Blocked])
@@ -198,5 +199,81 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     out, err, code = run_cli([ "deals", "lose", "301", "--reason", "-h", "--as", "member@example.com", "--json" ])
     assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
     assert_equal [ "lost", "-h" ], JSON.parse(out).values_at("status", "lost_reason")
+  end
+
+  test "--help after a valueless flag prints usage on stdout and exits 0" do
+    out, err, code = run_cli(%w[search --rebuild --help])
+    assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
+    assert_match(/\AUsage:\n  bin\/rapport search\b/, out)
+  end
+
+  test "deals create rejects non-whole pipeline_id and stage_id and names unknown stage_id" do
+    [
+      [ { name: "D", contact_id: 201, pipeline_id: 1.5 }, /Pipeline 1\.5 not found/ ],
+      [ { name: "D", contact_id: 201, pipeline_id: false }, /Pipeline false not found/ ],
+      [ { name: "D", contact_id: 201, stage_id: 1.5 }, /Stage 1\.5 not found/ ],
+      [ { name: "D", contact_id: 201, stage_id: false }, /Stage false not found/ ],
+      [ { name: "D", contact_id: 201, stage_id: 99_999 }, /Stage 99999 not found/ ]
+    ].each do |payload, expected|
+      _out, err, code = run_cli(%w[deals create --as owner@example.com --json-input], input: JSON.generate(payload))
+      assert_equal Rapport::CLI::INVALID, code, payload.inspect
+      assert_match expected, err
+    end
+  end
+
+  test "json-input refuses 1e400 on deal value and number custom fields without clearing stored value" do
+    _out, err, code = run_cli(%w[deals update 301 --as owner@example.com --json-input], input: '{"value": 1e400}')
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/Value/, err)
+
+    _out, err, code = run_cli(%w[contacts update 201 --as owner@example.com --json-input], input: '{"custom": {"priority_score": 1e400}}')
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/must be a number/, err)
+    assert_equal 80, Contact.find(201).custom_value(:priority_score)
+  end
+
+  test "record commands print one sentence without a NameError backtrace when Rails fails to boot" do
+    Dir.mktmpdir do |dir|
+      out, err, status = Open3.capture3(
+        { "RAILS_ENV" => "production", "RAPPORT_DATA" => dir, "SECRET_KEY_BASE" => "" },
+        "bin/rapport", "contacts", "list",
+        chdir: Rails.root.to_s
+      )
+      assert_not status.success?
+      assert_empty out
+      lines = err.lines.reject { |l| l.include?("VIPS-WARNING") }.map(&:strip).reject(&:empty?)
+      assert_equal 1, lines.size, err
+      assert_match(/SECRET_KEY_BASE is not set/, lines.first)
+      assert_no_match(/NameError/, err)
+    end
+  end
+
+  test "commands needing the database refuse an unprepared data folder without creating a database file" do
+    Dir.mktmpdir do |dir|
+      [ %w[contacts list], %w[search hello], %w[user list] ].each do |argv|
+        _out, err, status = Open3.capture3(
+          { "RAILS_ENV" => "test", "RAPPORT_DATA" => dir },
+          "bin/rapport", *argv,
+          chdir: Rails.root.to_s
+        )
+        assert_not status.success?, argv.join(" ")
+        lines = err.lines.reject { |l| l.include?("VIPS-WARNING") }.map(&:strip).reject(&:empty?)
+        assert_equal 1, lines.size, "#{argv.join(' ')}: #{err}"
+        assert_match(/no database at .*db:prepare.*restore/, lines.first)
+        assert_empty Dir.children(dir), "#{argv.join(' ')} left files behind: #{Dir.children(dir).inspect}"
+      end
+    end
+  end
+
+  test "a database file that cannot be opened is not reported as missing" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "test.sqlite3"), "NOT A SQLITE DB")
+      _out, err, status = Open3.capture3({ "RAILS_ENV" => "test", "RAPPORT_DATA" => dir }, "bin/rapport", "contacts", "list", chdir: Rails.root.to_s)
+      assert_not status.success?
+      lines = err.lines.reject { |l| l.include?("VIPS-WARNING") }.map(&:strip).reject(&:empty?)
+      assert_equal 1, lines.size, err
+      assert_match(/\Arapport: the database at .*test\.sqlite3 cannot be opened \(.+\); check the folder's permissions/, lines.first)
+      assert_equal "NOT A SQLITE DB", File.read(File.join(dir, "test.sqlite3"))
+    end
   end
 end

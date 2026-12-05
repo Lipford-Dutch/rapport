@@ -12,15 +12,25 @@ class RapportSettingsTest < ActiveSupport::TestCase
     end
   end
 
-  test "time zone: RAPPORT_TIME_ZONE, else a TZ Rails knows, else UTC" do
-    assert_equal "America/Chicago", Settings.time_zone("RAPPORT_TIME_ZONE" => "America/Chicago", "TZ" => "Europe/Paris")
-    assert_equal "Central Time (US & Canada)", Settings.time_zone("RAPPORT_TIME_ZONE" => "Central Time (US & Canada)")
-    assert_equal "Europe/Paris", Settings.time_zone("TZ" => "Europe/Paris")
-    assert_equal "Europe/Paris", Settings.time_zone("TZ" => ":Europe/Paris")
-    assert_equal "UTC", Settings.time_zone("TZ" => "Not/AZone")
-    assert_equal "UTC", Settings.time_zone({})
+  test "time zone: RAPPORT_TIME_ZONE, else TZ, else machine zone from /etc/localtime, else UTC" do
+    mac_zone = -> { "/var/db/timezone/zoneinfo/America/Los_Angeles" }
+    linux_zone = -> { "/usr/share/zoneinfo/America/New_York" }
+    posix_zone = -> { "/usr/share/zoneinfo/posix/Asia/Tokyo" }
+    unknown_zone = -> { "/usr/share/zoneinfo/Mars/Olympus" }
+    no_zone = -> { nil }
 
-    error = assert_raises(Settings::Error) { Settings.time_zone("RAPPORT_TIME_ZONE" => "Mars/Olympus") }
+    assert_equal "America/Chicago", Settings.time_zone({ "RAPPORT_TIME_ZONE" => "America/Chicago", "TZ" => "Europe/Paris" }, linux_zone)
+    assert_equal "Central Time (US & Canada)", Settings.time_zone({ "RAPPORT_TIME_ZONE" => "Central Time (US & Canada)" }, linux_zone)
+    assert_equal "Europe/Paris", Settings.time_zone({ "TZ" => "Europe/Paris" }, linux_zone)
+    assert_equal "Europe/Paris", Settings.time_zone({ "TZ" => ":Europe/Paris" }, linux_zone)
+    assert_equal "UTC", Settings.time_zone({ "TZ" => "Not/AZone" }, linux_zone)
+    assert_equal "America/Los_Angeles", Settings.time_zone({}, mac_zone)
+    assert_equal "America/New_York", Settings.time_zone({}, linux_zone)
+    assert_equal "Asia/Tokyo", Settings.time_zone({}, posix_zone)
+    assert_equal "UTC", Settings.time_zone({}, unknown_zone)
+    assert_equal "UTC", Settings.time_zone({}, no_zone)
+
+    error = assert_raises(Settings::Error) { Settings.time_zone({ "RAPPORT_TIME_ZONE" => "Mars/Olympus" }, linux_zone) }
     assert_match "RAPPORT_TIME_ZONE=Mars/Olympus is not a time zone", error.message
   end
 

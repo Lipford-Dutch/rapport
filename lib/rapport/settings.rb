@@ -24,23 +24,48 @@ module Rapport
         "and put it in .env as SECRET_KEY_BASE=<value>; see docs/DEPLOY.md."
     end
 
-    # RAPPORT_TIME_ZONE, else TZ when Rails knows it, else UTC. "Today" for due
-    # dates follows it; database timestamps stay UTC.
-    def time_zone(env = ENV)
+    # RAPPORT_TIME_ZONE, else TZ when Rails knows it, else the machine's
+    # /etc/localtime zone when Rails knows it, else UTC. "Today" for due dates
+    # follows it; database timestamps stay UTC.
+    def time_zone(env = ENV, localtime = "/etc/localtime")
       named = env["RAPPORT_TIME_ZONE"].to_s.strip
       if named.present?
-        return named if ActiveSupport::TimeZone[named]
+        return named if valid_time_zone?(named)
 
         raise Error, "RAPPORT_TIME_ZONE=#{named} is not a time zone Rails knows. Use an IANA name " \
           "such as America/Chicago or a Rails name such as \"Central Time (US & Canada)\"."
       end
 
-      system = env["TZ"].to_s.strip.delete_prefix(":")
-      system.present? && ActiveSupport::TimeZone[system] ? system : "UTC"
-    rescue TZInfo::InvalidTimezoneIdentifier
-      raise Error, "RAPPORT_TIME_ZONE=#{named} is not a time zone Rails knows." if named.present?
+      tz = env["TZ"].to_s.strip.delete_prefix(":")
+      return valid_time_zone?(tz) ? tz : "UTC" if tz.present?
 
-      "UTC"
+      system_zone = system_time_zone(localtime)
+      system_zone || "UTC"
+    end
+
+    def system_time_zone(localtime = "/etc/localtime")
+      return nil if localtime.nil?
+
+      target = localtime.respond_to?(:call) ? localtime.call : resolve_localtime(localtime)
+      return nil if target.blank?
+
+      match = target.to_s.match(%r{/zoneinfo(?:\.[^/]+)?/(?:(?:posix|right)/)?(.+)\z})
+      zone = match && match[1]
+      zone && valid_time_zone?(zone) ? zone : nil
+    end
+
+    def resolve_localtime(path)
+      return nil unless File.symlink?(path)
+
+      File.realpath(path)
+    rescue SystemCallError
+      nil
+    end
+
+    def valid_time_zone?(name)
+      !ActiveSupport::TimeZone[name].nil?
+    rescue TZInfo::InvalidTimezoneIdentifier
+      false
     end
 
     # RAPPORT_HOSTS="crm.example.com,.example.org": the Host names the app

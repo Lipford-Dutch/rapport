@@ -35,7 +35,7 @@ class Rapport::Importer::ExportTest < ActiveSupport::TestCase
     report = Rapport::Importer::Runner.new(file, Rapport::Importer::Mapping.guess("Contact", file.headers)).call
 
     assert report.ok?, report.error_lines.inspect
-    assert_equal [ 0, 2 ], [ report.created, report.updated ]
+    assert_equal [ 0, 0, 2 ], [ report.created, report.updated, report.unchanged ]
     assert_equal %w[vip wholesale], contacts(:jordan).reload.tag_names
   end
 end

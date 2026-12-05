@@ -104,10 +104,19 @@ runs get their own project name (`docker compose -p rapport-qa`), a scratch
 - `bin/dev` is `bin/rails server`; there is no Procfile and no Node.
 - v0.1.0 is a tag and a GitHub pre-release with no published image; a
   missing registry image is not a finding.
-- System tests need Chromium; with a long `TMPDIR` run them as
-  `TMPDIR=/tmp bin/rails test:system` (`accept.sh` does this itself).
+- A running server holds an exclusive `flock` on `server.lock` inside its
+  `RAPPORT_DATA` folder, so `restore` refuses only when a server is running
+  against that same data folder; `accept.sh` and tests isolate their own
+  `RAPPORT_DATA` and pass even while another dev server runs from the same
+  checkout.
+- Parallel unit tests (`bin/rails test`, DRb over a Unix socket) and system
+  tests (`bin/rails test:system`, Chromium) can hit the Unix-socket path limit
+  with a long `TMPDIR`; run them with `TMPDIR=/tmp` (`accept.sh` does this for
+  both).
 - `site/` and `.venv-docs/` are ignored build output.
 
 ## Earlier rounds
 
-None. Round 1 is main at `5f8652e` (v0.1.0), 2026-12-05.
+- Round 1 (2026-12-05): main at `5f8652e` (v0.1.0), Linux, issues #27 to #42,
+  fixed in PR #43 (released as v0.1.1).
+- Round 2 (2026-12-05): main at `8a9c9ab` (v0.1.1), macOS, issues #45 to #58.

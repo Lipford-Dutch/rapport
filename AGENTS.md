@@ -17,8 +17,13 @@ bugs.
 Sceptical review round 1, 2026-12-05: main at `5f8652e` (v0.1.0) on Linux
 (Gemini 4 Neon, a fresh session); 16 bugs confirmed and fixed in PR #43, each
 with a test, issues #27 to #42 (label `skeptic`), plus what an independent read
-of those fixes found. Released as v0.1.1. The macOS pass on the Mac Studio is
-round 2 and is open.
+of those fixes found. Released as v0.1.1.
+
+Sceptical review round 2, 2026-12-05: main at `8a9c9ab` (v0.1.1) on macOS
+(Mac Studio, fresh session); 14 bugs confirmed (issues #45 to #58, label
+`skeptic`) plus weaknesses and maintainer decisions (data-folder server lock,
+machine time zone default, text length limits, unchanged import counts). Fixes
+are on branch `fix/skeptic-round-2` (draft PR against `main`).
 
 M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
 `lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
@@ -85,9 +90,10 @@ python3 -m venv .venv-docs && .venv-docs/bin/pip install -r docs/requirements.tx
 .venv-docs/bin/mkdocs build --strict # build it into site/ as CI does (.github/workflows/docs.yml)
 ```
 `RAPPORT_DATA` sets where databases and uploads live (default `storage/`).
-`RAPPORT_TIME_ZONE` sets "today" for due dates (default `TZ`, else UTC); in
-production `SECRET_KEY_BASE` is required and `RAPPORT_HOSTS`,
-`RAPPORT_ASSUME_SSL` are read (`.env.example`, `docs/DEPLOY.md`).
+`RAPPORT_TIME_ZONE` sets "today" for due dates (default `TZ`, else the machine's
+zone from `/etc/localtime`, else UTC); in production `SECRET_KEY_BASE` is
+required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
+`docs/DEPLOY.md`).
 
 ## Pointers
 - `mkdocs.yml`, `docs/` — the documentation site served at https://lipfordutch.com/rapport/docs/; new user pages go in `docs/getting-started/`, `docs/guide/`, `docs/packs/` and `docs/reference/`, screenshots in `docs/assets/screens/`.

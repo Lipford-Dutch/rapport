@@ -5,6 +5,7 @@ module Taggable
     has_many :taggings, as: :taggable, dependent: :destroy
     has_many :tags, through: :taggings
 
+    validate :pending_tags_within_length
     after_save :sync_pending_tags
 
     scope :tagged_with, ->(tag_name) {
@@ -35,7 +36,20 @@ module Taggable
     @tag_list_changed = true
   end
 
+  def tag_list_changed?
+    return false unless @tag_list_changed
+
+    (@pending_tag_names || []) != tags.map(&:name).sort
+  end
+
   private
+    def pending_tags_within_length
+      return unless @tag_list_changed
+
+      too_long = (@pending_tag_names || []).find { |name| name.length > Tag::MAX_NAME_LENGTH }
+      errors.add(:tags, "is too long (maximum is #{Tag::MAX_NAME_LENGTH} characters)") if too_long
+    end
+
     def sync_pending_tags
       return unless @tag_list_changed
 

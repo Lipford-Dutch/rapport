@@ -16,6 +16,26 @@ class TaskTest < ActiveSupport::TestCase
     assert_not task.valid?
   end
 
+  test "subject must exist when subject_type or subject_id is given" do
+    [
+      { subject_type: "Deal", subject_id: -5 },
+      { subject_type: "Contact", subject_id: 99_999 },
+      { subject_type: "Company", subject_id: nil },
+      { subject_type: nil, subject_id: contacts(:jordan).id }
+    ].each do |attrs|
+      task = Task.new(title: "Follow up", due_on: TODAY, owner: users(:owner), **attrs)
+      assert_not task.valid?, attrs.inspect
+      assert_includes task.errors.full_messages, "Subject must exist"
+    end
+
+    no_subject = Task.new(title: "Standalone", due_on: TODAY, owner: users(:owner))
+    assert no_subject.valid?
+
+    existing = tasks(:call_jordan)
+    assert existing.complete!
+    assert existing.reload.done?
+  end
+
   test "complete! and reopen!" do
     task = tasks(:call_jordan)
     task.complete!

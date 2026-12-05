@@ -22,23 +22,23 @@ class RapportImportExportCliTest < ActiveSupport::TestCase
     assert_equal Rapport::CLI::OK, code
     assert_empty err
     assert_match "Account tier -> custom.account_tier", out
-    assert_match "Dry run: 3 to create, 1 to update, 0 with errors.", out
+    assert_match "Dry run: 3 to create, 1 to update, 0 unchanged, 0 with errors.", out
   end
 
   test "import twice creates no duplicates" do
     out, _err, code = run_cli("import", "contacts", fixture_path("contacts.csv"))
-    assert_equal [ Rapport::CLI::OK, "Imported: 3 created, 1 updated, 0 failed.\n" ], [ code, out ]
+    assert_equal [ Rapport::CLI::OK, "Imported: 3 created, 1 updated, 0 unchanged, 0 failed.\n" ], [ code, out ]
     count = Contact.count
 
     out, _err, _code = run_cli("import", "contacts", fixture_path("contacts.csv"))
-    assert_equal "Imported: 0 created, 4 updated, 0 failed.\n", out
+    assert_equal "Imported: 0 created, 0 updated, 4 unchanged, 0 failed.\n", out
     assert_equal count, Contact.count
   end
 
   test "bad rows exit 4 with line numbers on stderr and keep the good rows" do
     out, err, code = run_cli("import", "contacts", fixture_path("contacts_bad.csv"))
     assert_equal Rapport::CLI::INVALID, code
-    assert_match "Imported: 1 created, 0 updated, 5 failed.", out
+    assert_match "Imported: 1 created, 0 updated, 0 unchanged, 5 failed.", out
     assert_match(/^line 3: First name can't be blank$/, err)
     assert_match(/^line 6: external_id cont-2001 is already used on line 2/, err)
     assert Contact.exists?(external_id: "cont-2001")
