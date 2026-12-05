@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-05)
 
 Fixes from the second sceptical review of 0.1.1 on macOS (issues #45 to #58,
 labelled `skeptic`) and maintainer decisions from that review.

@@ -119,4 +119,5 @@ runs get their own project name (`docker compose -p rapport-qa`), a scratch
 
 - Round 1 (2026-12-05): main at `5f8652e` (v0.1.0), Linux, issues #27 to #42,
   fixed in PR #43 (released as v0.1.1).
-- Round 2 (2026-12-05): main at `8a9c9ab` (v0.1.1), macOS, issues #45 to #58.
+- Round 2 (2026-12-05): main at `8a9c9ab` (v0.1.1), macOS, issues #45 to #58,
+  fixed in PR #59 (released as v0.1.2).

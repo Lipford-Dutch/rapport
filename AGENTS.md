@@ -9,8 +9,8 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.1.1 released 2026-12-05 (tag `v0.1.1`, a GitHub pre-release, no published
-image), after v0.1.0 on 2026-12-04: M0 to M8 are done and every v1 row in
+v0.1.2 released 2026-12-05 (tag `v0.1.2`, a GitHub pre-release, no published
+image), after v0.1.0 on 2026-12-04 and v0.1.1: M0 to M8 are done and every v1 row in
 `docs/PLAN.md` §3 passes `scripts/accept.sh`. It is new and expected to have
 bugs.
 
@@ -22,8 +22,9 @@ of those fixes found. Released as v0.1.1.
 Sceptical review round 2, 2026-12-05: main at `8a9c9ab` (v0.1.1) on macOS
 (Mac Studio, fresh session); 14 bugs confirmed (issues #45 to #58, label
 `skeptic`) plus weaknesses and maintainer decisions (data-folder server lock,
-machine time zone default, text length limits, unchanged import counts). Fixes
-are on branch `fix/skeptic-round-2` (draft PR against `main`).
+machine time zone default, text length limits, unchanged import counts), fixed
+in PR #59 with what an independent read of those fixes found. Released as
+v0.1.2.
 
 M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
 `lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
