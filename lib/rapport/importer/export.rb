@@ -54,6 +54,12 @@ module Rapport
         new(view.record_type, scope, custom_fields: fields, notes: query.notes)
       end
 
+      # A multi-select's choices as one cell, separated by semicolons so an
+      # option holding a comma survives; import splits them the same way.
+      def self.custom_cell(value)
+        value.is_a?(Array) ? value.join("; ") : value
+      end
+
       def self.escape(value)
         value.is_a?(String) && FORMULA_START.match?(value) ? "'#{value}" : value
       end
@@ -90,7 +96,7 @@ module Rapport
 
       def row(record)
         core = @columns.values.map { |reader| reader.is_a?(Proc) ? reader.call(record) : record.public_send(reader) }
-        core + @custom_fields.map { |f| record.raw_custom_value(f.key) }
+        core + @custom_fields.map { |f| self.class.custom_cell(record.raw_custom_value(f.key)) }
       end
 
       private

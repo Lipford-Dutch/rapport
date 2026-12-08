@@ -23,7 +23,7 @@ module Rapport
       REQUIRED_PACK_KEYS = %w[name version description format].freeze
 
       PIPELINE_KEYS = %w[key name stages].freeze
-      STAGE_KEYS = %w[key name hidden].freeze
+      STAGE_KEYS = %w[key name hidden probability].freeze
 
       FIELD_KEYS = %w[key label type options required group].freeze
       REQUIRED_FIELD_KEYS = %w[key label type].freeze

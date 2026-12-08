@@ -82,7 +82,7 @@ class ContactsController < ApplicationController
     def contact_params
       params.require(:contact).permit(
         :first_name, :last_name, :email, :phone, :title, :company_id, :external_id, :notes, :tag_list, :avatar, :remove_avatar,
-        custom_fields: Contact.active_custom_field_keys
+        custom_fields: Contact.permitted_custom_field_params
       )
     end
 end

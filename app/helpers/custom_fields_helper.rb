@@ -18,6 +18,23 @@ module CustomFieldsHelper
       format_calendar_date(value)
     when "number"
       tag.span(value.to_s, class: "num")
+    when "currency"
+      value.is_a?(Numeric) ? tag.span(number_to_currency(value), class: "num") : value.to_s
+    when "textarea"
+      simple_format(value.to_s, { class: "custom-value__text" }, wrapper_tag: "span")
+    when "url"
+      external_link(value.to_s)
+    when "email"
+      email = value.to_s
+      URI::MailTo::EMAIL_REGEXP.match?(email) ? mail_to(email, email, class: "table__link") : email
+    when "phone"
+      phone = value.to_s
+      digits = phone.gsub(/[^0-9+]/, "")
+      digits.present? ? link_to(phone, "tel:#{digits}", class: "table__link num") : phone
+    when "checkbox"
+      format_checkbox_value(value)
+    when "multi_select"
+      format_choices(field, Array(value))
     when "select"
       if Array(field.options).include?(value.to_s)
         value.to_s
@@ -26,6 +43,26 @@ module CustomFieldsHelper
       end
     else
       value.to_s
+    end
+  end
+
+  def format_checkbox_value(value)
+    case value
+    when true then tag.span(safe_join([ icon("check", size: :sm), "Yes" ]), class: "checkbox-value checkbox-value--yes")
+    when false then tag.span("No", class: "checkbox-value")
+    else value.to_s
+    end
+  end
+
+  # Chosen options as chips; one no longer offered says so.
+  def format_choices(field, values)
+    return tag.span("None", class: "muted") if values.empty?
+
+    tag.span(class: "choices") do
+      safe_join(values.map do |value|
+        stale = !Array(field.options).include?(value)
+        tag.span(stale ? "#{value} (no longer an option)" : value, class: "choice#{' choice--stale' if stale}")
+      end)
     end
   end
 
@@ -39,6 +76,28 @@ module CustomFieldsHelper
     case field.field_type
     when "number"
       number_field_tag(input_name, raw, id: input_id, step: "any", required: html_required, autofocus: autofocus, class: "input num")
+    when "currency"
+      number_field_tag(input_name, raw, id: input_id, step: "0.01", required: html_required, autofocus: autofocus, class: "input num", inputmode: "decimal")
+    when "textarea"
+      text_area_tag(input_name, raw, id: input_id, rows: 3, required: html_required, autofocus: autofocus, class: "input")
+    when "url"
+      url_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input", placeholder: "https://example.com")
+    when "email"
+      email_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input")
+    when "phone"
+      telephone_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input")
+    when "checkbox"
+      checked = record.custom_value(field.key, field: field) == true
+      tag.span(class: "choice-input") do
+        safe_join([
+          hidden_field_tag(input_name, "false", id: nil),
+          tag.label(class: "columns-form__option") do
+            safe_join([ check_box_tag(input_name, "true", checked, id: input_id, autofocus: autofocus), tag.span("Yes") ])
+          end
+        ])
+      end
+    when "multi_select"
+      multi_select_input(record, field, input_name, input_id, autofocus: autofocus)
     when "date"
       date_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input num")
     when "select"
@@ -58,6 +117,38 @@ module CustomFieldsHelper
       )
     else
       text_field_tag(input_name, raw, id: input_id, required: html_required, autofocus: autofocus, class: "input")
+    end
+  end
+
+  # One checkbox per option, plus any chosen value no longer offered so that
+  # saving the form keeps it. The hidden blank lets every box be unticked.
+  def multi_select_input(record, field, input_name, input_id, autofocus: false)
+    chosen = Array(record.raw_custom_value(field.key)).map(&:to_s)
+    options = Array(field.options) | chosen
+    name = "#{input_name}[]"
+    tag.fieldset(class: "choice-input choice-input--multi", id: input_id, aria: { labelledby: "#{input_id}_label" }) do
+      safe_join([
+        hidden_field_tag(name, "", id: nil),
+        *options.each_with_index.map do |option, index|
+          stale = !Array(field.options).include?(option)
+          tag.label(class: "columns-form__option") do
+            safe_join([
+              check_box_tag(name, option, chosen.include?(option), id: "#{input_id}_#{index}", autofocus: autofocus && index.zero?),
+              tag.span(stale ? "#{option} (no longer an option)" : option)
+            ])
+          end
+        end
+      ])
+    end
+  end
+
+  # The label above a custom field's input; a multi-select's names its group of boxes.
+  def custom_field_label(record, field, text = field.label, prefix: nil, **options)
+    input_id = "#{prefix || record.model_name.param_key}_custom_fields_#{field.key}"
+    if field.multi_select?
+      tag.span(text, id: "#{input_id}_label", class: [ "field__label", options[:class] ].compact.join(" "))
+    else
+      label_tag(input_id, text, **options)
     end
   end
 

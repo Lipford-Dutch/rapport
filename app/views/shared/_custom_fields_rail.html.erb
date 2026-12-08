@@ -23,6 +23,7 @@
             record: record,
             field_key: "custom:#{field.key}",
             label: field.label,
+            linked: field.linked_value?,
             empty: raw.nil? || raw.to_s.strip.empty? do %>
             <%= format_custom_value(record, field) %>
           <% end %>

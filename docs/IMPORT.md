@@ -29,7 +29,12 @@ it will be read.
 
 Every active custom field is a target as `custom.<key>`. Values are checked as
 the record form checks them: numbers as plain numbers, dates as `YYYY-MM-DD`,
-select options by name (in any case).
+select options by name (in any case). A currency cell may carry `$` and
+thousands commas (`$1,234.56`). A multi-select cell lists its choices
+separated by semicolons (`Email; Phone`), or by commas when no option holds
+one; export writes semicolons. A checkbox reads `true`, `yes`, `1` or `x` as
+yes and `false`, `no` or `0` as no. A URL must start with `http://` or
+`https://`.
 
 - `tags` is a list separated by commas or semicolons; it replaces the record's
   tags.

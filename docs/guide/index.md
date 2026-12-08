@@ -9,7 +9,7 @@ Every page has the same frame:
 
 - **The sidebar** on the left: **Search**, then **Needs attention**,
   **Contacts**, **Companies**, **Deals** and **Tasks**, each with a count.
-  Below them are your **Saved views**, then **Templates**. Owners also see a
+  Below them are your **Saved views**, then **Reports** and **Templates**. Owners also see a
   **Workspace** section with **Users**, **Custom fields** and **Packs**.
 - **The foot of the sidebar**: the installed pack and its version, a
   **Light**, **Dark** or **System** switch for the colours, and your name with
@@ -33,6 +33,8 @@ one, an add button.
   keep.
 - [Saved views and filters](saved-views.md): lists cut the way you need them.
 - [Search](search.md): finding anything from any page.
+- [Reports](reports.md): the open pipeline, the forecast, what was won and
+  lost, and the work logged.
 - [Photos, logos and files](photos-and-files.md): pictures for contacts and
   companies, and documents kept on a record.
 - [Import and export](import-export.md): bringing a spreadsheet in, and

@@ -38,7 +38,7 @@ class PacksLoaderValidatorTest < ActiveSupport::TestCase
   test "invalid_field_type names file and key path" do
     pack = Rapport::Packs::Loader.load(FIXTURES.join("invalid_field_type"))
     errors = Rapport::Packs::Validator.validate(pack)
-    assert_includes errors, "fields.yml: contact[0].type: must be one of text, number, date, select"
+    assert_includes errors, "fields.yml: contact[0].type: must be one of #{CustomField::FIELD_TYPES.join(", ")}"
   end
 
   test "invalid_select_options requires non-empty options" do

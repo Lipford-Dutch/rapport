@@ -1,6 +1,13 @@
 class CustomField < ApplicationRecord
   RECORD_TYPES = %w[Contact Company Deal].freeze
-  FIELD_TYPES = %w[text number date select].freeze
+  FIELD_TYPES = %w[text textarea number currency date select multi_select checkbox url email phone].freeze
+  # Types whose values come from the field's list of options.
+  CHOICE_TYPES = %w[select multi_select].freeze
+  TYPE_LABELS = {
+    "text" => "Text", "textarea" => "Long text", "number" => "Number", "currency" => "Currency",
+    "date" => "Date", "select" => "Select", "multi_select" => "Multi-select", "checkbox" => "Checkbox",
+    "url" => "URL", "email" => "Email", "phone" => "Phone"
+  }.freeze
   KEY_FORMAT = /\A[a-z][a-z0-9_]*\z/
 
   normalizes :key, with: ->(v) { v.to_s.strip.downcase }
@@ -57,6 +64,32 @@ class CustomField < ApplicationRecord
     sections
   end
 
+  def self.type_label(field_type)
+    TYPE_LABELS.fetch(field_type.to_s, field_type.to_s.humanize)
+  end
+
+  def type_label
+    self.class.type_label(field_type)
+  end
+
+  def choices?
+    CHOICE_TYPES.include?(field_type)
+  end
+
+  def multi_select?
+    field_type == "multi_select"
+  end
+
+  def checkbox?
+    field_type == "checkbox"
+  end
+
+  # A value shown as a link (web, mail, call), so the rail edits it from a
+  # separate pencil rather than by clicking the value.
+  def linked_value?
+    %w[url email phone].include?(field_type)
+  end
+
   def active?
     retired_at.nil?
   end
@@ -91,7 +124,7 @@ class CustomField < ApplicationRecord
 
   private
     def normalize_options
-      if field_type == "select"
+      if choices?
         self.options = Array(options).map { |o| o.to_s.strip }.reject(&:blank?).uniq
       else
         self.options = []
@@ -110,7 +143,7 @@ class CustomField < ApplicationRecord
     end
 
     def options_valid_for_field_type
-      return unless field_type == "select"
+      return unless choices?
 
       if Array(options).empty?
         errors.add(:options, "must include at least one choice")

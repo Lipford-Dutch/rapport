@@ -79,7 +79,10 @@ module Rapport
             {
               "key" => pipeline.key,
               "name" => pipeline.name,
-              "stages" => pipeline.stages.map { |s| { "key" => s.key, "name" => s.name, **({ "hidden" => true } if s.hidden?).to_h } }
+              "stages" => pipeline.stages.map do |s|
+                { "key" => s.key, "name" => s.name, **({ "hidden" => true } if s.hidden?).to_h,
+                  **({ "probability" => s.probability } unless s.probability.nil?).to_h }
+              end
             }
           end
         end
@@ -89,7 +92,7 @@ module Rapport
           Schema::RECORD_TYPE_MAP.each do |type_key, record_type|
             fields = CustomField.for_record_type(record_type).active.ordered.map do |f|
               entry = { "key" => f.key, "label" => f.label, "type" => f.field_type }
-              entry["options"] = Array(f.options) if f.field_type == "select"
+              entry["options"] = Array(f.options) if f.choices?
               entry["required"] = true if f.required?
               entry["group"] = f.group_name if f.group_name.present?
               entry

@@ -9,12 +9,20 @@ module Rapport
         properties = {}
         CustomField.active.ordered.each do |field|
           prop = case field.field_type
-          when "number"
+          when "number", "currency"
             { type: "number" }
           when "date"
             { type: "string", format: "date" }
           when "select"
             { type: "string", enum: Array(field.options) }
+          when "multi_select"
+            { type: "array", items: { type: "string", enum: Array(field.options) }, uniqueItems: true }
+          when "checkbox"
+            { type: "boolean" }
+          when "url"
+            { type: "string", format: "uri" }
+          when "email"
+            { type: "string", format: "email" }
           else
             { type: "string" }
           end
@@ -22,6 +30,7 @@ module Rapport
           qualifiers = [ field.record_type ]
           qualifiers << "group: #{field.group_name}" if field.group_name.present?
           qualifiers << "required" if field.required?
+          qualifiers << field.type_label.downcase unless %w[text number date select].include?(field.field_type)
           prop[:description] = "#{field.label} (#{qualifiers.join(', ')})"
           properties[field.key] = prop
         end
@@ -62,7 +71,7 @@ module Rapport
 
       def format_field(field)
         parts = [ "#{field.key} (#{field.label}, #{field.field_type}" ]
-        parts << "options: #{Array(field.options).join('|')}" if field.field_type == "select" && field.options.present?
+        parts << "options: #{Array(field.options).join('|')}" if field.choices? && field.options.present?
         parts << "required" if field.required?
         "#{parts.join(', ')})"
       end

@@ -69,6 +69,7 @@ Each stage mapping has:
 | `key` | yes | Unique within the pipeline (`a-z`, `0-9`, `_`, `-`) |
 | `name` | yes | Display name |
 | `hidden` | no | `true` or `false` (default `false`). A hidden stage keeps its deals but leaves the board and the stage pickers once no open deal sits in it; nothing is deleted and the flag can be turned off again |
+| `probability` | no | A whole number from `0` to `100`: the chance that a deal in this stage closes as won. The Reports page weights the open pipeline by it; a stage without one counts at 100%. Left out, an install keeps the probability an owner set on the Packs page |
 
 ## `fields.yml`
 
@@ -79,10 +80,26 @@ record type holds a list of custom field definitions matched by `(record_type, k
 |---|---|---|
 | `key` | yes | Unique per record type (`a-z`, `0-9`, `_`, starting with a letter). Immutable once created. |
 | `label` | yes | Display label shown in forms, tables, and detail rails |
-| `type` | yes | One of `text`, `number`, `date`, `select`. Immutable once created. |
-| `options` | if `select` | Non-empty list of strings (only allowed when `type` is `select`) |
+| `type` | yes | One of the types below. Immutable once created. |
+| `options` | if `select` or `multi_select` | Non-empty list of strings (only allowed for those two types) |
 | `required` | no | `true` or `false` (default `false`) |
 | `group` | no | Optional section heading to group fields in forms and detail rails |
+
+Field types:
+
+| Type | Holds | Shown as |
+|---|---|---|
+| `text` | One line of text | Plain text |
+| `textarea` | Several lines of text, up to 100,000 characters | Text with its line breaks |
+| `number` | A number | The number |
+| `currency` | An amount, rounded to the cent; `$1,234.56` and `1234.56` both read | `$1,234.56` |
+| `date` | A day, `YYYY-MM-DD` | The date |
+| `select` | One of `options` | The option |
+| `multi_select` | Any of `options`; in a CSV cell they are separated by `;` (or `,`) | The options as chips |
+| `checkbox` | `true` or `false` (`yes`/`no`, `1`/`0` also read) | Yes or No |
+| `url` | A web address starting with `http://` or `https://` | A link that opens in a new tab |
+| `email` | An email address | A `mailto:` link |
+| `phone` | A phone number: digits, spaces, `+ ( ) - . /` and an optional extension | A `tel:` link |
 
 ## `views.yml`
 
@@ -109,6 +126,10 @@ record type holds a list of saved views matched by `(record_type, key)`.
     message on the record. Stage moves, wins and field edits do not change it,
     so it is not the same as `updated_at`.
 - `op`: one of `eq`, `not_eq`, `contains`, `gt`, `lt`, `is_empty`, `is_present`.
+  On a `multi_select` field, `eq` matches a record with that option among
+  its choices, `not_eq` one without it, and `contains` one with a choice that
+  holds the text; `gt` and `lt` match nothing. On a `checkbox` field, `eq`
+  takes `true` or `false` (`yes` and `no` also work).
 - `value`: required for `eq`, `not_eq`, `contains`, `gt`, `lt`; omitted for `is_empty` and `is_present`.
   Two values are relative (quote them in YAML, `"@me"`):
   - `@me` on `owner` (with `eq` or `not_eq`) means the member viewing the list.

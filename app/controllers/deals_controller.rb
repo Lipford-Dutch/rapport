@@ -125,7 +125,7 @@ class DealsController < ApplicationController
     def deal_params
       params.require(:deal).permit(
         :name, :contact_id, :company_id, :value, :owner_id, :stage_id, :external_id, :tag_list,
-        custom_fields: Deal.active_custom_field_keys
+        custom_fields: Deal.permitted_custom_field_params
       )
     end
 end

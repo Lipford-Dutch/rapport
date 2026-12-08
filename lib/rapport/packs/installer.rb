@@ -1,7 +1,7 @@
 module Rapport
   module Packs
     # Applies a validated Pack inside one transaction. Additive and idempotent:
-    # creates missing rows by key, updates labels/groups/positions/stage names and hidden flags,
+    # creates missing rows by key, updates labels/groups/positions/stage names, hidden flags and probabilities,
     # never deletes anything, and never changes a custom field's type or key.
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
@@ -103,6 +103,8 @@ module Rapport
               stage.name = sdata["name"]
               stage.position = s_idx
               stage.hidden = sdata["hidden"] == true
+              # A probability the pack leaves out stays as an owner set it.
+              stage.probability = sdata["probability"] if sdata.key?("probability")
               stage.save! if stage.new_record? || stage.changed?
             end
           end
@@ -119,7 +121,7 @@ module Rapport
               field = CustomField.find_or_initialize_by(record_type: record_type, key: fdata["key"])
               field.field_type = fdata["type"] if field.new_record?
               field.label = fdata["label"]
-              field.options = fdata["type"] == "select" ? Array(fdata["options"]) : []
+              field.options = CustomField::CHOICE_TYPES.include?(fdata["type"]) ? Array(fdata["options"]) : []
               field.required = fdata["required"] == true
               field.group_name = fdata["group"]
               field.position = idx

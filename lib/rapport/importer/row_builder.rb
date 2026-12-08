@@ -101,7 +101,8 @@ module Rapport
           record.custom_fields = values if values.any?
         end
 
-        # A select value matches its option whatever the case.
+        # A select value matches its option whatever the case; a multi-select
+        # and the other types are read by the model (see HasCustomFields).
         def canonical_option(field, value)
           return value unless field.field_type == "select"
 

@@ -104,6 +104,8 @@ module Rapport
           field = @model.active_custom_field(key)
           return scope.none unless field
 
+          return apply_choices(scope, field, op, value) if field.multi_select?
+
           table = @model.quoted_table_name
           path = "$.#{field.key}"
           extract = "json_extract(#{table}.custom_values, ?)"
@@ -129,6 +131,28 @@ module Rapport
             scope.where("#{extract} IS NOT NULL AND #{extract} != ''", path, path)
           else
             scope
+          end
+        end
+
+        # A multi-select holds a list: is and is not ask whether one of its
+        # choices is the value, contains whether one holds the text.
+        def apply_choices(scope, field, op, value)
+          path = "$.#{field.key}"
+          chosen = "SELECT 1 FROM json_each(#{@model.quoted_table_name}.custom_values, ?) AS chosen"
+          case op
+          when "eq"
+            scope.where_custom(field.key, value)
+          when "not_eq"
+            scope.where("NOT EXISTS (#{chosen} WHERE LOWER(chosen.value) = ?)", path, value.to_s.strip.downcase)
+          when "contains"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
+            scope.where("EXISTS (#{chosen} WHERE LOWER(chosen.value) LIKE ?)", path, pattern)
+          when "is_empty"
+            scope.where("NOT EXISTS (#{chosen} WHERE chosen.value != '')", path)
+          when "is_present"
+            scope.where("EXISTS (#{chosen} WHERE chosen.value != '')", path)
+          else
+            scope.none
           end
         end
 

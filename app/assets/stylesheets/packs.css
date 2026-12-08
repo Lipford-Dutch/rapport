@@ -49,3 +49,10 @@ a.sidebar__pack:hover { background: var(--surface-300); color: var(--ink); }
   .pipeline-list__item { grid-template-columns: 1fr; }
   .pipeline-list__actions { grid-column: 1; grid-row: auto; }
 }
+
+/* Stage probabilities for the weighted forecast, folded under each pipeline. */
+.pipeline-list__probabilities { grid-column: 1 / -1; }
+.pipeline-list__probabilities > summary { width: fit-content; color: var(--ink-muted); font: var(--type-meta); cursor: pointer; }
+.pipeline-list__probabilities > summary:hover { color: var(--ink); }
+.stage-probabilities { display: grid; gap: var(--space-3); justify-items: start; padding-top: var(--space-3); }
+.stage-probabilities__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); width: 100%; }

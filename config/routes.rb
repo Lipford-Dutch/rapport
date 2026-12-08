@@ -34,6 +34,7 @@ Rails.application.routes.draw do
     member do
       patch :archive
       patch :restore
+      patch :probabilities
     end
   end
 
@@ -45,6 +46,7 @@ Rails.application.routes.draw do
   resources :templates, only: :index, controller: "message_templates"
 
   get "attention" => "needs_attention#show", as: :needs_attention
+  get "reports" => "reports#show", as: :reports
   get "search" => "search#show", as: :search
 
   # The CSV import stepper: upload, map columns, dry run and confirm.
