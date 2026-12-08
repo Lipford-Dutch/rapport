@@ -72,6 +72,7 @@ Each stage mapping has:
 | `name` | yes | Display name |
 | `hidden` | no | `true` or `false` (default `false`). A hidden stage keeps its deals but leaves the board and the stage pickers once no open deal sits in it; nothing is deleted and the flag can be turned off again |
 | `probability` | no | A whole number from `0` to `100`: the chance that a deal in this stage closes as won. The Reports page weights the open pipeline by it; a stage without one counts at 100%. Left out, an install keeps the probability an owner set on the Packs page |
+| `rotting_days` | no | A whole number of days from `1` to `3650`. An open deal in this stage with no member-written activity for longer than this is flagged as rotting on the board, the deals list, the deal page and Today. Left out, an install keeps the limit an owner set on the Packs page; a stage with none never rots |
 
 ## `fields.yml`
 

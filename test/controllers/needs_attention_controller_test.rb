@@ -18,9 +18,9 @@ class NeedsAttentionControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the sidebar has Needs attention, Deals and Tasks with counts and shortcuts" do
+  test "the sidebar has Today, Deals and Tasks with counts and shortcuts" do
     get deals_path
-    assert_select ".nav a", text: /Needs attention/
+    assert_select ".nav a", text: /Today/
     assert_select ".nav a[aria-current='page']", text: /Deals\s*2/
     assert_select ".nav a", text: /Tasks\s*4/
     routes = JSON.parse(css_select("body").first["data-shortcut-routes"])
@@ -28,5 +28,57 @@ class NeedsAttentionControllerTest < ActionDispatch::IntegrationTest
     assert_equal "/deals", routes["g d"]
     assert_equal "/tasks", routes["g t"]
     assert_equal "/deals/new", routes["c"]
+  end
+
+  test "Today shows the summary strip, rotting deals and recent team activity" do
+    stages(:qualified).update!(rotting_days: 5)
+    travel_to Time.utc(2026, 2, 10, 12) do
+      get needs_attention_path
+      assert_response :success
+      assert_select "h1", "Today"
+      assert_select "[data-metric='open-value']", "$19,200.00"
+      assert_select "[data-metric='due-tasks']", "2"
+      assert_select "[data-metric='rotting']", "1"
+      assert_select ".report-metric--attention [data-metric='rotting']"
+
+      assert_select "#rotting-deals tr.table__row--clickable", 1
+      assert_select "#rotting-deals a.table__name", "Northstar renewal"
+      assert_select "#rotting-deals td[data-label='Days idle']", "20"
+      assert_select "#rotting-deals .chip--rot", "Rotting · 20d"
+
+      assert_select "#taskless-deals a.table__name", "Harbor catalog project"
+
+      assert_select ".today-activity .activity", Activity.where(system_entry: false).count.clamp(0, 10)
+      assert_select ".today-activity .activity__body", text: "Marked as won", count: 0
+      assert_select ".today-activity a", text: "Northstar renewal"
+      assert_select ".today-caught-up", 0
+    end
+  end
+
+  test "Today counts deals won this month" do
+    travel_to Time.utc(2026, 1, 30, 12) do
+      get needs_attention_path
+      assert_select "[data-metric='won-value']", "$1,250.50"
+    end
+    travel_to Time.utc(2026, 2, 10, 12) do
+      get needs_attention_path
+      assert_select "[data-metric='won-value']", "$0.00"
+    end
+  end
+
+  test "Today has no rotting section when nothing rots, and a calm empty state when all is done" do
+    travel_to Time.utc(2026, 2, 10, 12) do
+      get needs_attention_path
+      assert_select "#rotting-deals", 0
+      assert_select ".report-metric--attention [data-metric='rotting']", 0
+
+      Task.open.update_all(due_on: Date.new(2026, 3, 1))
+      Task.create!(title: "Plan the catalog", due_on: Date.new(2026, 3, 2), owner: users(:member), subject: deals(:long_deal))
+      get needs_attention_path
+      assert_select ".today-caught-up", text: /You are caught up/
+      assert_select "#taskless-deals", 0
+      assert_select "#attention-tasks-heading", 0
+      assert_select ".today-activity"
+    end
   end
 end

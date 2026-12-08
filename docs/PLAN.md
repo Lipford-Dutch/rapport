@@ -212,7 +212,7 @@ POST /contacts/:id/activities, /companies/:id/activities, /deals/:id/activities
 POST /contacts/:id/tasks, /companies/:id/tasks, /deals/:id/tasks
 GET  /tasks, POST /tasks, GET /tasks/new   list (?view=open|done, ?page=) and create
 PATCH /tasks/:id/complete, /tasks/:id/reopen
-GET  /attention                     needs attention: overdue and due-today tasks, deals with no open task
+GET  /attention                     Today: summary tiles, overdue and due-today tasks, rotting deals, deals with no open task, recent activity
 GET  /search                        search results (?q=); a Turbo Frame request gets the dialog's results only
 GET  /import/new, POST /import      import step 1: record type and CSV upload (?record_type=Contact|Company|Deal)
 GET  /import/mapping, PATCH /import/mapping   step 2: map columns to fields

@@ -115,7 +115,10 @@ module Rapport
 
           existing.name == entry["name"] &&
             existing.stages.map { |s| [ s.key, s.name, s.hidden? ] } == stages.map { |s| [ s["key"], s["name"], s["hidden"] == true ] } &&
-            existing.stages.zip(stages).all? { |s, given| !given.key?("probability") || s.probability == given["probability"] }
+            existing.stages.zip(stages).all? do |s, given|
+              (!given.key?("probability") || s.probability == given["probability"]) &&
+                (!given.key?("rotting_days") || s.rotting_days == given["rotting_days"])
+            end
         end
 
         def validate_pipeline_entry(pipeline, idx, seen_pipelines)
@@ -181,6 +184,10 @@ module Rapport
             if stage.key?("probability") && !stage["probability"].nil? &&
                 !(stage["probability"].is_a?(Integer) && stage["probability"].between?(0, 100))
               add_error("pipelines.yml", "#{s_path}.probability", "must be a whole number from 0 to 100")
+            end
+            if stage.key?("rotting_days") && !stage["rotting_days"].nil? &&
+                !(stage["rotting_days"].is_a?(Integer) && stage["rotting_days"].between?(1, Stage::MAX_ROTTING_DAYS))
+              add_error("pipelines.yml", "#{s_path}.rotting_days", "must be a whole number of days from 1 to #{Stage::MAX_ROTTING_DAYS}")
             end
           end
         end

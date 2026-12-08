@@ -24,7 +24,7 @@ class DealBoard
   def columns(only: nil)
     shown = only || stages
     deals = Deal.active.open.where(stage_id: shown.map(&:id))
-      .includes(:contact, :company, :owner)
+      .includes(:contact, :company, :owner, :stage)
       .order(updated_at: :desc, id: :desc)
       .to_a
     tasked = Task.open.where(subject_type: "Deal", subject_id: deals.map(&:id)).distinct.pluck(:subject_id).to_set

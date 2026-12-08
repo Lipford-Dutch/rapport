@@ -224,6 +224,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.datetime "updated_at", null: false
     t.boolean "hidden", default: false, null: false
     t.integer "probability"
+    t.integer "rotting_days"
     t.index ["pipeline_id", "key"], name: "index_stages_on_pipeline_id_and_key", unique: true
     t.index ["pipeline_id", "position"], name: "index_stages_on_pipeline_id_and_position"
   end

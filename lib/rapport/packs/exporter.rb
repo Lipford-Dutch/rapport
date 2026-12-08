@@ -84,7 +84,8 @@ module Rapport
               "name" => pipeline.name,
               "stages" => pipeline.stages.map do |s|
                 { "key" => s.key, "name" => s.name, **({ "hidden" => true } if s.hidden?).to_h,
-                  **({ "probability" => s.probability } unless s.probability.nil?).to_h }
+                  **({ "probability" => s.probability } unless s.probability.nil?).to_h,
+                  **({ "rotting_days" => s.rotting_days } unless s.rotting_days.nil?).to_h }
               end
             }
           end

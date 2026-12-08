@@ -1,53 +1,150 @@
-<% content_for :title, "Needs attention" %>
+<% content_for :title, "Today" %>
+<% rotting_count = @rotting_deals.size %>
 
-<%= render "shared/page_heading", title: "Needs attention",
-  subtitle: "Tasks that are overdue or due today, and open deals with no open task." %>
+<%= render "shared/page_heading", title: "Today",
+  subtitle: "#{l(@today, format: :long)}. What is due, what has gone quiet, and what the team did lately." %>
 
-<section class="fact-group" aria-labelledby="attention-tasks-heading">
-  <div class="fact-group__head">
-    <h2 id="attention-tasks-heading" class="fact-group__title">Tasks</h2>
-    <span class="meta num"><%= pluralize(@tasks.size, "task") %></span>
+<section class="report-metrics today-metrics" aria-label="Summary">
+  <div class="report-metric">
+    <p class="report-metric__label">Open pipeline</p>
+    <p class="report-metric__value num" data-metric="open-value"><%= number_to_currency(@open_value) %></p>
+    <p class="report-metric__note num"><%= pluralize(@open_count, "open deal") %></p>
   </div>
-  <% if @tasks.any? %>
-    <ul class="tasks">
-      <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
-    </ul>
-  <% else %>
-    <p class="muted">Nothing overdue or due today.</p>
-  <% end %>
+  <div class="report-metric">
+    <p class="report-metric__label">Won this month</p>
+    <p class="report-metric__value num" data-metric="won-value"><%= number_to_currency(@won_value) %></p>
+    <p class="report-metric__note num"><%= pluralize(@won_count, "deal") %> in <%= l(@today, format: "%B") %></p>
+  </div>
+  <div class="report-metric<%= " report-metric--attention" if @tasks.any? %>">
+    <p class="report-metric__label">Overdue and due today</p>
+    <p class="report-metric__value num" data-metric="due-tasks"><%= @tasks.size %></p>
+    <p class="report-metric__note"><%= @tasks.size == 1 ? "task" : "tasks" %> to do now</p>
+  </div>
+  <div class="report-metric<%= " report-metric--attention" if rotting_count.positive? %>">
+    <p class="report-metric__label">Rotting deals</p>
+    <p class="report-metric__value num" data-metric="rotting"><%= rotting_count %></p>
+    <p class="report-metric__note">idle longer than their stage allows</p>
+  </div>
 </section>
 
-<section class="fact-group" aria-labelledby="attention-deals-heading">
-  <div class="fact-group__head">
-    <h2 id="attention-deals-heading" class="fact-group__title">Deals with no next task</h2>
-    <span class="meta num"><%= pluralize(@deals.size, "deal") %></span>
+<% if @tasks.empty? && rotting_count.zero? && @deals.empty? %>
+  <div class="empty today-caught-up">
+    <%= icon("check") %>
+    <p><strong>You are caught up.</strong></p>
+    <p>No task is overdue or due today, no deal has gone quiet, and every open deal has a next task.</p>
   </div>
-  <% if @deals.any? %>
-    <div class="table-wrap">
-      <table class="table table--responsive" data-controller="row-link">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Contact</th>
-            <th scope="col">Stage</th>
-            <th scope="col" class="table__end">Value</th>
-            <th scope="col">Owner</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% @deals.each do |deal| %>
-            <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(deal) %>">
-              <td data-label="Name"><%= link_to deal.name, deal, class: "table__name" %></td>
-              <td data-label="Contact"><%= link_to deal.contact.full_name, deal.contact, class: "table__link" %></td>
-              <td data-label="Stage"><%= deal_state(deal) %></td>
-              <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
-              <td data-label="Owner"><%= deal.owner.name %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
+<% else %>
+  <section class="fact-group" aria-labelledby="attention-tasks-heading">
+    <div class="fact-group__head">
+      <h2 id="attention-tasks-heading" class="fact-group__title">Overdue and due today</h2>
+      <span class="meta num"><%= pluralize(@tasks.size, "task") %></span>
     </div>
+    <% if @tasks.any? %>
+      <ul class="tasks">
+        <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
+      </ul>
+    <% else %>
+      <p class="muted">Nothing overdue or due today.</p>
+    <% end %>
+  </section>
+
+  <% if rotting_count.positive? %>
+    <section class="fact-group" aria-labelledby="attention-rotting-heading">
+      <div class="fact-group__head">
+        <h2 id="attention-rotting-heading" class="fact-group__title">Rotting deals</h2>
+        <span class="meta num"><%= pluralize(rotting_count, "deal") %></span>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--responsive" data-controller="row-link" id="rotting-deals">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Stage</th>
+              <th scope="col" class="table__end">Days idle</th>
+              <th scope="col" class="table__end">Value</th>
+              <th scope="col">Owner</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @rotting_deals.each do |deal| %>
+              <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(deal) %>">
+                <td data-label="Name"><%= link_to deal.name, deal, class: "table__name" %></td>
+                <td data-label="Stage"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: @today) %></span></td>
+                <td data-label="Days idle" class="table__end num"><%= deal.days_since_activity(@today) %></td>
+                <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
+                <td data-label="Owner"><%= deal.owner.name %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  <% end %>
+
+  <section class="fact-group" aria-labelledby="attention-deals-heading">
+    <div class="fact-group__head">
+      <h2 id="attention-deals-heading" class="fact-group__title">Deals with no next task</h2>
+      <span class="meta num"><%= pluralize(@deals.size, "deal") %></span>
+    </div>
+    <% if @deals.any? %>
+      <div class="table-wrap">
+        <table class="table table--responsive" data-controller="row-link" id="taskless-deals">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Contact</th>
+              <th scope="col">Stage</th>
+              <th scope="col" class="table__end">Value</th>
+              <th scope="col">Owner</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @deals.each do |deal| %>
+              <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(deal) %>">
+                <td data-label="Name"><%= link_to deal.name, deal, class: "table__name" %></td>
+                <td data-label="Contact"><%= link_to deal.contact.full_name, deal.contact, class: "table__link" %></td>
+                <td data-label="Stage"><%= deal_state(deal) %></td>
+                <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
+                <td data-label="Owner"><%= deal.owner.name %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="muted">Every open deal has a next task.</p>
+    <% end %>
+  </section>
+<% end %>
+
+<section class="fact-group" aria-labelledby="attention-activity-heading">
+  <div class="fact-group__head">
+    <h2 id="attention-activity-heading" class="fact-group__title">Recent team activity</h2>
+    <span class="meta">Latest <%= NeedsAttentionController::RECENT_ACTIVITY_LIMIT %></span>
+  </div>
+  <% if @activities.any? %>
+    <ol class="timeline today-activity" aria-label="Recent team activity">
+      <% @activities.each do |activity| %>
+        <li id="<%= dom_id(activity, :recent) %>" class="activity<%= " activity--agent" if activity.agent_name.present? %>">
+          <span class="activity__kind"><%= icon(activity_icon(activity)) %></span>
+          <div class="activity__content">
+            <div class="activity__head">
+              <span class="activity__author"><%= activity.author_label %></span>
+              <span class="activity__sep" aria-hidden="true">·</span>
+              <span class="activity__label"><%= activity_kind_label(activity.kind) %></span>
+              <span class="activity__sep" aria-hidden="true">·</span>
+              <span class="activity__time"><%= format_date(activity.occurred_at, with_time: true) %></span>
+              <% if activity.subject %>
+                <span class="activity__sep" aria-hidden="true">·</span>
+                <span class="activity__source">on <%= link_to subject_name(activity.subject), activity.subject %></span>
+              <% end %>
+            </div>
+            <p class="activity__body"><%= truncate(activity.body, length: 160, separator: " ") %></p>
+          </div>
+        </li>
+      <% end %>
+    </ol>
   <% else %>
-    <p class="muted">Every open deal has a next task.</p>
+    <p class="muted">No one has logged a call, note, meeting or message yet.</p>
   <% end %>
 </section>

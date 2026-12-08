@@ -12,7 +12,7 @@ module NavigationHelper
       [
       NavItem.new(
         key: :attention,
-        label: "Needs attention",
+        label: "Today",
         path: needs_attention_path,
         icon: "circle-alert",
         count: due_tasks_count.to_i + Deal.without_next_task.count,

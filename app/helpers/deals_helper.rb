@@ -11,4 +11,18 @@ module DealsHelper
     else tag.span(safe_join([ tag.span(class: "stage-label__dot"), deal.stage.name ]), class: "stage-label")
     end
   end
+
+  # "Idle · 12d" once an open deal has gone longer than its stage's rotting_days
+  # without a member-written activity; "Rotting · 30d" at twice that or more.
+  # Nothing for a deal that is not rotting.
+  def deal_rot_badge(deal, today: Date.current)
+    return unless deal.rotting?(today)
+
+    days = deal.days_since_activity(today)
+    bad = deal.badly_rotting?(today)
+    tag.span(safe_join([ icon("calendar-clock", size: :sm), "#{bad ? "Rotting" : "Idle"} · #{days}d" ]),
+      class: "chip chip--rot #{bad ? "chip--overdue" : "chip--attention"}",
+      title: "No activity for #{pluralize(days, "day")}; #{deal.stage.name} allows #{pluralize(deal.stage.rotting_days, "day")}",
+      data: { rot: bad ? "rotting" : "idle" })
+  end
 end

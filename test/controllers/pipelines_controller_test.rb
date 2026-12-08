@@ -63,3 +63,62 @@ class PipelineProbabilitiesControllerTest < ActionDispatch::IntegrationTest
     assert_nil stages(:lead).reload.probability
   end
 end
+
+class PipelineRottingControllerTest < ActionDispatch::IntegrationTest
+  test "an owner sets and clears rotting limits from the Packs page" do
+    sign_in_as(users(:owner))
+    get packs_path
+    assert_select "input[name='rotting_days[#{stages(:lead).id}]']"
+
+    patch rotting_pipeline_path(pipelines(:default)), params: {
+      rotting_days: { stages(:lead).id => "7", stages(:qualified).id => "14", stages(:proposal).id => "" }
+    }
+    assert_redirected_to packs_path(anchor: "pipeline_1")
+    assert_equal "Saved the rotting limits for #{pipelines(:default).name}.", flash[:notice]
+    assert_equal [ 7, 14, nil, nil ], pipelines(:default).stages.reload.map(&:rotting_days)
+
+    patch rotting_pipeline_path(pipelines(:default)), params: { rotting_days: { stages(:lead).id => "0" } }
+    assert_match "Lead: rotting days", flash[:alert]
+    assert_equal 7, stages(:lead).reload.rotting_days
+
+    patch rotting_pipeline_path(pipelines(:default)), params: { rotting_days: { stages(:lead).id => "" } }
+    assert_nil stages(:lead).reload.rotting_days
+  end
+
+  test "a member cannot set rotting limits" do
+    sign_in_as(users(:member))
+    patch rotting_pipeline_path(pipelines(:default)), params: { rotting_days: { stages(:lead).id => "7" } }
+    assert_response :forbidden
+    assert_nil stages(:lead).reload.rotting_days
+  end
+end
+
+class DealRotBadgeTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as(users(:member)) }
+
+  test "a rotting deal is flagged on the board, the deals list and its own page" do
+    stages(:qualified).update!(rotting_days: 5)
+    travel_to Time.utc(2026, 1, 27, 12) do
+      get deal_board_path
+      assert_select "#card_deal_301 .chip--rot.chip--attention", "Idle · 6d"
+      get deals_path
+      assert_select "td[data-label='Stage'] .chip--rot", "Idle · 6d"
+      get deal_path(deals(:renewal))
+      assert_select ".page-heading .chip--rot", "Idle · 6d"
+    end
+    travel_to Time.utc(2026, 2, 10, 12) do
+      get deal_board_path
+      assert_select "#card_deal_301 .chip--rot.chip--overdue", "Rotting · 20d"
+    end
+  end
+
+  test "no badge when the stage has no limit or the deal is fresh" do
+    travel_to Time.utc(2026, 2, 10, 12) do
+      get deal_board_path
+      assert_select ".chip--rot", 0
+      stages(:qualified).update!(rotting_days: 30)
+      get deals_path
+      assert_select ".chip--rot", 0
+    end
+  end
+end

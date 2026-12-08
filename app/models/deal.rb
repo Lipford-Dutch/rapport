@@ -49,6 +49,20 @@ class Deal < ApplicationRecord
     open.active.where.not(id: Task.open.where(subject_type: "Deal").select(:subject_id))
   }
 
+  # Open, active deals whose stage sets rotting_days and whose last
+  # member-written activity (or creation, when there is none) is more than that
+  # many days before today. A deal is rotting from day rotting_days + 1.
+  scope :rotting, ->(today = Date.current) {
+    limits = Stage.with_rotting_days.pluck(:id, :rotting_days)
+    next none if limits.empty?
+
+    clauses = limits.map do |stage_id, days|
+      sanitize_sql_array([ "(deals.stage_id = ? AND COALESCE(deals.last_activity_at, deals.created_at) < ?)",
+                           stage_id, (today - days).in_time_zone.beginning_of_day ])
+    end
+    open.active.where(Arel.sql(clauses.join(" OR ")))
+  }
+
   STATUSES.each do |name|
     define_method(:"#{name}?") { status == name }
   end
@@ -59,6 +73,27 @@ class Deal < ApplicationRecord
 
   def next_stage
     stage&.next_stage
+  end
+
+  # Whole days, in the app's time zone, since the last member-written activity
+  # (or since the deal was created when it has none).
+  def days_since_activity(today = Date.current)
+    reference = last_activity_at || created_at
+    return 0 if reference.nil?
+
+    [ (today - reference.in_time_zone.to_date).to_i, 0 ].max
+  end
+
+  def rotting?(today = Date.current)
+    limit = stage&.rotting_days
+    return false if limit.nil? || !open? || archived?
+
+    days_since_activity(today) > limit
+  end
+
+  # Twice the stage's limit or more: the indicator turns from attention to danger.
+  def badly_rotting?(today = Date.current)
+    rotting?(today) && days_since_activity(today) >= 2 * stage.rotting_days
   end
 
   def advance!(by: Current.user, agent_name: nil)

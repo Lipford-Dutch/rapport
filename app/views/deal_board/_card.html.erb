@@ -14,6 +14,7 @@
       <%= avatar(deal.owner.name, size: :xs) %>
       <span class="deal__owner-name meta"><%= deal.owner.name %></span>
     </span>
+    <%= deal_rot_badge(deal) %>
     <% if column.without_next_task?(deal) %>
       <span class="deal__no-task" title="No open task is planned for this deal">
         <%= icon("circle-alert", size: :sm) %>

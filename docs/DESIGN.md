@@ -219,7 +219,7 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
     `ink-muted`, tabular numbers).
   - Top of nav: global search trigger (`surface-100`, `line-control`,
     `shadow-xs`) showing the `/` hint.
-  - Primary nav in fixed order with tabular counts: **Needs attention**,
+  - Primary nav in fixed order with tabular counts: **Today**,
     **Contacts**, **Companies**, **Deals**, **Tasks**. Current item is `brand`
     on `brand-tint`.
   - **Saved views** section below primary nav.
@@ -303,8 +303,14 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   `surface-100` (no outer box): checkbox, title, linked record, due date,
   owner. Overdue tasks carry a `danger` on `danger-tint` exception chip
   (`Overdue · 2d`); tasks due today carry `attention` on `attention-tint`
-  (`Today`). "Needs attention" combines overdue and due-today tasks with open
-  deals that have no next task.
+  (`Today`). The Today page (`/attention`, M15; "Needs attention" before)
+  leads with four `report-metric` tiles (a tile with work waiting takes
+  `attention-tint`), then overdue and due-today tasks, rotting deals, open
+  deals that have no next task, and the last ten member-written activities.
+- **Rotting indicator (M15):** a deal idle past its stage's `rotting_days`
+  carries an `attention` chip (`Idle · 6d`); at twice the limit or more it
+  takes the `danger` chip (`Rotting · 20d`). Shown on the board card, the
+  deals list's Stage cell and the deal page header, never on closed deals.
 - **Grouped custom fields (M3, M4):** rendered by the same field and detail
   components as built-in fields. An optional `group:` key on field
   definitions in `fields.yml` renders collapsible or hairline-divided
