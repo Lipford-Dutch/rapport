@@ -1,10 +1,11 @@
 class TasksController < ApplicationController
   include SubjectLookup
   include CsvStreaming
+  include SafeReturnPath
 
   VIEWS = %w[open done].freeze
 
-  before_action :set_task, only: %i[ complete reopen ]
+  before_action :set_task, only: %i[ edit update complete reopen reschedule ]
 
   def index
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
@@ -35,6 +36,35 @@ class TasksController < ApplicationController
     end
   end
 
+  def edit
+    @return_to = safe_return_path(params[:return_to] || request.referer)
+  end
+
+  def update
+    @return_to = safe_return_path(params[:return_to])
+    @task.assign_attributes(task_params)
+
+    if assign_subject_choice && @task.save
+      redirect_to (@return_to || tasks_path), notice: "Task updated.", status: :see_other
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  # One-click snooze: preset=tomorrow|next_week, or a chosen due_on.
+  def reschedule
+    due_on = Task.preset_due_on(params[:preset], Date.current) || parse_date(params[:due_on])
+    unless due_on
+      return respond_to do |format|
+        format.turbo_stream { head :unprocessable_entity }
+        format.html { redirect_back_or_to tasks_path, alert: "Choose a new due date.", status: :see_other }
+      end
+    end
+
+    @task.reschedule!(due_on)
+    respond_with_task("Task moved to #{due_on.strftime('%b %-d')}.")
+  end
+
   def complete
     @task.complete!
     respond_with_task("Task completed.")
@@ -59,5 +89,36 @@ class TasksController < ApplicationController
 
     def task_params
       params.require(:task).permit(:title, :due_on, :owner_id)
+    end
+
+    # The "About" picker sends "Contact:201" (or blank for none); the class
+    # comes from an allow-list, never from the parameter itself. False (with
+    # the error on the task) when the chosen record does not exist.
+    def assign_subject_choice
+      return true unless params[:task].key?(:subject)
+
+      choice = params[:task][:subject].to_s
+      if choice.blank?
+        @task.subject = nil
+        return true
+      end
+
+      type, id = choice.split(":", 2)
+      model = SubjectLookup::SUBJECT_PARAMS.values.find { |klass| klass.name == type }
+      record = model&.find_by(id: id)
+      if record
+        @task.subject = record
+        true
+      else
+        @task.valid?
+        @task.errors.add(:subject, "could not be found")
+        false
+      end
+    end
+
+    def parse_date(value)
+      Date.iso8601(value.to_s)
+    rescue Date::Error
+      nil
     end
 end

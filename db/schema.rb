@@ -50,7 +50,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.boolean "system_entry", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "pinned_at"
     t.index ["subject_type", "subject_id", "occurred_at"], name: "idx_on_subject_type_subject_id_occurred_at_b88bf398ae"
+    t.index ["subject_type", "subject_id", "pinned_at"], name: "index_activities_on_subject_type_and_subject_id_and_pinned_at"
     t.index ["user_id"], name: "index_activities_on_user_id"
   end
 
@@ -248,6 +250,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.datetime "deactivated_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "calendar_token", null: false
+    t.index ["calendar_token"], name: "index_users_on_calendar_token", unique: true
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 

@@ -44,7 +44,7 @@ class ActivitiesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form#composer_contact_201 input[type=radio][name='activity[kind]']", 4
     assert_select "#activity_501", text: /Intro call/
 
-    get company_path(companies(:northstar))
+    get company_path(companies(:northstar), scope: "direct")
     assert_select "form#composer_company_101"
     assert_select "#timeline_empty_company_101", "No activity yet."
   end

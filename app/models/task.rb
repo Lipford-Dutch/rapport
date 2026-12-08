@@ -1,6 +1,7 @@
 # Something a member has to do by a date, optionally about a contact, company or deal.
 class Task < ApplicationRecord
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
+  RESCHEDULE_PRESETS = %w[tomorrow next_week].freeze
 
   belongs_to :owner, class_name: "User"
   belongs_to :subject, polymorphic: true, optional: true
@@ -32,6 +33,20 @@ class Task < ApplicationRecord
 
   def reopen!
     update!(completed_at: nil) if done?
+    self
+  end
+
+  # The date a one-click snooze moves a task to: tomorrow, or the Monday of
+  # next week.
+  def self.preset_due_on(preset, today)
+    case preset.to_s
+    when "tomorrow" then today + 1
+    when "next_week" then today.next_week
+    end
+  end
+
+  def reschedule!(due_on)
+    update!(due_on: due_on)
     self
   end
 

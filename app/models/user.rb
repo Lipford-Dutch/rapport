@@ -14,6 +14,11 @@ class User < ApplicationRecord
   validates :role, inclusion: { in: ROLES }
   validates :password, length: { minimum: 8 }, allow_nil: true
 
+  # The private link to this member's .ics task feed; set before validation so
+  # every new member has one.
+  before_validation(on: :create) { self.calendar_token ||= self.class.generate_calendar_token }
+  validates :calendar_token, presence: true, uniqueness: true
+
   scope :active, -> { where(deactivated_at: nil) }
   scope :deactivated, -> { where.not(deactivated_at: nil) }
   scope :ordered, -> { order(:id) }
@@ -29,6 +34,15 @@ class User < ApplicationRecord
 
       create(attributes.to_h.merge(role: "owner"))
     end
+  end
+
+  def self.generate_calendar_token
+    SecureRandom.urlsafe_base64(24)
+  end
+
+  # A new token breaks every calendar subscribed to the old link.
+  def rotate_calendar_token!
+    update!(calendar_token: self.class.generate_calendar_token)
   end
 
   def owner?

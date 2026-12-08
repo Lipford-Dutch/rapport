@@ -31,11 +31,32 @@ Some entries are written for you:
   or the [MCP server](../MCP.md) shows the agent's name and the member it
   acted for, such as "Claude Code · Sam Rivera", with a robot icon.
 
-A timeline holds what was logged on that record only: a call logged on a
-contact does not also show on the contact's deals.
+A contact's or deal's timeline holds what was logged on that record only: a
+call logged on a contact does not also show on the contact's deals.
 
-Activities cannot be edited or removed in the app. If you got one wrong, log
-a note that corrects it.
+A **company**'s timeline rolls up by default: it shows the company's own
+entries together with those logged on its contacts and its deals, each of the
+latter marked with a quiet "on Clara Benson" or "on Annual retainer" link to
+where it was logged. Switch between **Include related** and **This company
+only** at the top of the section.
+
+## Editing, deleting and pinning
+
+Hover an entry (or tap it on a phone) for the **⋯** menu:
+
+- **Edit** opens the entry in place, to change its kind or text. Only the
+  member who logged it can edit it; an entry an agent logged on your behalf
+  counts as yours.
+- **Delete** removes it. You can delete your own entries; an owner can delete
+  anyone's.
+- **Pin to top** puts the entry in a **Pinned** list above the timeline, for
+  the gate code, the preferred contact hours or the one thing everyone should
+  read first. A record holds up to three pinned entries; **Unpin** one to make
+  room. Any member can pin or unpin.
+
+Entries rapport writes itself (stage moves, wins and losses) cannot be
+edited, deleted or pinned. Deleting or editing an entry keeps the record's
+**Last activity** date right.
 
 ## Message templates
 

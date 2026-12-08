@@ -71,4 +71,28 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
       assert_selector ".activity:first-child .agent-meta", text: "Codex · Sam Chen"
     end
   end
+
+  test "edit an entry in place, pin it, and snooze a task by one click" do
+    visit contact_path(contacts(:jordan))
+    within "#activity_501" do
+      find(".activity__menu-button", visible: :all).click
+      click_link "Edit"
+      fill_in "What happened", with: "Intro call; asked for annual pricing."
+      click_button "Save"
+    end
+    assert_selector "#activity_501 .activity__body", text: "asked for annual pricing"
+
+    within "#activity_501" do
+      find(".activity__menu-button", visible: :all).click
+      click_button "Pin to top"
+    end
+    assert_selector ".pinned #pinned_activity_501", text: "asked for annual pricing"
+
+    visit tasks_path
+    task = tasks(:send_quote)
+    find("#task_#{task.id}").hover
+    within("#task_#{task.id}") { click_button "Tomorrow" }
+    assert_selector "#task_#{task.id} time[datetime='#{(Date.current + 1).iso8601}']"
+    assert_equal Date.current + 1, task.reload.due_on
+  end
 end

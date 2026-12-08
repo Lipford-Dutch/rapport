@@ -63,6 +63,14 @@ Rails.application.routes.draw do
     resources :tasks, only: :create
   end
 
+  # Editing, removing and pinning an entry once it is on a timeline.
+  resources :activities, only: %i[ edit update destroy ] do
+    member do
+      patch :pin
+      patch :unpin
+    end
+  end
+
   # Files kept on a contact, company or deal, always served as downloads.
   concern :attachable do
     resources :files, only: %i[ create show destroy ], controller: "record_files"
@@ -99,12 +107,18 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :tasks, only: %i[ index new create ] do
+  resources :tasks, only: %i[ index new create edit update ] do
     member do
       patch :complete
       patch :reopen
+      patch :reschedule
     end
   end
+
+  # Each member's private, read-only feed of open tasks for a calendar app;
+  # the token in the link is the only credential.
+  get "calendar/:token.ics" => "calendar_feeds#show", as: :calendar_feed, format: false, defaults: { format: "ics" }
+  resource :calendar_token, only: :update
 
   root "contacts#index"
 end
