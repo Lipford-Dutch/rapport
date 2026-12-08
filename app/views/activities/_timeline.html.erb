@@ -1,12 +1,23 @@
+<%# scope: for a company, "all" rolls up its contacts' and deals' entries,
+    "direct" shows the company's own; nil for a contact or deal. %>
+<% scope = local_assigns[:scope] %>
 <section class="activity-section" aria-labelledby="<%= dom_id(subject, :activity_heading) %>">
   <div class="fact-group__head">
     <h2 id="<%= dom_id(subject, :activity_heading) %>" class="fact-group__title">Activity</h2>
+    <% if scope %>
+      <nav class="segmented activity-scope" aria-label="Which activity to show">
+        <%= link_to "Include related", polymorphic_path(subject, scope: "all", anchor: dom_id(subject, :activity_heading)), "aria-current": (scope == "all" ? "page" : nil) %>
+        <%= link_to "This company only", polymorphic_path(subject, scope: "direct", anchor: dom_id(subject, :activity_heading)), "aria-current": (scope == "direct" ? "page" : nil) %>
+      </nav>
+    <% end %>
   </div>
 
   <%= render "activities/composer", subject: subject, activity: Activity.new(kind: "note") %>
 
+  <%= render "activities/pinned", subject: subject, pinned: local_assigns.fetch(:pinned) { subject.pinned_activities.to_a } %>
+
   <ol id="<%= dom_id(subject, :timeline) %>" class="timeline" aria-label="Timeline">
-    <%= render partial: "activities/activity", collection: activities %>
+    <%= render partial: "activities/activity", collection: activities, locals: { context: subject } %>
   </ol>
   <% if activities.none? %>
     <p id="<%= dom_id(subject, :timeline_empty) %>" class="muted">No activity yet.</p>

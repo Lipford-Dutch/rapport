@@ -1,0 +1,33 @@
+<% content_for :title, "Edit task" %>
+
+<%= render "shared/page_heading",
+  title: "Edit task",
+  breadcrumb: safe_join([ link_to("Tasks", tasks_path), " / Edit task" ]) %>
+
+<%= render "shared/form_errors", record: @task %>
+
+<%= form_with model: @task, class: "form form--narrow" do |form| %>
+  <%= hidden_field_tag :return_to, @return_to if @return_to %>
+  <div class="field">
+    <%= form.label :title, "Title" %>
+    <%= form.text_field :title, class: "input", required: true, autofocus: true %>
+  </div>
+  <div class="field">
+    <%= form.label :due_on, "Due" %>
+    <%= form.date_field :due_on, class: "input", required: true %>
+  </div>
+  <div class="field">
+    <%= form.label :owner_id, "Owner" %>
+    <% owners = User.active.order(:name, :id).to_a %>
+    <% owners << @task.owner if @task.owner && !owners.include?(@task.owner) %>
+    <%= form.collection_select :owner_id, owners, :id, :name, {}, { class: "input" } %>
+  </div>
+  <div class="field">
+    <%= form.label :subject, "About" %>
+    <%= form.select :subject, task_subject_options(@task), { include_blank: "Nothing in particular" }, { class: "input" } %>
+  </div>
+  <div class="actions">
+    <%= form.submit "Save", class: "button button--primary" %>
+    <%= link_to "Cancel", (@return_to || tasks_path), class: "button" %>
+  </div>
+<% end %>

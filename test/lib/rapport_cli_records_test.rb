@@ -31,6 +31,17 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_match(/not found/i, err)
   end
 
+  test "tasks update reschedules, reassigns and relinks a task" do
+    out, err, code = run_cli(%w[tasks update 402 --as owner@example.com --set due_on=2026-03-09 --set owner_id=1 --set subject_type=deal --set subject_id=301 --set title=Revised --json])
+    assert_equal Rapport::CLI::OK, code, err
+    task = JSON.parse(out)
+    assert_equal [ "Revised", "2026-03-09", 1, "Deal", 301 ], task.values_at("title", "due_on", "owner_id", "subject_type", "subject_id")
+
+    _out, err, code = run_cli(%w[tasks update 402 --as owner@example.com --set completed_at=2026-01-01])
+    assert_equal Rapport::CLI::INVALID, code
+    assert_match(/use complete_task/, err)
+  end
+
   test "create and update contacts via --set and --json-input with --as and RAPPORT_USER" do
     _out, err, code = run_cli(%w[contacts create --set first_name=MissingActor])
     assert_equal Rapport::CLI::USAGE, code

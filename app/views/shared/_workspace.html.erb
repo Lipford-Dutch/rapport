@@ -1,4 +1,4 @@
 <%# Linked deals, open tasks and the activity timeline for a contact or company. %>
 <%= render "deals/linked", subject: subject, deals: subject.deals.active.includes(:stage, :owner).order(updated_at: :desc, id: :desc) %>
 <%= render "tasks/linked", subject: subject, tasks: subject.open_tasks %>
-<%= render "activities/timeline", subject: subject, activities: subject.timeline %>
+<%= render "activities/timeline", subject: subject, activities: local_assigns[:activities] || subject.timeline, scope: local_assigns[:activity_scope] %>

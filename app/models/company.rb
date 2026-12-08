@@ -49,6 +49,17 @@ class Company < ApplicationRecord
     direction.to_s.downcase == "desc" ? "desc" : "asc"
   end
 
+  # The company's own entries together with those on its contacts and deals,
+  # newest first: what happened with this customer, wherever it was logged.
+  def rolled_up_timeline
+    Activity
+      .where(subject: self)
+      .or(Activity.where(subject_type: "Contact", subject_id: contacts.select(:id)))
+      .or(Activity.where(subject_type: "Deal", subject_id: deals.select(:id)))
+      .newest_first
+      .includes(:user, :subject)
+  end
+
   def search_title
     name
   end

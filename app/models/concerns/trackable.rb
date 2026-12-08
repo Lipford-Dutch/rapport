@@ -20,6 +20,10 @@ module Trackable
     activities.includes(:user)
   end
 
+  def pinned_activities
+    Activity.where(subject: self).pinned.includes(:user)
+  end
+
   def open_tasks
     tasks.open.ordered.includes(:owner)
   end

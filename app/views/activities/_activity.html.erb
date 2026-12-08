@@ -1,4 +1,7 @@
-<li id="<%= dom_id(activity) %>" class="activity<%= " activity--system" if activity.system_entry %><%= " activity--agent" if activity.agent_name.present? %>">
+<%# context: the record whose page shows this entry; an entry rolled up from a
+    linked contact or deal names where it was logged. %>
+<% context = local_assigns[:context] %>
+<li id="<%= dom_id(activity) %>" class="activity<%= " activity--system" if activity.system_entry %><%= " activity--agent" if activity.agent_name.present? %><%= " activity--pinned" if activity.pinned? %>">
   <span class="activity__kind"><%= icon(activity_icon(activity)) %></span>
   <div class="activity__content">
     <div class="activity__head">
@@ -11,7 +14,17 @@
       <span class="activity__label"><%= activity.system_entry ? "Update" : activity_kind_label(activity.kind) %></span>
       <span class="activity__sep" aria-hidden="true">·</span>
       <span class="activity__time"><%= format_date(activity.occurred_at, with_time: true) %></span>
+      <% if context && activity.subject && activity.subject != context %>
+        <span class="activity__sep" aria-hidden="true">·</span>
+        <span class="activity__source">on <%= link_to subject_name(activity.subject), activity.subject %></span>
+      <% end %>
+      <% if activity.pinned? %>
+        <span class="activity__pin" title="Pinned"><%= icon("pin", size: :sm) %><span class="sr-only">Pinned</span></span>
+      <% end %>
+      <%= render "activities/actions", activity: activity unless activity.system_entry %>
     </div>
-    <p class="activity__body"><%= activity.body %></p>
+    <%= turbo_frame_tag dom_id(activity, :body) do %>
+      <p class="activity__body"><%= activity.body %></p>
+    <% end %>
   </div>
 </li>

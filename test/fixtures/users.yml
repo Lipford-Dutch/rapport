@@ -4,6 +4,7 @@ owner:
   email_address: owner@example.com
   password_digest: <%= BCrypt::Password.create("password123") %>
   role: owner
+  calendar_token: cal-owner-token-0123456789abcdef
   created_at: 2026-01-10 09:00:00 UTC
   updated_at: 2026-01-10 09:00:00 UTC
 
@@ -13,6 +14,7 @@ member:
   email_address: member@example.com
   password_digest: <%= BCrypt::Password.create("password123") %>
   role: member
+  calendar_token: cal-member-token-0123456789abcdef
   created_at: 2026-01-11 10:30:00 UTC
   updated_at: 2026-01-11 10:30:00 UTC
 
@@ -22,6 +24,7 @@ deactivated_member:
   email_address: inactive@example.com
   password_digest: <%= BCrypt::Password.create("password123") %>
   role: member
+  calendar_token: cal-deactivated-member-token-0123456789abcdef
   deactivated_at: 2026-01-12 14:00:00 UTC
   created_at: 2026-01-11 11:00:00 UTC
   updated_at: 2026-01-12 14:00:00 UTC

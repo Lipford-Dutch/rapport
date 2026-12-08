@@ -130,5 +130,5 @@
 
   <%= render "shared/files", record: @company %>
 
-  <%= render "shared/workspace", subject: @company %>
+  <%= render "shared/workspace", subject: @company, activities: @activities, activity_scope: @activity_scope %>
 <% end %>

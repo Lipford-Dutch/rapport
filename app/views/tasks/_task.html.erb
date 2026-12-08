@@ -16,4 +16,19 @@
     <%= task_due_date(task.due_on) %>
     <span class="task__owner" title="<%= task.owner.name %>"><%= avatar(task.owner.name) %><span class="sr-only"><%= task.owner.name %></span></span>
   </span>
+  <span class="task__actions">
+    <% unless task.done? %>
+      <%= button_to "Tomorrow", reschedule_task_path(task, preset: "tomorrow"), method: :patch,
+            class: "task__snooze", form_class: "task__snooze-form",
+            title: "Move to #{format_task_day(Task.preset_due_on('tomorrow', today))}",
+            aria: { label: "Move #{task.title} to tomorrow" } %>
+      <%= button_to "Next week", reschedule_task_path(task, preset: "next_week"), method: :patch,
+            class: "task__snooze", form_class: "task__snooze-form",
+            title: "Move to #{format_task_day(Task.preset_due_on('next_week', today))}",
+            aria: { label: "Move #{task.title} to next week" } %>
+    <% end %>
+    <%= link_to edit_task_path(task), class: "task__edit", data: { turbo_frame: "_top" }, aria: { label: "Edit task: #{task.title}" } do %>
+      <%= icon("pencil", size: :sm) %>
+    <% end %>
+  </span>
 </li>

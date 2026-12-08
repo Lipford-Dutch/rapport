@@ -38,3 +38,25 @@
     <p><%= @view == "done" ? "No finished tasks yet." : "No open tasks." %></p>
   </div>
 <% end %>
+
+<details class="calendar-feed" data-controller="copy">
+  <summary class="calendar-feed__summary">
+    <%= icon("calendar", size: :sm) %>
+    <span>Calendar feed (.ics)</span>
+  </summary>
+  <div class="calendar-feed__body">
+    <p class="hint">Subscribe in your calendar app to see your open tasks on their due dates. The link is private to you: anyone who has it can read your tasks, so rotate it if it leaks.</p>
+    <div class="calendar-feed__row">
+      <code class="calendar-feed__url mono" data-copy-target="source"><%= calendar_feed_url(token: Current.user.calendar_token) %></code>
+      <button type="button" class="button" data-action="click->copy#copy">
+        <%= icon("copy", size: :sm) %>
+        <span data-copy-target="label">Copy URL</span>
+      </button>
+      <%= button_to calendar_token_path, method: :patch, class: "button button--quiet",
+            form: { data: { turbo_confirm: "Rotate the link? Calendars subscribed to the old one stop updating." } } do %>
+        <%= icon("history", size: :sm) %>
+        <span>Rotate link</span>
+      <% end %>
+    </div>
+  </div>
+</details>

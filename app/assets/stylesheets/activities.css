@@ -47,3 +47,33 @@ fieldset.segmented { margin: 0; min-inline-size: 0; }
 @media (max-width: 640px) {
   .segmented label { min-height: 44px; }
 }
+
+/* Entry actions (edit, pin, delete): a quiet menu at the end of the head row, shown on hover or focus. */
+.activity__head .activity__menu { margin-left: auto; }
+.activity__menu-button { width: 26px; min-height: 26px; color: var(--ink-muted); opacity: 0; transition: opacity var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.activity:hover .activity__menu-button, .activity__menu[open] .activity__menu-button, .activity__menu-button:focus-visible { opacity: 1; }
+.activity__menu .menu__list { min-width: 180px; }
+.activity__menu .menu__list form { display: contents; }
+.activity__source a { color: var(--ink-muted); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+.activity__source a:hover { color: var(--ink); }
+.activity__pin { display: inline-flex; align-self: center; color: var(--ink-muted); }
+.activity-scope { margin-left: auto; }
+@media (hover: none) { .activity__menu-button { opacity: 1; } }
+
+/* Editing an entry in place: the composer's field with a plain footer. */
+.activity-edit { display: grid; gap: var(--space-2); margin-top: var(--space-1); }
+.activity-edit .composer__input { min-height: 84px; resize: vertical; }
+.activity-edit__actions { display: flex; gap: var(--space-2); }
+
+/* Pinned: a quiet list over the timeline, one hairline card. */
+.pinned { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-200); }
+.pinned__title { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; color: var(--ink-muted); font: var(--type-meta); }
+.pinned__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.pinned__item { display: grid; gap: 2px; padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.pinned__item:first-child { padding-top: 0; border-top: 0; }
+.pinned__item:last-child { padding-bottom: 0; }
+.pinned__body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pinned__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); color: var(--ink-muted); font: var(--type-meta); }
+.pinned__unpin-form { display: inline; margin-left: auto; }
+.pinned__unpin { padding: 0; border: 0; background: transparent; color: var(--ink-muted); font: var(--type-meta); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; cursor: pointer; }
+.pinned__unpin:hover { color: var(--ink); }
