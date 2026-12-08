@@ -31,7 +31,7 @@ class QueryCountTest < ActionDispatch::IntegrationTest
   end
 
   test "deal list, board, timelines and task list do not query per row" do
-    paths = [ deals_path, deal_board_path, contact_path(contacts(:jordan)), tasks_path, needs_attention_path ]
+    paths = [ deals_path, deal_board_path, contact_path(contacts(:jordan)), company_path(companies(:northstar)), tasks_path, needs_attention_path ]
     add_deals(5)
     few = paths.map { |path| queries_for(path) }
     add_deals(45)
@@ -39,7 +39,10 @@ class QueryCountTest < ActionDispatch::IntegrationTest
 
     paths.each_with_index do |path, i|
       assert_operator many[i], :<=, few[i], "#{path} ran #{few[i]} queries with 5 deals and #{many[i]} with 50"
-      assert_operator many[i], :<, 30, "#{path} ran #{many[i]} queries"
+      # The company page also lists its contacts and preloads each kind of
+      # record its rolled-up timeline draws from.
+      cap = path.start_with?("/companies/") ? 35 : 30
+      assert_operator many[i], :<, cap, "#{path} ran #{many[i]} queries"
     end
     assert_operator Deal.active.open.count, :>=, 50
   end

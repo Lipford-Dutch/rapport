@@ -1,0 +1,24 @@
+<%# The entries a member pinned on this record, above its timeline. %>
+<% if pinned.any? %>
+  <section class="pinned" aria-labelledby="<%= dom_id(subject, :pinned_heading) %>">
+    <h3 id="<%= dom_id(subject, :pinned_heading) %>" class="pinned__title"><%= icon("pin", size: :sm) %><span>Pinned</span></h3>
+    <ul class="pinned__list">
+      <% pinned.each do |activity| %>
+        <li id="<%= dom_id(activity, :pinned) %>" class="pinned__item">
+          <p class="pinned__body"><%= activity.body %></p>
+          <div class="pinned__meta">
+            <span><%= activity.author_label %></span>
+            <span aria-hidden="true">·</span>
+            <span><%= activity_kind_label(activity.kind) %></span>
+            <span aria-hidden="true">·</span>
+            <span class="num"><%= format_date(activity.occurred_at) %></span>
+            <%= button_to unpin_activity_path(activity), method: :patch, class: "pinned__unpin", form_class: "pinned__unpin-form",
+                  aria: { label: "Unpin this entry" } do %>
+              Unpin
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

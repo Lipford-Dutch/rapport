@@ -74,8 +74,8 @@ class UserTest < ActiveSupport::TestCase
     User.cache do
       assert_not User.exists?
       User.lease_connection.raw_connection.execute(
-        "INSERT INTO users (name, email_address, password_digest, role, created_at, updated_at) " \
-        "VALUES ('First', 'first@example.com', 'x', 'owner', datetime('now'), datetime('now'))"
+        "INSERT INTO users (name, email_address, password_digest, role, calendar_token, created_at, updated_at) " \
+        "VALUES ('First', 'first@example.com', 'x', 'owner', 'raw-token', datetime('now'), datetime('now'))"
       )
       assert_nil User.create_initial_owner(attributes)
     end

@@ -12,6 +12,23 @@ module TasksHelper
     tag.time(date.strftime("%b %-d, %Y"), datetime: date.iso8601, title: date.iso8601, class: "num")
   end
 
+  def format_task_day(date)
+    date.strftime("%a, %b %-d")
+  end
+
+  # Grouped choices for a task's "About" picker, with values like "Contact:201".
+  def task_subject_options(task)
+    groups = {
+      "Contacts" => Contact.active.sorted_by("name", "asc").map { |c| [ c.full_name, "Contact:#{c.id}" ] },
+      "Companies" => Company.active.order(:name, :id).map { |c| [ c.name, "Company:#{c.id}" ] },
+      "Deals" => Deal.active.order(:name, :id).map { |d| [ d.name, "Deal:#{d.id}" ] }
+    }
+    if task.subject && groups.values.flatten(1).none? { |(_, value)| value == "#{task.subject_type}:#{task.subject_id}" }
+      groups[task.subject_type.pluralize] << [ subject_name(task.subject), "#{task.subject_type}:#{task.subject_id}" ]
+    end
+    grouped_options_for_select(groups, task.subject ? "#{task.subject_type}:#{task.subject_id}" : nil)
+  end
+
   def subject_name(subject)
     case subject
     when Contact then subject.full_name

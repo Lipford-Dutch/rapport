@@ -1,0 +1,35 @@
+<%# Edit, pin and delete for a member-written entry, in a quiet menu. %>
+<% editable = activity.editable_by?(Current.user) %>
+<% deletable = activity.deletable_by?(Current.user) %>
+<details class="menu activity__menu">
+  <summary class="button button--quiet button--icon activity__menu-button" aria-label="Entry actions">
+    <%= icon("ellipsis", size: :sm) %>
+  </summary>
+  <div class="menu__list">
+    <% if editable %>
+      <%= link_to edit_activity_path(activity), class: "menu__item", data: { turbo_frame: dom_id(activity, :body) } do %>
+        <%= icon("pencil") %>
+        <span>Edit</span>
+      <% end %>
+    <% end %>
+    <% if activity.pinned? %>
+      <%= button_to unpin_activity_path(activity), method: :patch, class: "menu__item" do %>
+        <%= icon("pin") %>
+        <span>Unpin</span>
+      <% end %>
+    <% else %>
+      <%= button_to pin_activity_path(activity), method: :patch, class: "menu__item" do %>
+        <%= icon("pin") %>
+        <span>Pin to top</span>
+      <% end %>
+    <% end %>
+    <% if deletable %>
+      <div class="menu__separator" role="separator"></div>
+      <%= button_to activity_path(activity), method: :delete, class: "menu__item menu__item--danger",
+            form: { data: { turbo_confirm: "Delete this entry? This cannot be undone." } } do %>
+        <%= icon("trash-2") %>
+        <span>Delete</span>
+      <% end %>
+    <% end %>
+  </div>
+</details>

@@ -8,7 +8,8 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
     "setup#new",
     "setup#create",
     "sessions#new",
-    "sessions#create"
+    "sessions#create",
+    "calendar_feeds#show" # authenticated by the private token in its path
   ].freeze
 
   SAMPLE_IDS = {

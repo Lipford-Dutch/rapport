@@ -3,6 +3,7 @@
 # deal's stage move, recorded as a note with system_entry set.
 class Activity < ApplicationRecord
   KINDS = %w[note call meeting message].freeze
+  MAX_PINNED = 3
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
 
   include Searchable
@@ -21,6 +22,7 @@ class Activity < ApplicationRecord
   validates_length_when_changed :body, maximum: LONG_TEXT_MAX
   validates_length_when_changed :agent_name, maximum: SHORT_TEXT_MAX
   validate :system_entry_unchanged, on: :update
+  validate :pinned_limit, if: -> { pinned_at.present? && will_save_change_to_pinned_at? }
 
   # Keeps the subject's last_activity_at (and the previous subject's, if moved)
   # in step with its member-written entries.
@@ -28,6 +30,35 @@ class Activity < ApplicationRecord
   after_destroy :refresh_subject_last_activity
 
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }
+  scope :pinned, -> { where.not(pinned_at: nil).order(pinned_at: :desc, id: :desc) }
+
+  # A member may change only an entry they wrote (or an agent wrote for them).
+  def editable_by?(member)
+    member.present? && !system_entry? && user_id == member.id
+  end
+
+  # Owners may also remove anyone's entry; nobody removes a system entry.
+  def deletable_by?(member)
+    member.present? && !system_entry? && (user_id == member.id || member.owner?)
+  end
+
+  def pinnable?
+    !system_entry?
+  end
+
+  def pinned?
+    pinned_at.present?
+  end
+
+  def pin!
+    update!(pinned_at: Time.current) unless pinned?
+    self
+  end
+
+  def unpin!
+    update!(pinned_at: nil) if pinned?
+    self
+  end
 
   # System entries (stage moves, wins) are derived from the deal, so not indexed.
   def searchable?
@@ -47,6 +78,13 @@ class Activity < ApplicationRecord
     return unless system_entry_in_database && changed?
 
     errors.add(:base, "This entry was written by rapport and cannot be changed")
+  end
+
+  def pinned_limit
+    others = Activity.where(subject_type: subject_type, subject_id: subject_id).where.not(pinned_at: nil).where.not(id: id).count
+    return if others < MAX_PINNED
+
+    errors.add(:base, "Only #{MAX_PINNED} entries can be pinned on a record; unpin one first")
   end
 
   def refresh_subject_last_activity
