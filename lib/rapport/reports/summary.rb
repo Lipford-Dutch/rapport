@@ -1,0 +1,198 @@
+module Rapport
+  module Reports
+    # The numbers behind the Reports page for one pipeline over a period: the
+    # open pipeline by stage and its weighted forecast, deals won and lost by
+    # month, why deals were lost, and how much each member logged. Archived
+    # deals are left out, as they are from every list.
+    class Summary
+      RANGES = {
+        "30d" => "Last 30 days",
+        "90d" => "Last 90 days",
+        "12m" => "Last 12 months",
+        "all" => "All time"
+      }.freeze
+      DEFAULT_RANGE = "90d"
+      # All time shows at most this many months, the latest ones.
+      MAX_MONTHS = 24
+
+      StageRow = Data.define(:stage, :count, :value, :share, :weighted)
+      MonthRow = Data.define(:month, :won_count, :won_value, :lost_count, :lost_value)
+      ReasonRow = Data.define(:reason, :count, :value)
+      MemberRow = Data.define(:name, :counts, :total)
+
+      def self.normalize_range(range)
+        RANGES.key?(range.to_s) ? range.to_s : DEFAULT_RANGE
+      end
+
+      attr_reader :pipeline, :range, :today
+
+      def initialize(pipeline:, range: DEFAULT_RANGE, today: Time.zone.today)
+        @pipeline = pipeline
+        @range = self.class.normalize_range(range)
+        @today = today
+      end
+
+      def range_label
+        RANGES.fetch(@range)
+      end
+
+      # The first moment of the period, or nil for all time.
+      def period_start
+        case @range
+        when "30d" then (@today - 29).beginning_of_day
+        when "90d" then (@today - 89).beginning_of_day
+        when "12m" then @today.beginning_of_month.prev_month(11).beginning_of_day
+        end
+      end
+
+      def period_end
+        @today.end_of_day
+      end
+
+      def period
+        period_start ? (period_start..period_end) : (..period_end)
+      end
+
+      # Open pipeline
+
+      def open_count
+        stage_rows.sum(&:count)
+      end
+
+      def open_value
+        stage_rows.sum(BigDecimal("0"), &:value)
+      end
+
+      # Each stage's value times its probability; a stage without one counts in full.
+      def weighted_value
+        stage_rows.sum(BigDecimal("0"), &:weighted)
+      end
+
+      # Open stages holding deals but no probability, so counted at 100%.
+      def unweighted_stages
+        stage_rows.select { |row| row.count.positive? && row.stage.probability.nil? }.map(&:stage)
+      end
+
+      def probabilities_set?
+        stages.any? { |stage| !stage.probability.nil? }
+      end
+
+      # One row per stage, in order; a hidden stage only while it holds deals.
+      def stage_rows
+        @stage_rows ||= begin
+          totals = open_deals.group(:stage_id).pluck(:stage_id, Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(value), 0)"))
+            .to_h { |id, count, value| [ id, [ count.to_i, BigDecimal(value.to_s) ] ] }
+          total_value = totals.values.sum(BigDecimal("0")) { |_count, value| value }
+          stages.filter_map do |stage|
+            count, value = totals.fetch(stage.id, [ 0, BigDecimal("0") ])
+            next if stage.hidden? && count.zero?
+
+            share = total_value.positive? ? (value / total_value).to_f : 0.0
+            weighted = value * (stage.probability || 100) / 100
+            StageRow.new(stage: stage, count: count, value: value, share: share, weighted: weighted)
+          end
+        end
+      end
+
+      # Won and lost in the period
+
+      def won_count = closed_in_period.count { |row| row[:status] == "won" }
+      def lost_count = closed_in_period.count { |row| row[:status] == "lost" }
+      def won_value = closed_in_period.select { |row| row[:status] == "won" }.sum(BigDecimal("0")) { |row| row[:value] }
+      def lost_value = closed_in_period.select { |row| row[:status] == "lost" }.sum(BigDecimal("0")) { |row| row[:value] }
+
+      # Won as a share of deals closed in the period, 0.0 to 1.0, or nil when none closed.
+      def win_rate
+        closed = won_count + lost_count
+        closed.zero? ? nil : won_count.fdiv(closed)
+      end
+
+      # Every month of the period, oldest first, with what was won and lost in it.
+      def month_rows
+        @month_rows ||= months.map do |month|
+          rows = closed_in_period.select { |row| row[:month] == month }
+          won = rows.select { |row| row[:status] == "won" }
+          lost = rows.select { |row| row[:status] == "lost" }
+          MonthRow.new(month: month, won_count: won.size, won_value: won.sum(BigDecimal("0")) { |r| r[:value] },
+            lost_count: lost.size, lost_value: lost.sum(BigDecimal("0")) { |r| r[:value] })
+        end
+      end
+
+      # True when all time reaches back further than the months shown.
+      def months_truncated?
+        months
+        @months_truncated
+      end
+
+      # Lost reasons, most common first; reasons differing only in case are one.
+      def lost_reasons
+        @lost_reasons ||= closed_in_period.select { |row| row[:status] == "lost" }
+          .group_by { |row| row[:reason].to_s.strip.downcase }
+          .map do |_key, rows|
+            ReasonRow.new(reason: rows.first[:reason].to_s.strip.presence || "No reason given", count: rows.size,
+              value: rows.sum(BigDecimal("0")) { |r| r[:value] })
+          end
+          .sort_by { |row| [ -row.count, -row.value, row.reason.downcase ] }
+      end
+
+      # Activity
+
+      # Calls, notes, meetings and messages logged in the period on any record,
+      # by member; entries the app wrote itself (stage moves) are left out.
+      def member_rows
+        @member_rows ||= begin
+          counts = Activity.where(system_entry: false, occurred_at: period).group(:user_id, :kind).count
+          names = User.where(id: counts.keys.map(&:first).compact).pluck(:id, :name).to_h
+          by_user = counts.each_with_object(Hash.new { |h, k| h[k] = Hash.new(0) }) do |((user_id, kind), count), acc|
+            acc[user_id][kind] += count
+          end
+          by_user.map do |user_id, kinds|
+            MemberRow.new(name: names[user_id] || "No member", counts: kinds, total: kinds.values.sum)
+          end.sort_by { |row| [ -row.total, row.name.downcase ] }
+        end
+      end
+
+      def activity_total
+        member_rows.sum(&:total)
+      end
+
+      private
+        def stages
+          @stages ||= @pipeline ? @pipeline.stages.to_a : []
+        end
+
+        def deals
+          @pipeline ? Deal.active.where(pipeline_id: @pipeline.id) : Deal.none
+        end
+
+        def open_deals
+          deals.open
+        end
+
+        def closed_in_period
+          @closed_in_period ||= deals.where(status: %w[won lost]).where(closed_at: period)
+            .pluck(:status, :value, :closed_at, :lost_reason)
+            .map do |status, value, closed_at, reason|
+              { status: status, value: BigDecimal(value.to_s), month: closed_at.in_time_zone.to_date.beginning_of_month, reason: reason }
+            end
+        end
+
+        def months
+          @months ||= begin
+            first = period_start&.to_date&.beginning_of_month ||
+              closed_in_period.map { |row| row[:month] }.min ||
+              @today.beginning_of_month
+            last = @today.beginning_of_month
+            list = []
+            month = first
+            while month <= last
+              list << month
+              month = month.next_month
+            end
+            @months_truncated = list.size > MAX_MONTHS
+            list.last(MAX_MONTHS)
+          end
+        end
+    end
+  end
+end

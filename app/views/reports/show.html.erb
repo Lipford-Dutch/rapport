@@ -1,0 +1,214 @@
+<% content_for :title, "Reports" %>
+<% report = @report %>
+
+<%= render "shared/page_heading", title: "Reports",
+  subtitle: "The open pipeline, what was won and lost, and the work logged. Archived deals are left out." %>
+
+<% if @pipeline %>
+  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
+    path: ->(key) { reports_path(pipeline: key, range: params[:range].presence && @range) },
+    form_url: reports_path, hidden: (params[:range].present? ? { range: @range } : {}) %>
+<% end %>
+
+<nav class="report-ranges" aria-label="Period">
+  <% Rapport::Reports::Summary::RANGES.each do |key, label| %>
+    <%= link_to label, report_range_path(key), "aria-current": (key == @range ? "page" : nil) %>
+  <% end %>
+</nav>
+
+<section class="report-metrics" aria-label="Summary">
+  <div class="report-metric">
+    <p class="report-metric__label">Open pipeline</p>
+    <p class="report-metric__value num" data-metric="open-value"><%= number_to_currency(report.open_value) %></p>
+    <p class="report-metric__note num"><%= pluralize(report.open_count, "open deal") %></p>
+  </div>
+  <div class="report-metric">
+    <p class="report-metric__label">Weighted forecast</p>
+    <p class="report-metric__value num" data-metric="weighted-value"><%= number_to_currency(report.weighted_value) %></p>
+    <p class="report-metric__note">
+      <% if !report.probabilities_set? %>
+        No stage has a probability yet, so every open deal counts at 100%.
+      <% elsif report.unweighted_stages.any? %>
+        <%= report.unweighted_stages.map(&:name).to_sentence %> <%= report.unweighted_stages.one? ? "has" : "have" %> no probability and count<%= "s" if report.unweighted_stages.one? %> at 100%.
+      <% else %>
+        Each stage's value times its probability.
+      <% end %>
+    </p>
+  </div>
+  <div class="report-metric">
+    <p class="report-metric__label">Won</p>
+    <p class="report-metric__value num" data-metric="won-value"><%= number_to_currency(report.won_value) %></p>
+    <p class="report-metric__note num"><%= pluralize(report.won_count, "deal") %>, <%= report.range_label.downcase %></p>
+  </div>
+  <div class="report-metric">
+    <p class="report-metric__label">Win rate</p>
+    <p class="report-metric__value num" data-metric="win-rate"><%= report_percent(report.win_rate) %></p>
+    <p class="report-metric__note num">
+      <% if report.win_rate %>
+        <%= report.won_count %> won of <%= report.won_count + report.lost_count %> closed
+      <% else %>
+        No deals closed in this period
+      <% end %>
+    </p>
+  </div>
+</section>
+
+<section class="fact-group report-section" aria-labelledby="report-stages-heading">
+  <div class="fact-group__head">
+    <h2 id="report-stages-heading" class="fact-group__title">Open pipeline by stage</h2>
+    <span class="meta num"><%= number_to_currency(report.open_value) %></span>
+  </div>
+  <% if report.stage_rows.any? %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="stages">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Share of value</span></th>
+            <th scope="col" class="table__end">Deals</th>
+            <th scope="col" class="table__end">Value</th>
+            <th scope="col" class="table__end report-table__optional">Share</th>
+            <th scope="col" class="table__end">Probability</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.stage_rows.each do |row| %>
+            <tr>
+              <th scope="row"><%= row.stage.name %></th>
+              <td class="report-table__bar-col"><%= report_bar(row.share) %></td>
+              <td class="table__end num"><%= row.count %></td>
+              <td class="table__end num"><%= number_to_currency(row.value) %></td>
+              <td class="table__end num report-table__optional"><%= report_percent(row.share) %></td>
+              <td class="table__end num">
+                <% if row.stage.probability.nil? %>
+                  <span class="muted" title="No probability set; counted at 100%">—</span>
+                <% else %>
+                  <%= row.stage.probability %>%
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">There is no pipeline to report on yet.</p>
+  <% end %>
+</section>
+
+<section class="fact-group report-section" aria-labelledby="report-months-heading">
+  <div class="fact-group__head">
+    <h2 id="report-months-heading" class="fact-group__title">Won and lost by month</h2>
+    <span class="report-legend">
+      <span class="report-legend__item report-legend__item--won">Won</span>
+      <span class="report-legend__item report-legend__item--lost">Lost</span>
+    </span>
+  </div>
+  <% max_closed = report.month_rows.flat_map { |m| [ m.won_count, m.lost_count ] }.max.to_i %>
+  <div class="table-wrap">
+    <table class="table report-table" data-report="months">
+      <thead>
+        <tr>
+          <th scope="col">Month</th>
+          <th scope="col">Won</th>
+          <th scope="col">Lost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% report.month_rows.each do |row| %>
+          <tr>
+            <th scope="row" class="num"><%= row.month.strftime(row.month.year == report.today.year ? "%b" : "%b %Y") %></th>
+            <td>
+              <div class="report-pair">
+                <%= report_bar(report_share(row.won_count, max_closed), tone: :won) %>
+                <span class="num"><%= row.won_count %> · <%= number_to_currency(row.won_value, precision: 0) %></span>
+              </div>
+            </td>
+            <td>
+              <div class="report-pair">
+                <%= report_bar(report_share(row.lost_count, max_closed), tone: :lost) %>
+                <span class="num"><%= row.lost_count %> · <%= number_to_currency(row.lost_value, precision: 0) %></span>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% if report.months_truncated? %>
+    <p class="hint">Showing the latest <%= Rapport::Reports::Summary::MAX_MONTHS %> months; the totals above count every month.</p>
+  <% end %>
+</section>
+
+<section class="fact-group report-section" aria-labelledby="report-reasons-heading">
+  <div class="fact-group__head">
+    <h2 id="report-reasons-heading" class="fact-group__title">Why deals were lost</h2>
+    <span class="meta num"><%= pluralize(report.lost_count, "lost deal") %></span>
+  </div>
+  <% if report.lost_reasons.any? %>
+    <% max_reason = report.lost_reasons.first.count %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="reasons">
+        <thead>
+          <tr>
+            <th scope="col">Reason</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Compared with the most common</span></th>
+            <th scope="col" class="table__end">Deals</th>
+            <th scope="col" class="table__end">Value lost</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.lost_reasons.each do |row| %>
+            <tr>
+              <th scope="row"><%= row.reason %></th>
+              <td class="report-table__bar-col"><%= report_bar(report_share(row.count, max_reason), tone: :lost) %></td>
+              <td class="table__end num"><%= row.count %></td>
+              <td class="table__end num"><%= number_to_currency(row.value) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">No deals were lost in this period.</p>
+  <% end %>
+</section>
+
+<section class="fact-group report-section" aria-labelledby="report-activity-heading">
+  <div class="fact-group__head">
+    <h2 id="report-activity-heading" class="fact-group__title">Activity by member</h2>
+    <span class="meta num"><%= pluralize(report.activity_total, "entry") %> on every record</span>
+  </div>
+  <% if report.member_rows.any? %>
+    <% max_total = report.member_rows.first.total %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="activity">
+        <thead>
+          <tr>
+            <th scope="col">Member</th>
+            <th scope="col" class="table__end">Calls</th>
+            <th scope="col" class="table__end">Notes</th>
+            <th scope="col" class="table__end">Meetings</th>
+            <th scope="col" class="table__end">Messages</th>
+            <th scope="col" class="table__end">Total</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Compared with the busiest</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.member_rows.each do |row| %>
+            <tr>
+              <th scope="row"><%= row.name %></th>
+              <% %w[call note meeting message].each do |kind| %>
+                <td class="table__end num"><%= row.counts[kind] %></td>
+              <% end %>
+              <td class="table__end num"><strong><%= row.total %></strong></td>
+              <td class="report-table__bar-col"><%= report_bar(report_share(row.total, max_total)) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">Nobody logged a call, note, meeting or message in this period.</p>
+  <% end %>
+</section>

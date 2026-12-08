@@ -101,3 +101,18 @@ class PipelineTest < ActiveSupport::TestCase
     assert deal.valid?, deal.errors.full_messages.to_sentence
   end
 end
+
+class StageProbabilityTest < ActiveSupport::TestCase
+  test "a stage probability is a whole number from 0 to 100, or unset" do
+    stage = stages(:lead)
+    assert_nil stage.probability
+    [ 0, 55, 100, nil ].each do |value|
+      stage.probability = value
+      assert stage.valid?, value.inspect
+    end
+    [ -1, 101, 12.5, "half" ].each do |value|
+      stage.probability = value
+      assert_not stage.valid?, value.inspect
+    end
+  end
+end

@@ -6,9 +6,13 @@
   <%= form_with model: record, class: "inline-edit" do |form| %>
     <%= hidden_field_tag :inline_field, spec[:field_key] %>
     <div class="field<%= ' field--error' if error_msg %>">
-      <label class="sr-only" for="<%= spec[:kind] == :custom ? "#{record.model_name.param_key}_custom_fields_#{spec[:custom_field].key}" : "#{record.model_name.param_key}_#{spec[:field_key]}" %>">
-        <%= spec[:label] %>
-      </label>
+      <% if spec[:kind] == :custom %>
+        <%= custom_field_label(record, spec[:custom_field], spec[:label], class: "sr-only") %>
+      <% else %>
+        <label class="sr-only" for="<%= "#{record.model_name.param_key}_#{spec[:field_key]}" %>">
+          <%= spec[:label] %>
+        </label>
+      <% end %>
 
       <% if spec[:kind] == :custom %>
         <%= custom_field_input(record, spec[:custom_field], autofocus: true) %>

@@ -13,7 +13,7 @@
       <dt>Key</dt>
       <dd class="mono"><%= @custom_field.key %></dd>
       <dt>Type</dt>
-      <dd><%= @custom_field.field_type.capitalize %></dd>
+      <dd><%= @custom_field.type_label %></dd>
     </dl>
   </div>
 
@@ -29,7 +29,7 @@
         <%= form.text_field :group_name, class: "input", placeholder: "Optional section heading" %>
       </div>
 
-      <% if @custom_field.field_type == "select" %>
+      <% if @custom_field.choices? %>
         <div class="field form-grid__full">
           <%= form.label :options_text, "Select options" %>
           <%= form.text_area :options_text, rows: 4, class: "input" %>

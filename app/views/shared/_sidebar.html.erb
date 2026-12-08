@@ -90,6 +90,12 @@
     <nav class="nav-group" aria-label="Resources">
       <ul class="nav">
         <li>
+          <%= link_to reports_path, "aria-current": (controller_name == "reports" ? "page" : nil) do %>
+            <%= icon("chart-column") %>
+            <span>Reports</span>
+          <% end %>
+        </li>
+        <li>
           <%= link_to templates_path, "aria-current": (controller_name == "message_templates" ? "page" : nil) do %>
             <%= icon("message-square") %>
             <span>Templates</span>

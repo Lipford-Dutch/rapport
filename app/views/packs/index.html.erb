@@ -61,6 +61,24 @@
               "aria-label": "Archive #{pipeline.name}" %>
           <% end %>
         </div>
+        <% unless pipeline.archived? %>
+          <details class="pipeline-list__probabilities">
+            <summary>Stage probabilities</summary>
+            <%= form_with url: probabilities_pipeline_path(pipeline), method: :patch, class: "stage-probabilities" do %>
+              <p class="hint">The chance, from 0 to 100%, that a deal in each stage is won. Reports weights the open pipeline by it; a blank stage counts at 100%.</p>
+              <div class="stage-probabilities__grid">
+                <% pipeline.stages.each do |stage| %>
+                  <div class="field">
+                    <%= label_tag "probability_#{stage.id}", stage.name %>
+                    <%= number_field_tag "probabilities[#{stage.id}]", stage.probability, id: "probability_#{stage.id}",
+                      min: 0, max: 100, step: 1, placeholder: "100", class: "input num" %>
+                  </div>
+                <% end %>
+              </div>
+              <%= submit_tag "Save probabilities", name: nil, class: "button" %>
+            <% end %>
+          </details>
+        <% end %>
       </li>
     <% end %>
   </ul>

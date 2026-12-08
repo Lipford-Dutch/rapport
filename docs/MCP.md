@@ -22,7 +22,7 @@ Read-only tools (always registered):
 - `search`: full-text FTS5 search across contacts, companies, deals, and activities (including custom field values and tags), bounded by `limit` (default 20, max 50).
 - `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, optional `view` (saved view key for contacts, companies, and deals; `@me` in a view means the acting member, and with none the result says it matched nothing), optional `pipeline` (a pipeline key, deals only), and optional `include_all` (includes archived records or completed tasks). Contacts, companies and deals carry `last_activity_at`: when a member last logged a call, note, meeting or message on the record (null if never), so a view such as `last_activity_at lt "@today-3"` finds records nobody has been in touch about.
 - `get_record`: fetch a single record by `type` and `id`.
-- `describe_fields`: inspect the active custom field definitions (key, label, type, select options, required flag, group) and configured pipeline stages.
+- `describe_fields`: inspect the active custom field definitions (key, label, type, select options, required flag, group) and configured pipeline stages. In `custom`, a `multi_select` value is a list of options, a `checkbox` a boolean, and a `currency` a number.
 
 Write tools (registered only when `--as` / `RAPPORT_USER` is set and `--read-only` is not passed):
 

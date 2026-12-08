@@ -12,10 +12,17 @@ has a type:
 
 | Type | Holds |
 |---|---|
-| Text | Any text. |
+| Text | One line of text. |
+| Long text | Several lines of text, shown with its line breaks. |
 | Number | A plain number. |
+| Currency | An amount, shown as `$1,234.56`. Type `1234.56` or `$1,234.56`. |
 | Date | A date. |
 | Select | One choice from a list you set. |
+| Multi-select | Any number of choices from a list you set, ticked in the form and shown as chips. |
+| Checkbox | Yes or no. Unticked saves as No. |
+| URL | A web address starting with `http://` or `https://`, shown as a link that opens in a new tab. |
+| Email | An email address, shown as a link that starts a message. |
+| Phone | A phone number, shown as a link that calls it on a phone. |
 
 Custom fields show in the record's form and on its page under a group
 heading, such as "Lead details". A field a pack added says which pack. On a
@@ -29,7 +36,8 @@ for each record type: Contacts, Companies, Deals.
 
 - **Add a field**: give a **Label** (what people see), a **Key** (lowercase
   with underscores, such as `referral_source`), a **Type**, an optional
-  **Group**, the **Select options** (one per line, for a select), and whether
+  **Group**, the **Select options** (one per line, for a select or a
+  multi-select), and whether
   it is **Required on save**. The key and the type cannot change once the
   field exists.
 - **Edit** changes the label, group, options and required setting.

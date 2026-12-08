@@ -7,9 +7,7 @@
       <% fields.each do |field| %>
         <% error = custom_field_error(record, field) %>
         <div class="field<%= ' field--error' if error %>">
-          <label for="<%= "#{record.model_name.param_key}_custom_fields_#{field.key}" %>">
-            <%= field.label %><%= " *" if field.required? %>
-          </label>
+          <%= custom_field_label(record, field, "#{field.label}#{' *' if field.required?}") %>
           <%= custom_field_input(record, field) %>
           <% if error %>
             <p class="hint"><%= error %></p>

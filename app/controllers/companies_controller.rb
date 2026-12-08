@@ -72,7 +72,7 @@ class CompaniesController < ApplicationController
     def company_params
       params.require(:company).permit(
         :name, :website, :phone, :address, :external_id, :notes, :tag_list, :logo, :remove_logo,
-        custom_fields: Company.active_custom_field_keys
+        custom_fields: Company.permitted_custom_field_params
       )
     end
 end

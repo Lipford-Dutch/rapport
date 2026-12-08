@@ -10,6 +10,8 @@ class Stage < ApplicationRecord
   validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
   validates :name, presence: true
   validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
+  # The chance, 0 to 100, that a deal in this stage closes as won; nil is unset.
+  validates :probability, numericality: { only_integer: true, in: 0..100 }, allow_nil: true
 
   # The next stage a deal can advance to; an empty hidden stage is skipped.
   def next_stage

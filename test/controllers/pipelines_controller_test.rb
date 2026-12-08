@@ -37,3 +37,29 @@ class PipelinesControllerTest < ActionDispatch::IntegrationTest
     assert pipelines(:long).reload.active?
   end
 end
+
+class PipelineProbabilitiesControllerTest < ActionDispatch::IntegrationTest
+  test "an owner sets and clears stage probabilities from the Packs page" do
+    sign_in_as(users(:owner))
+    get packs_path
+    assert_select "input[name='probabilities[#{stages(:lead).id}]']"
+
+    patch probabilities_pipeline_path(pipelines(:default)), params: {
+      probabilities: { stages(:lead).id => "10", stages(:qualified).id => "40", stages(:proposal).id => "" }
+    }
+    assert_redirected_to packs_path(anchor: "pipeline_1")
+    assert_equal [ 10, 40, nil, nil ], pipelines(:default).stages.reload.map(&:probability)
+
+    patch probabilities_pipeline_path(pipelines(:default)), params: { probabilities: { stages(:lead).id => "150" } }
+    assert_redirected_to packs_path(anchor: "pipeline_1")
+    assert_match "Lead: probability", flash[:alert]
+    assert_equal 10, stages(:lead).reload.probability
+  end
+
+  test "a member cannot set probabilities" do
+    sign_in_as(users(:member))
+    patch probabilities_pipeline_path(pipelines(:default)), params: { probabilities: { stages(:lead).id => "10" } }
+    assert_response :forbidden
+    assert_nil stages(:lead).reload.probability
+  end
+end

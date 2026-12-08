@@ -36,7 +36,7 @@
             <tr>
               <td data-label="Label"><strong><%= field.label %></strong></td>
               <td data-label="Key" class="mono"><%= field.key %></td>
-              <td data-label="Type"><%= field.field_type.capitalize %></td>
+              <td data-label="Type"><%= field.type_label %></td>
               <td data-label="Group"><%= display_value(field.group_name) %></td>
               <td data-label="Required"><%= field.required? ? "Yes" : "No" %></td>
               <td data-label="Actions">
@@ -80,7 +80,7 @@
             <tr>
               <td data-label="Label"><%= field.label %></td>
               <td data-label="Key" class="mono"><%= field.key %></td>
-              <td data-label="Type"><%= field.field_type.capitalize %></td>
+              <td data-label="Type"><%= field.type_label %></td>
               <td data-label="Group"><%= display_value(field.group_name) %></td>
               <td data-label="Actions">
                 <%= button_to "Restore", restore_custom_field_path(field), method: :patch, class: "button" %>
@@ -115,7 +115,7 @@
 
       <div class="field">
         <%= form.label :field_type, "Type" %>
-        <%= form.select :field_type, CustomField::FIELD_TYPES.map { |t| [ t.capitalize, t ] }, {}, { class: "input" } %>
+        <%= form.select :field_type, CustomField::FIELD_TYPES.map { |t| [ CustomField.type_label(t), t ] }, {}, { class: "input" } %>
       </div>
 
       <div class="field">
@@ -126,7 +126,7 @@
       <div class="field form-grid__full">
         <%= form.label :options_text, "Select options" %>
         <%= form.text_area :options_text, rows: 3, class: "input", placeholder: "Standard\nPreferred\nEnterprise" %>
-        <p class="hint">One choice per line. Required when type is Select.</p>
+        <p class="hint">One choice per line. Required when type is Select or Multi-select.</p>
       </div>
 
       <div class="field form-grid__full">

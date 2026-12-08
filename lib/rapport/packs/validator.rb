@@ -114,7 +114,8 @@ module Rapport
           return false unless stages.is_a?(Array) && stages.all?(Hash)
 
           existing.name == entry["name"] &&
-            existing.stages.map { |s| [ s.key, s.name, s.hidden? ] } == stages.map { |s| [ s["key"], s["name"], s["hidden"] == true ] }
+            existing.stages.map { |s| [ s.key, s.name, s.hidden? ] } == stages.map { |s| [ s["key"], s["name"], s["hidden"] == true ] } &&
+            existing.stages.zip(stages).all? { |s, given| !given.key?("probability") || s.probability == given["probability"] }
         end
 
         def validate_pipeline_entry(pipeline, idx, seen_pipelines)
@@ -176,6 +177,10 @@ module Rapport
 
             if stage.key?("hidden") && ![ true, false ].include?(stage["hidden"])
               add_error("pipelines.yml", "#{s_path}.hidden", "must be true or false")
+            end
+            if stage.key?("probability") && !stage["probability"].nil? &&
+                !(stage["probability"].is_a?(Integer) && stage["probability"].between?(0, 100))
+              add_error("pipelines.yml", "#{s_path}.probability", "must be a whole number from 0 to 100")
             end
           end
         end
@@ -253,15 +258,15 @@ module Rapport
         end
 
         def validate_field_options(path, field, ftype)
-          if ftype == "select"
+          if CustomField::CHOICE_TYPES.include?(ftype)
             opts = field["options"]
             if !opts.is_a?(Array) || opts.empty? || opts.any? { |o| !o.is_a?(String) || o.strip.empty? }
-              add_error("fields.yml", "#{path}.options", "must be a non-empty list of strings for select fields")
+              add_error("fields.yml", "#{path}.options", "must be a non-empty list of strings for #{ftype} fields")
             else
               opts.each_with_index { |opt, i| check_length("fields.yml", "#{path}.options[#{i}]", opt) }
             end
           elsif field.key?("options") && !field["options"].nil? && field["options"] != []
-            add_error("fields.yml", "#{path}.options", "is only allowed when type is select")
+            add_error("fields.yml", "#{path}.options", "is only allowed when type is select or multi_select")
           end
         end
 
