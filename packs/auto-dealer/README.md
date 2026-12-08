@@ -14,7 +14,9 @@ It adds:
 - 38 custom fields in nine groups, named after the ADF lead format where ADF has a name;
 - 16 saved views for salespeople and managers;
 - 19 message templates: first response, appointment confirmation and
-  reminder, missed appointment, and unsold and sold follow-up schedules;
+  reminder, missed appointment, and unsold and sold follow-ups by day;
+- 2 follow-up task schedules built on those templates: unsold (started by
+  hand) and sold (starts when a deal is won);
 - optional sample data for an invented store, Larkspur Motors in the invented
   town of Fernhollow.
 
@@ -148,10 +150,16 @@ filtering on it.
 
 ## Follow-up schedules
 
-The templates are named by day. Set "Follow-up step" and "Next follow-up on"
-on the deal when you send one, and the follow-up views list who is due today
-and who is overdue.
-Add a task for the next touch if you want it in Needs attention.
+`schedules.yml` holds two schedules, and the templates are named by day.
+On a deal (or a contact), **Start schedule** > **Unsold follow-up** adds a
+task for each unsold day below, due that many days from today, each linked to
+its template. **Sold follow-up** starts by itself when the deal is marked won
+and adds the sold days. The tasks are ordinary tasks, so they show in Needs
+attention, the Tasks page and the calendar feed.
+
+"Follow-up step" and "Next follow-up on" are still there for stores that
+track the cadence by hand, and the follow-up views list who is due today and
+who is overdue.
 
 | Unsold (from the visit or the lead) | Kind | Sold (from delivery) | Kind |
 |---|---|---|---|
@@ -166,7 +174,8 @@ Add a task for the next touch if you want it in Needs attention.
 
 Most sales happen in the first three days after a lead, so the unsold schedule
 is front-loaded and then thins out (see `SOURCES.md` entries 9, 10 and 12). Stop
-on an opt-out or a "bought elsewhere": set the follow-up step to Stopped.
+on an opt-out or a "bought elsewhere": press **Stop** on the running schedule
+(its open tasks go, the done ones stay) and set the follow-up step to Stopped.
 
 Every template meant as a text names the store and the person and ends with
 "Reply STOP to opt out." None uses pressure tactics. Words in double braces,

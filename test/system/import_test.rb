@@ -54,10 +54,10 @@ class ImportTest < ApplicationSystemTestCase
     click_button "Upload and map columns"
     click_button "Check rows"
 
-    within(".import-errors") do
-      assert_text "5 rows with errors"
-      assert_selector "tr", text: "4 Renewal date must be a valid date (YYYY-MM-DD)"
-    end
+    # Wait for the preview page itself before scoping into it, so the scope is
+    # never a node from the page being replaced.
+    assert_selector ".import-errors", text: "5 rows with errors"
+    assert_selector ".import-errors tr", text: "4 Renewal date must be a valid date (YYYY-MM-DD)"
     click_button "Import 1 contact"
     assert_text "1 created, 0 updated, 0 unchanged, 5 skipped with errors."
   end

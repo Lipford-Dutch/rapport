@@ -30,6 +30,9 @@ The auto-dealer pack turns rapport into a sales CRM for a car dealership.
 - **19 message templates**: a first response, appointment confirmation and
   reminder, a missed appointment, and follow-up schedules for unsold and sold
   customers, named by day (`unsold-day-1`, `sold-day-30`).
+- **2 follow-up schedules** built on those templates: **Unsold follow-up**
+  (started by hand, days 1, 2, 3, 7, 14, 30, 60 and 90) and **Sold
+  follow-up** (starts when a deal is won, days 1, 3, 7, 30, 60 and 90).
 - **Sample data** for an invented store, Larkspur Motors: 11 companies, 64
   contacts and 60 deals, 48 open across every stage, 6 won and 6 lost.
 
@@ -59,4 +62,4 @@ The pack's own
 [README](https://github.com/Lipford-Dutch/rapport/blob/main/packs/auto-dealer/README.md)
 explains each stage, field and view in full, and
 [PROPOSALS.md](https://github.com/Lipford-Dutch/rapport/blob/main/packs/auto-dealer/PROPOSALS.md)
-lists what the pack format cannot express yet, such as task schedules.
+lists what the pack format cannot express yet.

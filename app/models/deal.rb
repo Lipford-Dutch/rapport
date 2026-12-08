@@ -83,12 +83,14 @@ class Deal < ApplicationRecord
     raise
   end
 
-  def win!(by: Current.user, agent_name: nil)
-    close!("won", nil, "Marked as won", by, agent_name: agent_name)
+  # Winning starts every active schedule set to start on_won (losing, on_lost)
+  # unless start_schedules is false, as for a deal imported already closed.
+  def win!(by: Current.user, agent_name: nil, start_schedules: true)
+    close!("won", nil, "Marked as won", by, agent_name: agent_name, start_schedules: start_schedules)
   end
 
-  def lose!(reason:, by: Current.user, agent_name: nil)
-    close!("lost", reason, "Marked as lost: #{reason.to_s.strip}", by, agent_name: agent_name)
+  def lose!(reason:, by: Current.user, agent_name: nil, start_schedules: true)
+    close!("lost", reason, "Marked as lost: #{reason.to_s.strip}", by, agent_name: agent_name, start_schedules: start_schedules)
   end
 
   def reopen!(by: Current.user, agent_name: nil)
@@ -148,7 +150,7 @@ class Deal < ApplicationRecord
       errors.add(:base, ARCHIVED_MESSAGE)
     end
 
-    def close!(new_status, reason, entry, by, agent_name: nil)
+    def close!(new_status, reason, entry, by, agent_name: nil, start_schedules: true)
       unless open?
         errors.add(:status, "is already #{status}; reopen the deal first")
         raise ActiveRecord::RecordInvalid, self
@@ -157,6 +159,7 @@ class Deal < ApplicationRecord
       transaction do
         update!(status: new_status, lost_reason: reason, closed_at: Time.current)
         log!(entry, by, agent_name: agent_name)
+        TaskSchedule.start_triggered!(self, "on_#{new_status}", by: by, agent_name: agent_name) if start_schedules
       end
     rescue ActiveRecord::RecordInvalid
       restore_attributes(%w[status lost_reason closed_at])

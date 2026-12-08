@@ -1,7 +1,8 @@
 module Rapport
   module Packs
     # Applies a validated Pack inside one transaction. Additive and idempotent:
-    # creates missing rows by key, updates labels/groups/positions/stage names, hidden flags and probabilities,
+    # creates missing rows by key (templates and schedules only when missing),
+    # updates labels/groups/positions/stage names, hidden flags and probabilities,
     # never deletes anything, and never changes a custom field's type or key.
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
@@ -51,6 +52,7 @@ module Rapport
           Current.clear_custom_fields_cache
           install_views(pack)
           install_templates(pack)
+          install_schedules(pack)
           installed = record_installation(pack, existing)
           make_primary(pack)
           SampleLoader.load(pack, owner: @owner) if @sample
@@ -168,6 +170,21 @@ module Rapport
             tpl.body = tdata["body"]
             tpl.pack_name = pack.name
             tpl.save!
+          end
+        end
+
+        # Like templates, schedules are edited and archived in the app: only a
+        # missing schedule is created, in the order the pack lists them.
+        def install_schedules(pack)
+          Array(pack.schedules).each do |sdata|
+            schedule = TaskSchedule.find_or_initialize_by(key: sdata["key"])
+            next unless schedule.new_record?
+
+            schedule.name = sdata["name"]
+            schedule.start_trigger = sdata["start"]
+            schedule.steps = Array(sdata["steps"]).map { |step| step.slice(*Schema::SCHEDULE_STEP_KEYS) }
+            schedule.pack_name = pack.name
+            schedule.save!
           end
         end
 

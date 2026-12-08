@@ -1,0 +1,6 @@
+<% content_for :title, "Edit #{@task_schedule.name}" %>
+<% breadcrumb = safe_join([ link_to("Schedules", schedules_path), " / ", @task_schedule.name ]) %>
+
+<%= render "shared/page_heading", title: "Edit #{@task_schedule.name_was.presence || @task_schedule.name}", breadcrumb: breadcrumb,
+      subtitle: (@task_schedule.archived? ? "Archived" : nil) %>
+<%= render "form", task_schedule: @task_schedule %>

@@ -4,48 +4,23 @@ Things this pack needed that plain pack files cannot express today. None of
 them is dealership-specific: each would help any pack. The numbered proposals
 are not built; each is for the maintainers to accept or reject, and none adds
 trade words to the core. The ones already delivered are listed at the end (the
-numbers are kept from the first version of this file).
-
-## 1. Pack-defined task schedules
-
-**Need.** Dealers follow up on a fixed schedule: unsold customers on days 1, 2,
-3, 7, 14, 30, 60 and 90, sold customers on days 1, 3, 7, 30, 60 and 90. Today
-the pack can only ship the messages as templates named by day and a
-"Next follow-up on" date the salesperson sets by hand.
-
-**Proposal.** An optional `schedules.yml`: named schedules, each a list of
-steps with an offset in days, a task title and an optional template key. A
-schedule is started by hand from a deal ("Start unsold schedule") or by a
-status change (won starts `sold`), and creates ordinary tasks with due dates.
-Stopping a schedule (opt-out, bought elsewhere) completes or removes its open
-tasks. Tasks are core records, so the board's Needs attention and the CLI see
-them with no new concepts.
-
-```yaml
-- key: unsold
-  name: Unsold follow-up
-  start: manual
-  steps:
-  - day: 1
-    title: Send thank-you and summary
-    template: unsold-day-1
-  - day: 3
-    title: Check-in call
-    template: unsold-day-3
-- key: sold
-  name: Sold follow-up
-  start: on_won
-  steps:
-  - day: 1
-    title: Thank-you text
-    template: sold-day-1
-```
+numbers are kept from the first version of this file). Every proposal so far
+has been delivered.
 
 ## Delivered
 
-These were proposals 2, 3, 4, 5 and 7 in the first version of this file and
-are now part of rapport, so the pack uses them:
+These were proposals 1 to 7 in the first version of this file and are now
+part of rapport, so the pack uses them:
 
+- **Pack-defined task schedules** (proposal 1, v0.2.2): an optional
+  `schedules.yml` of named schedules, each a list of steps with a day offset,
+  a task title and an optional template key. A schedule starts by hand from a
+  deal or contact ("Start schedule") or when a deal is won (`on_won`) or lost
+  (`on_lost`), and adds ordinary tasks with due dates, so Needs attention, the
+  calendar feed, the CLI and the MCP server see them. Stopping one (an opt-out,
+  bought elsewhere) removes its open tasks and keeps the completed ones, so the
+  history stays accurate. The pack's `unsold` (by hand) and `sold` (on won)
+  schedules use its day-named templates.
 - **Relative values in view filters**: `@me` on the owner field and `@today` on
   date fields. The pack's "My open deals", "Appointments today", "Follow-up
   due today" and "Follow-up overdue" views use them.

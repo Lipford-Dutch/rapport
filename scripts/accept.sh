@@ -117,7 +117,7 @@ if ! printf '%s\n' "$invalid_out" | grep -q "fields.yml: contact\[0\]\.type:"; t
   exit 1
 fi
 
-# Install each shipped pack into an empty scratch database, export, and diff the four YAML files.
+# Install each shipped pack into an empty scratch database, export, and diff the YAML files.
 for pack_dir in $ROUNDTRIP_PACKS; do
   pack_slug="$(basename "$pack_dir")"
   bin/rapport pack validate "$pack_dir"
@@ -131,7 +131,7 @@ for pack_dir in $ROUNDTRIP_PACKS; do
   RAPPORT_DATA="$rt_data" bin/rapport pack install "$pack_dir"
   RAPPORT_DATA="$rt_data" bin/rapport pack export "$rt_export"
 
-  for yml in pack.yml pipelines.yml fields.yml views.yml; do
+  for yml in pack.yml pipelines.yml fields.yml views.yml schedules.yml; do
     if [ -f "$pack_dir/$yml" ]; then
       cp "$pack_dir/$yml" "$rt_src/$yml"
     fi

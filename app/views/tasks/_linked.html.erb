@@ -1,7 +1,41 @@
+<% schedulable = TaskSchedule::SUBJECT_TYPES.include?(subject.class.name) %>
+<% running_runs = schedulable ? subject.running_schedule_runs.to_a : [] %>
+<% startable = schedulable ? TaskSchedule.startable.where.not(id: running_runs.map(&:task_schedule_id)).to_a : [] %>
 <section class="fact-group" aria-labelledby="<%= dom_id(subject, :tasks_heading) %>">
   <div class="fact-group__head">
     <h2 id="<%= dom_id(subject, :tasks_heading) %>" class="fact-group__title">Open tasks</h2>
+    <% if startable.any? %>
+      <details class="menu schedule-picker">
+        <summary class="button button--quiet">
+          <%= icon("calendar-clock", size: :sm) %>
+          <span>Start schedule</span>
+        </summary>
+        <div class="menu__list">
+          <p class="menu__hint">Adds one task per step, starting today</p>
+          <% startable.each do |schedule| %>
+            <%= button_to polymorphic_path([ subject, :schedule_runs ]), params: { task_schedule_id: schedule.id }, class: "menu__item schedule-picker__item" do %>
+              <span><%= schedule.name %></span>
+              <span class="meta num"><%= pluralize(schedule.step_list.size, "task") %></span>
+            <% end %>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
   </div>
+  <% if running_runs.any? %>
+    <ul class="schedule-runs" aria-label="Running schedules">
+      <% running_runs.each do |run| %>
+        <li class="schedule-run" id="<%= dom_id(run) %>">
+          <%= icon("calendar-clock", size: :sm) %>
+          <span class="schedule-run__name"><%= run.task_schedule.name %></span>
+          <span class="meta">since <%= format_task_day(run.started_on) %></span>
+          <%= button_to "Stop", stop_schedule_run_path(run), method: :patch, class: "button button--quiet schedule-run__stop",
+                aria: { label: "Stop #{run.task_schedule.name}" },
+                form: { data: { turbo_confirm: "Stop #{run.task_schedule.name}? Its open tasks are removed; finished ones stay." } } %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
   <% if tasks.any? %>
     <ul class="tasks">
       <%= render partial: "tasks/task", collection: tasks, locals: { today: Date.current, context: subject } %>

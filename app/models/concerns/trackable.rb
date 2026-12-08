@@ -5,6 +5,7 @@ module Trackable
   included do
     has_many :activities, -> { order(occurred_at: :desc, id: :desc) }, as: :subject, dependent: :destroy
     has_many :tasks, as: :subject, dependent: :nullify
+    has_many :schedule_runs, as: :subject, dependent: :destroy
   end
 
   # The newest member-written activity (system entries and field edits do not
@@ -22,6 +23,11 @@ module Trackable
 
   def pinned_activities
     Activity.where(subject: self).pinned.includes(:user)
+  end
+
+  # Follow-up schedules running on this record, oldest first.
+  def running_schedule_runs
+    schedule_runs.running.includes(:task_schedule).order(:created_at, :id)
   end
 
   def open_tasks

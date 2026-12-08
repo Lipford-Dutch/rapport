@@ -1,0 +1,51 @@
+---
+- key: unsold
+  name: Unsold follow-up
+  start: manual
+  steps:
+  - day: 1
+    title: Send a thank-you and summary email
+    template: unsold-day-1
+  - day: 2
+    title: Text one question
+    template: unsold-day-2
+  - day: 3
+    title: Check-in call
+    template: unsold-day-3
+  - day: 7
+    title: Text about something new
+    template: unsold-day-7
+  - day: 14
+    title: Email the options
+    template: unsold-day-14
+  - day: 30
+    title: 'Text: still looking?'
+    template: unsold-day-30
+  - day: 60
+    title: Email a market update
+    template: unsold-day-60
+  - day: 90
+    title: Last regular check-in text
+    template: unsold-day-90
+- key: sold
+  name: Sold follow-up
+  start: on_won
+  steps:
+  - day: 1
+    title: Thank-you text
+    template: sold-day-1
+  - day: 3
+    title: Settling-in call
+    template: sold-day-3
+  - day: 7
+    title: 'Email: how did we do?'
+    template: sold-day-7
+  - day: 30
+    title: Text about the first service
+    template: sold-day-30
+  - day: 60
+    title: Check-in call
+    template: sold-day-60
+  - day: 90
+    title: Email the handover to service
+    template: sold-day-90

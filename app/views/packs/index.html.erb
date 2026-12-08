@@ -1,6 +1,6 @@
 <% content_for :title, "Packs" %>
 
-<%= render "shared/page_heading", title: "Packs", subtitle: "Install industry packs to add pipelines, custom fields, saved views, and message templates." %>
+<%= render "shared/page_heading", title: "Packs", subtitle: "Install industry packs to add pipelines, custom fields, saved views, message templates and task schedules." %>
 
 <section class="form-section" aria-labelledby="installed-packs-heading">
   <div class="form-section__head">
@@ -112,6 +112,9 @@
             <span><%= pluralize(pack.field_count, "custom field") %></span>
             <span><%= pluralize(pack.view_count, "saved view") %></span>
             <span><%= pluralize(pack.template_count, "template") %></span>
+            <% if pack.schedule_count.positive? %>
+              <span><%= pluralize(pack.schedule_count, "task schedule") %></span>
+            <% end %>
             <% if pack.sample_count.positive? %>
               <span><%= pluralize(pack.sample_count, "sample record") %></span>
             <% end %>
@@ -170,6 +173,17 @@
                   <ul class="pack__preview-list">
                     <% pack.templates.each do |t| %>
                       <li><strong><%= t["front"]["name"] %></strong> (<%= t["front"]["kind"] %>)</li>
+                    <% end %>
+                  </ul>
+                </div>
+              <% end %>
+
+              <% if pack.schedule_count.positive? %>
+                <div>
+                  <p class="meta">Task schedules</p>
+                  <ul class="pack__preview-list">
+                    <% pack.schedules.each do |s| %>
+                      <li><strong><%= s["name"] %></strong>: <%= TaskSchedule.trigger_label(s["start"]).downcase %>, days <%= Array(s["steps"]).map { |step| step["day"] }.join(", ") %></li>
                     <% end %>
                   </ul>
                 </div>

@@ -1,16 +1,18 @@
 module Rapport
   module Packs
-    # Validates views.yml, templates/, and sample/ for Validator.
+    # Validates views.yml, templates/, schedules.yml and sample/ for Validator.
     class ContentValidator
-      def initialize(pack, pack_field_keys, errors)
+      def initialize(pack, pack_field_keys, errors, check_db: false)
         @pack = pack
         @pack_field_keys = pack_field_keys
         @errors = errors
+        @check_db = check_db
       end
 
       def validate
         validate_views unless @pack.views.nil?
         validate_templates
+        validate_schedules unless @pack.schedules.nil?
         validate_samples
       end
 
@@ -207,6 +209,100 @@ module Rapport
             else
               check_length(file, "body", tpl["body"].to_s, max: ApplicationRecord::LONG_TEXT_MAX)
             end
+          end
+        end
+
+        def validate_schedules
+          list = @pack.schedules
+          unless list.is_a?(Array)
+            add_error("schedules.yml", nil, "must be a YAML list")
+            return
+          end
+
+          seen = {}
+          list.each_with_index do |schedule, idx|
+            validate_schedule_entry(schedule, idx, seen)
+          end
+        end
+
+        def validate_schedule_entry(schedule, idx, seen)
+          path = "[#{idx}]"
+          unless schedule.is_a?(Hash)
+            add_error("schedules.yml", path, "must be a mapping")
+            return
+          end
+
+          check_unknown_keys("schedules.yml", path, schedule, Schema::SCHEDULE_KEYS)
+
+          skey = schedule["key"]
+          if !skey.is_a?(String) || !Schema::SCHEDULE_KEY_FORMAT.match?(skey)
+            add_error("schedules.yml", "#{path}.key", "must use lowercase letters, numbers, hyphens, or underscores, starting with a letter")
+          elsif seen[skey]
+            add_error("schedules.yml", "#{path}.key", "duplicate schedule key #{skey.inspect}")
+          else
+            check_length("schedules.yml", "#{path}.key", skey)
+            seen[skey] = true
+          end
+
+          if !schedule["name"].is_a?(String) || schedule["name"].strip.empty?
+            add_error("schedules.yml", "#{path}.name", "is required and must be a non-empty string")
+          else
+            check_length("schedules.yml", "#{path}.name", schedule["name"])
+          end
+
+          unless schedule["start"].is_a?(String) && Schema::SCHEDULE_STARTS.include?(schedule["start"])
+            add_error("schedules.yml", "#{path}.start", "must be one of #{Schema::SCHEDULE_STARTS.join(', ')}")
+          end
+
+          steps = schedule["steps"]
+          if !steps.is_a?(Array) || steps.empty?
+            add_error("schedules.yml", "#{path}.steps", "must be a non-empty list")
+            return
+          end
+          if steps.size > TaskSchedule::MAX_STEPS
+            add_error("schedules.yml", "#{path}.steps", "can have at most #{TaskSchedule::MAX_STEPS} steps")
+          end
+
+          steps.each_with_index { |step, j| validate_schedule_step(step, "#{path}.steps[#{j}]") }
+        end
+
+        def validate_schedule_step(step, path)
+          unless step.is_a?(Hash)
+            add_error("schedules.yml", path, "must be a mapping")
+            return
+          end
+
+          check_unknown_keys("schedules.yml", path, step, Schema::SCHEDULE_STEP_KEYS)
+
+          day = step["day"]
+          unless day.is_a?(Integer) && day.between?(0, TaskSchedule::MAX_DAY)
+            add_error("schedules.yml", "#{path}.day", "must be a whole number from 0 to #{TaskSchedule::MAX_DAY}")
+          end
+
+          if !step["title"].is_a?(String) || step["title"].strip.empty?
+            add_error("schedules.yml", "#{path}.title", "is required and must be a non-empty string")
+          else
+            check_length("schedules.yml", "#{path}.title", step["title"])
+          end
+
+          return unless step.key?("template")
+
+          template = step["template"]
+          if !template.is_a?(String) || !Schema::TEMPLATE_KEY_FORMAT.match?(template)
+            add_error("schedules.yml", "#{path}.template", "must be a template key")
+          elsif !known_template_keys.include?(template)
+            where = @check_db ? "this pack's templates/ or the installed templates" : "this pack's templates/"
+            add_error("schedules.yml", "#{path}.template", "unknown template #{template.inspect} (not in #{where})")
+          end
+        end
+
+        # Template keys a schedule step may name: the pack's own, and with a
+        # database check the templates already installed.
+        def known_template_keys
+          @known_template_keys ||= begin
+            keys = Array(@pack.templates).filter_map { |t| t["key"] if t.is_a?(Hash) }
+            keys.concat(MessageTemplate.pluck(:key)) if @check_db
+            keys.to_set
           end
         end
 

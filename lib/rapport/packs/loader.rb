@@ -27,6 +27,7 @@ module Rapport
         fields = read_yaml("fields.yml", required: false)
         views = read_yaml("views.yml", required: false)
         templates = read_templates
+        schedules = read_yaml("schedules.yml", required: false)
         samples = read_samples
 
         Pack.new(
@@ -36,6 +37,7 @@ module Rapport
           fields: fields,
           views: views,
           templates: templates,
+          schedules: schedules,
           samples: samples,
           load_errors: @errors.freeze
         )
@@ -45,7 +47,7 @@ module Rapport
         def empty_pack(errors)
           Pack.new(
             dir: @dir, meta: nil, pipelines: nil, fields: nil,
-            views: nil, templates: [], samples: {}, load_errors: errors.freeze
+            views: nil, templates: [], schedules: nil, samples: {}, load_errors: errors.freeze
           )
         end
 

@@ -1,0 +1,90 @@
+<% content_for :title, "Schedules" %>
+<% content_for :shortcut_create_path, new_schedule_path %>
+
+<%= render "shared/page_heading", title: "Task schedules", subtitle: "A follow-up cadence: start one on a deal or contact and it adds a task for each step, due that many days later." do %>
+  <%= link_to new_schedule_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a schedule</span>
+  <% end %>
+<% end %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Schedule status">
+    <%= link_to "Active", schedules_path, "aria-current": (@show_archived ? nil : "page") %>
+    <%= link_to "Archived", schedules_path(archived: "1"), "aria-current": (@show_archived ? "page" : nil) %>
+  </nav>
+  <span class="view-bar__count"><%= pluralize(@schedules.size, @show_archived ? "archived schedule" : "schedule") %></span>
+</div>
+
+<% if @schedules.any? %>
+  <div class="pack-list">
+    <% @schedules.each do |schedule| %>
+      <article class="template-card" id="<%= dom_id(schedule) %>">
+        <div class="template-card__head">
+          <div class="template-card__title">
+            <h2><%= schedule.name %></h2>
+            <span class="meta"><%= TaskSchedule.trigger_label(schedule.start_trigger) %></span>
+            <% if schedule.from_pack? %>
+              <span class="from-pack">
+                <%= icon("package", size: :sm) %>
+                <span>From <%= schedule.pack_name %> pack</span>
+              </span>
+            <% end %>
+          </div>
+          <div class="actions">
+            <%= link_to edit_schedule_path(schedule), class: "button button--quiet" do %>
+              <%= icon("pencil", size: :sm) %>
+              <span>Edit</span>
+            <% end %>
+            <% if schedule.archived? %>
+              <%= button_to restore_schedule_path(schedule), method: :patch, class: "button" do %>
+                <%= icon("history", size: :sm) %>
+                <span>Restore</span>
+              <% end %>
+            <% else %>
+              <%= button_to archive_schedule_path(schedule), method: :patch, class: "button button--quiet",
+                    form: { data: { turbo_confirm: "Archive the schedule #{schedule.name}? It can no longer be started; schedules already running keep their tasks." } } do %>
+                <%= icon("archive", size: :sm) %>
+                <span>Archive</span>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+        <% running = @running_counts.fetch(schedule.id, 0) %>
+        <% if running.positive? %>
+          <p class="meta">Running on <%= pluralize(running, "record") %></p>
+        <% end %>
+        <ol class="schedule-steps" aria-label="Steps of <%= schedule.name %>">
+          <% schedule.step_list.each do |step| %>
+            <li>
+              <span class="schedule-steps__day num">Day <%= step["day"] %></span>
+              <span><%= step["title"] %></span>
+              <% if step["template"].present? %>
+                <% template = @templates_by_key[step["template"]] %>
+                <% if template %>
+                  · <%= link_to template.name, edit_template_path(template), class: "muted" %>
+                <% else %>
+                  · <span class="muted mono"><%= step["template"] %> (missing)</span>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      </article>
+    <% end %>
+  </div>
+<% elsif @show_archived %>
+  <div class="empty">
+    <p>No archived schedules.</p>
+  </div>
+<% else %>
+  <div class="empty">
+    <p>No task schedules yet.</p>
+    <div class="empty__actions">
+      <%= link_to "Add a schedule", new_schedule_path, class: "button button--primary" %>
+      <% if current_user&.owner? %>
+        <%= link_to "Browse packs", packs_path, class: "button" %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

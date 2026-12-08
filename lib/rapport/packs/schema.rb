@@ -35,16 +35,23 @@ module Rapport
 
       TEMPLATE_KEYS = %w[name kind subject].freeze
 
+      SCHEDULE_KEYS = %w[key name start steps].freeze
+      REQUIRED_SCHEDULE_KEYS = %w[key name start steps].freeze
+      SCHEDULE_STEP_KEYS = TaskSchedule::STEP_KEYS
+      SCHEDULE_STARTS = TaskSchedule::START_TRIGGERS
+
       NAME_FORMAT = /\A[a-z][a-z0-9-]*\z/
       VERSION_FORMAT = /\A\d+\.\d+\.\d+\z/
       PIPELINE_KEY_FORMAT = /\A[a-z0-9_-]+\z/
       FIELD_KEY_FORMAT = CustomField::KEY_FORMAT
       VIEW_KEY_FORMAT = SavedView::KEY_FORMAT
       TEMPLATE_KEY_FORMAT = MessageTemplate::KEY_FORMAT
+      SCHEDULE_KEY_FORMAT = TaskSchedule::KEY_FORMAT
 
       def self.all_documented_keys
         (PACK_KEYS + PIPELINE_KEYS + STAGE_KEYS + FIELD_KEYS +
           VIEW_KEYS + FILTER_KEYS + SORT_KEYS + TEMPLATE_KEYS +
+          SCHEDULE_KEYS + SCHEDULE_STEP_KEYS + SCHEDULE_STARTS +
           RECORD_TYPE_MAP.keys + CustomField::FIELD_TYPES +
           SavedView::OPS + SavedView::DIRECTIONS + MessageTemplate::KINDS).uniq.sort
       end

@@ -12,6 +12,13 @@
     <%= link_to subject_name(task.subject), task.subject, class: "task__about" %>
   <% end %>
   <span class="task__meta">
+    <% if (template = task_message_template(task)) %>
+      <%= link_to task_template_path(task, template), class: "task__template", title: "Template: #{template.name}",
+            data: { turbo_frame: "_top" }, aria: { label: "Open the template #{template.name}" } do %>
+        <%= icon("message-square", size: :sm) %>
+        <span class="task__template-name"><%= template.name %></span>
+      <% end %>
+    <% end %>
     <%= task_due_chip(task, today) %>
     <%= task_due_date(task.due_on) %>
     <span class="task__owner" title="<%= task.owner.name %>"><%= avatar(task.owner.name) %><span class="sr-only"><%= task.owner.name %></span></span>

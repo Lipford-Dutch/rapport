@@ -3,7 +3,7 @@ require "fileutils"
 module Rapport
   module Packs
     # Exports the current database's pipelines, active custom fields, saved views,
-    # and message templates as a canonical pack folder.
+    # message templates and task schedules as a canonical pack folder.
     class Exporter
       # notes: sentences about what was left out, for the person exporting.
       Result = Data.define(:success?, :dir, :files, :error, :notes)
@@ -44,6 +44,9 @@ module Rapport
         written << write_yaml("views.yml", views) if views.any?
 
         written.concat(write_templates)
+
+        schedules = build_schedules
+        written << write_yaml("schedules.yml", schedules) if schedules.any?
 
         Result.new(success?: true, dir: @dir, files: written, error: nil, notes: @notes)
       end
@@ -158,6 +161,26 @@ module Rapport
         def retired_field?(name, exported)
           key = Rapport::Views::Query.extract_custom_key(name)
           key.present? && !exported.include?("custom.#{key}")
+        end
+
+        # Active schedules in the order they were made. A step naming a template
+        # the export leaves out (archived or missing) keeps its task without the
+        # template, so the exported pack still validates.
+        def build_schedules
+          exported_templates = MessageTemplate.active.pluck(:key).to_set
+          TaskSchedule.active.ordered.map do |schedule|
+            steps = schedule.step_list.map do |step|
+              entry = { "day" => step["day"], "title" => step["title"] }
+              template = step["template"]
+              if template.present? && exported_templates.include?(template)
+                entry["template"] = template
+              elsif template.present?
+                @notes << "the schedule #{schedule.key.inspect} is exported without the template #{template.inspect}, which is archived or missing"
+              end
+              entry
+            end
+            { "key" => schedule.key, "name" => schedule.name, "start" => schedule.start_trigger, "steps" => steps }
+          end
         end
 
         def write_templates
