@@ -24,7 +24,9 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
       click_button "Install pack"
     end
     assert_text "Installed general 1.1.0."
-    assert_selector ".sidebar__pack", text: /general.*v1\.1\.0/m
+    assert_selector "a.sidebar__pack[href='#{packs_path}']", text: "general"
+    assert_no_selector ".sidebar__pack-version"
+    assert_selector ".sidebar__brand .sidebar__version", text: "v#{Rapport::VERSION}"
 
     # Saved view tab and filter chip on Contacts
     visit contacts_path

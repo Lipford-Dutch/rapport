@@ -1,7 +1,7 @@
 /* Base: reset, type, links, focus, utilities, icons. From docs/design/components.css; colors come from tokens.css only. */
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--surface-100); color: var(--ink); font: var(--type-body); }
+body { margin: 0; background: var(--surface-100); color: var(--ink); font: var(--type-body); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 a { color: var(--brand); text-underline-offset: 2px; transition: color var(--duration-fast) var(--ease-out); }
 a:hover { color: var(--brand-hover); }

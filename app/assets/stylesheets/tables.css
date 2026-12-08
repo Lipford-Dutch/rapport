@@ -1,4 +1,4 @@
-/* Page heading, view tabs, hairline tables, empty states, pagination, and action menus. */
+/* Page heading, view tabs, hairline tables, empty states, and pagination. Floating menus live in buttons.css. */
 
 .breadcrumb { margin-bottom: var(--space-2); font: var(--type-meta); color: var(--ink-muted); }
 .breadcrumb a { color: var(--ink-muted); text-decoration: none; }
@@ -9,16 +9,6 @@
 .page-heading__id { display: flex; align-items: center; gap: var(--space-3); }
 .page-heading__sub { margin-top: var(--space-1); color: var(--ink-muted); }
 .actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-
-/* Disclosure menu (More actions) */
-.menu { position: relative; }
-.menu > summary { list-style: none; }
-.menu > summary::-webkit-details-marker { display: none; }
-.menu__list { position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 15; min-width: 168px; display: grid; gap: 2px; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-100); }
-.menu__item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: var(--type-body); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
-.menu__item:hover { background: var(--surface-hover); color: var(--ink); }
-.menu__item--danger { color: var(--danger); }
-.menu__item--danger:hover { background: var(--danger-tint); color: var(--danger); }
 
 /* View bar and tabs */
 .view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
