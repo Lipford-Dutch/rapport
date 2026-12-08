@@ -5,12 +5,16 @@ class Task < ApplicationRecord
 
   belongs_to :owner, class_name: "User"
   belongs_to :subject, polymorphic: true, optional: true
+  # Set on a task a follow-up schedule created (see TaskSchedule).
+  belongs_to :schedule_run, optional: true
 
   normalizes :title, with: ->(v) { v.strip }
+  normalizes :template_key, with: ->(v) { v.to_s.strip.downcase.presence }
 
   validates :title, presence: true
   validates_length_when_changed :title, maximum: SHORT_TEXT_MAX
   validates :due_on, presence: true
+  validates_length_when_changed :template_key, maximum: SHORT_TEXT_MAX
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
   validate :subject_must_exist, if: -> { (new_record? || will_save_change_to_subject_type? || will_save_change_to_subject_id?) && (subject_type.present? || subject_id.present?) }
 
@@ -45,6 +49,14 @@ class Task < ApplicationRecord
     end
   end
 
+  # The active message template the task's schedule step suggests, if any.
+  def message_template
+    return nil if template_key.blank?
+    return @message_template if defined?(@message_template)
+
+    @message_template = MessageTemplate.active.find_by(key: template_key)
+  end
+
   def reschedule!(due_on)
     update!(due_on: due_on)
     self
@@ -70,6 +82,8 @@ class Task < ApplicationRecord
       owner_id: owner_id,
       subject_type: subject_type,
       subject_id: subject_id,
+      schedule_run_id: schedule_run_id,
+      template_key: template_key,
       completed_at: completed_at&.utc&.iso8601,
       created_at: created_at.utc.iso8601,
       updated_at: updated_at.utc.iso8601

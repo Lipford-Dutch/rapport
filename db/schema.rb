@@ -192,6 +192,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.index ["record_type", "position"], name: "index_saved_views_on_record_type_and_position"
   end
 
+  create_table "schedule_runs", force: :cascade do |t|
+    t.integer "task_schedule_id", null: false
+    t.string "subject_type", null: false
+    t.integer "subject_id", null: false
+    t.integer "started_by_id"
+    t.date "started_on", null: false
+    t.datetime "stopped_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["started_by_id"], name: "index_schedule_runs_on_started_by_id"
+    t.index ["subject_type", "subject_id"], name: "index_schedule_runs_on_subject"
+    t.index ["task_schedule_id"], name: "index_schedule_runs_on_task_schedule_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "ip_address"
@@ -232,6 +246,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.index ["name"], name: "index_tags_on_name", unique: true
   end
 
+  create_table "task_schedules", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "name", null: false
+    t.string "start_trigger", default: "manual", null: false
+    t.json "steps", default: [], null: false
+    t.string "pack_name"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_task_schedules_on_key", unique: true
+    t.index ["start_trigger", "archived_at"], name: "index_task_schedules_on_start_trigger_and_archived_at"
+  end
+
   create_table "tasks", force: :cascade do |t|
     t.string "title", null: false
     t.date "due_on", null: false
@@ -241,8 +268,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "schedule_run_id"
+    t.string "template_key"
     t.index ["completed_at", "due_on"], name: "index_tasks_on_completed_at_and_due_on"
     t.index ["owner_id"], name: "index_tasks_on_owner_id"
+    t.index ["schedule_run_id"], name: "index_tasks_on_schedule_run_id"
     t.index ["subject_type", "subject_id", "completed_at"], name: "index_tasks_on_subject_type_and_subject_id_and_completed_at"
   end
 
@@ -268,9 +298,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
   add_foreign_key "deals", "pipelines"
   add_foreign_key "deals", "stages"
   add_foreign_key "deals", "users", column: "owner_id"
+  add_foreign_key "schedule_runs", "task_schedules"
+  add_foreign_key "schedule_runs", "users", column: "started_by_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "stages", "pipelines"
   add_foreign_key "taggings", "tags"
+  add_foreign_key "tasks", "schedule_runs"
   add_foreign_key "tasks", "users", column: "owner_id"
 
   # Virtual tables defined in this database.

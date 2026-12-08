@@ -18,6 +18,9 @@ class AutoDealerPackTest < ActiveSupport::TestCase
     CustomField.delete_all
     SavedView.delete_all
     MessageTemplate.delete_all
+    Task.where.not(schedule_run_id: nil).delete_all
+    ScheduleRun.delete_all
+    TaskSchedule.delete_all
     InstalledPack.delete_all
     Current.clear_custom_fields_cache
   end
@@ -41,10 +44,11 @@ class AutoDealerPackTest < ActiveSupport::TestCase
     assert_equal 38, CustomField.count
     assert_equal 16, SavedView.count
     assert_equal 19, MessageTemplate.count
+    assert_equal %w[unsold sold], TaskSchedule.ordered.pluck(:key)
 
     Dir.mktmpdir do |out|
       assert Rapport::Packs::Exporter.export(out).success?
-      %w[pack.yml pipelines.yml fields.yml views.yml].each do |name|
+      %w[pack.yml pipelines.yml fields.yml views.yml schedules.yml].each do |name|
         assert_equal File.read(PACK_DIR.join(name)), File.read(File.join(out, name)), "#{name} did not round-trip"
       end
     end
@@ -167,5 +171,30 @@ class AutoDealerPackTest < ActiveSupport::TestCase
     readme = File.read(PACK_DIR.join("README.md"))
     assert_match(/built\s+from published sources, not from a dealership/, readme.lines.first(6).join)
     assert_match(/2026-12-03/, File.read(PACK_DIR.join("SOURCES.md")))
+  end
+
+  test "follow-up schedules: unsold by hand on the proposal's days, sold when a deal is won" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(PACK_DIR, sample: true, owner: users(:owner)).success?
+
+    unsold = TaskSchedule.find_by!(key: "unsold")
+    sold = TaskSchedule.find_by!(key: "sold")
+    assert_equal [ "manual", "on_won" ], [ unsold.start_trigger, sold.start_trigger ]
+    assert_equal [ 1, 2, 3, 7, 14, 30, 60, 90 ], unsold.step_list.map { |s| s["day"] }
+    assert_equal [ 1, 3, 7, 30, 60, 90 ], sold.step_list.map { |s| s["day"] }
+    keys = MessageTemplate.pluck(:key)
+    (unsold.step_list + sold.step_list).each { |step| assert_includes keys, step["template"] }
+
+    # The sample's won deals are history: loading them starts nothing.
+    assert_equal 0, ScheduleRun.count
+
+    deal = Deal.open.joins(:pipeline).where(pipelines: { key: "road_to_the_sale" }).first
+    travel_to Date.new(2026, 12, 8) do
+      deal.win!(by: users(:owner))
+    end
+    tasks = deal.tasks.where.not(schedule_run_id: nil).order(:due_on)
+    assert_equal 6, tasks.size
+    assert_equal Date.new(2026, 12, 9), tasks.first.due_on
+    assert_equal "sold-day-1", tasks.first.template_key
   end
 end

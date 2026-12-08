@@ -18,7 +18,7 @@ module Rapport
         validate_meta
         validate_pipelines unless @pack.pipelines.nil?
         validate_fields unless @pack.fields.nil?
-        ContentValidator.new(@pack, @pack_field_keys, @errors).validate
+        ContentValidator.new(@pack, @pack_field_keys, @errors, check_db: @check_db).validate
         @errors
       end
 

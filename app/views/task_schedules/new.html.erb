@@ -1,0 +1,5 @@
+<% content_for :title, "New schedule" %>
+<% breadcrumb = safe_join([ link_to("Schedules", schedules_path), " / ", "New schedule" ]) %>
+
+<%= render "shared/page_heading", title: "New schedule", breadcrumb: breadcrumb %>
+<%= render "form", task_schedule: @task_schedule %>

@@ -51,6 +51,21 @@ Rails.application.routes.draw do
     end
   end
 
+  # Follow-up task schedules: listed, written, edited, archived and restored by
+  # any member. A schedule is never deleted.
+  resources :schedules, except: %i[ show destroy ], controller: "task_schedules", as: :schedules do
+    member do
+      patch :archive
+      patch :restore
+    end
+  end
+  # Stopping a schedule running on a deal or contact.
+  resources :schedule_runs, only: [] do
+    member do
+      patch :stop
+    end
+  end
+
   get "attention" => "needs_attention#show", as: :needs_attention
   get "reports" => "reports#show", as: :reports
   get "search" => "search#show", as: :search
@@ -84,7 +99,12 @@ Rails.application.routes.draw do
     resources :files, only: %i[ create show destroy ], controller: "record_files"
   end
 
-  resources :contacts, except: :destroy, concerns: %i[ trackable attachable ] do
+  # Starting a follow-up schedule on a deal or contact.
+  concern :schedulable do
+    resources :schedule_runs, only: :create
+  end
+
+  resources :contacts, except: :destroy, concerns: %i[ trackable attachable schedulable ] do
     resource :avatar, only: %i[ show update destroy ], controller: "record_pictures"
     member do
       patch :archive
@@ -103,7 +123,7 @@ Rails.application.routes.draw do
   get "deals/board" => "deal_board#show", as: :deal_board
   patch "deals/board/:id" => "deal_board#update", as: :deal_board_move
 
-  resources :deals, except: :destroy, concerns: %i[ trackable attachable ] do
+  resources :deals, except: :destroy, concerns: %i[ trackable attachable schedulable ] do
     member do
       patch :archive
       patch :restore

@@ -101,6 +101,12 @@
             <span>Templates</span>
           <% end %>
         </li>
+        <li>
+          <%= link_to schedules_path, "aria-current": (controller_name == "task_schedules" ? "page" : nil) do %>
+            <%= icon("calendar-clock") %>
+            <span>Schedules</span>
+          <% end %>
+        </li>
       </ul>
     </nav>
 

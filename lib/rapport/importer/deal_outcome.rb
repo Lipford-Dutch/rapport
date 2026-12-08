@@ -44,8 +44,9 @@ module Rapport
           reason = @reason || deal.lost_reason
           deal.reopen!(by: by) if deal.closed?
           case @status
-          when "won" then deal.win!(by: by)
-          when "lost" then deal.lose!(reason: reason, by: by)
+          # A deal imported closed is history: no follow-up schedule starts.
+          when "won" then deal.win!(by: by, start_schedules: false)
+          when "lost" then deal.lose!(reason: reason, by: by, start_schedules: false)
           end
         end
         return unless @closed_on && deal.closed? && deal.closed_at&.to_date != @closed_on

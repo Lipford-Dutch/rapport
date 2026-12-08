@@ -35,4 +35,23 @@ module TasksHelper
     when Company, Deal then subject.name
     end
   end
+
+  # The active message template a scheduled task's step names, looked up once
+  # per request however many tasks are drawn.
+  def task_message_template(task)
+    return nil if task.template_key.blank?
+
+    @task_message_templates ||= MessageTemplate.active.index_by(&:key)
+    @task_message_templates[task.template_key]
+  end
+
+  # Where a task's template badge goes: the template filled in for the task's
+  # record, or the template itself when the task is about nothing.
+  def task_template_path(task, template)
+    if task.subject
+      polymorphic_path([ task.subject, :message_template ], id: template.id)
+    else
+      edit_template_path(template)
+    end
+  end
 end

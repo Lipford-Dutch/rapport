@@ -72,7 +72,7 @@ class TaskTest < ActiveSupport::TestCase
 
   test "to_cli_hash" do
     hash = tasks(:call_jordan).to_cli_hash
-    assert_equal %i[id title due_on owner_id subject_type subject_id completed_at created_at updated_at], hash.keys
+    assert_equal %i[id title due_on owner_id subject_type subject_id schedule_run_id template_key completed_at created_at updated_at], hash.keys
     assert_equal "2026-02-01", hash[:due_on]
     assert_equal "Deal", hash[:subject_type]
   end

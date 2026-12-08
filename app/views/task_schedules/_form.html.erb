@@ -1,0 +1,62 @@
+<%= render "shared/form_errors", record: task_schedule %>
+
+<%= form_with model: task_schedule, scope: :task_schedule, url: (task_schedule.persisted? ? schedule_path(task_schedule) : schedules_path), class: "form" do |form| %>
+  <div class="form-section">
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, autofocus: true, class: "input", maxlength: ApplicationRecord::SHORT_TEXT_MAX %>
+      </div>
+
+      <div class="field">
+        <%= form.label :start_trigger, "Starts" %>
+        <%= form.select :start_trigger, TaskSchedule::START_TRIGGERS.map { |t| [ TaskSchedule.trigger_label(t), t ] }, {}, class: "input" %>
+      </div>
+    </div>
+    <p class="hint">Any schedule can be started by hand from a deal or contact. One that starts when a deal is won or lost also starts by itself then, unless it is already running on that deal.</p>
+  </div>
+
+  <section class="form-section" aria-labelledby="schedule-steps-heading">
+    <div class="form-section__head">
+      <h2 id="schedule-steps-heading" class="form-section__title">Steps</h2>
+    </div>
+    <p class="hint">Each step adds a task due that many days after the start (day 0 is the start day). Leave a row empty to skip it; save to get more rows.</p>
+    <div class="step-rows">
+      <% @step_rows.each_with_index do |step, i| %>
+        <div class="step-row">
+          <div class="field">
+            <%= label_tag "step_day_#{i}", "Day" %>
+            <%= number_field_tag "task_schedule[steps][][day]", step["day"], id: "step_day_#{i}", min: 0, max: TaskSchedule::MAX_DAY, step: 1, class: "input num" %>
+          </div>
+          <div class="field">
+            <%= label_tag "step_title_#{i}", "Task" %>
+            <%= text_field_tag "task_schedule[steps][][title]", step["title"], id: "step_title_#{i}", class: "input", maxlength: ApplicationRecord::SHORT_TEXT_MAX %>
+          </div>
+          <div class="field step-row__template">
+            <%= label_tag "step_template_#{i}", "Template" %>
+            <%= select_tag "task_schedule[steps][][template]", options_for_select(@template_options, step["template"]), include_blank: "None", id: "step_template_#{i}", class: "input" %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <% if task_schedule.persisted? %>
+    <div class="form-section">
+      <dl class="facts">
+        <dt>Key</dt>
+        <dd class="mono"><%= task_schedule.key %></dd>
+        <% if task_schedule.from_pack? %>
+          <dt>Pack</dt>
+          <dd><%= task_schedule.pack_name %></dd>
+        <% end %>
+      </dl>
+      <p class="hint">Changing the steps affects schedules started from now on; tasks already added stay as they are.</p>
+    </div>
+  <% end %>
+
+  <div class="actions">
+    <%= form.submit "Save schedule", class: "button button--primary" %>
+    <%= link_to "Cancel", schedules_path, class: "button" %>
+  </div>
+<% end %>

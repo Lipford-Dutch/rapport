@@ -8,6 +8,7 @@ module Rapport
       :fields,
       :views,
       :templates,
+      :schedules,
       :samples,
       :load_errors
     ) do
@@ -45,6 +46,10 @@ module Rapport
 
       def template_count
         Array(templates).size
+      end
+
+      def schedule_count
+        schedules.is_a?(Array) ? schedules.size : 0
       end
 
       def sample_count

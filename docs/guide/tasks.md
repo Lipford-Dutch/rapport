@@ -39,6 +39,34 @@ it is **About** (a contact, company or deal, or nothing in particular). From
 the command line, `bin/rapport tasks update <id> --set due_on=2026-12-15`
 does the same; see the [command line](../reference/command-line.md).
 
+## Follow-up schedules
+
+A **schedule** is a follow-up cadence: a list of steps, each a number of days
+and a task title, and optionally a message template. **Schedules** in the
+sidebar lists them; any member can add one, edit its steps and archive it.
+A pack can bring its own.
+
+- **Starting one**: on a deal or contact, **Start schedule** above the Open
+  tasks lists the active schedules. Pick one and it adds a task for each step,
+  due that many days from today (day 0 is today). A deal's tasks go to the
+  deal's owner, a contact's to you. They are ordinary tasks: they appear on the
+  Tasks page, in Needs attention and in your calendar feed, and you can tick,
+  snooze or edit them like any other.
+- **Starting by itself**: a schedule set to start when a deal is won (or lost)
+  also starts when you mark a deal won (or lost), from the app, the command
+  line or the MCP server. It does not start twice on a deal while it still has
+  open tasks there, and a deal imported already won or lost starts nothing.
+- **Templates**: a task whose step names a template shows it beside the title.
+  Click it to open the template filled in for the record, ready to copy.
+- **Stopping one**: a running schedule shows above the record's tasks with a
+  **Stop** button, for an opt-out or a customer who went elsewhere. Stopping
+  removes its open tasks and keeps the ones already done; the record's
+  timeline notes both the start and the stop.
+
+Editing a schedule changes the tasks of schedules started from then on, not
+the tasks already added. Archiving a schedule stops it from being started;
+records it is already running on keep their tasks.
+
 ## Your tasks in a calendar app
 
 At the bottom of the Tasks page, **Calendar feed (.ics)** holds a private

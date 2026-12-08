@@ -2,7 +2,8 @@
 
 A **pack** is a folder of plain YAML, Markdown, and CSV files that shapes rapport
 for a specific line of work. A pack supplies pipelines and stages, custom fields,
-default saved views, message templates, and optional sample data.
+default saved views, message templates, follow-up task schedules, and optional
+sample data.
 Packs are pure data: they never execute code, and they never change styles or
 icons.
 
@@ -17,6 +18,7 @@ my-pack/
   fields.yml         # optional: typed custom fields per record type
   views.yml          # optional: default saved views per record type
   templates/         # optional: .md or .txt message templates with YAML front matter
+  schedules.yml      # optional: follow-up task schedules (cadences)
   sample/            # optional: CSV sample data (companies.csv, contacts.csv, deals.csv)
 ```
 
@@ -174,6 +176,58 @@ Installing creates a template only when its key is missing; a template that
 already exists (edited, archived or written in the app) is never changed. An
 export holds the active templates only.
 
+## `schedules.yml`
+
+A YAML list of follow-up task schedules (cadences). Starting a schedule on a
+deal or contact adds one ordinary task per step, due that many days after the
+start, owned by the deal's owner (or, on a contact, the member who started
+it). The tasks show up everywhere tasks do: the Tasks page, Needs attention,
+the calendar feed, the CLI and the MCP server. Stopping a running schedule
+removes its open tasks and keeps the completed ones.
+
+| Key | Required | Rules |
+|---|---|---|
+| `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`, starting with a letter) |
+| `name` | yes | Display name in the Start schedule menu and on the Schedules page |
+| `start` | yes | `manual` (started by hand from a deal or contact), `on_won` (also starts by itself when a deal is marked won) or `on_lost` (when a deal is marked lost) |
+| `steps` | yes | Non-empty list of steps (at most 50) |
+
+Each step has:
+
+| Key | Required | Rules |
+|---|---|---|
+| `day` | yes | Whole number of days after the start, `0` to `3650` (`0` is the start day) |
+| `title` | yes | The task's title |
+| `template` | no | A message template key from this pack's `templates/` (or, at install, a template already in the app). The task links to that template filled in for its record |
+
+Any schedule can also be started by hand. An `on_won` or `on_lost` schedule is
+not started twice on a deal while it still has open tasks there, and a deal
+imported (or loaded as sample data) already won or lost starts nothing.
+
+```yaml
+---
+- key: welcome
+  name: Welcome follow-up
+  start: manual
+  steps:
+  - day: 1
+    title: Send the welcome email
+    template: welcome-email
+  - day: 7
+    title: Check-in call
+- key: after-win
+  name: After a win
+  start: on_won
+  steps:
+  - day: 1
+    title: Thank-you note
+```
+
+Like templates, installing creates a schedule only when its key is missing; a
+schedule that already exists (edited or archived in the app) is never changed.
+An export holds the active schedules only, and drops a step's `template` when
+that template is archived (the step's task stays).
+
 ## `sample/`
 
 Optional CSV files loaded only when the user opts in (`--sample` in the CLI or
@@ -202,10 +256,10 @@ Installing a pack is **additive**, **idempotent**, and **transactional**:
 
 1. Every file is validated before anything is written; any error stops the install.
 2. Everything runs in one database transaction: a failure mid-install rolls everything back.
-3. Missing pipelines, stages, custom fields, saved views, and templates are created by key.
+3. Missing pipelines, stages, custom fields, saved views, templates, and schedules are created by key.
 4. Existing labels, groups, positions, stage names, and stage `hidden` flags are updated to match the pack.
    A pipeline keeps its place among the pipelines unless the install makes it the main one.
-5. Nothing is ever deleted: existing stages, fields, views, templates, and user records are untouched.
+5. Nothing is ever deleted: existing stages, fields, views, templates, schedules, and user records are untouched.
 6. Changing an existing custom field's `type` or `key` is refused with a validation error.
 7. Installing the same version twice is a no-op (no row's `updated_at` changes).
 8. Upgrading to a newer semantic version adds new items and updates labels/positions.
@@ -303,10 +357,10 @@ Excited to get started on your project. Here is our agenda for the kickoff call.
 
 `packs/auto-dealer/` is a full pack built the same way: its own ten-stage
 pipeline, 38 grouped custom fields, 16 views (including `@me` and `@today`
-ones), 19 templates, sample data for an invented store with won and lost
-deals, and a `SOURCES.md` listing the published sources it was built from (no
-dealership has used it yet). Its `PROPOSALS.md` lists what the format cannot
-express yet, such as task schedules.
+ones), 19 templates, an unsold and a sold follow-up schedule built on them,
+sample data for an invented store with won and lost deals, and a `SOURCES.md`
+listing the published sources it was built from (no dealership has used it
+yet). Its `PROPOSALS.md` lists what the format cannot express yet.
 
 ## Validating, installing, exporting, and sharing
 
