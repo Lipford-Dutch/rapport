@@ -129,6 +129,13 @@ module Rapport
               columns = v.column_list.reject { |name| retired_field?(name, exported) }
               dropped.concat(v.column_list - columns)
               entry["columns"] = columns if columns.any?
+              if v.group_by.present?
+                if retired_field?(v.group_by, exported)
+                  dropped << v.group_by
+                else
+                  entry["group_by"] = v.group_by
+                end
+              end
               if dropped.any?
                 @notes << "the #{type_key} view #{v.key.inspect} is exported without #{dropped.uniq.join(', ')}, which is retired"
               end

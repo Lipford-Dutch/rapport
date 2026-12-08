@@ -37,6 +37,10 @@ export default class extends Controller {
     this.openMenus().forEach((other) => {
       if (other !== menu && !other.contains(menu)) other.open = false
     })
+    // A menu low in the scrolling sidebar would open out of sight.
+    if (menu.closest(".sidebar__scroll")) {
+      menu.querySelector(".menu__list, .menu__panel")?.scrollIntoView({ block: "nearest" })
+    }
   }
 
   openMenus() {

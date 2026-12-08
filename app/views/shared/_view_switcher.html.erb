@@ -1,0 +1,38 @@
+<%# Built-in tabs, the open saved view as a highlighted tab, and every saved view
+    for this record type in one Views menu, so a pack's many views never sprawl. %>
+<div class="view-switcher">
+  <nav class="view-tabs" aria-label="<%= aria_label %>">
+    <% tabs.each do |label, url, current| %>
+      <%= link_to label, url, "aria-current": (current ? "page" : nil) %>
+    <% end %>
+    <% if active_saved_view %>
+      <%= link_to saved_path.call(active_saved_view), class: "view-tabs__saved", "aria-current": "page" do %>
+        <%= icon("bookmark", size: :sm) %>
+        <span><%= active_saved_view.name %></span>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <% if saved_views.any? %>
+  <details class="menu view-switcher__menu">
+    <summary class="button button--quiet">
+      <span>Views</span>
+      <span class="view-switcher__count"><%= saved_views.size %></span>
+      <%= icon("chevron-down", size: :sm) %>
+    </summary>
+    <div class="menu__list">
+      <% saved_views.each do |sv| %>
+        <%= link_to saved_path.call(sv), class: "menu__item", "aria-current": (sv == active_saved_view ? "page" : nil) do %>
+          <%= icon("bookmark", size: :sm) %>
+          <span><%= sv.name %></span>
+        <% end %>
+      <% end %>
+      <div class="menu__separator" role="separator"></div>
+      <%= link_to new_saved_view_path(record_type: record_type), class: "menu__item" do %>
+        <%= icon("plus", size: :sm) %>
+        <span>New view</span>
+      <% end %>
+    </div>
+  </details>
+  <% end %>
+</div>

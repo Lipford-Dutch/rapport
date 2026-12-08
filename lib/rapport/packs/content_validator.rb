@@ -88,6 +88,13 @@ module Rapport
           validate_view_filters(path, record_type, view["filters"], extra) if view.key?("filters") && !view["filters"].nil?
           validate_view_sort(path, record_type, view["sort"], extra) if view.key?("sort") && !view["sort"].nil?
           validate_view_columns(path, record_type, view["columns"], extra) if view.key?("columns") && !view["columns"].nil?
+          validate_view_group_by(path, record_type, view["group_by"], extra) if view.key?("group_by") && !view["group_by"].nil?
+        end
+
+        def validate_view_group_by(path, record_type, group_by, extra)
+          return if group_by.is_a?(String) && Views::Grouping.valid?(record_type, group_by, extra_custom_keys: extra)
+
+          add_error("views.yml", "#{path}.group_by", "unknown group field #{group_by.inspect} for #{record_type}")
         end
 
         def validate_view_filters(path, record_type, filters, extra)

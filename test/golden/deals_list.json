@@ -21,7 +21,8 @@
     ],
     "archived_at": null,
     "created_at": "2026-01-18T10:00:00Z",
-    "updated_at": "2026-01-22T10:00:00Z"
+    "updated_at": "2026-01-22T10:00:00Z",
+    "last_activity_at": "2026-01-21T14:02:00Z"
   },
   {
     "id": 302,
@@ -41,7 +42,8 @@
     "tags": [],
     "archived_at": null,
     "created_at": "2026-01-17T10:00:00Z",
-    "updated_at": "2026-01-28T15:00:00Z"
+    "updated_at": "2026-01-28T15:00:00Z",
+    "last_activity_at": null
   },
   {
     "id": 303,
@@ -61,7 +63,8 @@
     "tags": [],
     "archived_at": null,
     "created_at": "2026-01-16T10:00:00Z",
-    "updated_at": "2026-01-27T12:00:00Z"
+    "updated_at": "2026-01-27T12:00:00Z",
+    "last_activity_at": null
   },
   {
     "id": 305,
@@ -81,6 +84,7 @@
     "tags": [],
     "archived_at": null,
     "created_at": "2026-01-19T10:00:00Z",
-    "updated_at": "2026-01-23T10:00:00Z"
+    "updated_at": "2026-01-23T10:00:00Z",
+    "last_activity_at": null
   }
 ]

@@ -105,4 +105,106 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Value is greater than 4000", response.body
     assert_match deals(:renewal).name, response.body
   end
+
+  test "deleting a view removes it and returns to its list; a pack view says the pack brings it back" do
+    sign_in_as(users(:member))
+    view = saved_views(:high_value_deals)
+
+    get edit_saved_view_path(view)
+    assert_response :success
+    assert_select "form[action=?] button", saved_view_path(view), text: /Delete view/
+    assert_match "Reinstalling the general pack brings it back", response.body
+
+    assert_difference "SavedView.count", -1 do
+      delete saved_view_path(view)
+    end
+    assert_redirected_to deals_path
+    follow_redirect!
+    assert_match "Deleted the view", response.body
+  end
+
+  test "duplicating a view opens the copy for editing" do
+    sign_in_as(users(:member))
+    view = saved_views(:with_email)
+
+    assert_difference "SavedView.count", 1 do
+      post duplicate_saved_view_path(view)
+    end
+    copy = SavedView.order(:id).last
+    assert_redirected_to edit_saved_view_path(copy)
+    assert_equal "#{view.name} (copy)", copy.name
+    assert_equal view.filters, copy.filters
+    assert_nil copy.pack_name
+  end
+
+  test "a blank new view can switch record type; one saved from a list cannot" do
+    sign_in_as(users(:member))
+
+    get new_saved_view_path(record_type: "Deal")
+    assert_response :success
+    assert_select "nav.segmented a[aria-current=page]", text: "Deals"
+    assert_select "nav.segmented a[href=?]", new_saved_view_path(record_type: "Company"), text: "Companies"
+    assert_select "select#saved_view_group_by option[value=stage]"
+    assert_select "input[type=checkbox][value=last_activity_at]"
+
+    get new_saved_view_path(record_type: "Contact", f: [ "email|is_present" ])
+    assert_response :success
+    assert_select "nav.segmented", count: 0
+  end
+
+  test "a view saves group_by and optional columns, and editing keeps the columns a pack listed" do
+    sign_in_as(users(:member))
+
+    post saved_views_path, params: {
+      saved_view: { record_type: "Deal", name: "By stage", group_by: "stage", columns: %w[last_activity_at status], filters: [] }
+    }
+    view = SavedView.find_by!(name: "By stage")
+    assert_equal "stage", view.group_by
+    assert_equal %w[last_activity_at status], view.columns
+
+    view.update!(columns: %w[name contact status])
+    get edit_saved_view_path(view)
+    assert_select "input[type=hidden][name=?][value=name]", "saved_view[columns][]"
+    assert_select "input[type=checkbox][value=status][checked]"
+
+    post saved_views_path, params: { saved_view: { record_type: "Deal", name: "Bad group", group_by: "value" } }
+    assert_response :unprocessable_entity
+  end
+
+  test "a grouped deal view shows a header per group with a count and a total, and last activity when asked" do
+    sign_in_as(users(:member))
+    view = SavedView.create!(record_type: "Deal", name: "Grouped", group_by: "stage", columns: %w[last_activity_at])
+
+    get deals_path(saved_view: view.key)
+    assert_response :success
+    assert_select "tr.table__group th[scope=rowgroup]", text: /Qualified\s+1 deal\s+\$4,200\.00/
+    assert_select "th", text: "Last activity"
+    assert_select "tbody", minimum: 2
+  end
+
+  test "the sidebar groups views by record type with a menu for each, and the list has a Views menu" do
+    sign_in_as(users(:member))
+
+    get contacts_path(saved_view: saved_views(:with_email).key)
+    assert_response :success
+    assert_select "details.sidebar-disclosure[open][data-disclosure-keep-open-value=true]"
+    assert_select ".sidebar-disclosure .nav__count", text: SavedView.count.to_s
+    assert_select ".sidebar-views__type", text: "Contacts"
+    assert_select ".sidebar-views__type", text: "Deals"
+    assert_select "a.sidebar-views__add[aria-label=?][href=?]", "New saved view", new_saved_view_path
+    assert_select ".sidebar-view details.menu form[action=?]", duplicate_saved_view_path(saved_views(:with_email))
+    assert_select ".view-switcher a.view-tabs__saved[aria-current=page]", text: saved_views(:with_email).name
+    assert_select ".view-switcher__menu .menu__item", text: /New view/
+  end
+
+  test "with more than five views the sidebar section starts folded unless one is open" do
+    sign_in_as(users(:member))
+    5.times { |n| SavedView.create!(record_type: "Company", name: "Extra #{n}") }
+
+    get companies_path
+    assert_select "details.sidebar-disclosure:not([open])"
+
+    get companies_path(saved_view: SavedView.find_by!(name: "Extra 3").key)
+    assert_select "details.sidebar-disclosure[open]"
+  end
 end

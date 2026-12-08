@@ -17,10 +17,10 @@ class ContactsController < ApplicationController
     prepare_list_options(Contact)
 
     scope = (@show_archived ? Contact.archived : Contact.active).includes(:company, :tags)
-    scope = apply_list_filters(scope)
+    scope = group_list(apply_list_filters(scope))
     return stream_csv(list_export(Contact, scope), "contacts") if request.format.csv?
 
-    @page = Page.paginate(scope, page: params[:page])
+    @page = paginate_list(scope)
     @contacts = @page.records
   end
 

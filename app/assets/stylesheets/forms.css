@@ -6,11 +6,12 @@
 .form-section:first-child { padding-top: 0; border-top: 0; }
 .form-section__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .form-section__title { font: var(--type-heading); letter-spacing: var(--tracking-heading); }
+.form-section--danger { max-width: 680px; margin-top: var(--space-6); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .form-grid__full { grid-column: 1 / -1; }
 
 .field { display: grid; gap: var(--space-1); align-content: start; }
-.field label { font: var(--type-meta); color: var(--ink); }
+.field label, .field__label { font: var(--type-meta); color: var(--ink); }
 .input { width: 100%; min-height: 34px; padding: 6px var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink); font: var(--type-body); box-shadow: var(--shadow-xs); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
 .input::placeholder { color: var(--ink-muted); opacity: 1; }
 .input:hover { border-color: var(--line-strong); }

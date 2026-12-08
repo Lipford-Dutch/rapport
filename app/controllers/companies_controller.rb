@@ -16,10 +16,10 @@ class CompaniesController < ApplicationController
     prepare_list_options(Company)
 
     scope = (@show_archived ? Company.archived : Company.active).includes(:tags)
-    scope = apply_list_filters(scope)
+    scope = group_list(apply_list_filters(scope))
     return stream_csv(list_export(Company, scope), "companies") if request.format.csv?
 
-    @page = Page.paginate(scope, page: params[:page])
+    @page = paginate_list(scope)
     @companies = @page.records
   end
 

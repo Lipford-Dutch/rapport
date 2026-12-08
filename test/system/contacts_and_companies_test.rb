@@ -75,7 +75,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     assert_text "Senior Manager"
 
     # Archive and restore contact
-    find("details.menu summary").click
+    find("main details.menu summary").click
     click_button "Archive"
     assert_selector ".chip", text: "Archived"
 
@@ -86,18 +86,18 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
 
     click_link "Avery Stone"
     assert_selector "h1", text: "Avery Stone"
-    find("details.menu summary").click
+    find("main details.menu summary").click
     click_button "Restore"
     assert_no_selector ".chip", text: "Archived"
 
     # Archive and restore company
     click_link "Beacon Works"
     assert_selector "h1", text: "Beacon Works"
-    find("details.menu summary").click
+    find("main details.menu summary").click
     click_button "Archive"
     assert_selector ".chip", text: "Archived"
 
-    find("details.menu summary").click
+    find("main details.menu summary").click
     click_button "Restore"
     assert_no_selector ".chip", text: "Archived"
 

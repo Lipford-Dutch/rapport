@@ -140,7 +140,7 @@ class DealTest < ActiveSupport::TestCase
 
   test "to_cli_hash has a fixed key order and ISO 8601 UTC times" do
     hash = @deal.to_cli_hash
-    assert_equal %i[id external_id name contact_id company_id value owner_id pipeline_id stage_id stage_key status closed_at lost_reason custom tags archived_at created_at updated_at], hash.keys
+    assert_equal %i[id external_id name contact_id company_id value owner_id pipeline_id stage_id stage_key status closed_at lost_reason custom tags archived_at created_at updated_at last_activity_at], hash.keys
     assert_equal "4200.00", hash[:value]
     assert_equal "2026-01-22T10:00:00Z", hash[:updated_at]
   end

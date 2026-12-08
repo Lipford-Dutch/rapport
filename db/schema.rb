@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_014353) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_120100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -65,8 +65,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_014353) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.json "custom_values", default: {}, null: false
+    t.datetime "last_activity_at"
     t.index ["archived_at"], name: "index_companies_on_archived_at"
     t.index ["external_id"], name: "index_companies_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["last_activity_at"], name: "index_companies_on_last_activity_at"
     t.index ["name"], name: "index_companies_on_name"
   end
 
@@ -83,9 +85,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_014353) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.json "custom_values", default: {}, null: false
+    t.datetime "last_activity_at"
     t.index ["archived_at"], name: "index_contacts_on_archived_at"
     t.index ["company_id"], name: "index_contacts_on_company_id"
     t.index ["external_id"], name: "index_contacts_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["last_activity_at"], name: "index_contacts_on_last_activity_at"
     t.index ["last_name", "first_name"], name: "index_contacts_on_last_name_and_first_name"
   end
 
@@ -122,9 +126,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_014353) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.json "custom_values", default: {}, null: false
+    t.datetime "last_activity_at"
     t.index ["company_id"], name: "index_deals_on_company_id"
     t.index ["contact_id"], name: "index_deals_on_contact_id"
     t.index ["external_id"], name: "index_deals_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["last_activity_at"], name: "index_deals_on_last_activity_at"
     t.index ["owner_id"], name: "index_deals_on_owner_id"
     t.index ["pipeline_id"], name: "index_deals_on_pipeline_id"
     t.index ["stage_id"], name: "index_deals_on_stage_id"
@@ -176,6 +182,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_014353) do
     t.string "pack_name"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "group_by"
     t.index ["record_type", "key"], name: "index_saved_views_on_record_type_and_key", unique: true
     t.index ["record_type", "position"], name: "index_saved_views_on_record_type_and_position"
   end

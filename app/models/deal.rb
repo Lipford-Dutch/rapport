@@ -129,7 +129,8 @@ class Deal < ApplicationRecord
       tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,
       created_at: created_at.utc.iso8601,
-      updated_at: updated_at.utc.iso8601
+      updated_at: updated_at.utc.iso8601,
+      last_activity_at: last_activity_at&.utc&.iso8601
     }
   end
 

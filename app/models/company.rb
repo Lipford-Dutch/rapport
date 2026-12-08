@@ -5,7 +5,7 @@ class Company < ApplicationRecord
   include Taggable
   include Searchable
 
-  SORT_COLUMNS = %w[name website phone created_at updated_at].freeze
+  SORT_COLUMNS = %w[name website phone created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
 
   has_many :contacts, dependent: :nullify
@@ -67,7 +67,8 @@ class Company < ApplicationRecord
       tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,
       created_at: created_at.utc.iso8601,
-      updated_at: updated_at.utc.iso8601
+      updated_at: updated_at.utc.iso8601,
+      last_activity_at: last_activity_at&.utc&.iso8601
     }
   end
 end

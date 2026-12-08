@@ -98,8 +98,9 @@ class DealsTest < ApplicationSystemTestCase
       JS
     end
 
-  # A pack can add many saved views; the tabs scroll inside their own row.
-  test "a list with many view tabs never makes the page scroll sideways" do
+  # A pack can add many saved views; they live in one Views menu, and the open
+  # one shows as a tab, so the tab row never sprawls.
+  test "a list with many saved views never makes the page scroll sideways" do
     16.times do |n|
       SavedView.create!(record_type: "Deal", key: "wide_view_#{n}", name: "A long view name number #{n}", position: 50 + n)
     end
@@ -108,9 +109,12 @@ class DealsTest < ApplicationSystemTestCase
     [ [ 360, 800 ], [ 1400, 900 ] ].each do |width, height|
       page.driver.browser.manage.window.resize_to(width, height)
       visit deals_path
-      assert_selector ".view-tabs a", text: "A long view name number 15"
+      assert_no_selector ".view-tabs a", text: "A long view name number 15"
       assert_equal 0, page.evaluate_script(overflow), "#{width}px wide"
-      assert_operator page.evaluate_script("document.querySelector('nav[aria-label=\"Deal views\"]').scrollWidth"), :>, width
+
+      open_saved_view "A long view name number 15"
+      assert_selector ".view-tabs a.view-tabs__saved[aria-current='page']", text: "A long view name number 15"
+      assert_equal 0, page.evaluate_script(overflow), "#{width}px wide, with a view open"
     end
   ensure
     page.driver.browser.manage.window.resize_to(1400, 900)

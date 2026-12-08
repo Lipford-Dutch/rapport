@@ -1,4 +1,30 @@
 module SavedViewsHelper
+  ListSection = Data.define(:group, :records)
+
+  # The rows of a list in sections: one per group for a grouped view, else one.
+  def list_sections(records)
+    if @groups
+      @groups.map { |group| ListSection.new(group: group, records: group.records) }
+    else
+      [ ListSection.new(group: nil, records: records) ]
+    end
+  end
+
+  # A group's value as shown in its header row; "None" for an empty value.
+  def group_label(grouping, group)
+    return tag.span("None", class: "muted") if group.key.nil?
+
+    record = group.records.first
+    if (assoc = grouping.association)
+      record.public_send(assoc)&.name || tag.span("None", class: "muted")
+    elsif (field = grouping.custom_field)
+      format_custom_value(record, field)
+    elsif grouping.field == "status"
+      group.key.to_s.capitalize
+    else
+      group.key.to_s
+    end
+  end
   def encode_filter(filter)
     if SavedView::VALUELESS_OPS.include?(filter["op"])
       "#{filter['field']}|#{filter['op']}"
