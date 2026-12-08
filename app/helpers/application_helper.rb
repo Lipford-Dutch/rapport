@@ -7,13 +7,48 @@ module ApplicationHelper
       .html_safe # committed SVG asset, never user input
   end
 
-  def avatar(name, kind: :person, size: nil)
-    initials = name.to_s.strip.split(/\s+/).first(2).map { |w| w[0] }.join.upcase
-    initials = "?" if initials.blank?
+  # A person's or company's avatar: the uploaded photo or logo when there is
+  # one, otherwise up to two initials. Takes a Contact, a Company or a name.
+  def avatar(subject, kind: nil, size: nil)
+    kind ||= subject.is_a?(Company) ? :company : :person
     classes = [ "avatar" ]
     classes << "avatar--#{kind}" unless kind == :person
     classes << "avatar--#{size}" if size
-    tag.span(initials, class: classes.join(" "), "aria-hidden": "true")
+
+    if subject.respond_to?(:picture?) && subject.picture?
+      classes << "avatar--image"
+      return tag.span(class: classes.join(" "), "aria-hidden": "true") do
+        image_tag(picture_path(subject), alt: "", loading: "lazy", decoding: "async", class: "avatar__image")
+      end
+    end
+
+    tag.span(monogram(avatar_name(subject)), class: classes.join(" "), "aria-hidden": "true")
+  end
+
+  # Up to two initials from the words of a name, skipping punctuation:
+  # "Alder & Pine Studio" is AP, not A&.
+  def monogram(name)
+    initials = name.to_s.scan(/[[:alnum:]]+/).first(2).map { |word| word[0] }.join.upcase
+    initials.presence || "?"
+  end
+
+  def avatar_name(subject)
+    case subject
+    when Contact then subject.full_name
+    when Company then subject.name
+    else subject.to_s
+    end
+  end
+
+  # The signed-in route that serves a record's photo or logo; the blob id in
+  # the query lets the browser cache it until it is replaced.
+  def picture_path(record)
+    polymorphic_path([ record, record.picture_name ], v: record.picture.blob_id)
+  end
+
+  # The signed-in route that downloads one of a record's files.
+  def record_file_path(record, attachment)
+    polymorphic_path([ record, :file ], id: attachment.id)
   end
 
   def format_date(time, with_time: false)

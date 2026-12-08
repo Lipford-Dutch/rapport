@@ -6,6 +6,7 @@ class Deal < ApplicationRecord
   include HasCustomFields
   include Taggable
   include Searchable
+  include HasFiles
   include Deal::Sorting
 
   STATUSES = %w[open won lost].freeze

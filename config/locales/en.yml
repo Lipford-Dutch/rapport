@@ -29,3 +29,9 @@
 
 en:
   hello: "Hello world"
+  activerecord:
+    attributes:
+      contact:
+        avatar: "Photo"
+      company:
+        logo: "Logo"

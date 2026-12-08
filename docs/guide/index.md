@@ -33,6 +33,8 @@ one, an add button.
   keep.
 - [Saved views and filters](saved-views.md): lists cut the way you need them.
 - [Search](search.md): finding anything from any page.
+- [Photos, logos and files](photos-and-files.md): pictures for contacts and
+  companies, and documents kept on a record.
 - [Import and export](import-export.md): bringing a spreadsheet in, and
   taking lists out.
 - [Keyboard shortcuts](keyboard.md).
