@@ -43,7 +43,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     click_button "Create Company"
 
     assert_selector "h1", text: "Beacon Works"
-    assert_text "https://beacon.example"
+    assert_link "beacon.example", href: "https://beacon.example"
 
     # Edit company
     click_link "Edit"
