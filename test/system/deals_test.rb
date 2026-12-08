@@ -23,9 +23,11 @@ class DealsTest < ApplicationSystemTestCase
 
     click_button "Advance to Qualified"
     assert_selector ".stage-bar .meta", text: "Stage 2 of 4 · Qualified"
-    select "Negotiation", from: "Stage"
-    click_button "Move"
+    # Choosing a stage moves the deal at once; there is no Move button with JavaScript on.
+    assert_no_button "Move"
+    select "Negotiation", from: "Move to stage"
     assert_selector ".stage-bar .meta", text: "Stage 4 of 4 · Negotiation"
+    assert_equal "Negotiation", Deal.find_by!(name: "Harbor annual order").stage.name
     assert_no_button "Advance to"
     assert_selector ".activity", text: "Moved from Qualified to Negotiation"
 
@@ -56,7 +58,10 @@ class DealsTest < ApplicationSystemTestCase
 
     drag_card("#card_deal_301", "#column_stage_13")
     assert_selector "#column_stage_13 #card_deal_301"
-    assert_selector "#column_stage_12 .board-column__count", text: "0 deals"
+    # The stage it left is empty now, so it folds to a slim rail; its toggle opens it.
+    assert_selector "#column_stage_12.is-collapsed"
+    find("#column_stage_12 .board-column__toggle").click
+    assert_selector "#column_stage_12:not(.is-collapsed) .board-column__count", text: "0 deals"
     assert_selector "#column_stage_13 .board-column__total", text: "$4,200.00"
     assert_equal stages(:proposal), deals(:renewal).reload.stage
 
@@ -66,8 +71,12 @@ class DealsTest < ApplicationSystemTestCase
       click_button "Move"
     end
     assert_selector "#column_stage_14 #card_deal_301"
-    assert_selector "#column_stage_13 .board-column__count", text: "0 deals"
+    assert_selector "#column_stage_13.is-collapsed .board-column__count", text: "0 deals", visible: :all
     assert_equal "still here", page.evaluate_script("window.boardMarker")
+
+    # A click anywhere on a card opens its deal; the card menu does not.
+    find("#card_deal_301 .deal__amount").click
+    assert_selector "h1", text: "Northstar renewal"
   end
 
   test "the board shows one stage at a time on a phone" do

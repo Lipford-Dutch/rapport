@@ -2,15 +2,25 @@
     class="deal"
     draggable="true"
     data-deal-id="<%= deal.id %>"
+    data-row-link-url="<%= deal_path(deal) %>"
     data-action="dragstart->board#dragstart dragend->board#dragend">
   <%= link_to deal.name, deal, class: "deal__name" %>
   <div class="deal__row">
-    <span class="muted"><%= deal.contact.full_name %></span>
+    <span class="deal__contact muted"><%= deal.contact.full_name %></span>
     <span class="deal__amount"><%= number_to_currency(deal.value) %></span>
   </div>
-  <div class="deal__row">
-    <span class="meta"><%= deal.owner.name %></span>
-    <details class="menu">
+  <div class="deal__row deal__foot">
+    <span class="deal__owner" title="Owner: <%= deal.owner.name %>">
+      <%= avatar(deal.owner.name, size: :xs) %>
+      <span class="deal__owner-name meta"><%= deal.owner.name %></span>
+    </span>
+    <% if column.without_next_task?(deal) %>
+      <span class="deal__no-task" title="No open task is planned for this deal">
+        <%= icon("circle-alert", size: :sm) %>
+        <span>No next task</span>
+      </span>
+    <% end %>
+    <details class="menu deal__menu">
       <summary class="button button--quiet button--icon" aria-label="Move <%= deal.name %>">
         <%= icon("ellipsis") %>
       </summary>

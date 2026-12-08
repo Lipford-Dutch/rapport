@@ -38,7 +38,7 @@ class DealsController < ApplicationController
   end
 
   def show
-    @stages = @deal.pipeline.stages.to_a
+    @stages = @deal.pipeline.visible_stages(including: @deal.stage)
     @activities = @deal.timeline
     @tasks = @deal.open_tasks
   end
@@ -49,7 +49,7 @@ class DealsController < ApplicationController
       contact_id: params[:contact_id],
       company_id: params[:company_id],
       owner: Current.user,
-      stage: @pipeline.stages.first
+      stage: @pipeline.visible_stages.first
     )
     set_form_options
   end
@@ -114,7 +114,7 @@ class DealsController < ApplicationController
       @owners = User.active.or(User.where(id: deal&.owner_id)).order(:name, :id)
       @pipelines ||= Pipeline.active.ordered.to_a
       @pipeline = deal&.pipeline || deal&.stage&.pipeline || @pipeline || Pipeline.current
-      @stages = @pipeline.stages
+      @stages = @pipeline.visible_stages(including: deal&.stage)
     end
 
     # A saved view that names a pipeline (pipeline is ...) shows that pipeline.

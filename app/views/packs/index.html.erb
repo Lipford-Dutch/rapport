@@ -114,7 +114,7 @@
                   <p class="meta">Pipelines and stages</p>
                   <ul class="pack__preview-list">
                     <% pack.pipelines.each do |p| %>
-                      <li><strong><%= p["name"] %></strong>: <%= Array(p["stages"]).map { |s| s["name"] }.join(" → ") %></li>
+                      <li><strong><%= p["name"] %></strong>: <%= Array(p["stages"]).map { |s| s["hidden"] == true ? "#{s["name"]} (hidden)" : s["name"] }.join(" → ") %></li>
                     <% end %>
                   </ul>
                 </div>

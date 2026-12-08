@@ -66,6 +66,24 @@ class ContactsControllerTest < ActionDispatch::IntegrationTest
     assert created.reload.active?
   end
 
+  test "blank notes are one quiet line; written notes lead the workspace; custom field groups fold" do
+    contact = contacts(:jordan)
+    get contact_path(contact)
+    assert_select ".notes-body", "Prefers morning calls."
+    assert_select "a.notes-add", 0
+    assert_select "details.fact-group--collapsible[open] > summary .fact-group__title"
+
+    contact.update!(notes: "")
+    get contact_path(contact)
+    assert_select "#contact-notes-heading", 0
+    assert_select "a.notes-add[href='#{edit_contact_path(contact, anchor: 'contact_notes')}']", text: /Add a note/
+
+    company = companies(:northstar)
+    company.update!(notes: nil)
+    get company_path(company)
+    assert_select "a.notes-add[href='#{edit_company_path(company, anchor: 'company_notes')}']"
+  end
+
   test "invalid create and update return 422" do
     post contacts_path, params: { contact: { first_name: "" } }
     assert_response :unprocessable_entity

@@ -34,6 +34,17 @@ class Pipeline < ApplicationRecord
     active.find_by(key: key.to_s) if key.present?
   end
 
+  # The stages the board and stage pickers offer. A hidden stage keeps its
+  # deals: it stays while open deals sit in it (or it is the given stage, a
+  # deal's own) and leaves once it is empty.
+  def visible_stages(including: nil)
+    hidden = stages.select(&:hidden?)
+    return stages.to_a if hidden.empty?
+
+    occupied = Deal.active.open.where(stage_id: hidden.map(&:id)).distinct.pluck(:stage_id)
+    stages.reject { |stage| stage.hidden? && stage.id != including&.id && occupied.exclude?(stage.id) }
+  end
+
   def primary?
     active? && self.class.current == self
   end

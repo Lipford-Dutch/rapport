@@ -1,5 +1,10 @@
 <% @columns.each do |column| %>
-  <%= turbo_stream.replace dom_id(column.stage, :column), partial: "deal_board/column", locals: { column: column, stages: @stages } %>
+  <% if column.stage.hidden? && column.empty? %>
+    <%# A hidden stage leaves the board once its last deal moves out. %>
+    <%= turbo_stream.remove dom_id(column.stage, :column) %>
+  <% else %>
+    <%= turbo_stream.replace dom_id(column.stage, :column), partial: "deal_board/column", locals: { column: column, stages: @stages } %>
+  <% end %>
 <% end %>
 <%= turbo_stream.update "board_status" do %>
   <% if @alert %>

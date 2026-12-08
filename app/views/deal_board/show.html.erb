@@ -19,7 +19,7 @@
   path: ->(key) { deal_board_path(pipeline: key) }, form_url: deal_board_path, hidden: {} %>
 
 <% active_column = @columns.find { |column| column.count.positive? } || @columns.first %>
-<div class="board-wrap" data-controller="board">
+<div class="board-wrap" data-controller="board row-link">
   <div id="board_status" class="board-status" role="status" aria-live="polite"></div>
 
   <div class="field board-stage-picker">

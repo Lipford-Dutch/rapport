@@ -93,16 +93,7 @@
 <% end %>
 
 <%= render "shared/detail_layout", rail: rail_content do %>
-  <section class="fact-group" aria-labelledby="contact-notes-heading">
-    <div class="fact-group__head">
-      <h2 id="contact-notes-heading" class="fact-group__title">Notes</h2>
-    </div>
-    <% if @contact.notes.present? %>
-      <p class="notes-body"><%= @contact.notes %></p>
-    <% else %>
-      <p class="muted">None</p>
-    <% end %>
-  </section>
+  <%= render "shared/notes", record: @contact %>
 
   <%= render "shared/files", record: @contact %>
 

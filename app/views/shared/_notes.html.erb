@@ -1,0 +1,19 @@
+<%# A record's notes. Blank notes are one quiet "Add a note" line, not a
+    section, so deals, tasks and activity lead the workspace. %>
+<% param_key = record.model_name.param_key %>
+<% if record.notes.present? %>
+  <section class="fact-group" aria-labelledby="<%= param_key %>-notes-heading">
+    <div class="fact-group__head">
+      <h2 id="<%= param_key %>-notes-heading" class="fact-group__title">Notes</h2>
+      <%= link_to polymorphic_path([ :edit, record ], anchor: "#{param_key}_notes"), class: "button button--quiet button--icon", aria: { label: "Edit notes" }, title: "Edit notes" do %>
+        <%= icon("pencil", size: :sm) %>
+      <% end %>
+    </div>
+    <p class="notes-body"><%= record.notes %></p>
+  </section>
+<% else %>
+  <%= link_to polymorphic_path([ :edit, record ], anchor: "#{param_key}_notes"), class: "notes-add" do %>
+    <%= icon("notebook-pen", size: :sm) %>
+    <span>Add a note…</span>
+  <% end %>
+<% end %>

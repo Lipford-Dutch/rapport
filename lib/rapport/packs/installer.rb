@@ -1,7 +1,7 @@
 module Rapport
   module Packs
     # Applies a validated Pack inside one transaction. Additive and idempotent:
-    # creates missing rows by key, updates labels/groups/positions/stage names,
+    # creates missing rows by key, updates labels/groups/positions/stage names and hidden flags,
     # never deletes anything, and never changes a custom field's type or key.
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
@@ -102,6 +102,7 @@ module Rapport
               stage = pipeline.stages.find_or_initialize_by(key: sdata["key"])
               stage.name = sdata["name"]
               stage.position = s_idx
+              stage.hidden = sdata["hidden"] == true
               stage.save! if stage.new_record? || stage.changed?
             end
           end

@@ -41,20 +41,6 @@ them with no new concepts.
     template: sold-day-1
 ```
 
-## 6. Hiding a single stage
-
-**Need.** A pack sometimes wants to retire one stage of its own pipeline
-without deleting it.
-
-**Delivered in part.** Pipelines are no longer merged: each pack owns its
-pipeline, and an owner can archive a whole pipeline nobody uses (the general
-one is archived at first run when this pack is chosen). That solved the case
-this proposal was written for. What is left is one stage.
-
-**Proposal.** A stage flag `hidden: true` the pack can set on one of its own
-stages: the stage keeps its deals but leaves the board and stage pickers once
-it is empty. Still additive: nothing is deleted and the flag can be turned off.
-
 ## Delivered
 
 These were proposals 2, 3, 4, 5 and 7 in the first version of this file and
@@ -72,6 +58,10 @@ are now part of rapport, so the pack uses them:
   `last_activity_at` on deals, contacts and companies, moved only by a logged
   call, note, meeting or message, and `@today-3` / `@today+7` on any date
   field. "Stale deals" sorts by it.
+- **Hiding a single stage** (proposal 6, v0.2.1): `hidden: true` on a stage in
+  `pipelines.yml`. The stage keeps its deals but leaves the board and stage
+  pickers once no open deal sits in it; nothing is deleted and the flag can be
+  turned off. The pack does not hide any of its stages today.
 - **Grouping a list by a field** (proposal 7, v0.2.1): `group_by` on a view,
   with a count and, for deals, a value total per group. "Open by stage" and
   "By lead source" use it.
