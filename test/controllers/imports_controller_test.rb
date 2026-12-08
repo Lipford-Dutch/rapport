@@ -159,15 +159,15 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal expected, CSV.parse(response.body, headers: true).map { |r| r["id"] }
 
     get contacts_path(saved_view: "with_email")
-    export = css_select("a[download]").find { |a| a.text.strip == "Export" }
+    export = css_select("a[download]").find { |a| a.text.strip == "Export CSV" }
     assert_includes URI(export["href"]).query, "saved_view=with_email"
   end
 
   test "list pages show Export and Import controls" do
     get contacts_path(tag: "vip")
-    export = css_select("a[download]").find { |a| a.text.strip == "Export" }
+    export = css_select("a[download]").find { |a| a.text.strip == "Export CSV" }
     assert_equal "/contacts.csv", URI(export["href"]).path
     assert_includes URI(export["href"]).query, "tag=vip"
-    assert_select "a[href=?]", new_import_path(record_type: "Contact"), text: "Import"
+    assert_select "a[href=?]", new_import_path(record_type: "Contact"), text: "Import CSV"
   end
 end

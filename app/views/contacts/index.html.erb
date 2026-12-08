@@ -24,7 +24,7 @@
 
 <% if @contacts.any? %>
   <div class="table-wrap">
-    <table class="table table--responsive">
+    <table class="table table--responsive" data-controller="row-link">
       <thead>
         <tr>
           <th scope="col" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
@@ -55,7 +55,7 @@
       </thead>
       <tbody>
         <% @contacts.each do |contact| %>
-          <tr>
+          <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
             <td data-label="Name">
               <%= link_to contact, class: "table__name" do %>
                 <%= avatar(contact.full_name) %>
@@ -64,7 +64,7 @@
             </td>
             <td data-label="Company">
               <% if contact.company %>
-                <%= link_to contact.company.name, contact.company %>
+                <%= link_to contact.company.name, contact.company, class: "table__link" %>
               <% else %>
                 <span class="muted">None</span>
               <% end %>

@@ -60,10 +60,13 @@ component CSS) live in `docs/design/` until M0 installs them.
 - Records are **archived**, not deleted.
 - Sentence case, short, plain: "Add a contact", "Advance to Proposal", "Mark
   as won".
-- **Dates are human-scannable and absolute** in the web UI: `Dec 3` for dates
-  in the current year, `Dec 3, 14:02` in timelines, and `Dec 3, 2025` when
-  not in the current year. Always put the full ISO timestamp
-  (`2026-12-03 14:02`) in the HTML `title` attribute, CLI output, and JSON.
+- **Dates are human-scannable and absolute** in the web UI, always with the
+  year, in the app's time zone (`RAPPORT_TIME_ZONE`): `Dec 3, 2026` for dates
+  and `Dec 3, 2026 · 2:02 PM` (12-hour clock) in timelines (M10). A time with
+  the clock carries the `local-time` controller, which rewrites it in the
+  browser's zone. The `<time>` holds ISO 8601 in `datetime` and a readable
+  `Dec 3, 2026 at 2:02 PM EST` in `title`; CLI output and JSON stay ISO 8601
+  UTC.
   Pair task due dates with explicit status text (`Overdue · 2d`, `Today`)
   rather than vague relative timestamps like "2 days ago".
 - Amounts carry their currency, use tabular figures and align right:
@@ -251,10 +254,17 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   `surface-100` separated by `1px solid var(--line)` horizontal dividers — no
   outer rounded box. Above the table: saved views as tabs, active filters as
   removable interactive chips that read as a phrase (`Tag is wholesale`), and
-  Sort, Columns, and `Save view` controls at the right, plus a tabular count
-  summary (`42 contacts`). Column headers sit on `surface-200` in `meta`; the
-  record name is the link; row hover uses `surface-hover`; selected rows use
-  `brand-tint`. Neutral stages render as plain text (or subtle dot + text);
+  quiet Filter, Tag, Columns, and `Save view` controls at the right (active
+  ones in `brand-tint` / `brand`), with Import CSV and Export CSV behind a `⋯`
+  More menu, plus a tabular count summary (`42 contacts`). Column headers sit
+  on `surface-canvas` in `meta`; cells are `10px 14px` with rows at least
+  `44px`. The whole row opens the record (M10, `row-link` controller; text
+  selection, Ctrl/Cmd-click and inner links are respected) while the record
+  name stays a real link in `ink`, weight 600, turning `brand` on row hover.
+  Secondary links in a row (`.table__link`: a contact, a company, a website
+  shown without `https://`) are `ink-secondary`, weight 500, and underline in
+  `brand` only when hovered themselves. Row hover uses `surface-hover`;
+  selected rows use `brand-tint`. Neutral stages render as plain text (or subtle dot + text);
   tags render as quiet `#tag` inline text in `ink-muted`. Empty states show
   one plain sentence and a clear primary action (`Add a contact`, `Import CSV`,
   or `Load pack sample data`).

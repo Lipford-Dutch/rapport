@@ -10,7 +10,8 @@ class ImportTest < ApplicationSystemTestCase
   end
 
   test "imports contacts through the three steps" do
-    click_link "Import"
+    find("summary[aria-label='More actions']").click
+    within("details.menu[open]") { click_link "Import CSV" }
     assert_selector "h1", text: "Import CSV"
     assert_selector ".stepper__step[aria-current=step]", text: "Upload"
     choose "Contacts"
