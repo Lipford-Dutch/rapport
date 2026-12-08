@@ -9,9 +9,9 @@
 
 /* The kind switcher: radio buttons styled as a segmented control. */
 fieldset.segmented { margin: 0; min-inline-size: 0; }
-.segmented label { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-sm); color: var(--ink-muted); font: var(--type-meta); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.segmented label { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--ink-muted); font: var(--type-meta); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
 .segmented label:hover { color: var(--ink); }
-.segmented label:has(input:checked) { background: var(--surface-100); color: var(--ink); font-weight: 600; }
+.segmented label:has(input:checked) { border-color: var(--line); background: var(--surface-100); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-xs); }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .timeline { display: grid; margin: 0; padding: 0; list-style: none; }

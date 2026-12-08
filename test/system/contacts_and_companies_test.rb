@@ -9,6 +9,25 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Contacts"
   end
 
+  test "an open menu closes on an outside click, on Escape, and when another menu opens" do
+    filter = find("details.menu", text: "Filter")
+    filter.find("summary").click
+    assert_selector "details.menu[open]", count: 1
+
+    find("h1", text: "Contacts").click
+    assert_no_selector "details.menu[open]"
+
+    filter.find("summary").click
+    assert_selector "details.menu[open]", count: 1
+    find("details.menu", text: "Columns").find("summary").click
+    assert_selector "details.menu[open]", count: 1
+    assert_selector "details.menu[open]", text: "Columns"
+
+    send_keys :escape
+    assert_no_selector "details.menu[open]"
+    assert_equal "Columns", page.evaluate_script("document.activeElement.textContent.trim()")
+  end
+
   test "full company and contact lifecycle: create, link, edit, archive, restore, sort" do
     # Create a company
     click_link "Companies"

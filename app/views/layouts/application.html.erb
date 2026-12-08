@@ -24,10 +24,10 @@
   </head>
 
   <body
-    data-controller="shortcuts drawer search"
+    data-controller="shortcuts drawer search menu"
     data-shortcut-routes="<%= keyboard_shortcut_routes(create_path: content_for(:shortcut_create_path)).to_json %>"
     data-search-url-value="<%= search_path %>"
-    data-action="keydown.esc@window->drawer#keydown shortcuts:search->search#open turbo:before-cache@document->search#close"
+    data-action="keydown.esc@window->drawer#keydown keydown.esc@window->menu#escape click@document->menu#clickOutside shortcuts:search->search#open turbo:before-cache@document->search#close"
   >
     <a class="skip-link" href="#main">Skip to main content</a>
 

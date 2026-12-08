@@ -5,12 +5,12 @@
 .avatar--company { border-radius: var(--radius-md); background: var(--surface-300); color: var(--ink); }
 .avatar--agent { background: var(--agent-tint); color: var(--agent); }
 
-.chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 22px; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--surface-300); color: var(--ink); font: var(--type-meta); white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 22px; padding: 0 var(--space-2); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); border-radius: var(--radius-full); background: var(--surface-300); color: var(--ink); font: var(--type-meta); white-space: nowrap; }
 .chip .icon { width: 14px; height: 14px; }
-.chip--won { background: var(--won-tint); color: var(--won); font-weight: 600; }
-.chip--lost { background: var(--danger-tint); color: var(--danger); font-weight: 600; }
-.chip--attention { background: var(--attention-tint); color: var(--attention); font-weight: 600; }
-.chip--overdue { background: var(--danger-tint); color: var(--danger); font-weight: 600; }
+.chip--won { border-color: color-mix(in srgb, var(--won) 28%, transparent); background: var(--won-tint); color: var(--won); font-weight: 600; }
+.chip--lost { border-color: color-mix(in srgb, var(--danger) 28%, transparent); background: var(--danger-tint); color: var(--danger); font-weight: 600; }
+.chip--attention { border-color: color-mix(in srgb, var(--attention) 28%, transparent); background: var(--attention-tint); color: var(--attention); font-weight: 600; }
+.chip--overdue { border-color: color-mix(in srgb, var(--danger) 28%, transparent); background: var(--danger-tint); color: var(--danger); font-weight: 600; }
 
 .detail-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6); border-top: 1px solid var(--line); }
 .detail-rail { position: sticky; top: var(--space-6); display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-6) var(--space-4) 0; border-right: 1px solid var(--line); }

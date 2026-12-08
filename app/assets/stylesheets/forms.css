@@ -11,10 +11,13 @@
 
 .field { display: grid; gap: var(--space-1); align-content: start; }
 .field label { font: var(--type-meta); color: var(--ink); }
-.input { width: 100%; min-height: 34px; padding: 6px var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink); font: var(--type-body); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.input { width: 100%; min-height: 34px; padding: 6px var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink); font: var(--type-body); box-shadow: var(--shadow-xs); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
 .input::placeholder { color: var(--ink-muted); opacity: 1; }
-.input:hover { border-color: var(--ink-muted); }
-.field--error .input { border-color: var(--danger); }
+.input:hover { border-color: var(--line-strong); }
+/* The ring is a shadow; the transparent outline still shows in forced-colors mode. */
+.input:focus-visible { border-color: var(--brand); outline: 2px solid transparent; outline-offset: 0; box-shadow: var(--shadow-xs), var(--focus-ring); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
+.field--error .input, .field--error .input:hover { border-color: var(--danger); }
 .hint { font: var(--type-meta); color: var(--ink-muted); }
 .field--error .hint { color: var(--danger); }
 

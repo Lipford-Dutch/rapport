@@ -1,7 +1,8 @@
 # rapport: Design
 
-How rapport looks and talks. Status: **ready for M0**, updated 2026-12-03 before
-any UI code exists. Once `app/assets/stylesheets/tokens.css` exists, that file
+How rapport looks and talks. Status: **v0.2.1 visual foundation (M9)**,
+updated 2026-12-08: Architectural Mineral surfaces, Prussian Ink accents, and
+a five-layer elevation scale. Once `app/assets/stylesheets/tokens.css` exists, that file
 is the source of truth for values; keep this doc for the names, rules, and
 patterns. Staged raw assets (font, Lucide icons, logos, app icons, starter
 component CSS) live in `docs/design/` until M0 installs them.
@@ -36,8 +37,10 @@ component CSS) live in `docs/design/` until M0 installs them.
   metadata (`bot` icon + text); agent avatars use `agent` on `agent-tint`.
 - **Hairline-first, one surface per thing.** Tables and task lists run
   edge-to-edge on `surface-100` separated by `1px solid var(--line)`
-  horizontal dividers — no outer rounded box around tables or task lists, no
-  drop shadows, and no card-in-card nesting.
+  horizontal dividers — no outer rounded box around tables or task lists, and
+  no card-in-card nesting. Shadows follow the elevation table in §5: a
+  hairline `shadow-xs` on controls, `shadow-md`/`shadow-lg` only on layers
+  that float above the page (menus, dialogs, the sign-in card).
 - **Brisk, explicit motion.** Interactive state changes use
   `150ms cubic-bezier(0.22, 1, 0.36, 1)` on explicit properties
   (`background-color`, `border-color`, `color`, `transform`, `opacity` —
@@ -77,42 +80,61 @@ component CSS) live in `docs/design/` until M0 installs them.
 
 ## 3. Color
 
-Warm Architectural Stone surfaces paired with Deep Prussian Blue for primary
-actions, and a calm indigo-slate `agent` accent kept clearly distinct from
-`brand`.
+Architectural Mineral surfaces (cool, quiet greys with a gallery-white
+`surface-100`) paired with Prussian Ink for primary actions, and a calm
+indigo `agent` accent kept clearly distinct from `brand`.
 
-Contrast verified 2026-12-03 (WCAG 2.1 AA): every text and status foreground
-passes `>= 4.5:1` on `surface-100`, `surface-200`, `surface-300`,
-`surface-hover`, and `brand-tint` in both themes; every status color passes
-`>= 4.5:1` on its own tint; `on-brand`, `on-won`, and `on-danger` pass
-`>= 4.5:1` on their fills and hover fills; `line-strong` passes `>= 3.0:1` on
-`surface-100` and `surface-200`.
+Contrast verified 2026-12-08 (WCAG 2.1 AA, computed from the token values):
+every text and status foreground (`ink`, `ink-secondary`, `ink-muted`,
+`brand`, `agent`, `attention`, `won`, `danger`) passes `>= 4.5:1` on
+`surface-canvas`, `surface-100`, `surface-200`, `surface-300`,
+`surface-hover`, and `brand-tint` in both themes (lowest: `ink-muted` on
+`surface-300`, 4.72:1 light, 5.13:1 dark); every status color passes
+`>= 4.5:1` on its own tint and `brand` on `brand-tint-strong`; `on-brand`,
+`on-won`, and `on-danger` pass `>= 4.5:1` on their fills and hover fills;
+`line-strong` passes `>= 3.0:1` on `surface-100`, `surface-200`, and
+`surface-canvas` (lowest 3.31:1). `line-control` is a soft edge (about
+1.5:1) for inputs, secondary buttons and the search trigger: those controls
+are identified by their label, shadow and fill, and hover to `line-strong`
+and focus to `brand` plus `focus-ring`. Native checkboxes and radios take
+`accent-color: var(--brand)`.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `surface-100` | `#fafaf8` | `#141413` | Page, tables, task lists, cards, inputs |
-| `surface-200` | `#f2f1ed` | `#1c1c1a` | Sidebar, table headers, board columns, subtle panels |
-| `surface-300` | `#e6e4de` | `#262623` | Neutral interactive controls, sidebar hover, stages not reached, company avatars |
-| `surface-hover` | `#eceae4` | `#232320` | Row hover, menu item hover, secondary button hover |
-| `line` | `#dfddd6` | `#32312d` | Hairline dividers, card edges, detail rail border. Decorative only |
-| `line-strong` | `#827f77` | `#6f6d66` | Input, button, and checkbox borders (`>= 3:1` on `surface-100`/`200`) |
-| `ink` | `#1c1b18` | `#eeede8` | Primary text |
-| `ink-muted` | `#5c5a54` | `#a3a199` | Field names, timestamps, counts, `#tag` text, hints |
-| `brand` | `#1b4d7a` | `#7cb4e8` | Primary button, links, current nav and tab, current stage, focus ring |
-| `brand-hover` | `#143b5e` | `#96c4ee` | Primary button hover, link hover |
-| `on-brand` | `#ffffff` | `#0d1b2a` | Text and icons on a `brand` or `brand-hover` fill |
-| `brand-tint` | `#e5eef6` | `#1a2b3c` | Current nav item, selected row, stages passed, person avatars |
-| `agent` | `#4c518f` | `#a6aaf0` | Agent metadata text, `bot` icon, agent avatar |
-| `agent-tint` | `#ebecf7` | `#23253e` | Agent avatar background |
-| `attention` | `#855200` | `#e8b34a` | Due today, needs attention |
-| `attention-tint` | `#fbf0d8` | `#362a10` | Due-today chip, a research-built pack's source note |
-| `won` | `#1f683a` | `#68cc8a` | A won deal, success icon, positive fill |
-| `on-won` | `#ffffff` | `#0c2314` | Text and icons on a `won` fill |
-| `won-tint` | `#dff1e5` | `#182e20` | Won exception chip, success notice |
-| `danger` | `#b42318` | `#f4746a` | A lost deal, overdue, errors, destructive buttons |
-| `danger-hover` | `#911b12` | `#f89088` | Destructive button hover |
-| `on-danger` | `#ffffff` | `#2b0b08` | Text and icons on a `danger` or `danger-hover` fill |
-| `danger-tint` | `#fbe5e3` | `#3a1d1a` | Lost and overdue exception chips, alert notice |
+| `surface-canvas` | `#f5f6f8` | `#0f1115` | Behind elevated sheets: sign-in and first-run setup |
+| `surface-100` | `#ffffff` | `#15181e` | Page, tables, task lists, cards, inputs, menus, dialogs |
+| `surface-200` | `#f1f3f6` | `#1c2028` | Sidebar, table headers, board columns, segmented track |
+| `surface-300` | `#e5e8ee` | `#252b36` | Neutral chips, sidebar hover, stages not reached, company avatars |
+| `surface-hover` | `#eef1f5` | `#212630` | Row hover, menu item hover, secondary and quiet button hover |
+| `surface-logo` | `#ffffff` | `#f5f6f8` | A light tile behind uploaded logos, in both themes |
+| `line` | `#e2e6ed` | `#282e3a` | Hairline dividers, card and menu edges, active segment edge. Decorative only |
+| `line-control` | `#c8cfd9` | `#3a4252` | Resting edge of inputs, secondary buttons, search trigger |
+| `line-strong` | `#7c8696` | `#6f798c` | Hovered control edges, task checkboxes (`>= 3:1`) |
+| `ink` | `#14181f` | `#eef1f6` | Primary text |
+| `ink-secondary` | `#434c5c` | `#c3cbd8` | Supporting text that is more than metadata |
+| `ink-muted` | `#5c6678` | `#929cad` | Field names, timestamps, counts, `#tag` text, hints, the app version |
+| `brand` | `#164e7d` | `#73b5f4` | Primary button, links, current nav and tab, current stage, focus |
+| `brand-hover` | `#103c61` | `#92c7f8` | Primary button hover, link hover |
+| `brand-mid` | `#5b98d1` | `#376899` | Non-text accents between `brand` and its tints (progress, charts) |
+| `on-brand` | `#ffffff` | `#0a1929` | Text and icons on a `brand` or `brand-hover` fill |
+| `brand-tint` | `#e7f0f9` | `#17293d` | Current nav item, selected row, stages passed, person avatars |
+| `brand-tint-strong` | `#d2e4f5` | `#203b58` | A stronger selected or pressed tint |
+| `agent` | `#4b4fa3` | `#a6aaf5` | Agent metadata text, `bot` icon, agent avatar |
+| `agent-tint` | `#ececfb` | `#212442` | Agent avatar background |
+| `attention` | `#8a4f00` | `#f0b748` | Due today, needs attention |
+| `attention-tint` | `#fef3dc` | `#33260f` | Due-today chip, a research-built pack's source note |
+| `won` | `#17693a` | `#5fd18b` | A won deal, success icon, positive fill |
+| `won-hover` | `#11532d` | `#7ee0a3` | Won button hover |
+| `on-won` | `#ffffff` | `#092113` | Text and icons on a `won` or `won-hover` fill |
+| `won-tint` | `#e3f5ea` | `#152d1f` | Won exception chip, success notice |
+| `danger` | `#b8231a` | `#f67870` | A lost deal, overdue, errors, destructive buttons |
+| `danger-hover` | `#951b14` | `#fa968f` | Destructive button hover |
+| `on-danger` | `#ffffff` | `#290907` | Text and icons on a `danger` or `danger-hover` fill |
+| `danger-tint` | `#fde9e7` | `#381b1a` | Lost and overdue exception chips, alert notice |
+
+Semantic chips add a tinted `1px` edge mixed from their own color, never a
+new literal: `border: 1px solid color-mix(in srgb, var(--won) 28%,
+transparent)`. Neutral chips mix `ink` at 8%.
 
 ## 4. Type
 
@@ -120,15 +142,16 @@ Hanken Grotesk (SIL Open Font License), self-hosted as one variable woff2
 file (`HankenGrotesk-Variable.woff2`) in `app/assets/fonts/` so nothing
 depends on a hosted font service.
 
-Strict 4-step dense-app scale (exempting the sidebar wordmark). **No text
+Strict 4-step dense-app scale (exempting the sidebar wordmark, `700 17/20px`).
+`body` is rendered with `-webkit-font-smoothing: antialiased`. **No text
 smaller than `13px` anywhere in the UI.** Differentiate buttons, subheadings,
 nav items, and table links through weight (`500` / `600`) and color rather
 than inventing extra font sizes.
 
 | Style | Size / line | Weight | Tracking | Use |
 |---|---|---|---|---|
-| `page-title` (`<h1>`) | 24 / 30px | 600 | `-0.025em` | A record's name, a list's title |
-| `heading` | 15 / 22px | 600 | `-0.01em` | Sections, panels, board columns, dialog titles, a pack's name |
+| `page-title` (`<h1>`) | 26 / 32px | 700 | `-0.03em` | A record's name, a list's title |
+| `heading` | 16 / 22px | 600 | `-0.015em` | Sections, panels, board columns, dialog titles, a pack's name |
 | `body` | 14 / 20px | 400 (500/600 emphasis) | `0` | Cells, field values, activity text, inputs, buttons, nav items, table links |
 | `meta` | 13 / 18px | 500 | `0` | Table headers, field labels, timestamps, counts, hints, breadcrumbs, exception chips |
 
@@ -150,40 +173,80 @@ strictly required (pack YAML validation snippets or raw external IDs).
 | `space-6` | 24px | Page margins; between sections |
 | `radius-sm` | 4px | Checkboxes, progress track segments |
 | `radius-md` | 6px | Buttons, inputs, deal cards, nav items, company avatars |
-| `radius-lg` | 10px | Dialogs, panels, board columns, pack cards |
+| `radius-lg` | 10px | Menus and popovers, panels, board columns, pack cards |
+| (literal) | 12px / 14px | The search dialog / the sign-in and setup card |
 | `radius-full` | 999px | Person and agent avatars, interactive filter chips, semantic exception pills |
 | `duration-fast` | 150ms | Hover, focus, disclosure, and tab transitions |
 | `ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | Deceleration curve for interactive transitions |
 
+### Elevation
+
+Five layers. Shadows are tokens with a light and a dark value (dark shadows
+are deeper and add a faint light ring so edges read on dark surfaces).
+
+| Layer | Token | Use |
+|---|---|---|
+| 0 Flat | none | Page, tables, task lists, the sidebar, detail rail |
+| 1 Control | `shadow-xs` | Secondary and primary buttons, inputs and selects, the search trigger, the active segment |
+| 2 Raised | `shadow-sm` | Cards that lift on the page (reserved; deal cards adopt it in M13) |
+| 3 Floating | `shadow-md` | Menus and popovers (`.menu__list`, `.menu__panel`), the sign-in and setup card |
+| 4 Overlay | `shadow-lg` + `backdrop` | The search dialog over a `4px` blurred backdrop; the mobile drawer backdrop |
+
+Focus on inputs is `border-color: var(--brand)` plus `box-shadow:
+var(--shadow-xs), var(--focus-ring)`, with a transparent outline kept for
+forced-colors mode; every other control keeps the `2px` `brand` outline.
+
 Only transition explicit properties (`background-color`, `border-color`,
-`color`, `transform`, `opacity`). Under `@media (prefers-reduced-motion: reduce)`,
+`box-shadow`, `color`, `transform`, `opacity`). Under `@media (prefers-reduced-motion: reduce)`,
 set `--duration-fast: 0ms`.
 
 ## 6. Patterns
 
 Concrete specifications for every M1–M5 surface so milestones stay aligned.
 
-- **App shell (M1):** a `224px` fixed sidebar on `surface-200` separated by a
-  `1px solid var(--line)` right edge:
-  - Header: `rapport-mark.svg` (24px, `fill: var(--brand)`) + wordmark.
-  - Top of nav: global search trigger button showing `⌘K` / `/` hint.
+- **App shell (M1, M9):** a `240px` sidebar on `surface-200` separated by a
+  `1px solid var(--line)` right edge. It is sticky and exactly one viewport
+  tall (`position: sticky; top: 0; height: 100dvh; overflow: hidden`): the
+  brand stays pinned at the top, the footer at the bottom, and only the
+  middle `.sidebar__scroll` scrolls. The main area pads `28px 32px` on
+  desktop, `24px` below `960px` and `16px` below `640px`.
+  - Header: `rapport-mark.svg` (28px, `fill: var(--brand)`) + bold
+    `17/20px` wordmark, with the app version (`v` plus
+    `Rapport::VERSION`) directly beneath it in `.sidebar__version` (`meta`,
+    `ink-muted`, tabular numbers).
+  - Top of nav: global search trigger (`surface-100`, `line-control`,
+    `shadow-xs`) showing the `/` hint.
   - Primary nav in fixed order with tabular counts: **Needs attention**,
     **Contacts**, **Companies**, **Deals**, **Tasks**. Current item is `brand`
     on `brand-tint`.
   - **Saved views** section below primary nav.
-  - Footer: installed pack name and version, light / dark / system theme
-    switcher, and the signed-in member.
+  - Footer: installed pack name only (a link to Packs for owners; the pack's
+    version lives on the Packs page), light / dark / system theme switcher
+    with a raised active segment, and the signed-in member.
   - **Keyboard shortcuts** (inactive while typing in an input): `/` or `⌘K`
     focus global search; `c` create on the current view; `g a` Needs
     attention, `g c` Contacts, `g o` Companies, `g d` Deals, `g t` Tasks.
-- **Sign-in & first-run owner setup (M1):** calm centered layout on
-  `surface-100` with `rapport-logo.svg` (`rapport-logo-on-dark.svg` in dark
+- **Sign-in & first-run owner setup (M1, M9):** a calm centered card
+  (`surface-100`, `1px solid var(--line)`, `14px` radius, `32px` padding,
+  `shadow-md`) on `surface-canvas` with `rapport-logo.svg` (`rapport-logo-on-dark.svg` in dark
   theme), zero marketing chrome. On first run (no users yet), the same
   centered screen creates the owner account and offers optional starter pack
   selection (defaulting to the general pack once M4 ships).
 - **Page heading (M1):** breadcrumb in `meta`, the name in `page-title`, one
   short line of context if needed, then one primary button (`brand`), at most
   one secondary action, and a More menu. Archive lives in the More menu.
+- **Buttons (M9):** four tiers. Primary (`.button--primary`, `brand` fill,
+  `shadow-xs`), secondary (`.button`, `surface-100`, `line-control` edge,
+  `shadow-xs`), quiet (`.button--quiet`, transparent, `surface-hover` on
+  hover, for toolbars and utility icons), and danger (`.button--danger`
+  outlined, `.button--danger-solid` filled).
+- **Menus and popovers (M9):** `<details class="menu">` with a `.menu__list`
+  or `.menu__panel` on `surface-100`, `line` edge, `radius-lg`, `shadow-md`.
+  The `menu` Stimulus controller on `<body>` closes an open menu on a click
+  outside it, on `Esc` (returning focus to its summary), and when another
+  menu opens.
+- **Search dialog (M9):** `12px` radius, `shadow-lg`, a `48px` input row,
+  over a `backdrop` with `backdrop-filter: blur(4px)`.
 - **Record table (M1, views in M4):** edge-to-edge hairline rows on
   `surface-100` separated by `1px solid var(--line)` horizontal dividers — no
   outer rounded box. Above the table: saved views as tabs, active filters as
@@ -271,91 +334,132 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   `circle-alert` needs attention, `package` a pack, `bookmark` a saved view,
   `bot` an agent. A pack ships no icons.
 
-## 7. Starting tokens.css
+## 7. tokens.css
 
-Drop this in as `app/assets/stylesheets/tokens.css` at M0 and treat it as the
-source of truth. Consider a test that fails if any other stylesheet contains
-a hex color.
+`app/assets/stylesheets/tokens.css` is the source of truth and the only
+stylesheet allowed a color literal; `test/lib/stylesheets_test.rb` fails if
+any other stylesheet holds a hex color, uses `transition: all`, or declares a
+font size under `13px`. As of M9 it reads:
 
 ```css
+/* Architectural Mineral surfaces and Prussian Ink accents. The only stylesheet that may hold a color literal (docs/DESIGN.md §3, §7). */
 :root, [data-theme="light"] {
   color-scheme: light;
-  --surface-100: #fafaf8;
-  --surface-200: #f2f1ed;
-  --surface-300: #e6e4de;
-  --surface-hover: #eceae4;
-  --line: #dfddd6;
-  --line-strong: #827f77;
-  --ink: #1c1b18;
-  --ink-muted: #5c5a54;
-  --brand: #1b4d7a;
-  --brand-hover: #143b5e;
+  --surface-canvas: #f5f6f8;
+  --surface-100: #ffffff;
+  --surface-200: #f1f3f6;
+  --surface-300: #e5e8ee;
+  --surface-hover: #eef1f5;
+  --surface-logo: #ffffff;
+  --line: #e2e6ed;
+  --line-control: #c8cfd9;
+  --line-strong: #7c8696;
+  --ink: #14181f;
+  --ink-secondary: #434c5c;
+  --ink-muted: #5c6678;
+  --brand: #164e7d;
+  --brand-hover: #103c61;
+  --brand-mid: #5b98d1;
   --on-brand: #ffffff;
-  --brand-tint: #e5eef6;
-  --agent: #4c518f;
-  --agent-tint: #ebecf7;
-  --attention: #855200;
-  --attention-tint: #fbf0d8;
-  --won: #1f683a;
+  --brand-tint: #e7f0f9;
+  --brand-tint-strong: #d2e4f5;
+  --agent: #4b4fa3;
+  --agent-tint: #ececfb;
+  --attention: #8a4f00;
+  --attention-tint: #fef3dc;
+  --won: #17693a;
+  --won-hover: #11532d;
   --on-won: #ffffff;
-  --won-tint: #dff1e5;
-  --danger: #b42318;
-  --danger-hover: #911b12;
+  --won-tint: #e3f5ea;
+  --danger: #b8231a;
+  --danger-hover: #951b14;
   --on-danger: #ffffff;
-  --danger-tint: #fbe5e3;
+  --danger-tint: #fde9e7;
+  --shadow-xs: 0 1px 2px rgba(20, 24, 31, 0.05);
+  --shadow-sm: 0 1px 3px rgba(20, 24, 31, 0.07), 0 1px 2px rgba(20, 24, 31, 0.04);
+  --shadow-md: 0 8px 24px -4px rgba(20, 24, 31, 0.10), 0 2px 6px -1px rgba(20, 24, 31, 0.06);
+  --shadow-lg: 0 20px 48px -12px rgba(20, 24, 31, 0.22), 0 4px 12px -2px rgba(20, 24, 31, 0.08);
+  --backdrop: rgba(20, 24, 31, 0.36);
+  --focus-ring: 0 0 0 3px rgba(22, 78, 125, 0.22);
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --surface-100: #141413;
-  --surface-200: #1c1c1a;
-  --surface-300: #262623;
-  --surface-hover: #232320;
-  --line: #32312d;
-  --line-strong: #6f6d66;
-  --ink: #eeede8;
-  --ink-muted: #a3a199;
-  --brand: #7cb4e8;
-  --brand-hover: #96c4ee;
-  --on-brand: #0d1b2a;
-  --brand-tint: #1a2b3c;
-  --agent: #a6aaf0;
-  --agent-tint: #23253e;
-  --attention: #e8b34a;
-  --attention-tint: #362a10;
-  --won: #68cc8a;
-  --on-won: #0c2314;
-  --won-tint: #182e20;
-  --danger: #f4746a;
-  --danger-hover: #f89088;
-  --on-danger: #2b0b08;
-  --danger-tint: #3a1d1a;
+  --surface-canvas: #0f1115;
+  --surface-100: #15181e;
+  --surface-200: #1c2028;
+  --surface-300: #252b36;
+  --surface-hover: #212630;
+  --surface-logo: #f5f6f8;
+  --line: #282e3a;
+  --line-control: #3a4252;
+  --line-strong: #6f798c;
+  --ink: #eef1f6;
+  --ink-secondary: #c3cbd8;
+  --ink-muted: #929cad;
+  --brand: #73b5f4;
+  --brand-hover: #92c7f8;
+  --brand-mid: #376899;
+  --on-brand: #0a1929;
+  --brand-tint: #17293d;
+  --brand-tint-strong: #203b58;
+  --agent: #a6aaf5;
+  --agent-tint: #212442;
+  --attention: #f0b748;
+  --attention-tint: #33260f;
+  --won: #5fd18b;
+  --won-hover: #7ee0a3;
+  --on-won: #092113;
+  --won-tint: #152d1f;
+  --danger: #f67870;
+  --danger-hover: #fa968f;
+  --on-danger: #290907;
+  --danger-tint: #381b1a;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-lg: 0 24px 56px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --backdrop: rgba(5, 7, 10, 0.60);
+  --focus-ring: 0 0 0 3px rgba(115, 181, 244, 0.28);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --surface-100: #141413;
-    --surface-200: #1c1c1a;
-    --surface-300: #262623;
-    --surface-hover: #232320;
-    --line: #32312d;
-    --line-strong: #6f6d66;
-    --ink: #eeede8;
-    --ink-muted: #a3a199;
-    --brand: #7cb4e8;
-    --brand-hover: #96c4ee;
-    --on-brand: #0d1b2a;
-    --brand-tint: #1a2b3c;
-    --agent: #a6aaf0;
-    --agent-tint: #23253e;
-    --attention: #e8b34a;
-    --attention-tint: #362a10;
-    --won: #68cc8a;
-    --on-won: #0c2314;
-    --won-tint: #182e20;
-    --danger: #f4746a;
-    --danger-hover: #f89088;
-    --on-danger: #2b0b08;
-    --danger-tint: #3a1d1a;
+    --surface-canvas: #0f1115;
+    --surface-100: #15181e;
+    --surface-200: #1c2028;
+    --surface-300: #252b36;
+    --surface-hover: #212630;
+    --surface-logo: #f5f6f8;
+    --line: #282e3a;
+    --line-control: #3a4252;
+    --line-strong: #6f798c;
+    --ink: #eef1f6;
+    --ink-secondary: #c3cbd8;
+    --ink-muted: #929cad;
+    --brand: #73b5f4;
+    --brand-hover: #92c7f8;
+    --brand-mid: #376899;
+    --on-brand: #0a1929;
+    --brand-tint: #17293d;
+    --brand-tint-strong: #203b58;
+    --agent: #a6aaf5;
+    --agent-tint: #212442;
+    --attention: #f0b748;
+    --attention-tint: #33260f;
+    --won: #5fd18b;
+    --won-hover: #7ee0a3;
+    --on-won: #092113;
+    --won-tint: #152d1f;
+    --danger: #f67870;
+    --danger-hover: #fa968f;
+    --on-danger: #290907;
+    --danger-tint: #381b1a;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --shadow-lg: 0 24px 56px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --backdrop: rgba(5, 7, 10, 0.60);
+    --focus-ring: 0 0 0 3px rgba(115, 181, 244, 0.28);
   }
 }
 @font-face {
@@ -368,12 +472,12 @@ a hex color.
 :root {
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;
 
-  --type-page-title: 600 24px/30px var(--font-sans);
-  --type-heading: 600 15px/22px var(--font-sans);
+  --type-page-title: 700 26px/32px var(--font-sans);
+  --type-heading: 600 16px/22px var(--font-sans);
   --type-body: 400 14px/20px var(--font-sans);
   --type-meta: 500 13px/18px var(--font-sans);
-  --tracking-page-title: -0.025em;
-  --tracking-heading: -0.01em;
+  --tracking-page-title: -0.03em;
+  --tracking-heading: -0.015em;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -398,7 +502,8 @@ a hex color.
 ## 8. Still open
 
 All v1 design questions are resolved (accent decided as Deep Prussian Blue on
-Warm Architectural Stone; pack pre-install preview, CSV import stepper, and
+Warm Architectural Stone, evolved in M9 to Prussian Ink on Architectural
+Mineral; pack pre-install preview, CSV import stepper, and
 responsive/phone layouts specified in §6). Genuine post-v1 questions remain:
 
 - Navigation and detail patterns for pack-defined custom record types (v2,
