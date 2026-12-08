@@ -9,11 +9,11 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.2.1 released 2026-12-08 (tag `v0.2.1`, M9–M13: visual modernization, full-row
-tables, local/12h dates, collapsible saved views + `last_activity_at` + `@today-N`
-+ `group_by`, photos/logos/attachments, workspace/board polish & hidden stages),
-following v0.1.2 (2026-12-05), v0.1.1, and v0.1.0. M14–M18 (`v0.2.2`) are in
-progress.
+v0.2.2 released 2026-12-08 (tag `v0.2.2`, M14–M18: activities/tasks ergonomics,
+company activity roll-up, `.ics` feed, Today command center & deal rotting,
+interactive message templates with merge variables, `schedules.yml` task
+cadences, `/reports` & richer custom field types), following v0.2.1 (M9–M13,
+visual modernization & live-usage fixes), v0.1.2, v0.1.1, and v0.1.0.
 
 Sceptical review round 1, 2026-12-05: main at `5f8652e` (v0.1.0) on Linux
 (Gemini 4 Neon, a fresh session); 16 bugs confirmed and fixed in PR #43, each

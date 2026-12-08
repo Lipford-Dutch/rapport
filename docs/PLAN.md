@@ -255,11 +255,11 @@ worktree. `Depends on` shows which milestones can run in parallel.
 | M11 | Saved views overhaul, `last_activity_at`, relative dates & `group_by` (`v0.2.1`) | M9 | `accept.sh` + collapsible sidebar + `@today-N` | Done (#74) |
 | M12 | Company logos, contact photos & record file attachments (`v0.2.1`) | M9 | `accept.sh` + Active Storage variants + backup | Done (#73) |
 | M13 | Record workspace, stage bar, deal board, hidden stages & packs polish (`v0.2.1`) | M9, M10 | `accept.sh` + `v0.2.1` release tag | Done (#75) |
-| M14 | Activities & tasks ergonomics, company activity roll-up & `.ics` feed (`v0.2.2`) | M10 | `accept.sh` + task edit + roll-up + `.ics` | Planned (#66) |
-| M15 | Today command center & deal rotting indicators (`v0.2.2`) | M11, M13, M14 | `accept.sh` + Today view + rotting badges | Planned (#67) |
-| M16 | Interactive message templates with CRUD & merge variables (`v0.2.2`) | M9 | `accept.sh` + template CRUD + composer picker | Planned (#68) |
-| M17 | Follow-up task schedules / cadences (`schedules.yml`) (`v0.2.2`) | M14, M16 | `accept.sh` + pack schedule round-trip | Planned (#69) |
-| M18 | Lightweight reports & richer custom field types (`v0.2.2`) | M11, M13 | `accept.sh` + `/reports` + `v0.2.2` release tag | Planned (#70) |
+| M14 | Activities & tasks ergonomics, company activity roll-up & `.ics` feed (`v0.2.2`) | M10 | `accept.sh` + task edit + roll-up + `.ics` | Done (#76) |
+| M15 | Today command center & deal rotting indicators (`v0.2.2`) | M11, M13, M14 | `accept.sh` + Today view + rotting badges | Done (#79) |
+| M16 | Interactive message templates with CRUD & merge variables (`v0.2.2`) | M9 | `accept.sh` + template CRUD + composer picker | Done (#78) |
+| M17 | Follow-up task schedules / cadences (`schedules.yml`) (`v0.2.2`) | M14, M16 | `accept.sh` + pack schedule round-trip | Done (#80) |
+| M18 | Lightweight reports & richer custom field types (`v0.2.2`) | M11, M13 | `accept.sh` + `/reports` + `v0.2.2` release tag | Done (#77) |
 
 M2 and M3 can run side by side; M5 and M7 beside M4. For `v0.2.1`, M10, M11 and M12 run in parallel after M9; for `v0.2.2`, M14 and M16 run in parallel, followed by M15, M17 and M18. Each milestone is a GitHub issue: M0–M8 are #1–#9, M9–M18 are #61–#70.
 

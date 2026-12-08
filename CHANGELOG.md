@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.2 (2026-12-08)
+
+Sticky CRM workflows, Today command center, task schedules, templates, reports,
+and richer custom fields (M14–M18, PRs #76–#80):
+
+1. **Activities & tasks ergonomics + `.ics` feed (M14, #76):** Edit and delete
+   own non-system activities, pin up to 3 notes per record, unified Company
+   activity roll-up (rolling up linked Contact and Deal activities with a
+   toggle), full Task editing and 1-click snooze/reschedule (`Tomorrow` /
+   `Next week`), and a private tokenized `.ics` calendar feed per user.
+2. **Today command center & deal rotting (M15, #79):** Upgraded `/attention`
+   into **Today** with pipeline/won/task/rotting summary tiles, rotting-deals
+   queue, taskless-deals queue, and a recent team activity stream; optional
+   `rotting_days` per stage (pack- or owner-configurable) with amber `Idle` and
+   red `Rotting` badges across board cards, deal lists, and deal headers.
+3. **Interactive message templates (M16, #78):** Full CRUD and archiving on
+   `/templates`, safe plain-text merge variables (`{{contact.*}}`,
+   `{{company.*}}`, `{{deal.*}}`, `{{user.*}}`), and a **"Use template"**
+   picker inside the activity composer with Insert, Copy, `mailto:`, and `sms:`.
+4. **Follow-up task schedules (M17, #80):** Trade-free `TaskSchedule` and
+   `ScheduleRun` models, `/schedules` management, start/stop controls on Deals
+   and Contacts, automatic `on_won`/`on_lost` triggers, template badges on
+   scheduled tasks, `schedules.yml` support across pack validation/install/export,
+   and `unsold`/`sold` schedules shipped in the `auto-dealer` pack (`v1.2.0`).
+5. **Reports & richer custom field types (M18, #77):** Lightweight `/reports`
+   page with pure SQL + inline SVG/CSS charts (pipeline funnel, weighted
+   forecast via optional stage `probability`, Won vs. Lost by month, lost
+   reasons, team activity volume) and seven new custom field types (`textarea`,
+   `currency`, `url`, `email`, `phone`, `checkbox`, `multi_select`) wired across
+   web, views, CSV, packs, CLI, and MCP.
+
 ## 0.2.1 (2026-12-08)
 
 Visual modernization, live-usage fixes, and pack-format enhancements (M9–M13,
