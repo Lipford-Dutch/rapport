@@ -9,10 +9,11 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.1.2 released 2026-12-05 (tag `v0.1.2`, a GitHub pre-release, no published
-image), after v0.1.0 on 2026-12-04 and v0.1.1: M0 to M8 are done and every v1 row in
-`docs/PLAN.md` §3 passes `scripts/accept.sh`. It is new and expected to have
-bugs.
+v0.2.1 released 2026-12-08 (tag `v0.2.1`, M9–M13: visual modernization, full-row
+tables, local/12h dates, collapsible saved views + `last_activity_at` + `@today-N`
++ `group_by`, photos/logos/attachments, workspace/board polish & hidden stages),
+following v0.1.2 (2026-12-05), v0.1.1, and v0.1.0. M14–M18 (`v0.2.2`) are in
+progress.
 
 Sceptical review round 1, 2026-12-05: main at `5f8652e` (v0.1.0) on Linux
 (Gemini 4 Neon, a fresh session); 16 bugs confirmed and fixed in PR #43, each

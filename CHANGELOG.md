@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.1 (2026-12-08)
+
+Visual modernization, live-usage fixes, and pack-format enhancements (M9–M13,
+PRs #71–#75):
+
+1. **Visual foundation (M9, #71):** Architectural Mineral & Prussian Ink palette
+   in light and dark mode with elevation tokens (`--shadow-xs` to `--shadow-lg`),
+   4-tier button hierarchy, sticky `240px` scrollable sidebar with app version
+   under the `rapport` wordmark (removing the confusing pack version from the
+   footer), elevated menus with click-outside/`Esc` dismissal, upgraded search
+   palette, and framed sign-in/setup card.
+2. **Tables, toolbars & dates (M10, #72):** Full-row clickable tables across
+   Contacts, Companies, Deals, Needs attention, and linked tables; quiet
+   secondary links and clean scheme-stripped website labels; Import/Export CSV
+   grouped into a compact `⋯` More menu; web dates now respect the configured
+   and browser time zone, always show the year (`Dec 8, 2026`), and default to
+   12-hour time (`Dec 8, 2026 · 2:29 AM`).
+3. **Saved views & `last_activity_at` (M11, #74):** Delete and duplicate saved
+   views, collapsible record-type-grouped Saved views in the sidebar with `+`
+   and per-view menus, compact `Views ▾` index dropdown, `last_activity_at`
+   tracking on contacts/companies/deals, relative date offsets (`@today-3`,
+   `@today+7`), and `group_by` view headers with counts and deal value totals.
+4. **Photos, logos & file attachments (M12, #73):** Authenticated Active
+   Storage contact photos and company logos (PNG/JPEG/WebP, SVG refused,
+   dark-mode-safe `--surface-logo` tile, live preview + header popover), fixed
+   punctuation-stripped monogram fallback (`Alder & Pine Studio` → `AP`), and
+   general business file attachments on Contacts, Companies, and Deals.
+5. **Workspace, stage bar, deal board & hidden stages (M13, #75):** Wider
+   `348px` detail rail with collapsible custom field groups and compact empty
+   notes; upgraded deal stage bar with auto-submit dropdown; optional
+   `hidden: true` pipeline stages; elevated activity composer and compact system
+   timeline lines; full-height Deal Board columns with collapsible empty stages,
+   full-card clicks, owner avatars, and "No next task" hints; 2-column Packs
+   catalog grid.
+
 ## 0.1.2 (2026-12-05)
 
 Fixes from the second sceptical review of 0.1.1 on macOS (issues #45 to #58,
