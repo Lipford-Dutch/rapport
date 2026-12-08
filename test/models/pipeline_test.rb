@@ -19,6 +19,26 @@ class PipelineTest < ActiveSupport::TestCase
     assert_equal 12, stages(:long_12).number
   end
 
+  test "a hidden stage stays while it holds open deals and leaves the pickers once empty" do
+    pipeline = pipelines(:default)
+    assert_equal %w[lead qualified proposal negotiation], pipeline.visible_stages.map(&:key)
+
+    stages(:proposal).update!(hidden: true)
+    assert_equal %w[lead qualified negotiation], pipeline.reload.visible_stages.map(&:key)
+    assert_equal stages(:negotiation), stages(:qualified).next_stage, "advancing skips an empty hidden stage"
+    assert_equal %w[lead qualified proposal negotiation], pipeline.visible_stages(including: stages(:proposal)).map(&:key),
+      "a deal's own stage is always offered"
+
+    deals(:renewal).update!(stage: stages(:proposal))
+    assert_equal %w[lead qualified proposal negotiation], pipeline.reload.visible_stages.map(&:key)
+    assert_equal stages(:proposal), stages(:qualified).next_stage
+
+    deals(:renewal).win!
+    assert_equal %w[lead qualified negotiation], pipeline.reload.visible_stages.map(&:key), "closed deals do not keep it on the board"
+    assert stages(:proposal).reload.persisted?
+    assert_equal stages(:proposal), deals(:renewal).reload.stage, "nothing is deleted"
+  end
+
   test "current is the first pipeline" do
     assert_equal pipelines(:default), Pipeline.current
   end

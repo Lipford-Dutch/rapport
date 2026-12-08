@@ -68,6 +68,7 @@ Each stage mapping has:
 |---|---|---|
 | `key` | yes | Unique within the pipeline (`a-z`, `0-9`, `_`, `-`) |
 | `name` | yes | Display name |
+| `hidden` | no | `true` or `false` (default `false`). A hidden stage keeps its deals but leaves the board and the stage pickers once no open deal sits in it; nothing is deleted and the flag can be turned off again |
 
 ## `fields.yml`
 
@@ -165,7 +166,7 @@ Installing a pack is **additive**, **idempotent**, and **transactional**:
 1. Every file is validated before anything is written; any error stops the install.
 2. Everything runs in one database transaction: a failure mid-install rolls everything back.
 3. Missing pipelines, stages, custom fields, saved views, and templates are created by key.
-4. Existing labels, groups, positions, and stage names are updated to match the pack.
+4. Existing labels, groups, positions, stage names, and stage `hidden` flags are updated to match the pack.
    A pipeline keeps its place among the pipelines unless the install makes it the main one.
 5. Nothing is ever deleted: existing stages, fields, views, templates, and user records are untouched.
 6. Changing an existing custom field's `type` or `key` is refused with a validation error.

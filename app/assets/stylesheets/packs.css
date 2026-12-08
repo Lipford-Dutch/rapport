@@ -7,8 +7,8 @@
 .sidebar__pack span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.sidebar__pack:hover { background: var(--surface-300); color: var(--ink); }
 
-.pack-list { display: grid; gap: var(--space-4); }
-.pack { display: grid; gap: var(--space-3); max-width: 640px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-100); }
+.pack-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); align-items: start; gap: var(--space-4); min-width: 0; max-width: 1120px; }
+.pack { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-100); box-shadow: var(--shadow-xs); }
 .pack__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .pack__head h3 { font: var(--type-heading); letter-spacing: var(--tracking-heading); }
 .pack__counts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); color: var(--ink-muted); font: var(--type-meta); font-variant-numeric: tabular-nums; }
@@ -16,6 +16,8 @@ a.sidebar__pack:hover { background: var(--surface-300); color: var(--ink); }
 .pack__preview { border-top: 1px solid var(--line); padding-top: var(--space-3); }
 .pack__preview summary { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--brand); font: var(--type-body); font-weight: 600; cursor: pointer; list-style: none; }
 .pack__preview summary::-webkit-details-marker { display: none; }
+.pack__preview summary .icon { transition: transform var(--duration-fast) var(--ease-out); }
+.pack__preview[open] > summary .icon { transform: rotate(90deg); }
 .pack__preview-body { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
 .pack__preview-list { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); color: var(--ink-muted); font: var(--type-meta); }
 .pack__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--line); }

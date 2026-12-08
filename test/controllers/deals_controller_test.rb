@@ -60,6 +60,28 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#activity_502 .agent-meta", text: /Agent · Sam Chen/
   end
 
+  test "the stage picker moves on change, keeps a Move button only without JavaScript, and skips empty hidden stages" do
+    get deal_path(deals(:renewal))
+    assert_select "form[data-controller='auto-submit'] select[name='stage_id'][data-action='change->auto-submit#submit']"
+    assert_select "noscript input[type='submit'][value='Move']"
+    assert_select ".stage-controls__won", text: /Mark as won/
+    assert_select "summary.stage-controls__lost", text: /Mark as lost/
+
+    stages(:proposal).update!(hidden: true)
+    get deal_path(deals(:renewal))
+    assert_select "select[name='stage_id'] option", 3
+    assert_select ".stage-track__step", 3
+    assert_select "button", text: /Advance to Negotiation/
+
+    deals(:renewal).update!(stage: stages(:proposal))
+    get deal_path(deals(:renewal))
+    assert_select "select[name='stage_id'] option[selected]", text: "Proposal"
+    assert_select ".stage-bar .meta", text: /Stage 3 of 4/
+
+    get new_deal_path
+    assert_select "select[name='deal[stage_id]'] option", text: "Proposal"
+  end
+
   test "the stage bar scales to a 12-stage pipeline" do
     get deal_path(deals(:long_deal))
     assert_response :success

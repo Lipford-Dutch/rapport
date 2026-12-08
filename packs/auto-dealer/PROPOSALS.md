@@ -52,20 +52,6 @@ deals and contacts, kept up to date when an activity is logged, and allow an
 offset on the date token (`@today-3`, `@today+7`) with the same operators.
 Then `last_activity_at lt @today-3` is the view.
 
-## 6. Hiding a single stage
-
-**Need.** A pack sometimes wants to retire one stage of its own pipeline
-without deleting it.
-
-**Delivered in part.** Pipelines are no longer merged: each pack owns its
-pipeline, and an owner can archive a whole pipeline nobody uses (the general
-one is archived at first run when this pack is chosen). That solved the case
-this proposal was written for. What is left is one stage.
-
-**Proposal.** A stage flag `hidden: true` the pack can set on one of its own
-stages: the stage keeps its deals but leaves the board and stage pickers once
-it is empty. Still additive: nothing is deleted and the flag can be turned off.
-
 ## 7. Grouping a list by a field
 
 **Need.** "By lead source" sorts open deals by source; a manager would rather
@@ -87,3 +73,10 @@ part of rapport, so the pack uses them:
 - **The lost reason as a view column** (with status and closing date): the
   pack's own "Lost because" field is gone and "Lost, with reasons" shows the
   core lost reason.
+
+Proposal 6 is delivered too:
+
+- **Hiding a single stage**: `hidden: true` on a stage in `pipelines.yml`. The
+  stage keeps its deals but leaves the board and stage pickers once no open
+  deal sits in it; nothing is deleted and the flag can be turned off. The pack
+  does not hide any of its stages today.

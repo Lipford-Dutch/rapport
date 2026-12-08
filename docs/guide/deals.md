@@ -22,6 +22,13 @@ Move a deal to another stage in either of two ways:
 - Open the card's **...** menu, pick the stage under **Move to**, and press
   **Move**. This works from the keyboard and on a touch screen.
 
+Click anywhere on a card to open the deal. A card says **No next task** when
+no open task is planned for the deal.
+
+An empty stage folds into a slim rail with its name running down; you can
+still drop a card on it, and its arrow opens it. A stage a pack has marked
+hidden stays on the board only while deals sit in it.
+
 On a narrow screen the board shows one stage at a time; the **Stage** list
 above it picks which.
 
@@ -49,7 +56,8 @@ deal goes in the pipeline you are looking at.
 The **Stage** bar at the top shows how far the deal has come ("Stage 4 of 4 ·
 Negotiation"). Under it:
 
-- **Move**: pick any stage of the deal's pipeline and press **Move**.
+- **Stage list**: pick any stage of the deal's pipeline and the deal moves
+  there at once.
 - **Advance to** *next stage*: one step forward. It is not shown at the last
   stage.
 - **Mark as won**.

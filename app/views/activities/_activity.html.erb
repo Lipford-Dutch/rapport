@@ -1,13 +1,15 @@
-<li id="<%= dom_id(activity) %>" class="activity<%= " activity--system" if activity.system_entry %>">
+<li id="<%= dom_id(activity) %>" class="activity<%= " activity--system" if activity.system_entry %><%= " activity--agent" if activity.agent_name.present? %>">
   <span class="activity__kind"><%= icon(activity_icon(activity)) %></span>
-  <div>
+  <div class="activity__content">
     <div class="activity__head">
       <% if activity.agent_name.present? %>
         <span class="agent-meta"><%= icon("bot") %><span><%= activity.author_label %></span></span>
       <% else %>
         <span class="activity__author"><%= activity.author_label %></span>
       <% end %>
-      <span class="meta"><%= activity.system_entry ? "Update" : activity_kind_label(activity.kind) %></span>
+      <span class="activity__sep" aria-hidden="true">·</span>
+      <span class="activity__label"><%= activity.system_entry ? "Update" : activity_kind_label(activity.kind) %></span>
+      <span class="activity__sep" aria-hidden="true">·</span>
       <span class="activity__time"><%= format_date(activity.occurred_at, with_time: true) %></span>
     </div>
     <p class="activity__body"><%= activity.body %></p>

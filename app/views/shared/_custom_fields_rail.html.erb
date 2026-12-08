@@ -1,7 +1,11 @@
+<%# Custom fields by group, each a section that folds so a pack with many fields stays scannable. %>
 <% CustomField.grouped_active_for(record.class.name).each_with_index do |(group_name, fields), idx| %>
-  <section class="fact-group" aria-labelledby="custom-group-<%= idx %>-heading">
-    <div class="fact-group__head">
-      <h2 id="custom-group-<%= idx %>-heading" class="fact-group__title"><%= group_name || "Custom fields" %></h2>
+  <details class="fact-group fact-group--collapsible" open>
+    <summary>
+      <h2 id="custom-group-<%= idx %>-heading" class="fact-group__title">
+        <%= icon("chevron-right", size: :sm, class: "fact-group__chevron") %>
+        <span><%= group_name || "Custom fields" %></span>
+      </h2>
       <% pack_names = fields.filter_map(&:pack_name).uniq %>
       <% if pack_names.size == 1 %>
         <span class="from-pack" title="From <%= pack_names.first %> pack">
@@ -9,8 +13,8 @@
           <span><%= pack_names.first %></span>
         </span>
       <% end %>
-    </div>
-    <dl class="facts">
+    </summary>
+    <dl class="facts" aria-labelledby="custom-group-<%= idx %>-heading">
       <% fields.each do |field| %>
         <% raw = record.raw_custom_value(field.key) %>
         <dt><%= field.label %></dt>
@@ -25,5 +29,5 @@
         </dd>
       <% end %>
     </dl>
-  </section>
+  </details>
 <% end %>

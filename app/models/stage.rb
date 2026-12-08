@@ -1,4 +1,5 @@
 # An open stage in a pipeline. Won and lost are a deal's status, never stages.
+# A hidden stage keeps its deals but leaves the board and pickers once empty.
 class Stage < ApplicationRecord
   belongs_to :pipeline
   has_many :deals, dependent: :restrict_with_error
@@ -10,8 +11,9 @@ class Stage < ApplicationRecord
   validates :name, presence: true
   validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
 
+  # The next stage a deal can advance to; an empty hidden stage is skipped.
   def next_stage
-    pipeline.stages.find { |stage| stage.position > position || (stage.position == position && stage.id > id) }
+    pipeline.visible_stages.find { |stage| stage.position > position || (stage.position == position && stage.id > id) }
   end
 
   def number

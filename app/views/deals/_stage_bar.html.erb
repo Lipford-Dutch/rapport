@@ -19,10 +19,11 @@
 
   <% if deal.open? %>
     <div class="stage-controls">
-      <%= form_with url: move_deal_path(deal), method: :patch, class: "inline-form" do |form| %>
-        <%= form.label :stage_id, "Stage", class: "sr-only" %>
-        <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input stage-controls__select" %>
-        <%= form.submit "Move", class: "button" %>
+      <%= form_with url: move_deal_path(deal), method: :patch, class: "inline-form", data: { controller: "auto-submit" } do |form| %>
+        <%= form.label :stage_id, "Move to stage", class: "sr-only" %>
+        <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {},
+          class: "input stage-controls__select", data: { action: "change->auto-submit#submit" } %>
+        <noscript><%= form.submit "Move", class: "button" %></noscript>
       <% end %>
 
       <% if next_stage %>
@@ -33,12 +34,12 @@
       <% end %>
 
       <div class="stage-controls__outcomes">
-        <%= button_to win_deal_path(deal), method: :patch, class: "button" do %>
+        <%= button_to win_deal_path(deal), method: :patch, class: "button stage-controls__won" do %>
           <%= icon("trophy") %>
           <span>Mark as won</span>
         <% end %>
         <details class="menu">
-          <summary class="button button--danger">
+          <summary class="button button--quiet stage-controls__lost">
             <%= icon("circle-x") %>
             <span>Mark as lost</span>
           </summary>

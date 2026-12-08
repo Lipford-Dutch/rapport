@@ -18,7 +18,7 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
 
     within "#timeline_contact_201" do
       assert_selector ".activity:first-child", text: "Walked through the renewal terms."
-      assert_selector ".activity:first-child .meta", text: "Meeting"
+      assert_selector ".activity:first-child .activity__label", text: "Meeting"
     end
     assert_field "What happened", with: ""
     assert_equal "kept", page.evaluate_script("window.pageMarker")

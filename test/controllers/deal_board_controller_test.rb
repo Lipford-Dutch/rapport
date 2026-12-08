@@ -18,6 +18,40 @@ class DealBoardControllerTest < ActionDispatch::IntegrationTest
     assert_select "#column_stage_11 .board-column__empty", "No deals in this stage."
   end
 
+  test "an empty stage is a collapsed rail; cards open their deal and flag a missing next task" do
+    get deal_board_path
+    assert_select "#column_stage_11.board-column--empty.is-collapsed button.board-column__toggle[aria-expanded='false']"
+    assert_select "#column_stage_12.is-collapsed", 0
+    assert_select ".board-wrap[data-controller~='row-link']"
+    assert_select "#card_deal_301[data-row-link-url='#{deal_path(@deal)}']"
+    assert_select "#card_deal_301 .deal__owner .avatar--xs"
+    assert_select "#card_deal_301 .deal__no-task", 0, "the renewal has an open task"
+
+    tasks(:call_jordan).update!(completed_at: Time.current)
+    get deal_board_path
+    assert_select "#card_deal_301 .deal__no-task", text: /No next task/
+  end
+
+  test "a hidden stage shows on the board only while it holds open deals" do
+    stages(:proposal).update!(hidden: true)
+    get deal_board_path
+    assert_select ".board-column", 3
+    assert_select "#column_stage_13", 0
+    assert_select "#board-stage option", 3
+    assert_select "#card_deal_301 select[name='stage_id'] option", text: "Proposal", count: 0
+
+    @deal.update!(stage: stages(:proposal))
+    get deal_board_path
+    assert_select ".board-column", 4
+    assert_select "#column_stage_13 #card_deal_301"
+
+    patch deal_board_move_path(@deal), params: { stage_id: stages(:negotiation).id }, as: :turbo_stream
+    assert_response :success
+    assert_select "turbo-stream[action='remove'][target='column_stage_13']"
+    assert_select "turbo-stream[action='replace'][target='column_stage_14'] template #card_deal_301"
+    assert stages(:proposal).reload.persisted?
+  end
+
   test "a move answers with Turbo Streams for both columns" do
     patch deal_board_move_path(@deal), params: { stage_id: stages(:negotiation).id }, as: :turbo_stream
     assert_response :success

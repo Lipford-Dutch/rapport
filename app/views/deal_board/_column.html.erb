@@ -1,21 +1,33 @@
+<% heading_id = dom_id(column.stage, :column_heading) %>
 <section id="<%= dom_id(column.stage, :column) %>"
-         class="board-column<%= " is-active-stage" if local_assigns[:active] %>"
-         aria-labelledby="<%= dom_id(column.stage, :column_heading) %>"
+         class="board-column<%= " board-column--empty is-collapsed" if column.empty? %><%= " is-active-stage" if local_assigns[:active] %>"
+         aria-labelledby="<%= heading_id %>"
          data-board-target="column"
          data-stage-id="<%= column.stage.id %>"
          data-action="dragover->board#dragover dragleave->board#dragleave drop->board#drop">
   <header class="board-column__head">
-    <h2 id="<%= dom_id(column.stage, :column_heading) %>"><%= column.stage.name %></h2>
+    <div class="board-column__title">
+      <h2 id="<%= heading_id %>"><%= column.stage.name %></h2>
+      <% if column.empty? %>
+        <button type="button" class="button button--quiet button--icon board-column__toggle"
+                aria-expanded="false" aria-controls="<%= dom_id(column.stage, :column_body) %>"
+                aria-label="Show the empty <%= column.stage.name %> stage" title="Show or hide this empty stage">
+          <%= icon("chevron-right", size: :sm) %>
+        </button>
+      <% end %>
+    </div>
     <span class="board-column__stats">
       <span class="board-column__count"><%= pluralize(column.count, "deal") %></span>
       <span class="board-column__total"><%= number_to_currency(column.total) %></span>
     </span>
   </header>
-  <% if column.deals.any? %>
-    <ul class="deal-list">
-      <%= render partial: "deal_board/card", collection: column.deals, as: :deal, locals: { stages: stages } %>
-    </ul>
-  <% else %>
-    <p class="board-column__empty">No deals in this stage.</p>
-  <% end %>
+  <div id="<%= dom_id(column.stage, :column_body) %>" class="board-column__body">
+    <% if column.deals.any? %>
+      <ul class="deal-list">
+        <%= render partial: "deal_board/card", collection: column.deals, as: :deal, locals: { stages: stages, column: column } %>
+      </ul>
+    <% else %>
+      <p class="board-column__empty">No deals in this stage.</p>
+    <% end %>
+  </div>
 </section>

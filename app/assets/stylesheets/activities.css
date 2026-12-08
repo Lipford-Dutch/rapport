@@ -1,11 +1,15 @@
-/* Pinned activity composer and timeline. From docs/design/components.css. */
+/* Activity composer card and timeline. From docs/design/components.css. */
 
 .activity-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 
-.composer { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-200); }
-.composer__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.composer__input { min-height: 76px; resize: vertical; }
-.composer__foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+/* The composer is one tactile card: kind switcher, a borderless textarea and a footer bar. */
+.composer { display: grid; overflow: hidden; border: 1px solid var(--line-control); border-radius: var(--radius-lg); background: var(--surface-100); box-shadow: var(--shadow-sm); transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
+.composer:focus-within { border-color: var(--brand); box-shadow: var(--shadow-sm), var(--focus-ring); }
+.composer > .field--error { padding: var(--space-2) var(--space-3) 0; }
+.composer__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3) 0; }
+.composer .composer__input { min-height: 84px; padding: var(--space-2) var(--space-3); border: 0; border-radius: 0; background: transparent; box-shadow: none; resize: vertical; }
+.composer .composer__input:hover, .composer .composer__input:focus-visible { border: 0; outline: 0; background: transparent; box-shadow: none; }
+.composer__foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); background: var(--surface-200); }
 
 /* The kind switcher: radio buttons styled as a segmented control. */
 fieldset.segmented { margin: 0; min-inline-size: 0; }
@@ -15,16 +19,27 @@ fieldset.segmented { margin: 0; min-inline-size: 0; }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .timeline { display: grid; margin: 0; padding: 0; list-style: none; }
-.activity { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); padding-bottom: var(--space-4); }
-.activity::before { content: ""; position: absolute; left: 13.5px; top: 28px; bottom: 0; width: 1px; background: var(--line); }
+.activity { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--space-3); padding-bottom: var(--space-4); }
+.activity::before { content: ""; position: absolute; left: 14.5px; top: 30px; bottom: 0; width: 1px; background: var(--line); }
 .activity:last-child { padding-bottom: 0; }
 .activity:last-child::before { display: none; }
-.activity__kind { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--surface-100); color: var(--ink-muted); }
-.activity__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.activity__author { font-weight: 600; }
-.activity__time { color: var(--ink-muted); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.activity__kind { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-full); background: var(--surface-200); color: var(--ink-secondary); }
+.activity__kind .icon { width: 16px; height: 16px; }
+.activity--agent .activity__kind { background: var(--agent-tint); color: var(--agent); }
+.activity__content { min-width: 0; padding-top: 5px; }
+.activity__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); color: var(--ink-muted); font: var(--type-meta); }
+.activity__author { color: var(--ink); font-weight: 600; }
+.activity__sep { color: var(--line-strong); }
+.activity__time { font-variant-numeric: tabular-nums; }
 .activity__body { margin-top: var(--space-1); white-space: pre-wrap; overflow-wrap: anywhere; }
-.activity--system .activity__body { color: var(--ink-muted); }
+
+/* Automatic entries (moves, outcomes) stay compact and quiet so notes and calls stand out. */
+.activity--system { padding-bottom: var(--space-3); }
+.activity--system .activity__kind { width: 22px; height: 22px; margin: 4px; background: transparent; border: 1px solid var(--line); color: var(--ink-muted); }
+.activity--system .activity__kind .icon { width: 13px; height: 13px; }
+.activity--system .activity__content { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); padding-top: 6px; }
+.activity--system .activity__body { order: -1; margin-top: 0; color: var(--ink-secondary); font: var(--type-meta); }
+.activity--system .activity__author { color: var(--ink-muted); font-weight: 400; }
 
 .agent-meta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--agent); font: var(--type-meta); }
 .agent-meta .icon { width: 14px; height: 14px; color: var(--agent); }

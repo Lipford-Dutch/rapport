@@ -114,7 +114,7 @@ module Rapport
           return false unless stages.is_a?(Array) && stages.all?(Hash)
 
           existing.name == entry["name"] &&
-            existing.stages.map { |s| [ s.key, s.name ] } == stages.map { |s| [ s["key"], s["name"] ] }
+            existing.stages.map { |s| [ s.key, s.name, s.hidden? ] } == stages.map { |s| [ s["key"], s["name"], s["hidden"] == true ] }
         end
 
         def validate_pipeline_entry(pipeline, idx, seen_pipelines)
@@ -172,6 +172,10 @@ module Rapport
               add_error("pipelines.yml", "#{s_path}.name", "is required and must be a non-empty string")
             else
               check_length("pipelines.yml", "#{s_path}.name", stage["name"])
+            end
+
+            if stage.key?("hidden") && ![ true, false ].include?(stage["hidden"])
+              add_error("pipelines.yml", "#{s_path}.hidden", "must be true or false")
             end
           end
         end

@@ -79,7 +79,7 @@ module Rapport
             {
               "key" => pipeline.key,
               "name" => pipeline.name,
-              "stages" => pipeline.stages.map { |s| { "key" => s.key, "name" => s.name } }
+              "stages" => pipeline.stages.map { |s| { "key" => s.key, "name" => s.name, **({ "hidden" => true } if s.hidden?).to_h } }
             }
           end
         end

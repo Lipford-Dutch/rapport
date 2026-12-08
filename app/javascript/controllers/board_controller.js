@@ -2,12 +2,23 @@ import { Controller } from "@hotwired/stimulus"
 
 // The deal board: native drag and drop between stage columns, and a stage
 // picker for narrow screens. A drop submits the card's own move form (the same
-// one its menu offers for keyboard and touch), so Turbo Streams redraw both columns.
+// one its menu offers for keyboard and touch), so Turbo Streams redraw both
+// columns. Empty stages collapse to a slim rail that still takes a drop.
 export default class extends Controller {
   static targets = ["column", "picker"]
 
   connect() {
     this.draggedId = null
+    // Delegated, so a column Turbo Streams just redrew toggles at once.
+    this.onToggle = (event) => {
+      const button = event.target.closest(".board-column__toggle")
+      if (button && this.element.contains(button)) this.toggle(button)
+    }
+    this.element.addEventListener("click", this.onToggle)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("click", this.onToggle)
   }
 
   columnTargetConnected() {
@@ -24,6 +35,13 @@ export default class extends Controller {
     this.columnTargets.forEach((column) => {
       column.classList.toggle("is-active-stage", column.dataset.stageId === id)
     })
+  }
+
+  // An empty stage starts as a slim rail; its toggle opens or closes it.
+  toggle(button) {
+    const column = button.closest("[data-board-target='column']")
+    const collapsed = column.classList.toggle("is-collapsed")
+    button.setAttribute("aria-expanded", String(!collapsed))
   }
 
   dragstart(event) {

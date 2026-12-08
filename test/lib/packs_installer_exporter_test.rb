@@ -190,6 +190,35 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert_equal "default", Pipeline.current.key
   end
 
+  test "a stage's hidden flag validates, installs, exports and can be turned off" do
+    clear_pack_tables!
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n  - key: retired\n    name: Retired\n    hidden: yes-please\n")
+      result = Rapport::Packs::Installer.install(dir)
+      assert_not result.success?
+      assert_equal [ "pipelines.yml: [0].stages[1].hidden: must be true or false" ], result.errors
+
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n  - key: retired\n    name: Retired\n    hidden: true\n")
+      assert Rapport::Packs::Installer.install(dir).success?
+      pipeline = Pipeline.find_by!(key: "projects")
+      assert_equal [ [ "inquiry", false ], [ "retired", true ] ], pipeline.stages.map { |s| [ s.key, s.hidden? ] }
+
+      Dir.mktmpdir do |out|
+        Rapport::Packs::Exporter.export(out)
+        exported = YAML.safe_load_file(File.join(out, "pipelines.yml"))
+        assert_equal [ { "key" => "inquiry", "name" => "Inquiry" }, { "key" => "retired", "name" => "Retired", "hidden" => true } ],
+          exported.first["stages"]
+        assert_empty Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(out))
+      end
+
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.1\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n  - key: retired\n    name: Retired\n")
+      assert Rapport::Packs::Installer.install(dir).success?
+      assert_not pipeline.stages.find_by!(key: "retired").hidden?
+    end
+  end
+
   test "first-run setup makes the chosen pack's pipeline primary and archives the unused general one" do
     clear_pack_tables!
     assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
