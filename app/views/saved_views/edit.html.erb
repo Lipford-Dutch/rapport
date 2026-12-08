@@ -1,4 +1,28 @@
 <% content_for :title, "Edit #{@saved_view.name}" %>
 
-<%= render "shared/page_heading", title: "Edit #{@saved_view.name}", subtitle: "#{@saved_view.record_type.pluralize} view" %>
+<%= render "shared/page_heading", title: "Edit #{@saved_view.name}", subtitle: "#{@saved_view.record_type.pluralize} view" do %>
+  <%= button_to duplicate_saved_view_path(@saved_view), class: "button" do %>
+    <%= icon("copy", size: :sm) %>
+    <span>Duplicate</span>
+  <% end %>
+<% end %>
 <%= render "form", saved_view: @saved_view %>
+
+<section class="form-section form-section--danger" aria-labelledby="delete_view_heading">
+  <div class="form-section__head">
+    <h2 class="form-section__title" id="delete_view_heading">Delete this view</h2>
+  </div>
+  <p class="hint">
+    Deleting a view removes it from the sidebar and the list for everyone. No records are deleted.
+    <% if @saved_view.from_pack? %>
+      Reinstalling the <%= @saved_view.pack_name %> pack brings it back.
+    <% end %>
+  </p>
+  <div class="actions">
+    <%= button_to saved_view_path(@saved_view), method: :delete, class: "button button--danger",
+          form: { data: { turbo_confirm: "Delete the view #{@saved_view.name}? No records are deleted." } } do %>
+      <%= icon("trash-2", size: :sm) %>
+      <span>Delete view</span>
+    <% end %>
+  </div>
+</section>

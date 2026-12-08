@@ -21,4 +21,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 900 ] do |options|
     options.binary = chrome_bin if chrome_bin
   end
+
+  # Opens a saved view from the list's Views menu.
+  def open_saved_view(name)
+    find(".view-switcher__menu > summary").click
+    within(".view-switcher__menu") { click_link name }
+  end
 end

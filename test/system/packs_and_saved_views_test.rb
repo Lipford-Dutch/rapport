@@ -30,7 +30,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
 
     # Saved view tab and filter chip on Contacts
     visit contacts_path
-    within(".view-tabs") { click_link "Referrals" }
+    open_saved_view "Referrals"
     assert_text "From general pack"
     assert_text "Source is Referral"
     assert_text "Clara Benson"
@@ -70,14 +70,14 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
     assert_text "Saved view created."
 
     visit contacts_path
-    within(".view-tabs") { click_link "VIP referrals" }
+    open_saved_view "VIP referrals"
     assert_selector ".chip--filter", text: "Source is Referral"
     assert_selector ".chip--filter", text: "Tag is vip"
     assert_text "Clara Benson"
 
     # Edit a two-filter pack view (High value on Deals), changing only its name
     visit deals_path
-    within(".view-bar .view-tabs") { click_link "High value" }
+    open_saved_view "High value"
     assert_selector ".chip--filter", text: "Status is open"
     assert_selector ".chip--filter", text: /Value is greater than/
 
@@ -87,5 +87,45 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
     assert_text "Saved view updated."
     assert_selector ".chip--filter", text: "Status is open"
     assert_selector ".chip--filter", text: /Value is greater than/
+  end
+
+  test "the sidebar's saved views fold and remember it, and each view's menu duplicates and deletes" do
+    Rapport::Packs::Installer.install(Rails.root.join("packs/general"), owner: users(:owner))
+    visit contacts_path
+    page.execute_script("window.localStorage.clear()")
+    visit contacts_path
+
+    # Six views: folded by default.
+    assert_selector "details.sidebar-disclosure:not([open])"
+    within(".sidebar-disclosure__head") { assert_text "Saved views" }
+    find(".sidebar-disclosure__head").click
+    assert_selector ".sidebar-views__type", text: "Deals"
+
+    # The choice survives a visit to another page.
+    visit companies_path
+    assert_selector "details.sidebar-disclosure[open]"
+    find(".sidebar-disclosure__head").click
+    assert_selector "details.sidebar-disclosure:not([open])"
+    visit deals_path
+    assert_selector "details.sidebar-disclosure:not([open])"
+    find(".sidebar-disclosure__head").click
+
+    # Duplicate from the menu.
+    row = find(".sidebar-view", text: "High value")
+    row.hover
+    row.find("summary[aria-label='Actions for High value']").click
+    within(row) { click_button "Duplicate" }
+    assert_text "Duplicated as High value (copy)."
+    assert_field "View name", with: "High value (copy)"
+
+    # Delete the copy from its menu, after confirming.
+    row = find(".sidebar-view", text: "High value (copy)")
+    row.hover
+    row.find("summary[aria-label='Actions for High value (copy)']").click
+    accept_confirm { within(row) { click_button "Delete" } }
+    assert_text "Deleted the view High value (copy)."
+    assert_no_selector ".sidebar-view", text: "High value (copy)"
+  ensure
+    page.execute_script("window.localStorage.clear()") rescue nil
   end
 end

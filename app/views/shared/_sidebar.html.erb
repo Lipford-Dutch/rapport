@@ -31,21 +31,61 @@
     </nav>
 
     <% sidebar_views = sidebar_saved_views %>
-    <% if sidebar_views.any? %>
-      <nav class="nav-group" aria-label="Saved views">
-        <p class="nav__heading">Saved views</p>
-        <ul class="nav">
-          <% sidebar_views.each do |sv| %>
-            <li>
-              <%= link_to saved_view_list_path(sv), "aria-current": (params[:saved_view] == sv.key && controller_name == sv.record_type.tableize ? "page" : nil) do %>
-                <%= icon("bookmark") %>
-                <span><%= sv.name %></span>
-              <% end %>
-            </li>
+    <% active_view = sidebar_views.find { |sv| sidebar_saved_view_current?(sv) } %>
+    <% view_groups = sidebar_views.group_by(&:record_type) %>
+    <% start_open = active_view.present? || sidebar_views.size <= 5 %>
+    <div class="sidebar-views">
+      <details class="sidebar-disclosure" data-controller="disclosure" data-disclosure-key-value="saved-views" data-disclosure-keep-open-value="<%= active_view.present? %>"<%= " open" if start_open %>>
+        <summary class="sidebar-disclosure__head">
+          <%= icon("chevron-right", size: :sm, class: "sidebar-disclosure__chevron") %>
+          <span class="sidebar-disclosure__label">Saved views</span>
+          <span class="nav__count"><%= sidebar_views.size %></span>
+        </summary>
+        <nav class="sidebar-disclosure__body" aria-label="Saved views">
+          <% if sidebar_views.empty? %>
+            <p class="sidebar-views__empty">Save a list's filters as a view to find it here.</p>
           <% end %>
-        </ul>
-      </nav>
-    <% end %>
+          <% view_groups.each do |record_type, views| %>
+            <% if view_groups.size > 1 %>
+              <p class="sidebar-views__type"><%= record_type.pluralize %></p>
+            <% end %>
+            <ul class="nav">
+              <% views.each do |sv| %>
+                <li class="sidebar-view">
+                  <%= link_to saved_view_list_path(sv), "aria-current": (sv == active_view ? "page" : nil) do %>
+                    <%= icon("bookmark") %>
+                    <span class="sidebar-view__name"><%= sv.name %></span>
+                  <% end %>
+                  <details class="menu sidebar-view__menu">
+                    <summary class="button button--quiet button--icon" aria-label="Actions for <%= sv.name %>" title="Actions">
+                      <%= icon("ellipsis", size: :sm) %>
+                    </summary>
+                    <div class="menu__list">
+                      <%= link_to edit_saved_view_path(sv), class: "menu__item" do %>
+                        <%= icon("pencil", size: :sm) %>
+                        <span>Edit</span>
+                      <% end %>
+                      <%= button_to duplicate_saved_view_path(sv), class: "menu__item" do %>
+                        <%= icon("copy", size: :sm) %>
+                        <span>Duplicate</span>
+                      <% end %>
+                      <%= button_to saved_view_path(sv), method: :delete, class: "menu__item menu__item--danger",
+                            form: { data: { turbo_confirm: "Delete the view #{sv.name}? No records are deleted." } } do %>
+                        <%= icon("trash-2", size: :sm) %>
+                        <span>Delete</span>
+                      <% end %>
+                    </div>
+                  </details>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        </nav>
+      </details>
+      <%= link_to new_saved_view_path, class: "button button--quiet button--icon sidebar-views__add", aria: { label: "New saved view" }, title: "New saved view" do %>
+        <%= icon("plus", size: :sm) %>
+      <% end %>
+    </div>
 
     <nav class="nav-group" aria-label="Resources">
       <ul class="nav">

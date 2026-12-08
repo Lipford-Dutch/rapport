@@ -30,10 +30,10 @@ class DealsController < ApplicationController
       else
         Deal.active.where(status: @view)
       end
-    scope = apply_list_filters(scope.where(pipeline: @pipeline).includes(:contact, :company, :owner, :stage, :tags))
+    scope = group_list(apply_list_filters(scope.where(pipeline: @pipeline).includes(:contact, :company, :owner, :stage, :tags)))
     return stream_csv(list_export(Deal, scope), "deals-#{@view}") if request.format.csv?
 
-    @page = Page.paginate(scope, page: params[:page])
+    @page = paginate_list(scope)
     @deals = @page.records
   end
 

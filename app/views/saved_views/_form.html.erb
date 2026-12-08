@@ -3,6 +3,16 @@
 <%= form_with model: saved_view, class: "form" do |form| %>
   <% if saved_view.new_record? %>
     <%= form.hidden_field :record_type %>
+    <% if local_assigns[:type_switchable] %>
+      <div class="field">
+        <span class="field__label" id="saved_view_record_type_label">Shows</span>
+        <nav class="segmented" aria-labelledby="saved_view_record_type_label">
+          <% SavedView::RECORD_TYPES.each do |type| %>
+            <%= link_to type.pluralize, new_saved_view_path(record_type: type), "aria-current": (saved_view.record_type == type ? "page" : nil) %>
+          <% end %>
+        </nav>
+      </div>
+    <% end %>
   <% end %>
 
   <div class="field">
@@ -25,7 +35,7 @@
     </div>
 
     <%= render "shared/filter_value_tokens" %>
-    <p class="hint">Use <code>@me</code> on Owner for whoever opens the view, and <code>@today</code> on a date with is, is less than or is greater than.</p>
+    <p class="hint">Use <code>@me</code> on Owner for whoever opens the view, and <code>@today</code> on a date with is, is less than or is greater than. Add days with <code>@today-3</code> (three days ago) or <code>@today+7</code> (a week ahead).</p>
     <div class="filter-rows" data-filters-target="list">
       <% blank_count = saved_view.filter_list.empty? ? 2 : 1 %>
       <% rows = saved_view.filter_list + Array.new(blank_count) { { "field" => "", "op" => "eq", "value" => "" } } %>
@@ -59,20 +69,44 @@
     </div>
   </div>
 
-  <% custom_fields = CustomField.active_for(saved_view.record_type) %>
-  <% if custom_fields.any? %>
-    <div class="form-section">
-      <div class="form-section__head">
-        <h2 class="form-section__title">Custom columns</h2>
-      </div>
-      <% custom_fields.each do |field| %>
-        <label class="columns-form__option">
-          <%= check_box_tag "saved_view[columns][]", "custom.#{field.key}", saved_view.custom_column_keys.include?(field.key), id: "sv_col_#{field.key}" %>
-          <span><%= field.label %></span>
-        </label>
-      <% end %>
+  <div class="form-section">
+    <div class="form-section__head">
+      <h2 class="form-section__title">Group by</h2>
     </div>
+    <div class="field">
+      <label for="saved_view_group_by">Group rows by</label>
+      <% group_options = Rapport::Views::Grouping.options_for(saved_view.record_type) %>
+      <% group_options << [ saved_view.group_by, saved_view.group_by ] if saved_view.group_by.present? && group_options.none? { |_, v| v == saved_view.group_by } %>
+      <%= select_tag "saved_view[group_by]",
+        options_for_select([ [ "No grouping", "" ] ] + group_options, saved_view.group_by),
+        id: "saved_view_group_by", class: "input" %>
+      <p class="hint">Each group shows how many rows it holds<%= " and their total value" if saved_view.record_type == "Deal" %>.</p>
+    </div>
+  </div>
+
+  <% optional_columns = Rapport::Views::Query::OPTIONAL_COLUMNS.fetch(saved_view.record_type, []) %>
+  <% custom_fields = CustomField.active_for(saved_view.record_type) %>
+  <%# Columns a pack names that are always shown anyway are kept as they are. %>
+  <% (saved_view.column_list - optional_columns).reject { |c| Rapport::Views::Query.extract_custom_key(c) }.each do |col| %>
+    <%= hidden_field_tag "saved_view[columns][]", col, id: nil %>
   <% end %>
+  <div class="form-section">
+    <div class="form-section__head">
+      <h2 class="form-section__title">Columns</h2>
+    </div>
+    <% optional_columns.each do |col| %>
+      <label class="columns-form__option">
+        <%= check_box_tag "saved_view[columns][]", col, saved_view.column_list.include?(col), id: "sv_col_#{col}" %>
+        <span><%= Rapport::Views::Query.field_label(saved_view.record_type, col) %></span>
+      </label>
+    <% end %>
+    <% custom_fields.each do |field| %>
+      <label class="columns-form__option">
+        <%= check_box_tag "saved_view[columns][]", "custom.#{field.key}", saved_view.custom_column_keys.include?(field.key), id: "sv_col_#{field.key}" %>
+        <span><%= field.label %></span>
+      </label>
+    <% end %>
+  </div>
 
   <div class="actions">
     <%= form.submit saved_view.new_record? ? "Save view" : "Update view", class: "button button--primary" %>

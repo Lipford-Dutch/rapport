@@ -95,15 +95,19 @@ record type holds a list of saved views matched by `(record_type, key)`.
 | `name` | yes | Tab and sidebar label |
 | `filters` | no | List of filter mappings (`field`, `op`, and `value` unless valueless) |
 | `sort` | no | Mapping with `field` and `direction` (`asc` or `desc`) |
-| `columns` | no | List of core columns or `custom.<key>` references (deals may show `status`, `lost_reason` and `closed_at`) |
+| `columns` | no | List of core columns or `custom.<key>` references (deals may show `status`, `lost_reason` and `closed_at`; any record type may show `last_activity_at`) |
+| `group_by` | no | One field to group the list by, with a count per group (and a value total for deals): `contact`: `company`, `title`; `deal`: `stage`, `owner`, `status`, `company`, `lost_reason`; or `custom.<key>` on any record type |
 
 ### Filter fields and operators
 
 - `field`: a core column for the record type, `tag`, or `custom.<key>` (referencing
   a field defined in this pack's `fields.yml` or an existing active custom field).
-  - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`
-  - `company` core fields: `name`, `website`, `phone`, `address`, `created_at`, `updated_at`
-  - `deal` core fields: `name`, `status`, `stage`, `pipeline` (by key), `value`, `owner`, `contact`, `company`, `lost_reason`, `closed_at`, `created_at`, `updated_at`
+  - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`, `last_activity_at`
+  - `company` core fields: `name`, `website`, `phone`, `address`, `created_at`, `updated_at`, `last_activity_at`
+  - `deal` core fields: `name`, `status`, `stage`, `pipeline` (by key), `value`, `owner`, `contact`, `company`, `lost_reason`, `closed_at`, `created_at`, `updated_at`, `last_activity_at`
+  - `last_activity_at` is when a member last logged a call, note, meeting or
+    message on the record. Stage moves, wins and field edits do not change it,
+    so it is not the same as `updated_at`.
 - `op`: one of `eq`, `not_eq`, `contains`, `gt`, `lt`, `is_empty`, `is_present`.
 - `value`: required for `eq`, `not_eq`, `contains`, `gt`, `lt`; omitted for `is_empty` and `is_present`.
   Two values are relative (quote them in YAML, `"@me"`):
@@ -111,7 +115,9 @@ record type holds a list of saved views matched by `(record_type, key)`.
     In the CLI and the MCP server it means the acting member (`--as`,
     `RAPPORT_USER`); with nobody acting, the filter matches nothing and says so.
   - `@today` on any date field, core or `custom.<key>` of type `date`, means
-    today in the app's time zone, with `eq`, `lt` or `gt`.
+    today in the app's time zone, with `eq`, `lt` or `gt`. Add or take away
+    days with `@today-3` (three days ago) or `@today+7` (a week ahead), so
+    `last_activity_at lt "@today-3"` is "no activity in the last three days".
   The validator refuses either one anywhere else.
 - A deal view with a `pipeline` filter opens on that pipeline; without one it
   follows the pipeline tab you are on. Saving a view from a pipeline tab adds
@@ -119,9 +125,9 @@ record type holds a list of saved views matched by `(record_type, key)`.
 
 ### Sort fields
 
-- `field`: a core sort column (`contact`: `name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`;
-  `company`: `name`, `website`, `phone`, `created_at`, `updated_at`;
-  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `status`, `lost_reason`, `closed_at`, `updated_at`) or `custom.<key>`.
+- `field`: a core sort column (`contact`: `name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`, `last_activity_at`;
+  `company`: `name`, `website`, `phone`, `created_at`, `updated_at`, `last_activity_at`;
+  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `status`, `lost_reason`, `closed_at`, `updated_at`, `last_activity_at`, `created_at`) or `custom.<key>`.
 - `direction`: `asc` or `desc`.
 
 ## `templates/`
@@ -296,7 +302,7 @@ from more than one pack it is no longer any one of them, so it is exported as
 pipelines exactly as they stand, which is the one case where a pack may name a
 pipeline it does not own: installing it changes nothing in that pipeline. A
 view that filters on a retired field is left out of the export, and a retired
-field is dropped from a view's columns and sort; the command says which.
+field is dropped from a view's columns, sort and grouping; the command says which.
 
 To share a pack, distribute the folder (for example as a git repository or zip
 archive). Drop any pack folder under `packs/` and it appears automatically in

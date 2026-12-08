@@ -7,6 +7,15 @@ module Trackable
     has_many :tasks, as: :subject, dependent: :nullify
   end
 
+  # The newest member-written activity (system entries and field edits do not
+  # count). Written without touching updated_at or running validations.
+  def refresh_last_activity!
+    return unless persisted?
+
+    latest = Activity.where(subject: self, system_entry: false).maximum(:occurred_at)
+    update_columns(last_activity_at: latest) unless last_activity_at == latest
+  end
+
   def timeline
     activities.includes(:user)
   end

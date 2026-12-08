@@ -118,4 +118,42 @@ class PacksLoaderValidatorTest < ActiveSupport::TestCase
       assert errors.any? { |e| e.include?("views.yml: contact[0].name: is too long") }, errors.inspect
     end
   end
+
+  test "group_by in views.yml takes a groupable core field or a custom field, and installs and exports" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: group-test\nversion: 1.0.0\ndescription: Test\nformat: 1\n")
+      File.write(File.join(dir, "fields.yml"), "---\ndeal:\n- key: lead_channel\n  label: Lead channel\n  type: text\n")
+      File.write(File.join(dir, "views.yml"), <<~YAML)
+        ---
+        deal:
+        - key: by_stage
+          name: By stage
+          group_by: stage
+        - key: by_channel
+          name: By channel
+          group_by: custom.lead_channel
+        - key: by_value
+          name: By value
+          group_by: value
+        - key: by_number
+          name: By number
+          group_by: 3
+      YAML
+
+      errors = Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(dir))
+      assert_includes errors, "views.yml: deal[2].group_by: unknown group field \"value\" for Deal"
+      assert_includes errors, "views.yml: deal[3].group_by: unknown group field 3 for Deal"
+      assert_equal 2, errors.size, errors.join("\n")
+
+      File.write(File.join(dir, "views.yml"), "---\ndeal:\n- key: by_channel\n  name: By channel\n  group_by: custom.lead_channel\n")
+      result = Rapport::Packs::Installer.install(dir)
+      assert result.success?, result.errors.join("\n")
+      assert_equal "custom.lead_channel", SavedView.find_by!(key: "by_channel").group_by
+
+      Dir.mktmpdir do |out|
+        assert Rapport::Packs::Exporter.export(out, force: true).success?
+        assert_match(/key: by_channel\n  name: By channel\n  group_by: custom.lead_channel\n/, File.read(File.join(out, "views.yml")))
+      end
+    end
+  end
 end

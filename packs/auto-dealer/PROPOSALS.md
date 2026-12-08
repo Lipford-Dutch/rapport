@@ -41,29 +41,10 @@ them with no new concepts.
     template: sold-day-1
 ```
 
-## 3. A "last activity" field, and days relative to today
-
-**Need.** "Unsold: no activity in 3 days" means no logged call, email or note,
-which is not the same as `updated_at` (editing a field changes `updated_at`;
-logging a call may not). Views can now say `@today`, but not "three days ago".
-
-**Proposal.** Expose `last_activity_at` as a core filter and sort field on
-deals and contacts, kept up to date when an activity is logged, and allow an
-offset on the date token (`@today-3`, `@today+7`) with the same operators.
-Then `last_activity_at lt @today-3` is the view.
-
-## 7. Grouping a list by a field
-
-**Need.** "By lead source" sorts open deals by source; a manager would rather
-see a count and a total per source.
-
-**Proposal.** An optional `group_by` on a view (a core column or
-`custom.<key>`), rendered as group headers with a count and a value total.
-
 ## Delivered
 
-These were proposals 2, 4 and 5 in the first version of this file and are now
-part of rapport, so the pack uses them:
+These were proposals 2, 3, 4, 5 and 7 in the first version of this file and
+are now part of rapport, so the pack uses them:
 
 - **Relative values in view filters**: `@me` on the owner field and `@today` on
   date fields. The pack's "My open deals", "Appointments today", "Follow-up
@@ -73,10 +54,14 @@ part of rapport, so the pack uses them:
 - **The lost reason as a view column** (with status and closing date): the
   pack's own "Lost because" field is gone and "Lost, with reasons" shows the
   core lost reason.
-
-Proposal 6 is delivered too:
-
-- **Hiding a single stage**: `hidden: true` on a stage in `pipelines.yml`. The
-  stage keeps its deals but leaves the board and stage pickers once no open
-  deal sits in it; nothing is deleted and the flag can be turned off. The pack
-  does not hide any of its stages today.
+- **A last-activity field and days relative to today** (proposal 3, v0.2.1):
+  `last_activity_at` on deals, contacts and companies, moved only by a logged
+  call, note, meeting or message, and `@today-3` / `@today+7` on any date
+  field. "Stale deals" sorts by it.
+- **Hiding a single stage** (proposal 6, v0.2.1): `hidden: true` on a stage in
+  `pipelines.yml`. The stage keeps its deals but leaves the board and stage
+  pickers once no open deal sits in it; nothing is deleted and the flag can be
+  turned off. The pack does not hide any of its stages today.
+- **Grouping a list by a field** (proposal 7, v0.2.1): `group_by` on a view,
+  with a count and, for deals, a value total per group. "Open by stage" and
+  "By lead source" use it.

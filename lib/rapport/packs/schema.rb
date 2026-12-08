@@ -28,7 +28,7 @@ module Rapport
       FIELD_KEYS = %w[key label type options required group].freeze
       REQUIRED_FIELD_KEYS = %w[key label type].freeze
 
-      VIEW_KEYS = %w[key name filters sort columns].freeze
+      VIEW_KEYS = %w[key name filters sort columns group_by].freeze
       REQUIRED_VIEW_KEYS = %w[key name].freeze
       FILTER_KEYS = %w[field op value].freeze
       SORT_KEYS = %w[field direction].freeze

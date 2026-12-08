@@ -10,13 +10,13 @@
 <% end %>
 
 <div class="view-bar">
-  <nav class="view-tabs" aria-label="Contact views">
-    <%= link_to "Active", contacts_path(base_params.except(:archived, :saved_view, :f)), "aria-current": (!@show_archived && @active_saved_view.nil? ? "page" : nil) %>
-    <% @saved_views.each do |sv| %>
-      <%= link_to sv.name, contacts_path(saved_view: sv.key), "aria-current": (@active_saved_view == sv ? "page" : nil) %>
-    <% end %>
-    <%= link_to "Archived", contacts_path(base_params.except(:saved_view, :f).merge(archived: "1")), "aria-current": (@show_archived ? "page" : nil) %>
-  </nav>
+  <%= render "shared/view_switcher", aria_label: "Contact views", record_type: "Contact",
+        tabs: [
+          [ "Active", contacts_path(base_params.except(:archived, :saved_view, :f)), !@show_archived && @active_saved_view.nil? ],
+          [ "Archived", contacts_path(base_params.except(:saved_view, :f).merge(archived: "1")), @show_archived ]
+        ],
+        saved_views: @saved_views, active_saved_view: @active_saved_view,
+        saved_path: ->(sv) { contacts_path(saved_view: sv.key) } %>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "contact") %></span>
   <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { contacts_path(p) }, import_type: "Contact" %>
@@ -51,10 +51,20 @@
           <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
           </th>
+          <% if @show_last_activity %>
+            <th scope="col" aria-sort="<%= aria_sort_for("last_activity_at", current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link "Last activity", "last_activity_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+            </th>
+          <% end %>
         </tr>
       </thead>
+      <% columns = 6 + @selected_custom_fields.size + 1 + (@show_last_activity ? 1 : 0) %>
+      <% list_sections(@contacts).each do |section| %>
       <tbody>
-        <% @contacts.each do |contact| %>
+        <% if section.group %>
+          <%= render "shared/group_row", grouping: @grouping, group: section.group, columns: columns, noun: "contact" %>
+        <% end %>
+        <% section.records.each do |contact| %>
           <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
             <td data-label="Name">
               <%= link_to contact, class: "table__name" do %>
@@ -77,9 +87,13 @@
               <td data-label="<%= field.label %>"><%= format_custom_value(contact, field) %></td>
             <% end %>
             <td data-label="Updated"><%= format_date(contact.updated_at) %></td>
+            <% if @show_last_activity %>
+              <td data-label="Last activity"><%= format_date(contact.last_activity_at) %></td>
+            <% end %>
           </tr>
         <% end %>
       </tbody>
+      <% end %>
     </table>
   </div>
 

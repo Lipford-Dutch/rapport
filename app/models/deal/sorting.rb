@@ -2,7 +2,7 @@
 module Deal::Sorting
   extend ActiveSupport::Concern
 
-  SORT_COLUMNS = %w[name contact stage value owner status lost_reason closed_at updated_at].freeze
+  SORT_COLUMNS = %w[name contact stage value owner status lost_reason closed_at updated_at last_activity_at created_at].freeze
   DEFAULT_SORT = "updated_at"
 
   included do

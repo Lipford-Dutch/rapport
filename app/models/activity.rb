@@ -22,6 +22,11 @@ class Activity < ApplicationRecord
   validates_length_when_changed :agent_name, maximum: SHORT_TEXT_MAX
   validate :system_entry_unchanged, on: :update
 
+  # Keeps the subject's last_activity_at (and the previous subject's, if moved)
+  # in step with its member-written entries.
+  after_save :refresh_subject_last_activity
+  after_destroy :refresh_subject_last_activity
+
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }
 
   # System entries (stage moves, wins) are derived from the deal, so not indexed.
@@ -42,6 +47,17 @@ class Activity < ApplicationRecord
     return unless system_entry_in_database && changed?
 
     errors.add(:base, "This entry was written by rapport and cannot be changed")
+  end
+
+  def refresh_subject_last_activity
+    if saved_change_to_subject_id? || saved_change_to_subject_type?
+      previous_type = subject_type_before_last_save
+      previous_id = subject_id_before_last_save
+      if previous_type.present? && previous_id.present? && SUBJECT_TYPES.include?(previous_type)
+        previous_type.constantize.find_by(id: previous_id)&.refresh_last_activity!
+      end
+    end
+    subject&.refresh_last_activity! if subject.respond_to?(:refresh_last_activity!)
   end
 
   # "<Agent> · <Member>" for agent-written entries, the member's name otherwise.

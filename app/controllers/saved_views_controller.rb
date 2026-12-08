@@ -1,5 +1,5 @@
 class SavedViewsController < ApplicationController
-  before_action :set_saved_view, only: %i[ edit update ]
+  before_action :set_saved_view, only: %i[ edit update destroy duplicate ]
 
   def new
     record_type = SavedView::RECORD_TYPES.include?(params[:record_type]) ? params[:record_type] : "Contact"
@@ -22,6 +22,9 @@ class SavedViewsController < ApplicationController
       sort: sort,
       columns: columns
     )
+    # A blank view (from the sidebar) can switch record type; one saved from a
+    # list keeps the list's filters, so its type is fixed.
+    @type_switchable = filters.empty? && sort.empty? && columns.empty?
   end
 
   def create
@@ -44,6 +47,20 @@ class SavedViewsController < ApplicationController
     end
   end
 
+  def destroy
+    @saved_view.destroy!
+    redirect_to list_root_for(@saved_view), notice: "Deleted the view #{@saved_view.name}."
+  end
+
+  def duplicate
+    copy = @saved_view.duplicate
+    if copy.save
+      redirect_to edit_saved_view_path(copy), notice: "Duplicated as #{copy.name}."
+    else
+      redirect_back_or_to edit_saved_view_path(@saved_view), alert: "Could not duplicate the view: #{copy.errors.full_messages.to_sentence}"
+    end
+  end
+
   private
     def set_saved_view
       @saved_view = SavedView.find(params[:id])
@@ -51,7 +68,7 @@ class SavedViewsController < ApplicationController
 
     def saved_view_params
       params.require(:saved_view).permit(
-        :record_type, :name, :sort_field, :sort_direction,
+        :record_type, :name, :sort_field, :sort_direction, :group_by,
         columns: [],
         filters: %i[ field op value ]
       )
@@ -63,7 +80,8 @@ class SavedViewsController < ApplicationController
         record_type: permitted[:record_type],
         name: permitted[:name],
         filters: Array(permitted[:filters]).map { |f| f.to_h },
-        columns: Array(permitted[:columns]).reject(&:blank?)
+        columns: Array(permitted[:columns]).reject(&:blank?),
+        group_by: permitted[:group_by].presence
       }
       if permitted[:sort_field].present?
         attrs[:sort] = {
@@ -90,6 +108,16 @@ class SavedViewsController < ApplicationController
     def pipeline_of(view)
       key = view.filter_list.find { |f| f["field"] == "pipeline" && f["op"] == "eq" }&.dig("value")
       key ? { pipeline: key } : {}
+    end
+
+    # The list a deleted view lived on, without it.
+    def list_root_for(view)
+      case view.record_type
+      when "Contact" then contacts_path
+      when "Company" then companies_path
+      when "Deal" then deals_path(**pipeline_of(view))
+      else root_path
+      end
     end
 
     def list_path_for(view)
