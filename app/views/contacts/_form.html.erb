@@ -1,6 +1,6 @@
 <%= render "shared/form_errors", record: contact %>
 
-<%= form_with model: contact, class: "form" do |form| %>
+<%= form_with model: contact, class: "form", multipart: true do |form| %>
   <div class="form-section">
     <div class="form-grid">
       <div class="field">
@@ -40,6 +40,8 @@
       </div>
 
       <%= render "shared/tags_form_field", form: form, record: contact %>
+
+      <%= render "shared/picture_field", form: form, record: contact %>
 
       <div class="field form-grid__full">
         <%= form.label :notes, "Notes" %>

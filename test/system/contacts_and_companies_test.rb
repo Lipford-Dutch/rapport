@@ -43,7 +43,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     click_button "Create Company"
 
     assert_selector "h1", text: "Beacon Works"
-    assert_text "https://beacon.example"
+    assert_link "beacon.example", href: "https://beacon.example"
 
     # Edit company
     click_link "Edit"
@@ -75,7 +75,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     assert_text "Senior Manager"
 
     # Archive and restore contact
-    find("main details.menu summary").click
+    find("summary[aria-label='More actions']").click
     click_button "Archive"
     assert_selector ".chip", text: "Archived"
 
@@ -86,18 +86,18 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
 
     click_link "Avery Stone"
     assert_selector "h1", text: "Avery Stone"
-    find("main details.menu summary").click
+    find("summary[aria-label='More actions']").click
     click_button "Restore"
     assert_no_selector ".chip", text: "Archived"
 
     # Archive and restore company
     click_link "Beacon Works"
     assert_selector "h1", text: "Beacon Works"
-    find("main details.menu summary").click
+    find("summary[aria-label='More actions']").click
     click_button "Archive"
     assert_selector ".chip", text: "Archived"
 
-    find("main details.menu summary").click
+    find("summary[aria-label='More actions']").click
     click_button "Restore"
     assert_no_selector ".chip", text: "Archived"
 

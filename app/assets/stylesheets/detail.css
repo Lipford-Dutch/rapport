@@ -4,6 +4,40 @@
 .avatar--lg { width: 48px; height: 48px; font: var(--type-heading); letter-spacing: var(--tracking-heading); }
 .avatar--company { border-radius: var(--radius-md); background: var(--surface-300); color: var(--ink); }
 .avatar--agent { background: var(--agent-tint); color: var(--agent); }
+/* An uploaded photo fills the circle; a logo sits contained on a light tile so a dark, transparent logo stays legible in dark mode. */
+.avatar--image { overflow: hidden; }
+.avatar__image { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.avatar--company.avatar--image { padding: 3px; border: 1px solid var(--line); background: var(--surface-logo); }
+.avatar--company .avatar__image { border-radius: var(--radius-sm); object-fit: contain; }
+
+/* The large avatar on a record page opens a menu to upload or remove the picture. */
+.avatar-uploader > summary { position: relative; display: block; border-radius: var(--radius-md); cursor: pointer; }
+.avatar-uploader__badge { position: absolute; right: -4px; bottom: -4px; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--surface-100); color: var(--ink-muted); box-shadow: var(--shadow-xs); opacity: 0; transition: opacity var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.avatar-uploader__badge .icon { width: 13px; height: 13px; }
+.avatar-uploader > summary:hover .avatar-uploader__badge,
+.avatar-uploader > summary:focus-visible .avatar-uploader__badge,
+.avatar-uploader[open] .avatar-uploader__badge { opacity: 1; color: var(--ink); }
+.avatar-uploader .menu__list { right: auto; left: 0; min-width: 220px; }
+.avatar-uploader__upload:focus-within { outline: 2px solid var(--brand); outline-offset: -2px; }
+.menu__hint { padding: var(--space-1) var(--space-2); color: var(--ink-muted); font: var(--type-meta); }
+@media (hover: none) { .avatar-uploader__badge { opacity: 1; } }
+
+/* The photo or logo field on a record form. */
+.picture-field__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.picture-field__choose:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.picture-field__remove { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--type-body); }
+
+/* Files kept on a record. */
+.file-list { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.file-list__item { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.file-list__icon { flex: none; color: var(--ink-muted); }
+.file-list__body { flex: 1; min-width: 0; display: grid; }
+.file-list__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.file-list__meta { color: var(--ink-muted); font: var(--type-meta); }
+.file-list__actions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+.file-upload { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.file-upload__input { flex: 1 1 240px; min-width: 0; width: auto; }
+.file-upload__hint { flex-basis: 100%; }
 
 .chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 22px; padding: 0 var(--space-2); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); border-radius: var(--radius-full); background: var(--surface-300); color: var(--ink); font: var(--type-meta); white-space: nowrap; }
 .chip .icon { width: 14px; height: 14px; }
@@ -55,3 +89,4 @@
   .inline-field { min-height: 44px; display: flex; align-items: center; }
   .inline-field-row__trigger { width: 44px; height: 44px; }
 }
+.file-upload__input::file-selector-button { margin-right: var(--space-2); padding: 2px var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-sm); background: var(--surface-200); color: var(--ink); font: var(--type-meta); font-weight: 600; cursor: pointer; }

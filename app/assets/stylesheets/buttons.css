@@ -11,6 +11,8 @@
 /* Quiet: toolbar and utility controls */
 .button--quiet { border-color: transparent; background: transparent; color: var(--ink); box-shadow: none; }
 .button--quiet:hover { border-color: transparent; background: var(--surface-hover); color: var(--ink); }
+.button--quiet.is-active,
+.menu[open] > summary.button--quiet { background: var(--brand-tint); color: var(--brand); }
 /* Danger: destructive actions */
 .button--danger { border-color: var(--danger); background: var(--surface-100); color: var(--danger); }
 .button--danger:hover { border-color: var(--danger-hover); background: var(--danger-tint); color: var(--danger); }

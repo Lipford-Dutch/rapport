@@ -1,0 +1,25 @@
+<%# The photo or logo field on a contact or company form, with a live preview of the chosen image. %>
+<% name = record.picture_name %>
+<% label = name == :logo ? "Logo" : "Photo" %>
+<div class="field form-grid__full picture-field" data-controller="avatar-preview">
+  <%= form.label name, label %>
+  <div class="picture-field__row">
+    <span data-avatar-preview-target="current"><%= avatar(record, size: :lg) %></span>
+    <span class="avatar avatar--lg avatar--image<%= ' avatar--company' if name == :logo %>" data-avatar-preview-target="preview" hidden>
+      <img class="avatar__image" alt="" data-avatar-preview-target="image">
+    </span>
+    <label class="button picture-field__choose">
+      <%= icon("upload") %>
+      <span>Choose image</span>
+      <%= form.file_field name, accept: HasPicture::CONTENT_TYPES.join(","), class: "sr-only",
+        data: { action: "change->avatar-preview#show" } %>
+    </label>
+    <% if record.picture? %>
+      <label class="checkbox picture-field__remove">
+        <%= form.check_box :"remove_#{name}" %>
+        <span>Remove image</span>
+      </label>
+    <% end %>
+  </div>
+  <p class="hint"><%= HasPicture::HINT %></p>
+</div>

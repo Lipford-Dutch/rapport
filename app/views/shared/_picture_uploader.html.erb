@@ -1,0 +1,27 @@
+<%# The large avatar on a contact or company page; it opens a menu to upload or remove the photo or logo. %>
+<% noun = record.picture_name == :logo ? "logo" : "photo" %>
+<% path = polymorphic_path([ record, record.picture_name ]) %>
+<details class="menu avatar-uploader">
+  <summary class="avatar-uploader__trigger" aria-label="Change <%= noun %>">
+    <%= avatar(record, size: :lg) %>
+    <span class="avatar-uploader__badge"><%= icon("camera", size: :sm) %></span>
+  </summary>
+  <div class="menu__list avatar-uploader__menu">
+    <%= form_with url: path, method: :patch, scope: :picture, multipart: true, data: { controller: "auto-submit" } do |form| %>
+      <label class="menu__item avatar-uploader__upload">
+        <%= icon("upload") %>
+        <span>Upload <%= noun %></span>
+        <%= form.file_field :image, accept: HasPicture::CONTENT_TYPES.join(","), class: "sr-only",
+          data: { action: "change->auto-submit#submit" } %>
+      </label>
+    <% end %>
+    <% if record.picture? %>
+      <%= button_to path, method: :delete, class: "menu__item menu__item--danger",
+        form: { data: { turbo_confirm: "Remove this #{noun}?" } } do %>
+        <%= icon("trash-2") %>
+        <span>Remove <%= noun %></span>
+      <% end %>
+    <% end %>
+    <p class="menu__hint"><%= HasPicture::HINT %></p>
+  </div>
+</details>

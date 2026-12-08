@@ -24,18 +24,8 @@
 <% end %>
 
 <div class="view-bar__end">
-  <% if local_assigns[:import_type] %>
-    <%= link_to new_import_path(record_type: import_type), class: "button" do %>
-      <%= icon("upload", size: :sm) %>
-      <span>Import</span>
-    <% end %>
-  <% end %>
-  <%= link_to list_path.call(base_params.merge(format: "csv")), class: "button", download: "", data: { turbo: false } do %>
-    <%= icon("download", size: :sm) %>
-    <span>Export</span>
-  <% end %>
   <details class="menu">
-    <summary class="button">
+    <summary class="button button--quiet<%= " is-active" if @active_filters.any? %>">
       <%= icon("list-filter", size: :sm) %>
       <span>Filter</span>
     </summary>
@@ -77,7 +67,7 @@
 
   <% if @available_tags.any? %>
     <details class="menu">
-      <summary class="button">
+      <summary class="button button--quiet<%= " is-active" if @tag_filter.present? %>">
         <%= icon("tag", size: :sm) %>
         <span>Tag</span>
       </summary>
@@ -94,7 +84,7 @@
 
   <% if @available_custom_fields.any? %>
     <details class="menu">
-      <summary class="button">
+      <summary class="button button--quiet<%= " is-active" if @selected_custom_fields.any? %>">
         <%= icon("columns-3", size: :sm) %>
         <span>Columns<%= " (#{@selected_custom_fields.size})" if @selected_custom_fields.any? %></span>
       </summary>
@@ -130,7 +120,7 @@
   <% end %>
 
   <% if @active_saved_view %>
-    <%= link_to edit_saved_view_path(@active_saved_view), class: "button" do %>
+    <%= link_to edit_saved_view_path(@active_saved_view), class: "button button--quiet" do %>
       <%= icon("pencil", size: :sm) %>
       <span>Edit view</span>
     <% end %>
@@ -143,9 +133,27 @@
           dir: @direction,
           cols: @selected_column_keys.presence,
           pipeline: (@pipeline.key if @record_type == "Deal" && @pipeline && @pipelines.size > 1)
-        ), class: "button" do %>
+        ), class: "button button--quiet" do %>
       <%= icon("bookmark", size: :sm) %>
       <span>Save view</span>
     <% end %>
   <% end %>
+
+  <details class="menu">
+    <summary class="button button--quiet button--icon" aria-label="More actions" title="More actions">
+      <%= icon("ellipsis", size: :sm) %>
+    </summary>
+    <div class="menu__list">
+      <% if local_assigns[:import_type] %>
+        <%= link_to new_import_path(record_type: import_type), class: "menu__item" do %>
+          <%= icon("upload", size: :sm) %>
+          <span>Import CSV</span>
+        <% end %>
+      <% end %>
+      <%= link_to list_path.call(base_params.merge(format: "csv")), class: "menu__item", download: "", data: { turbo: false } do %>
+        <%= icon("download", size: :sm) %>
+        <span>Export CSV</span>
+      <% end %>
+    </div>
+  </details>
 </div>

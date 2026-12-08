@@ -8,7 +8,7 @@
   title: @contact.full_name,
   subtitle: subtitle_parts.join(" · ").presence,
   breadcrumb: breadcrumb,
-  avatar_html: avatar(@contact.full_name, size: :lg) do %>
+  avatar_html: render("shared/picture_uploader", record: @contact) do %>
   <% if @contact.archived? %>
     <span class="chip chip--attention">Archived</span>
   <% end %>
@@ -103,6 +103,8 @@
       <p class="muted">None</p>
     <% end %>
   </section>
+
+  <%= render "shared/files", record: @contact %>
 
   <%= render "shared/workspace", subject: @contact %>
 <% end %>

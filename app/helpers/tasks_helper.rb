@@ -9,8 +9,7 @@ module TasksHelper
   end
 
   def task_due_date(date)
-    label = date.year == Date.current.year ? date.strftime("%b %-d") : date.strftime("%b %-d, %Y")
-    tag.time(label, datetime: date.iso8601, title: date.iso8601, class: "num")
+    tag.time(date.strftime("%b %-d, %Y"), datetime: date.iso8601, title: date.iso8601, class: "num")
   end
 
   def subject_name(subject)

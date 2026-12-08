@@ -4,12 +4,15 @@ class Contact < ApplicationRecord
   include HasCustomFields
   include Taggable
   include Searchable
+  include HasFiles
+  include HasPicture
 
   SORT_COLUMNS = %w[name email phone title company created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
 
   belongs_to :company, optional: true
   has_many :deals, dependent: :restrict_with_error
+  has_picture :avatar, resize_to_fill: [ 96, 96 ]
 
   normalizes :first_name, with: ->(v) { v.strip }
   normalizes :last_name, :phone, :title, :notes, :external_id, with: ->(v) { v.strip.presence }

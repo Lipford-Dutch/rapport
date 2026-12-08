@@ -4,12 +4,15 @@ class Company < ApplicationRecord
   include HasCustomFields
   include Taggable
   include Searchable
+  include HasFiles
+  include HasPicture
 
   SORT_COLUMNS = %w[name website phone created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
 
   has_many :contacts, dependent: :nullify
   has_many :deals, dependent: :nullify
+  has_picture :logo, resize_to_limit: [ 96, 96 ]
 
   normalizes :name, with: ->(v) { v.strip }
   normalizes :website, :phone, :address, :notes, :external_id, with: ->(v) { v.strip.presence }

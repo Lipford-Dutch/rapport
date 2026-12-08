@@ -15,7 +15,7 @@ class CompaniesController < ApplicationController
   def index
     prepare_list_options(Company)
 
-    scope = (@show_archived ? Company.archived : Company.active).includes(:tags)
+    scope = (@show_archived ? Company.archived : Company.active).includes(:tags, logo_attachment: :blob)
     scope = group_list(apply_list_filters(scope))
     return stream_csv(list_export(Company, scope), "companies") if request.format.csv?
 
@@ -24,7 +24,7 @@ class CompaniesController < ApplicationController
   end
 
   def show
-    @contacts = @company.contacts.active.sorted_by("name", "asc")
+    @contacts = @company.contacts.active.with_attached_avatar.sorted_by("name", "asc")
   end
 
   def new
@@ -71,7 +71,7 @@ class CompaniesController < ApplicationController
 
     def company_params
       params.require(:company).permit(
-        :name, :website, :phone, :address, :external_id, :notes, :tag_list,
+        :name, :website, :phone, :address, :external_id, :notes, :tag_list, :logo, :remove_logo,
         custom_fields: Company.active_custom_field_keys
       )
     end
