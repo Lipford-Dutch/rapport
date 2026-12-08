@@ -31,7 +31,7 @@ On the Tasks page each task about a record links to it.
 
 Hover a task (on a phone the buttons are always there) for one-click
 snoozes: **Tomorrow** moves it to tomorrow, **Next week** to the Monday of
-next week. They work on the Tasks page, on Needs attention and in a record's
+next week. They work on the Tasks page, on Today and in a record's
 **Open tasks**.
 
 The pencil opens the whole task to change its title, due date, owner or what
@@ -54,17 +54,27 @@ stops working too. The calendar app must be able to reach your rapport
 address; a copy that only runs on your own computer can be subscribed to only
 from that computer.
 
-## Needs attention
+## Today
 
-**Needs attention**, at the top of the sidebar, is the list to start the day
-with. Its count adds up two things:
+**Today**, at the top of the sidebar (++g++ then ++a++), is the page to start
+the day with. Its count adds up overdue and due-today tasks and deals with no
+next task. The page shows:
 
-- **Tasks** that are overdue or due today, everyone's.
+- **Four tiles**: the open pipeline (deals and value), deals won this month,
+  tasks overdue or due today, and rotting deals (tinted when there are any).
+- **Overdue and due today**: everyone's tasks, with the same complete,
+  **Tomorrow** and **Next week** buttons as the Tasks page.
+- **Rotting deals**: open deals that have gone longer than their stage's
+  rotting limit with no activity, oldest first, with the stage, the days idle,
+  the value and the owner. It appears only when a deal is rotting; see
+  [Deals that have gone quiet](deals.md#deals-that-have-gone-quiet).
 - **Deals with no next task**: open deals that have no open task about them.
   Add a task on the deal to take it off this list.
+- **Recent team activity**: the last ten calls, notes, meetings and messages
+  logged by anyone, with who, when and on which record.
 
-When both are empty the page says "Nothing overdue or due today" and "Every
-open deal has a next task".
+When there are no due tasks, no rotting deals and no deals without a next task,
+the page says **You are caught up.**
 
 ## Exporting tasks
 

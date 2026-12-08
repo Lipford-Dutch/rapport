@@ -35,6 +35,23 @@ class PipelinesController < ApplicationController
       alert: "#{e.record.name}: probability #{e.record.errors[:probability].to_sentence}."
   end
 
+  # Days a deal may sit in each stage without a member-written activity before
+  # it is flagged as rotting; a blank turns the indicator off for that stage.
+  def rotting
+    given = params.fetch(:rotting_days, {}).permit(*@pipeline.stages.map { |s| s.id.to_s })
+    Stage.transaction do
+      @pipeline.stages.each do |stage|
+        next unless given.key?(stage.id.to_s)
+
+        stage.update!(rotting_days: given[stage.id.to_s].presence)
+      end
+    end
+    redirect_to packs_path(anchor: dom_id(@pipeline)), notice: "Saved the rotting limits for #{@pipeline.name}."
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to packs_path(anchor: dom_id(@pipeline)),
+      alert: "#{e.record.name}: rotting days #{e.record.errors[:rotting_days].to_sentence}."
+  end
+
   private
     def set_pipeline
       @pipeline = Pipeline.find(params[:id])

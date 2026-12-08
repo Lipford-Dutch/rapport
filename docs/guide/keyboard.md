@@ -7,7 +7,7 @@ shortcuts, press ++g++, let go, then press the second key within a moment.
 |---|---|
 | ++slash++ | Open search |
 | ++ctrl+k++ or ++cmd+k++ | Open search, even while typing in a field |
-| ++g++ then ++a++ | Go to Needs attention |
+| ++g++ then ++a++ | Go to Today |
 | ++g++ then ++c++ | Go to Contacts |
 | ++g++ then ++o++ | Go to Companies |
 | ++g++ then ++d++ | Go to Deals |

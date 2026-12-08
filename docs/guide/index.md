@@ -7,7 +7,7 @@ every day. Each page covers one job.
 
 Every page has the same frame:
 
-- **The sidebar** on the left: **Search**, then **Needs attention**,
+- **The sidebar** on the left: **Search**, then **Today**,
   **Contacts**, **Companies**, **Deals** and **Tasks**, each with a count.
   Below them are your **Saved views**, then **Reports** and **Templates**. Owners also see a
   **Workspace** section with **Users**, **Custom fields** and **Packs**.
@@ -28,7 +28,7 @@ one, an add button.
   stages, won and lost.
 - [Activities and the timeline](activities.md): logging calls, notes,
   meetings and messages.
-- [Tasks](tasks.md): what to do next, and the Needs attention list.
+- [Tasks](tasks.md): what to do next, and the Today page.
 - [Custom fields and tags](custom-fields-and-tags.md): the extra facts you
   keep.
 - [Saved views and filters](saved-views.md): lists cut the way you need them.

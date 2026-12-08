@@ -8,6 +8,7 @@
   <% if @deal.archived? %>
     <span class="chip chip--attention">Archived</span>
   <% end %>
+  <%= deal_rot_badge(@deal) %>
   <%= link_to edit_deal_path(@deal), class: "button" do %>
     <%= icon("pencil") %>
     <span>Edit</span>

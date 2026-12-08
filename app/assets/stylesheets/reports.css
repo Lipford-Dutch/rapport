@@ -38,3 +38,11 @@
   .report-table__bar-col, .report-table__optional { display: none; }
   .report-pair { grid-template-columns: minmax(48px, 1fr) auto; }
 }
+
+/* Today (/attention) reuses the report tiles; a tile with work waiting is tinted. */
+.report-metric--attention { border-color: color-mix(in srgb, var(--attention) 28%, transparent); background: var(--attention-tint); }
+.report-metric--attention .report-metric__value { color: var(--attention); }
+.today-caught-up { margin: var(--space-4) 0; border: 1px dashed var(--line); border-radius: var(--radius-lg); }
+.today-caught-up .icon { width: 24px; height: 24px; color: var(--won); }
+.today-caught-up strong { color: var(--ink); }
+.today-activity .activity__body { color: var(--ink-secondary); }

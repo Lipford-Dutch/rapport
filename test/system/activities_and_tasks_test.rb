@@ -43,9 +43,9 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
     assert_equal "kept", page.evaluate_script("window.pageMarker")
   end
 
-  test "needs attention lists overdue work and is reachable with g a" do
+  test "Today lists overdue work and is reachable with g a" do
     find("body").send_keys("g", "a")
-    assert_selector "h1", text: "Needs attention"
+    assert_selector "h1", text: "Today"
     assert_selector "#task_401 .chip--overdue"
     assert_link "Harbor catalog project"
 
