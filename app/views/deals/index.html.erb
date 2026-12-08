@@ -1,6 +1,7 @@
 <% content_for :title, "Deals" %>
 <% content_for :shortcut_create_path, new_deal_path(pipeline_param) %>
 <% base_params = { pipeline: pipeline_param[:pipeline], view: (@active_saved_view ? nil : @view), saved_view: @active_saved_view&.key, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence, f: encoded_filters(@active_filters) }.compact %>
+<% today = Date.current %>
 <% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
 
 <%= render "shared/page_heading", title: "Deals" do %>
@@ -77,7 +78,7 @@
               <%= link_to deal.name, deal, class: "table__name" %>
             </td>
             <td data-label="Contact"><%= link_to deal.contact.full_name, deal.contact, class: "table__link" %></td>
-            <td data-label="Stage"><%= deal_state(deal) %></td>
+            <td data-label="Stage"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
             <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
             <td data-label="Owner"><%= deal.owner.name %></td>
             <td data-label="Tags"><%= render_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>

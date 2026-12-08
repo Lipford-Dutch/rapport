@@ -75,6 +75,23 @@ The left column has the deal's **Details** (value, status, contact, company,
 owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
 click a value to change it in place.
 
+## Deals that have gone quiet
+
+A stage can have a **rotting limit**: the number of days a deal may sit in it
+with no call, note, meeting or message before rapport flags it. Owners set
+them on the **Packs** page: under each pipeline, open **Rotting limits**, type
+a number of days for each stage, and press **Save rotting limits**. A blank
+stage never rots. A pack can also set them with `rotting_days` (see [the pack
+format](../PACKS.md)); reinstalling a pack that does not set them keeps yours.
+
+The clock starts from the deal's last member-written activity, or from when
+the deal was made if it has none; stage moves and other system entries do not
+reset it. Once a deal has gone longer than its stage allows, the board card,
+the deals list and the deal's page show **Idle · 12d** in amber; at twice the
+limit it turns red, **Rotting · 24d**. Logging an activity on the deal clears
+it. Won, lost and archived deals never rot. [Today](tasks.md#today) lists every
+rotting deal.
+
 ## More than one pipeline
 
 A pack can add its own pipeline. When there is more than one, the board, the

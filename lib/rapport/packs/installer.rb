@@ -1,7 +1,7 @@
 module Rapport
   module Packs
     # Applies a validated Pack inside one transaction. Additive and idempotent:
-    # creates missing rows by key, updates labels/groups/positions/stage names, hidden flags and probabilities,
+    # creates missing rows by key, updates labels/groups/positions/stage names, hidden flags, probabilities and rotting days,
     # never deletes anything, and never changes a custom field's type or key.
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
@@ -105,6 +105,8 @@ module Rapport
               stage.hidden = sdata["hidden"] == true
               # A probability the pack leaves out stays as an owner set it.
               stage.probability = sdata["probability"] if sdata.key?("probability")
+              # Likewise rotting_days: an owner's limit survives a reinstall.
+              stage.rotting_days = sdata["rotting_days"] if sdata.key?("rotting_days")
               stage.save! if stage.new_record? || stage.changed?
             end
           end

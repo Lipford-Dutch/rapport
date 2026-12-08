@@ -219,6 +219,37 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     end
   end
 
+  test "a stage's rotting_days validates, installs, exports and survives a reinstall that leaves it out" do
+    clear_pack_tables!
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n    rotting_days: 0\n  - key: quote\n    name: Quote\n    rotting_days: soon\n")
+      result = Rapport::Packs::Installer.install(dir)
+      assert_not result.success?
+      assert_equal [ "pipelines.yml: [0].stages[0].rotting_days: must be a whole number of days from 1 to 3650",
+                     "pipelines.yml: [0].stages[1].rotting_days: must be a whole number of days from 1 to 3650" ], result.errors
+
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n    rotting_days: 7\n  - key: quote\n    name: Quote\n")
+      assert Rapport::Packs::Installer.install(dir).success?
+      pipeline = Pipeline.find_by!(key: "projects")
+      assert_equal [ [ "inquiry", 7 ], [ "quote", nil ] ], pipeline.stages.map { |s| [ s.key, s.rotting_days ] }
+
+      Dir.mktmpdir do |out|
+        Rapport::Packs::Exporter.export(out)
+        exported = YAML.safe_load_file(File.join(out, "pipelines.yml"))
+        assert_equal [ { "key" => "inquiry", "name" => "Inquiry", "rotting_days" => 7 }, { "key" => "quote", "name" => "Quote" } ],
+          exported.first["stages"]
+        assert_empty Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(out))
+      end
+
+      # An owner sets Quote's limit; a reinstall that leaves rotting_days out keeps it.
+      pipeline.stages.find_by!(key: "quote").update!(rotting_days: 21)
+      File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.1\ndescription: Studio\nformat: 1\n")
+      assert Rapport::Packs::Installer.install(dir).success?
+      assert_equal [ 7, 21 ], pipeline.stages.reload.map(&:rotting_days)
+    end
+  end
+
   test "first-run setup makes the chosen pack's pipeline primary and archives the unused general one" do
     clear_pack_tables!
     assert Rapport::Packs::Installer.install(GENERAL_DIR).success?

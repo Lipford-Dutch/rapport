@@ -78,6 +78,22 @@
               <%= submit_tag "Save probabilities", name: nil, class: "button" %>
             <% end %>
           </details>
+          <details class="pipeline-list__probabilities pipeline-list__rotting">
+            <summary>Rotting limits</summary>
+            <%= form_with url: rotting_pipeline_path(pipeline), method: :patch, class: "stage-probabilities" do %>
+              <p class="hint">How many days a deal may sit in each stage with no call, note, meeting or message before it is flagged as idle on the board, the deals list and Today, and as rotting at twice that. A blank stage never rots.</p>
+              <div class="stage-probabilities__grid">
+                <% pipeline.stages.each do |stage| %>
+                  <div class="field">
+                    <%= label_tag "rotting_days_#{stage.id}", stage.name %>
+                    <%= number_field_tag "rotting_days[#{stage.id}]", stage.rotting_days, id: "rotting_days_#{stage.id}",
+                      min: 1, max: Stage::MAX_ROTTING_DAYS, step: 1, placeholder: "Never", class: "input num" %>
+                  </div>
+                <% end %>
+              </div>
+              <%= submit_tag "Save rotting limits", name: nil, class: "button" %>
+            <% end %>
+          </details>
         <% end %>
       </li>
     <% end %>
