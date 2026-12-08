@@ -56,3 +56,6 @@ a.sidebar__pack:hover { background: var(--surface-300); color: var(--ink); }
 .pipeline-list__probabilities > summary:hover { color: var(--ink); }
 .stage-probabilities { display: grid; gap: var(--space-3); justify-items: start; padding-top: var(--space-3); }
 .stage-probabilities__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); width: 100%; }
+.template-card__subject { margin: 0; font: var(--type-body); }
+.merge-variables { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: var(--space-1) 0 0; padding: 0; list-style: none; }
+.merge-variables code { font: var(--type-meta); font-family: ui-monospace, monospace; }

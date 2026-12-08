@@ -1,0 +1,5 @@
+<% content_for :title, "New template" %>
+<% breadcrumb = safe_join([ link_to("Templates", templates_path), " / ", "New template" ]) %>
+
+<%= render "shared/page_heading", title: "New template", breadcrumb: breadcrumb %>
+<%= render "form", message_template: @message_template %>

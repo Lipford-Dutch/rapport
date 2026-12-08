@@ -43,7 +43,12 @@ Rails.application.routes.draw do
       post :duplicate
     end
   end
-  resources :templates, only: :index, controller: "message_templates"
+  resources :templates, except: %i[ show destroy ], controller: "message_templates", as: :templates do
+    member do
+      patch :archive
+      patch :restore
+    end
+  end
 
   get "attention" => "needs_attention#show", as: :needs_attention
   get "reports" => "reports#show", as: :reports
@@ -61,6 +66,8 @@ Rails.application.routes.draw do
   concern :trackable do
     resources :activities, only: :create
     resources :tasks, only: :create
+    # A message template filled in for this record, for the composer.
+    resources :templates, only: :show, controller: "template_renders", as: :message_templates
   end
 
   # Editing, removing and pinning an entry once it is on a timeline.

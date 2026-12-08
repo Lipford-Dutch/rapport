@@ -1,0 +1,53 @@
+<%= render "shared/form_errors", record: message_template %>
+
+<%= form_with model: message_template, url: (message_template.persisted? ? template_path(message_template) : templates_path), class: "form" do |form| %>
+  <div class="form-section">
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, autofocus: true, class: "input", maxlength: ApplicationRecord::SHORT_TEXT_MAX %>
+      </div>
+
+      <div class="field">
+        <%= form.label :kind, "Kind" %>
+        <%= form.select :kind, MessageTemplate::KINDS.map { |k| [ k.capitalize, k ] }, {}, class: "input" %>
+      </div>
+
+      <div class="field form-grid__full">
+        <%= form.label :subject, "Subject" %>
+        <%= form.text_field :subject, class: "input", maxlength: ApplicationRecord::SHORT_TEXT_MAX, placeholder: "Optional, for email" %>
+      </div>
+
+      <div class="field form-grid__full">
+        <%= form.label :body, "Message" %>
+        <%= form.text_area :body, rows: 10, required: true, class: "input" %>
+        <div class="hint" id="template_variables_hint">
+          <p>Merge variables fill in from the record you send from. A variable with no value is left blank; anything else in braces stays as written.</p>
+          <ul class="merge-variables" aria-label="Merge variables">
+            <% Rapport::Templates::Renderer.variable_names.each do |name| %>
+              <li><code><%= "{{#{name}}}" %></code></li>
+            <% end %>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <% if message_template.persisted? %>
+    <div class="form-section">
+      <dl class="facts">
+        <dt>Key</dt>
+        <dd class="mono"><%= message_template.key %></dd>
+        <% if message_template.from_pack? %>
+          <dt>Pack</dt>
+          <dd><%= message_template.pack_name %></dd>
+        <% end %>
+      </dl>
+    </div>
+  <% end %>
+
+  <div class="actions">
+    <%= form.submit "Save template", class: "button button--primary" %>
+    <%= link_to "Cancel", templates_path, class: "button" %>
+  </div>
+<% end %>

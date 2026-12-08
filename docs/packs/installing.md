@@ -58,6 +58,8 @@ main one. In Docker, put `docker compose exec rapport` in front.
 - It **updates** labels, groups, order and stage names to match the pack.
 - It **never deletes** anything: existing stages, fields, views, templates
   and records stay.
+- A template that already exists, edited or archived in the app, is left as
+  it is.
 - Installing the **same version** twice changes nothing. Loading the sample
   twice makes no duplicates.
 - A **newer version** adds what is new and updates labels. An **older

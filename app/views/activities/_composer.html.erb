@@ -1,4 +1,5 @@
-<%= form_with model: [ subject, activity ], id: dom_id(subject, :composer), class: "composer" do |form| %>
+<% message_templates = MessageTemplate.active.ordered.to_a %>
+<%= form_with model: [ subject, activity ], id: dom_id(subject, :composer), class: "composer", data: { controller: "template-picker" } do |form| %>
   <% if activity.errors.any? %>
     <p class="hint field--error" role="alert"><%= activity.errors.full_messages.to_sentence %></p>
   <% end %>
@@ -13,9 +14,29 @@
         </label>
       <% end %>
     </fieldset>
+    <% if message_templates.any? %>
+      <details class="menu composer__templates" data-template-picker-target="menu">
+        <summary class="button button--quiet">
+          <%= icon("notebook-pen", size: :sm) %>
+          <span>Use template</span>
+        </summary>
+        <div class="menu__list composer__template-list" aria-label="Message templates">
+          <% message_templates.each do |template| %>
+            <%= link_to polymorphic_path([ subject, template ]), class: "menu__item",
+                  data: { turbo_frame: dom_id(subject, :template_preview), action: "template-picker#choose" } do %>
+              <span class="composer__template-name"><%= template.name %></span>
+              <span class="meta"><%= template.kind.capitalize %></span>
+            <% end %>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
   </div>
+  <% if message_templates.any? %>
+    <%= turbo_frame_tag dom_id(subject, :template_preview), class: "composer__template-frame", data: { template_picker_target: "frame" } %>
+  <% end %>
   <%= form.label :body, "What happened", class: "sr-only" %>
-  <%= form.text_area :body, class: "input composer__input", required: true, placeholder: "What happened?" %>
+  <%= form.text_area :body, class: "input composer__input", required: true, placeholder: "What happened?", data: { template_picker_target: "input" } %>
   <div class="composer__foot">
     <%= form.submit "Log activity", class: "button" %>
   </div>

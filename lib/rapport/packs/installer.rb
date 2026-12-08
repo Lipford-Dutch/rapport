@@ -155,13 +155,19 @@ module Rapport
         end
 
         def install_templates(pack)
+          # Templates are edited and archived in the app, so only a missing
+          # template is created; an existing one (edited, archived or written
+          # by hand under the same key) is left as it is.
           Array(pack.templates).each do |tdata|
             tpl = MessageTemplate.find_or_initialize_by(key: tdata["key"])
+            next unless tpl.new_record?
+
             tpl.name = tdata["front"]["name"]
             tpl.kind = tdata["front"]["kind"]
+            tpl.subject = tdata["front"]["subject"]
             tpl.body = tdata["body"]
             tpl.pack_name = pack.name
-            tpl.save! if tpl.new_record? || tpl.changed?
+            tpl.save!
           end
         end
 

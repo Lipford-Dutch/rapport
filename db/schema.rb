@@ -158,6 +158,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.string "pack_name"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "subject"
+    t.datetime "archived_at"
+    t.index ["archived_at"], name: "index_message_templates_on_archived_at"
     t.index ["key"], name: "index_message_templates_on_key", unique: true
   end
 

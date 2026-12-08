@@ -2,7 +2,7 @@
 
 A **pack** is a folder of plain YAML, Markdown, and CSV files that shapes rapport
 for a specific line of work. A pack supplies pipelines and stages, custom fields,
-default saved views, read-only message templates, and optional sample data.
+default saved views, message templates, and optional sample data.
 Packs are pure data: they never execute code, and they never change styles or
 icons.
 
@@ -161,8 +161,17 @@ front matter delimited by `---`:
 |---|---|---|
 | `name` | yes | Display name on the Templates page |
 | `kind` | yes | One of `email`, `message`, `call`, `note` |
+| `subject` | no | Subject line for an email template, a non-empty string |
 
 The text after the closing `---` is the template body (must be non-empty).
+The subject and body may use merge variables such as `{{contact.first_name}}`,
+`{{company.name}}`, `{{deal.stage}}` and `{{user.name}}`; the full list is in
+the user guide (Activities and the timeline, Merge variables). Any other
+`{{name}}` is left as written for the sender to fill in.
+
+Installing creates a template only when its key is missing; a template that
+already exists (edited, archived or written in the app) is never changed. An
+export holds the active templates only.
 
 ## `sample/`
 
