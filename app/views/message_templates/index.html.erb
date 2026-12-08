@@ -1,38 +1,78 @@
 <% content_for :title, "Templates" %>
+<% content_for :shortcut_create_path, new_template_path %>
 
-<%= render "shared/page_heading", title: "Message templates", subtitle: "Copy a template to use in your own email, phone, or messaging app." %>
+<%= render "shared/page_heading", title: "Message templates", subtitle: "Write once, then fill in a contact, company or deal from its Activity composer." do %>
+  <%= link_to new_template_path, class: "button button--primary" do %>
+    <%= icon("plus") %>
+    <span>Add a template</span>
+  <% end %>
+<% end %>
+
+<div class="view-bar">
+  <nav class="view-tabs" aria-label="Template status">
+    <%= link_to "Active", templates_path, "aria-current": (@show_archived ? nil : "page") %>
+    <%= link_to "Archived", templates_path(archived: "1"), "aria-current": (@show_archived ? "page" : nil) %>
+  </nav>
+  <span class="view-bar__count"><%= pluralize(@templates.size, @show_archived ? "archived template" : "template") %></span>
+</div>
 
 <% if @templates.any? %>
   <div class="pack-list">
     <% @templates.each do |template| %>
-      <article class="template-card" data-controller="copy">
+      <article class="template-card" id="<%= dom_id(template) %>" data-controller="copy">
         <div class="template-card__head">
           <div class="template-card__title">
             <h2><%= template.name %></h2>
             <span class="meta"><%= template.kind.capitalize %></span>
-            <% if template.pack_name.present? %>
+            <% if template.from_pack? %>
               <span class="from-pack">
                 <%= icon("package", size: :sm) %>
                 <span>From <%= template.pack_name %> pack</span>
               </span>
             <% end %>
           </div>
-          <button type="button" class="button" data-action="click->copy#copy">
-            <%= icon("copy", size: :sm) %>
-            <span data-copy-target="label">Copy</span>
-          </button>
+          <div class="actions">
+            <button type="button" class="button button--quiet" data-action="click->copy#copy">
+              <%= icon("copy", size: :sm) %>
+              <span data-copy-target="label">Copy</span>
+            </button>
+            <%= link_to edit_template_path(template), class: "button button--quiet" do %>
+              <%= icon("pencil", size: :sm) %>
+              <span>Edit</span>
+            <% end %>
+            <% if template.archived? %>
+              <%= button_to restore_template_path(template), method: :patch, class: "button" do %>
+                <%= icon("history", size: :sm) %>
+                <span>Restore</span>
+              <% end %>
+            <% else %>
+              <%= button_to archive_template_path(template), method: :patch, class: "button button--quiet",
+                    form: { data: { turbo_confirm: "Archive the template #{template.name}? It leaves the composer; you can restore it from Archived." } } do %>
+                <%= icon("archive", size: :sm) %>
+                <span>Archive</span>
+              <% end %>
+            <% end %>
+          </div>
         </div>
+        <% if template.subject.present? %>
+          <p class="template-card__subject"><span class="muted">Subject:</span> <%= template.subject %></p>
+        <% end %>
         <pre class="template-card__body" data-copy-target="source"><%= template.body %></pre>
       </article>
     <% end %>
   </div>
+<% elsif @show_archived %>
+  <div class="empty">
+    <p>No archived templates.</p>
+  </div>
 <% else %>
   <div class="empty">
-    <p>No message templates installed yet.</p>
-    <% if current_user&.owner? %>
-      <div class="empty__actions">
-        <%= link_to "Browse packs", packs_path, class: "button button--primary" %>
-      </div>
-    <% end %>
+    <p>No message templates yet.</p>
+    <div class="empty__actions">
+      <%= link_to "Add a template", new_template_path, class: "button button--primary" %>
+      <% if current_user&.owner? %>
+        <%= link_to "Browse packs", packs_path, class: "button" %>
+      <% end %>
+    </div>
   </div>
 <% end %>

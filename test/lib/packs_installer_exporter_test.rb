@@ -411,4 +411,62 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert_match(/not empty/, err_io.string)
     end
   end
+
+  test "reinstalling leaves edited and archived templates alone and adds missing ones" do
+    clear_pack_tables!
+    assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
+    keys = MessageTemplate.order(:key).pluck(:key)
+    edited, archived, removed = MessageTemplate.where(key: keys.first(3)).order(:key).to_a
+    edited.update!(name: "Our own intro", body: "Edited {{contact.first_name}}")
+    archived.archive!
+    removed.delete
+
+    result = Rapport::Packs::Installer.install(GENERAL_DIR, force: true)
+    assert result.success?, result.errors.join("\n")
+
+    assert_equal "Our own intro", edited.reload.name
+    assert_equal "Edited {{contact.first_name}}", edited.body
+    assert archived.reload.archived?
+    assert MessageTemplate.exists?(key: removed.key), "a missing pack template is added again"
+    assert_equal keys, MessageTemplate.order(:key).pluck(:key)
+  end
+
+  test "a template subject validates, installs and exports; archived templates stay out of an export" do
+    clear_pack_tables!
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.0.0\ndescription: Demo\nformat: 1\n")
+      FileUtils.mkdir_p(File.join(dir, "templates"))
+      File.write(File.join(dir, "templates", "quote.md"), "---\nname: Quote\nkind: email\nsubject: Quote for {{company.name}}\n---\n\nHi {{contact.first_name}}\n")
+      File.write(File.join(dir, "templates", "old.md"), "---\nname: Old\nkind: note\n---\n\nOld text\n")
+
+      assert_empty Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(dir))
+      assert Rapport::Packs::Installer.install(dir).success?
+      quote = MessageTemplate.find_by!(key: "quote")
+      assert_equal "Quote for {{company.name}}", quote.subject
+      assert_equal "demo", quote.pack_name
+      MessageTemplate.find_by!(key: "old").archive!
+      MessageTemplate.create!(name: "Hand written", kind: "message", body: "Mine")
+
+      Dir.mktmpdir do |out|
+        assert Rapport::Packs::Exporter.export(out).success?
+        assert_equal File.read(File.join(dir, "templates", "quote.md")), File.read(File.join(out, "templates", "quote.md"))
+        refute File.exist?(File.join(out, "templates", "old.md")), "archived templates are not exported"
+        assert File.exist?(File.join(out, "templates", "hand_written.md"))
+        assert_empty Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(out))
+      end
+    end
+  end
+
+  test "a blank or non-string template subject is refused" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.0.0\ndescription: Demo\nformat: 1\n")
+      FileUtils.mkdir_p(File.join(dir, "templates"))
+      File.write(File.join(dir, "templates", "a.md"), "---\nname: A\nkind: email\nsubject: ''\n---\n\nBody\n")
+      File.write(File.join(dir, "templates", "b.md"), "---\nname: B\nkind: email\nsubject: [1, 2]\n---\n\nBody\n")
+      errors = Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(dir))
+      assert errors.any? { |e| e.include?("templates/a.md: subject:") }, errors.inspect
+      assert errors.any? { |e| e.include?("templates/b.md: subject:") }, errors.inspect
+    end
+  end
 end

@@ -3,13 +3,13 @@
 .activity-section { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 
 /* The composer is one tactile card: kind switcher, a borderless textarea and a footer bar. */
-.composer { display: grid; overflow: hidden; border: 1px solid var(--line-control); border-radius: var(--radius-lg); background: var(--surface-100); box-shadow: var(--shadow-sm); transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
+.composer { display: grid; overflow: visible; border: 1px solid var(--line-control); border-radius: var(--radius-lg); background: var(--surface-100); box-shadow: var(--shadow-sm); transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
 .composer:focus-within { border-color: var(--brand); box-shadow: var(--shadow-sm), var(--focus-ring); }
 .composer > .field--error { padding: var(--space-2) var(--space-3) 0; }
 .composer__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3) 0; }
 .composer .composer__input { min-height: 84px; padding: var(--space-2) var(--space-3); border: 0; border-radius: 0; background: transparent; box-shadow: none; resize: vertical; }
 .composer .composer__input:hover, .composer .composer__input:focus-visible { border: 0; outline: 0; background: transparent; box-shadow: none; }
-.composer__foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); background: var(--surface-200); }
+.composer__foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px); background: var(--surface-200); }
 
 /* The kind switcher: radio buttons styled as a segmented control. */
 fieldset.segmented { margin: 0; min-inline-size: 0; }
@@ -77,3 +77,14 @@ fieldset.segmented { margin: 0; min-inline-size: 0; }
 .pinned__unpin-form { display: inline; margin-left: auto; }
 .pinned__unpin { padding: 0; border: 0; background: transparent; color: var(--ink-muted); font: var(--type-meta); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; cursor: pointer; }
 .pinned__unpin:hover { color: var(--ink); }
+
+/* "Use template" in the composer: a quiet menu of active templates, and the chosen one filled in for this record. */
+.composer__templates .menu__list { max-height: 320px; min-width: 240px; overflow-y: auto; }
+.composer__templates .menu__item { justify-content: space-between; }
+.composer__template-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer__template-frame:empty { display: none; }
+.template-preview { display: grid; gap: var(--space-2); margin: var(--space-2) var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.template-preview__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.template-preview__subject { margin: 0; font: var(--type-body); }
+.template-preview .template-card__body { max-height: 240px; overflow-y: auto; background: var(--surface-100); }
+.template-preview__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

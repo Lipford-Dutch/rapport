@@ -1,0 +1,47 @@
+<% content_for :title, @message_template.name %>
+<%= turbo_frame_tag dom_id(@subject, :template_preview) do %>
+  <section class="template-preview" data-controller="copy" data-template-preview
+           data-subject="<%= @rendered.subject %>" aria-label="Template: <%= @message_template.name %>">
+    <div class="template-preview__head">
+      <div class="template-card__title">
+        <strong><%= @message_template.name %></strong>
+        <span class="meta"><%= @message_template.kind.capitalize %></span>
+      </div>
+      <% if turbo_frame_request? %>
+        <button type="button" class="button button--quiet button--icon" aria-label="Close template" title="Close"
+                data-action="template-picker#dismiss">
+          <%= icon("x", size: :sm) %>
+        </button>
+      <% end %>
+    </div>
+    <% if @rendered.subject.present? %>
+      <p class="template-preview__subject"><span class="muted">Subject:</span> <%= @rendered.subject %></p>
+    <% end %>
+    <pre class="template-card__body" data-copy-target="source" data-template-body><%= @rendered.body %></pre>
+    <div class="template-preview__actions">
+      <% if turbo_frame_request? %>
+        <button type="button" class="button button--primary" data-action="template-picker#insert"
+                data-template-picker-kind-param="<%= @message_template.activity_kind %>">
+          <%= icon("notebook-pen", size: :sm) %>
+          <span>Insert into composer</span>
+        </button>
+      <% end %>
+      <button type="button" class="button" data-action="copy#copy">
+        <%= icon("copy", size: :sm) %>
+        <span data-copy-target="label">Copy</span>
+      </button>
+      <% if (mailto = template_mailto_url(@rendered)) %>
+        <%= link_to mailto, class: "button button--quiet", data: { turbo: false } do %>
+          <%= icon("mail", size: :sm) %>
+          <span>Open in Mail</span>
+        <% end %>
+      <% end %>
+      <% if (sms = template_sms_url(@rendered)) %>
+        <%= link_to sms, class: "button button--quiet", data: { turbo: false } do %>
+          <%= icon("message-square", size: :sm) %>
+          <span>Open in SMS</span>
+        <% end %>
+      <% end %>
+    </div>
+  </section>
+<% end %>

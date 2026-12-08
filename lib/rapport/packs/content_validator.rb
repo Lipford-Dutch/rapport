@@ -190,6 +190,14 @@ module Rapport
               check_length(file, "name", front["name"])
             end
 
+            if front.key?("subject")
+              if !front["subject"].is_a?(String) || front["subject"].strip.empty?
+                add_error(file, "subject", "must be a non-empty string when given")
+              else
+                check_length(file, "subject", front["subject"])
+              end
+            end
+
             unless front["kind"].is_a?(String) && MessageTemplate::KINDS.include?(front["kind"])
               add_error(file, "kind", "must be one of #{MessageTemplate::KINDS.join(', ')}")
             end

@@ -33,7 +33,7 @@ module Rapport
       FILTER_KEYS = %w[field op value].freeze
       SORT_KEYS = %w[field direction].freeze
 
-      TEMPLATE_KEYS = %w[name kind].freeze
+      TEMPLATE_KEYS = %w[name kind subject].freeze
 
       NAME_FORMAT = /\A[a-z][a-z0-9-]*\z/
       VERSION_FORMAT = /\A\d+\.\d+\.\d+\z/

@@ -60,7 +60,49 @@ edited, deleted or pinned. Deleting or editing an entry keeps the record's
 
 ## Message templates
 
-**Templates** in the sidebar lists the message templates your packs bring:
-first emails, call notes, follow-ups. Each has a **Copy** button that puts the
-text on your clipboard, to paste into your own email, phone or messaging app.
+**Templates** in the sidebar lists your message templates: first emails, call
+notes, follow-ups. Some come with your packs; **Add a template** writes your
+own. Each template has a name, a kind (email, message, call or note), an
+optional subject for email, and the message itself. **Edit** changes any
+template, including one a pack brought; reinstalling the pack leaves your
+changes alone. **Archive** takes a template out of the composer without
+deleting it; the **Archived** tab lists them, with **Restore** to bring one
+back. **Copy** puts a template's text on your clipboard.
+
+### Merge variables
+
+Put a variable in double braces and it fills in from the record you use the
+template on:
+
+| Variable | Fills in |
+|---|---|
+| `{{contact.first_name}}`, `{{contact.last_name}}`, `{{contact.full_name}}` | The contact's name |
+| `{{contact.email}}`, `{{contact.phone}}`, `{{contact.title}}` | The contact's email, phone and title |
+| `{{company.name}}`, `{{company.website}}`, `{{company.phone}}` | The company's name, website and phone |
+| `{{deal.name}}`, `{{deal.value}}`, `{{deal.stage}}` | The deal's name, value and current stage |
+| `{{user.name}}`, `{{user.email}}` | You, the member using the template |
+
+On a deal, the contact and company are the deal's; on a contact, the company
+is the contact's own. A variable with nothing to fill (a contact with no
+phone, a deal variable used on a contact) is left blank. Anything else in
+double braces, such as `{{appointment_time}}`, stays as written for you to
+fill in by hand. `{{contact_name}}` and `{{user_name}}`, used by older
+templates, mean the contact's first name and your name. Templates are plain
+text: nothing in one is ever run as code.
+
+### Using a template on a record
+
+On a contact, company or deal page, **Use template** at the top right of the
+activity composer lists the active templates. Pick one to see it filled in for
+that record, then:
+
+- **Insert into composer** puts the text in the composer and picks the
+  matching kind (Message for an email or message template), so you can edit
+  it and press **Log activity**.
+- **Copy** puts the filled-in text on your clipboard.
+- **Open in Mail** opens your mail app with the address, subject and text
+  filled in, when the contact has an email address.
+- **Open in SMS** opens your messaging app with the number and text filled
+  in, when the contact has a phone number.
+
 rapport does not send email or text messages itself.

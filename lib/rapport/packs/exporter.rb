@@ -161,14 +161,15 @@ module Rapport
         end
 
         def write_templates
-          templates = MessageTemplate.ordered.to_a
+          # Archived templates stay out: installing the export would bring them back.
+          templates = MessageTemplate.active.ordered.to_a
           return [] if templates.empty?
 
           tpl_dir = File.join(@dir, "templates")
           FileUtils.mkdir_p(tpl_dir)
           templates.map do |tpl|
             rel = "templates/#{tpl.key}.md"
-            front = CanonicalYaml.dump("name" => tpl.name, "kind" => tpl.kind)
+            front = CanonicalYaml.dump({ "name" => tpl.name, "kind" => tpl.kind, "subject" => tpl.subject }.compact)
             content = "#{front}---\n\n#{tpl.body.strip}\n"
             File.write(File.join(@dir, rel), content, encoding: "UTF-8")
             rel

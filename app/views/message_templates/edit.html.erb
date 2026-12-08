@@ -1,0 +1,6 @@
+<% content_for :title, "Edit #{@message_template.name}" %>
+<% breadcrumb = safe_join([ link_to("Templates", templates_path), " / ", @message_template.name ]) %>
+
+<%= render "shared/page_heading", title: "Edit #{@message_template.name_was.presence || @message_template.name}", breadcrumb: breadcrumb,
+      subtitle: (@message_template.archived? ? "Archived" : nil) %>
+<%= render "form", message_template: @message_template %>
