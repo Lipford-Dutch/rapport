@@ -38,6 +38,13 @@ module Rapport
     rescue Rapport::Settings::Error => e
       abort "rapport: #{e.message}"
     end
+    # Uploads are served only through the app's own signed-in routes
+    # (RecordPicturesController, RecordFilesController), never through
+    # Active Storage's public blob URLs.
+    config.active_storage.draw_routes = false
+    # A backup holds the original uploads, not their resized copies; without
+    # variant records a resized copy missing after a restore is made again.
+    config.active_storage.track_variants = false
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end

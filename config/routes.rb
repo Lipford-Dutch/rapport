@@ -57,14 +57,21 @@ Rails.application.routes.draw do
     resources :tasks, only: :create
   end
 
-  resources :contacts, except: :destroy, concerns: :trackable do
+  # Files kept on a contact, company or deal, always served as downloads.
+  concern :attachable do
+    resources :files, only: %i[ create show destroy ], controller: "record_files"
+  end
+
+  resources :contacts, except: :destroy, concerns: %i[ trackable attachable ] do
+    resource :avatar, only: %i[ show update destroy ], controller: "record_pictures"
     member do
       patch :archive
       patch :restore
     end
   end
 
-  resources :companies, except: :destroy, concerns: :trackable do
+  resources :companies, except: :destroy, concerns: %i[ trackable attachable ] do
+    resource :logo, only: %i[ show update destroy ], controller: "record_pictures"
     member do
       patch :archive
       patch :restore
@@ -74,7 +81,7 @@ Rails.application.routes.draw do
   get "deals/board" => "deal_board#show", as: :deal_board
   patch "deals/board/:id" => "deal_board#update", as: :deal_board_move
 
-  resources :deals, except: :destroy, concerns: :trackable do
+  resources :deals, except: :destroy, concerns: %i[ trackable attachable ] do
     member do
       patch :archive
       patch :restore

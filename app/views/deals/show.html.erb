@@ -107,5 +107,6 @@
 <%= render "shared/detail_layout", rail: rail_content do %>
   <%= render "stage_bar", deal: @deal, stages: @stages %>
   <%= render "tasks/linked", subject: @deal, tasks: @tasks %>
+  <%= render "shared/files", record: @deal %>
   <%= render "activities/timeline", subject: @deal, activities: @activities %>
 <% end %>

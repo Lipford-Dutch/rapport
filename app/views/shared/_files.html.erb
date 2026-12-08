@@ -1,0 +1,45 @@
+<%# The files kept on a contact, company or deal, with a compact upload form. %>
+<% files = record.sorted_files %>
+<section class="fact-group" aria-labelledby="<%= dom_id(record, :files_heading) %>">
+  <div class="fact-group__head">
+    <h2 id="<%= dom_id(record, :files_heading) %>" class="fact-group__title">Files</h2>
+  </div>
+
+  <% if files.any? %>
+    <ul class="file-list">
+      <% files.each do |file| %>
+        <li class="file-list__item">
+          <%= icon("file", class: "file-list__icon") %>
+          <div class="file-list__body">
+            <span class="file-list__name"><%= file.filename %></span>
+            <span class="file-list__meta"><span class="num"><%= number_to_human_size(file.byte_size) %></span> · <%= format_date(file.created_at) %></span>
+          </div>
+          <div class="file-list__actions">
+            <%= link_to record_file_path(record, file), class: "button button--quiet", data: { turbo: false } do %>
+              <%= icon("download") %>
+              <span>Download</span>
+            <% end %>
+            <%= button_to record_file_path(record, file), method: :delete,
+              class: "button button--quiet button--icon",
+              form: { data: { turbo_confirm: "Remove #{file.filename}?" } } do %>
+              <%= icon("trash-2") %>
+              <span class="sr-only">Remove <%= file.filename %></span>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No files yet.</p>
+  <% end %>
+
+  <%= form_with url: polymorphic_path([ record, :files ]), scope: :record_files, multipart: true, class: "file-upload" do |form| %>
+    <%= form.label :files, "Add files", class: "sr-only" %>
+    <%= form.file_field :files, multiple: true, required: true, class: "input file-upload__input" %>
+    <%= form.button type: "submit", class: "button" do %>
+      <%= icon("paperclip") %>
+      <span>Upload</span>
+    <% end %>
+    <p class="hint file-upload__hint"><%= HasFiles::HINT %></p>
+  <% end %>
+</section>

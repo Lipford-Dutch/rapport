@@ -58,7 +58,7 @@
           <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
             <td data-label="Name">
               <%= link_to contact, class: "table__name" do %>
-                <%= avatar(contact.full_name) %>
+                <%= avatar(contact) %>
                 <span><%= contact.full_name %></span>
               <% end %>
             </td>

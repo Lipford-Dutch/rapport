@@ -6,7 +6,7 @@
 <%= render "shared/page_heading",
   title: @company.name,
   breadcrumb: breadcrumb,
-  avatar_html: avatar(@company.name, kind: :company, size: :lg) do %>
+  avatar_html: render("shared/picture_uploader", record: @company) do %>
   <% if @company.archived? %>
     <span class="chip chip--attention">Archived</span>
   <% end %>
@@ -120,7 +120,7 @@
               <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
                 <td data-label="Name">
                   <%= link_to contact, class: "table__name" do %>
-                    <%= avatar(contact.full_name) %>
+                    <%= avatar(contact) %>
                     <span><%= contact.full_name %></span>
                   <% end %>
                 </td>
@@ -136,6 +136,8 @@
       <p class="muted">No contacts linked to this company.</p>
     <% end %>
   </section>
+
+  <%= render "shared/files", record: @company %>
 
   <%= render "shared/workspace", subject: @company %>
 <% end %>

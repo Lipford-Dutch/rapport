@@ -57,13 +57,14 @@ class ContactsListPerformanceTest < ActionDispatch::IntegrationTest
       get contacts_path(cols: cols)
       assert_response :success
     end
-    assert_operator page1_queries, :<=, 15, "Expected bounded query count on page 1, got #{page1_queries}"
+    # 15, plus the photo preload: one query for attachments, one for blobs when there are any.
+    assert_operator page1_queries, :<=, 17, "Expected bounded query count on page 1, got #{page1_queries}"
 
     sort_queries = count_queries do
       get contacts_path(cols: cols, sort: "custom:priority_score", dir: "desc")
       assert_response :success
     end
-    assert_operator sort_queries, :<=, 15, "Expected bounded query count on custom-column sort, got #{sort_queries}"
+    assert_operator sort_queries, :<=, 17, "Expected bounded query count on custom-column sort, got #{sort_queries}"
 
     custom_fields(:contact_source).update!(required: true)
     error_queries = count_queries do

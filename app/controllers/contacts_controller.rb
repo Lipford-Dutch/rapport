@@ -16,7 +16,7 @@ class ContactsController < ApplicationController
   def index
     prepare_list_options(Contact)
 
-    scope = (@show_archived ? Contact.archived : Contact.active).includes(:company, :tags)
+    scope = (@show_archived ? Contact.archived : Contact.active).includes(:company, :tags, avatar_attachment: :blob)
     scope = apply_list_filters(scope)
     return stream_csv(list_export(Contact, scope), "contacts") if request.format.csv?
 
@@ -81,7 +81,7 @@ class ContactsController < ApplicationController
 
     def contact_params
       params.require(:contact).permit(
-        :first_name, :last_name, :email, :phone, :title, :company_id, :external_id, :notes, :tag_list,
+        :first_name, :last_name, :email, :phone, :title, :company_id, :external_id, :notes, :tag_list, :avatar, :remove_avatar,
         custom_fields: Contact.active_custom_field_keys
       )
     end
