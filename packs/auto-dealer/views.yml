@@ -191,8 +191,8 @@ deal:
     op: eq
     value: open
   sort:
-    field: stage
-    direction: asc
+    field: value
+    direction: desc
   columns:
   - name
   - contact
@@ -201,6 +201,7 @@ deal:
   - value
   - owner
   - updated_at
+  group_by: stage
 - key: stale
   name: Stale deals
   filters:
@@ -208,7 +209,7 @@ deal:
     op: eq
     value: open
   sort:
-    field: updated_at
+    field: last_activity_at
     direction: asc
   columns:
   - name
@@ -216,7 +217,7 @@ deal:
   - stage
   - owner
   - custom.next_follow_up_on
-  - updated_at
+  - last_activity_at
 - key: by_lead_source
   name: By lead source
   filters:
@@ -224,8 +225,8 @@ deal:
     op: eq
     value: open
   sort:
-    field: custom.lead_source
-    direction: asc
+    field: value
+    direction: desc
   columns:
   - name
   - contact
@@ -233,6 +234,7 @@ deal:
   - custom.lead_source
   - custom.lead_provider
   - value
+  group_by: custom.lead_source
 - key: lost_with_reasons
   name: Lost, with reasons
   filters:

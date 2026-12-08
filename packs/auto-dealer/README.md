@@ -132,14 +132,19 @@ For a salesperson:
 
 For a manager:
 
-- **Open by stage**, **Stale deals** (least recently updated first),
-  **By lead source**, **Lost, with reasons** (the lost reason and closing
-  date, latest first), **Sold: follow-up due**.
+- **Open by stage** and **By lead source**: open deals grouped by stage or
+  by lead source, with a count and a total value per group.
+- **Stale deals**: open deals by last logged activity (a call, note, meeting
+  or message), deals with none first, then the longest untouched.
+- **Lost, with reasons** (the lost reason and closing date, latest first),
+  **Sold: follow-up due**.
 - **Text consent not recorded** (contacts), **Fleet customers** and **Lenders**
   (companies).
 
-"No activity in 3 days" cannot be said yet; **Stale deals** sorts by the last
-update instead (see `PROPOSALS.md`).
+A view can now say "no activity in 3 days" with the filter
+`last_activity_at lt "@today-3"`. It leaves out deals with no logged activity
+at all, which is why **Stale deals** sorts by last activity instead of
+filtering on it.
 
 ## Follow-up schedules
 

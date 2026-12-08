@@ -1,5 +1,9 @@
-<%# Suggestions for a filter value: @me on Owner, @today on a date field. %>
+<%# Suggestions for a filter value: @me on Owner, @today (with a day offset) on a date field. %>
 <datalist id="filter-value-tokens">
   <option value="@me">Me: the member viewing (Owner)</option>
   <option value="@today">Today (date fields)</option>
+  <option value="@today-3">3 days ago (date fields)</option>
+  <option value="@today-7">7 days ago (date fields)</option>
+  <option value="@today-30">30 days ago (date fields)</option>
+  <option value="@today+7">In 7 days (date fields)</option>
 </datalist>

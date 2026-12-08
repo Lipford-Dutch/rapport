@@ -12,7 +12,8 @@ module Rapport
           "title" => { type: :text, label: "Title" },
           "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
           "created_at" => { type: :datetime, label: "Created" },
-          "updated_at" => { type: :datetime, label: "Updated" }
+          "updated_at" => { type: :datetime, label: "Updated" },
+          "last_activity_at" => { type: :datetime, label: "Last activity" }
         },
         "Company" => {
           "name" => { type: :text, label: "Name" },
@@ -20,7 +21,8 @@ module Rapport
           "phone" => { type: :text, label: "Phone" },
           "address" => { type: :text, label: "Address" },
           "created_at" => { type: :datetime, label: "Created" },
-          "updated_at" => { type: :datetime, label: "Updated" }
+          "updated_at" => { type: :datetime, label: "Updated" },
+          "last_activity_at" => { type: :datetime, label: "Last activity" }
         },
         "Deal" => {
           "name" => { type: :text, label: "Name" },
@@ -34,7 +36,8 @@ module Rapport
           "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
           "closed_at" => { type: :datetime, label: "Closed" },
           "created_at" => { type: :datetime, label: "Created" },
-          "updated_at" => { type: :datetime, label: "Updated" }
+          "updated_at" => { type: :datetime, label: "Updated" },
+          "last_activity_at" => { type: :datetime, label: "Last activity" }
         }
       }.freeze
 
@@ -45,9 +48,17 @@ module Rapport
       }.freeze
 
       CORE_COLUMNS = {
-        "Contact" => %w[name company title email phone tags updated_at],
-        "Company" => %w[name website phone address tags updated_at],
-        "Deal" => %w[name contact stage value owner tags status lost_reason closed_at updated_at]
+        "Contact" => %w[name company title email phone tags updated_at last_activity_at],
+        "Company" => %w[name website phone address tags updated_at last_activity_at],
+        "Deal" => %w[name contact stage value owner tags status lost_reason closed_at updated_at last_activity_at]
+      }.freeze
+
+      # Core columns a list shows only when a view asks for them; the rest of
+      # CORE_COLUMNS are always on screen.
+      OPTIONAL_COLUMNS = {
+        "Contact" => %w[last_activity_at],
+        "Company" => %w[last_activity_at],
+        "Deal" => %w[status lost_reason closed_at last_activity_at]
       }.freeze
 
       OP_LABELS = {
@@ -58,6 +69,13 @@ module Rapport
         "lt" => "is less than",
         "is_empty" => "is empty",
         "is_present" => "is present"
+      }.freeze
+
+      # How a comparison reads against a day: "Last activity is before 3 days ago".
+      DATE_OP_LABELS = {
+        "eq" => "is",
+        "lt" => "is before",
+        "gt" => "is after"
       }.freeze
 
       def self.model_for(record_type)
@@ -132,9 +150,12 @@ module Rapport
         op_label = OP_LABELS[filter["op"]] || filter["op"]
         if SavedView::VALUELESS_OPS.include?(filter["op"])
           "#{field_name} #{op_label}"
+        elsif Tokens.me?(filter["value"])
+          "#{field_name} #{op_label} me"
+        elsif Tokens.today?(filter["value"])
+          "#{field_name} #{DATE_OP_LABELS.fetch(filter['op'], op_label)} #{Tokens.phrase(filter['value'])}"
         else
-          value = { Tokens::ME => "me", Tokens::TODAY => "today" }.fetch(filter["value"].to_s.strip, filter["value"])
-          "#{field_name} #{op_label} #{value}"
+          "#{field_name} #{op_label} #{filter['value']}"
         end
       end
 

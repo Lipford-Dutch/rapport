@@ -8,6 +8,7 @@ class SavedView < ApplicationRecord
   normalizes :key, with: ->(v) { v.to_s.strip.downcase }
   normalizes :name, with: ->(v) { v.to_s.strip }
   normalizes :pack_name, with: ->(v) { v.to_s.strip.downcase.presence }
+  normalizes :group_by, with: ->(v) { v.to_s.strip.sub(/\Acustom:/, "custom.").presence }
 
   before_validation :assign_key_from_name, on: :create
   before_validation :normalize_structured_fields
@@ -24,6 +25,7 @@ class SavedView < ApplicationRecord
   validate :filters_are_valid
   validate :sort_is_valid
   validate :columns_are_valid
+  validate :group_by_is_valid, if: -> { group_by.present? && (new_record? || will_save_change_to_group_by?) }
 
   scope :for_record_type, ->(type) { where(record_type: type.to_s) }
   scope :ordered, -> { order(:position, :id) }
@@ -46,6 +48,22 @@ class SavedView < ApplicationRecord
 
   def column_list
     Array(columns).map(&:to_s).reject(&:blank?)
+  end
+
+  def grouping
+    Rapport::Views::Grouping.for(record_type, group_by)
+  end
+
+  # A copy with a fresh key and name, not tied to any pack.
+  def duplicate
+    self.class.new(
+      record_type: record_type,
+      name: "#{name} (copy)".first(SHORT_TEXT_MAX),
+      filters: filter_list.map(&:dup),
+      sort: sort.is_a?(Hash) ? sort.dup : {},
+      columns: column_list.dup,
+      group_by: group_by
+    )
   end
 
   def custom_column_keys
@@ -103,7 +121,7 @@ class SavedView < ApplicationRecord
     end
 
     def bump_version_if_changed
-      watched = %w[name filters sort columns position]
+      watched = %w[name filters sort columns group_by position]
       self.version = version.to_i + 1 if (changed & watched).any?
     end
 
@@ -147,6 +165,12 @@ class SavedView < ApplicationRecord
       unless DIRECTIONS.include?(dir)
         errors.add(:sort, "direction must be asc or desc")
       end
+    end
+
+    def group_by_is_valid
+      return if Rapport::Views::Grouping.valid?(record_type, group_by)
+
+      errors.add(:group_by, "has unknown field #{group_by.inspect}")
     end
 
     def columns_are_valid

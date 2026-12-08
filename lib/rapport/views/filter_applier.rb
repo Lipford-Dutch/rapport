@@ -16,7 +16,7 @@ module Rapport
         op = filter["op"].to_s
         value = filter["value"]
         return scope unless SavedView::OPS.include?(op)
-        return apply_token(scope, field, op, value) if Tokens.me?(value) || Tokens.today?(value)
+        return apply_token(scope, field, op, value) if Tokens.me?(value) || Tokens.today?(value) || Tokens.malformed_today?(value)
 
         if field == "tag"
           apply_tag(scope, op, value)
@@ -30,7 +30,8 @@ module Rapport
       end
 
       private
-        # @me and @today; a token used where it cannot work matches nothing.
+        # @me and @today (with an optional day offset); a token used where it
+        # cannot work matches nothing.
         def apply_token(scope, field, op, value)
           return scope.none if Tokens.error(@record_type, field, op, value)
 
@@ -39,14 +40,14 @@ module Rapport
 
             op == "eq" ? scope.where(owner_id: @user.id) : scope.where.not(owner_id: @user.id)
           elsif (key = Query.extract_custom_key(field))
-            apply_custom(scope, key, op, Tokens.today.iso8601)
+            apply_custom(scope, key, op, Tokens.date(value).iso8601)
           else
-            apply_today(scope, @model.arel_table[field], op)
+            apply_day(scope, @model.arel_table[field], op, Tokens.date(value))
           end
         end
 
-        def apply_today(scope, attr, op)
-          day = Tokens.today
+        # A whole day in the app's zone: lt is before it starts, gt after it ends.
+        def apply_day(scope, attr, op, day)
           case op
           when "eq" then scope.where(attr.between(day.beginning_of_day..day.end_of_day))
           when "lt" then scope.where(attr.lt(day.beginning_of_day))

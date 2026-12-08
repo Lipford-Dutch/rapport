@@ -102,7 +102,7 @@ class ViewsTokensTest < ActiveSupport::TestCase
 
   test "filter chips read @me and @today as words" do
     assert_equal "Owner is me", Query.filter_phrase("Deal", { "field" => "owner", "op" => "eq", "value" => "@me" })
-    assert_equal "Closed is less than today", Query.filter_phrase("Deal", { "field" => "closed_at", "op" => "lt", "value" => "@today" })
+    assert_equal "Closed is before today", Query.filter_phrase("Deal", { "field" => "closed_at", "op" => "lt", "value" => "@today" })
   end
 
   test "lost reason, status and closing date are deal filter, sort and column fields" do

@@ -16,6 +16,9 @@ module RecordListable
       default_dir = @active_saved_view&.sort_direction
       @sort = model_class.sort_column(params[:sort].presence || default_sort)
       @direction = model_class.sort_direction(params[:dir].presence || default_dir)
+      @show_last_activity = @sort == "last_activity_at" ||
+        Array(@active_saved_view&.column_list).include?("last_activity_at")
+      @grouping = @active_saved_view&.grouping
 
       @available_custom_fields = model_class.active_custom_fields.to_a
       requested_cols =
@@ -34,6 +37,19 @@ module RecordListable
         .distinct
         .ordered
         .to_a
+    end
+
+    # A grouped view lists its rows group by group, in its own sort within each.
+    def group_list(scope)
+      @grouping ? @grouping.order(scope) : scope
+    end
+
+    # The page of rows, and for a grouped view the groups on it with their
+    # counts and totals over the whole list.
+    def paginate_list(scope)
+      page = Page.paginate(scope, page: params[:page])
+      @groups = @grouping&.groups(scope, page.records)
+      page
     end
 
     # The list as CSV: its filter and sort, with the custom columns shown.

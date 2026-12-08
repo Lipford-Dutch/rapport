@@ -144,6 +144,7 @@ module Rapport
                 view.filters = Array(vdata["filters"])
                 view.sort = vdata["sort"].is_a?(Hash) ? vdata["sort"] : {}
                 view.columns = Array(vdata["columns"])
+                view.group_by = vdata["group_by"]
               end
               view.save! if view.new_record? || view.changed?
             end

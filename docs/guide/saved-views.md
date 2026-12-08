@@ -2,7 +2,7 @@
 
 The contacts, companies and deals lists can be cut down with filters, sorted,
 and given extra columns. Keep a cut you use often as a **saved view**: it
-becomes a tab on the list and a link in the sidebar.
+sits in the list's **Views** menu and in the sidebar.
 
 ## Filtering a list
 
@@ -25,9 +25,18 @@ Two values change with who and when:
 - **`@me`** on **Owner** means whoever is looking at the list. "Owner is
   @me" is "my deals" for every member.
 - **`@today`** on a date field means today, with **is**, **is less than**
-  (before today) or **is greater than** (after today).
+  (before today) or **is greater than** (after today). Add or take away days:
+  **`@today-3`** is three days ago and **`@today+7`** a week from now. The
+  chip reads "Last activity is before 3 days ago".
 
-The Value box offers both as you type.
+The Value box offers them as you type.
+
+**Last activity** is a date field on contacts, companies and deals: when a
+member last logged a call, note, meeting or message there. Editing a field or
+moving a deal to another stage does not change it, so "Last activity is less
+than @today-3" lists the records nobody has been in touch about for three
+days. A record with no logged activity has no last activity, and a date filter
+leaves it out; sort by Last activity instead to see those first.
 
 ## Sort and columns
 
@@ -39,19 +48,40 @@ custom fields to the table; **Apply** shows them, **Clear** takes them away.
 When the list looks right, press **Save view** and give it a name. The view
 keeps the filters, tag, sort and columns. It appears:
 
-- as a **tab** on its list, after Active (or Open, Won and Lost on deals);
-- under **Saved views** in the sidebar.
+- in the **Views** menu next to the list's tabs (Active and Archived, or Open,
+  Won, Lost and Archived on deals). The view you have open shows as a tab of
+  its own, marked with a bookmark;
+- under **Saved views** in the sidebar, grouped by Contacts, Companies and
+  Deals. The section folds away with its arrow and remembers whether you left
+  it open; with more than five views it starts folded unless one is open.
+
+The **+** beside **Saved views** in the sidebar (or **New view** at the
+bottom of a Views menu) starts an empty view. Choose whether it shows
+Contacts, Companies or Deals at the top of the form.
 
 Saved views are shared: every member sees the same ones, and `@me` makes one
 view work for each of them. On the deals list, a view saved while you are on
 a pipeline's tab keeps to that pipeline.
 
-To change a view, open its tab and press **Edit view**. The form lists its
-filters (**Add filter** adds a row), the **Sort by** field and
-**Direction**, and the custom columns. **Update view** saves it. A view a
-pack added says so ("From general pack"); you can still edit it.
+To change a view, open it and press **Edit view**, or use **Edit** in the
+**⋯** menu beside it in the sidebar. The form lists its filters (**Add
+filter** adds a row), the **Sort by** field and **Direction**, **Group by**,
+and the columns (Last activity, the outcome columns on deals, and custom
+fields). **Update view** saves it. A view a pack added says so ("From general
+pack"); you can still edit it.
 
-There is no button to delete a saved view in this version.
+**Duplicate** (on the edit page and in the sidebar's **⋯** menu) makes a copy
+named "... (copy)" and opens it for editing. **Delete view** removes a view
+for everyone after you confirm; no records are touched. A view a pack added
+comes back if the pack is installed again.
+
+## Grouping a view
+
+Pick a **Group by** field on the view's form, such as Stage, Owner or a
+custom field, and the list shows a header row for each value, with how many
+records it holds and, on deals, their total value. Counts and totals are for
+the whole list, not only the page shown. Records with no value fall in a
+**None** group at the end. Within a group the view's own sort applies.
 
 ## Exporting a view
 

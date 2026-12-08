@@ -1,4 +1,4 @@
 <% content_for :title, "Save view" %>
 
 <%= render "shared/page_heading", title: "Save view", subtitle: "#{@saved_view.record_type.pluralize} list" %>
-<%= render "form", saved_view: @saved_view %>
+<%= render "form", saved_view: @saved_view, type_switchable: @type_switchable %>

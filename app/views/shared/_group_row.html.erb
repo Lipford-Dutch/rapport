@@ -1,0 +1,14 @@
+<%# The header row of one group in a grouped list: its value, how many rows it
+    holds over the whole list, and for deals their total value. %>
+<tr class="table__group">
+  <th scope="rowgroup" colspan="<%= columns %>">
+    <span class="table__group-head">
+      <span class="table__group-field"><%= grouping.label %></span>
+      <span class="table__group-value"><%= group_label(grouping, group) %></span>
+      <span class="table__group-count"><%= pluralize(group.count, noun) %></span>
+      <% unless group.total.nil? %>
+        <span class="table__group-total"><%= money(group.total) %></span>
+      <% end %>
+    </span>
+  </th>
+</tr>

@@ -63,8 +63,14 @@ module NavigationHelper
     item.controllers.include?(controller_name)
   end
 
+  # Saved views by record type (contacts, companies, deals), then position.
   def sidebar_saved_views
-    Current.saved_views
+    order = SavedView::RECORD_TYPES
+    Current.saved_views.sort_by.with_index { |v, i| [ order.index(v.record_type) || order.size, i ] }
+  end
+
+  def sidebar_saved_view_current?(view)
+    params[:saved_view] == view.key && controller_name == view.record_type.tableize
   end
 
   def current_installed_pack

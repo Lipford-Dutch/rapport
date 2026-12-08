@@ -71,7 +71,7 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
   test "the manager's lost view lists lost deals with their reasons" do
     install_and_sign_in
     visit deals_path
-    within(".view-bar .view-tabs") { click_link "Lost, with reasons" }
+    open_saved_view "Lost, with reasons"
     assert_selector "td[data-label='Lost reason']", text: "Bought elsewhere"
     assert_selector "a.table__name", count: Pipeline.current.deals.lost.count
   end
