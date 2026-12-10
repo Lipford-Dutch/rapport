@@ -1,6 +1,11 @@
+<%# from: where the row is drawn ("today", or "record" on the page of the
+    record it is about), sent with its buttons so the answer redraws that page. %>
+<% from = local_assigns[:from] || ("record" if task.subject && task.subject == local_assigns[:context]) %>
+<% origin = { from: from, owner: local_assigns[:owner] }.compact %>
 <li id="<%= dom_id(task) %>" class="task<%= " task--done" if task.done? %>">
   <%= button_to (task.done? ? reopen_task_path(task) : complete_task_path(task)),
         method: :patch,
+        params: origin,
         class: "task__check",
         form_class: "task__toggle",
         role: "checkbox",
@@ -8,7 +13,7 @@
     <%= icon("check") %>
   <% end %>
   <span class="task__title"><%= task.title %></span>
-  <% if task.subject && task.subject != local_assigns[:context] %>
+  <% if task.subject && from != "record" %>
     <%= link_to subject_name(task.subject), task.subject, class: "task__about" %>
   <% end %>
   <span class="task__meta">
@@ -25,11 +30,11 @@
   </span>
   <span class="task__actions">
     <% unless task.done? %>
-      <%= button_to "Tomorrow", reschedule_task_path(task, preset: "tomorrow"), method: :patch,
+      <%= button_to "Tomorrow", reschedule_task_path(task, preset: "tomorrow"), method: :patch, params: origin,
             class: "task__snooze", form_class: "task__snooze-form",
             title: "Move to #{format_task_day(Task.preset_due_on('tomorrow', today))}",
             aria: { label: "Move #{task.title} to tomorrow" } %>
-      <%= button_to "Next week", reschedule_task_path(task, preset: "next_week"), method: :patch,
+      <%= button_to "Next week", reschedule_task_path(task, preset: "next_week"), method: :patch, params: origin,
             class: "task__snooze", form_class: "task__snooze-form",
             title: "Move to #{format_task_day(Task.preset_due_on('next_week', today))}",
             aria: { label: "Move #{task.title} to next week" } %>

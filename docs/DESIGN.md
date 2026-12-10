@@ -247,7 +247,9 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   or `.menu__panel` on `surface-100`, `line` edge, `radius-lg`, `shadow-md`.
   The `menu` Stimulus controller on `<body>` closes an open menu on a click
   outside it, on `Esc` (returning focus to its summary), and when another
-  menu opens.
+  menu opens. Inside anything that scrolls (a table, the board) use a native
+  `popover` (`.popover`, `popover` controller) instead: the top layer is never
+  clipped.
 - **Search dialog (M9):** `12px` radius, `shadow-lg`, a `48px` input row,
   over a `backdrop` with `backdrop-filter: blur(4px)`.
 - **Record table (M1, views in M4):** edge-to-edge hairline rows on
@@ -272,11 +274,12 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   metadata rail separated from the main area by a single `1px solid var(--line)`
   vertical hairline (no boxed card around the rail). The rail holds core
   fields and grouped custom fields, each click-to-edit inline via Turbo
-  Frame. The fluid right workspace holds the stage bar (on Deals), the pinned
-  activity composer, the timeline, and linked records (Company, Deals, open
-  Tasks).
-- **Pinned activity composer & timeline (M2):** an inline composer pinned
-  directly above the timeline with a segmented kind switcher
+  Frame. Taller than the window, the rail scrolls by itself; empty custom
+  fields fold behind "Show N empty fields". The fluid right workspace runs
+  stage bar (on Deals), activity composer, open tasks, linked records,
+  timeline, then files.
+- **Pinned activity composer & timeline (M2):** an inline composer at the top
+  of the workspace with a segmented kind switcher
   (`Note | Call | Meeting | Message`), never hidden behind a modal. Below it,
   activities list newest-first on `surface-100` joined by a subtle vertical
   `1px solid var(--line)` hairline (not boxed). Each entry shows its kind
@@ -306,7 +309,10 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   (`Today`). The Today page (`/attention`, M15; "Needs attention" before)
   leads with four `report-metric` tiles (a tile with work waiting takes
   `attention-tint`), then overdue and due-today tasks, rotting deals, open
-  deals that have no next task, and the last ten member-written activities.
+  deals that have no next task (ten, then a link), and the last ten
+  member-written activities. Today and Tasks open on `Mine`, with a
+  `Mine | Team` segmented filter; the sidebar badge counts only the member's
+  own due tasks and rotting deals.
 - **Rotting indicator (M15):** a deal idle past its stage's `rotting_days`
   carries an `attention` chip (`Idle · 6d`); at twice the limit or more it
   takes the `danger` chip (`Rotting · 20d`). Shown on the board card, the
@@ -336,10 +342,11 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
     sticky mobile top bar (menu button, page title, search trigger, primary
     `+` action). The 2-column record detail stacks vertically with a
     collapsible metadata summary above the workspace.
-  - Below `640px`: record tables switch to scannable single-column hairline
-    cards; the Deal Board switches to a stage-picker dropdown + single-column
+  - Below `640px`: record tables marked `.table--compact` become two-line
+    rows (name and figure, then one quiet detail each side) under a sort
+    control, other tables single-column hairline cards; the Deal Board switches to a stage-picker dropdown + single-column
     list on touch devices; all interactive controls meet a `44px` minimum
-    touch target.
+    touch target, there and on any coarse pointer.
 - **Avatars:** a person is a circle with initials on `brand-tint`; a company
   is a rounded square on `surface-300`; an agent is a circle on `agent-tint`.
 - **Focus:** a `2px` `brand` ring (`outline-offset: 2px`) on every focusable

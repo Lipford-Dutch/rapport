@@ -8,7 +8,7 @@
   <% end %>
 
   <div class="sidebar__scroll">
-    <%= link_to search_path, class: "sidebar__search", data: { action: "search#open" }, aria: { keyshortcuts: "/ Control+K Meta+K" } do %>
+    <%= link_to search_path, class: "sidebar__search", data: { action: "drawer#close search#open" }, aria: { keyshortcuts: "/ Control+K Meta+K" } do %>
       <%= icon("search") %>
       <span>Search</span>
       <span class="kbd" aria-hidden="true"><%= "/" %></span>
@@ -22,7 +22,7 @@
               <%= icon(item.icon) %>
               <span><%= item.label %></span>
               <% unless item.count.nil? %>
-                <span class="nav__count<%= " nav__count--attention" if item.key == :attention && item.count.positive? %>"><%= item.count %></span>
+                <%= nav_count(item) %>
               <% end %>
             <% end %>
           </li>
@@ -69,10 +69,12 @@
                         <%= icon("copy", size: :sm) %>
                         <span>Duplicate</span>
                       <% end %>
-                      <%= button_to saved_view_path(sv), method: :delete, class: "menu__item menu__item--danger",
-                            form: { data: { turbo_confirm: "Delete the view #{sv.name}? No records are deleted." } } do %>
-                        <%= icon("trash-2", size: :sm) %>
-                        <span>Delete</span>
+                      <% if sv.deletable_by?(current_user) %>
+                        <%= button_to saved_view_path(sv), method: :delete, class: "menu__item menu__item--danger",
+                              form: { data: { turbo_confirm: "Delete the view #{sv.name}? No records are deleted." } } do %>
+                          <%= icon("trash-2", size: :sm) %>
+                          <span>Delete</span>
+                        <% end %>
                       <% end %>
                     </div>
                   </details>
@@ -159,8 +161,10 @@
 
     <% if current_user %>
       <div class="sidebar__member">
-        <%= avatar(current_user.name) %>
-        <span class="sidebar__member-name" title="<%= current_user.email_address %>"><%= current_user.name %></span>
+        <%= link_to account_path, class: "sidebar__account", title: "Your account (#{current_user.email_address})", "aria-current": (controller_name == "accounts" ? "page" : nil) do %>
+          <%= avatar(current_user.name) %>
+          <span class="sidebar__member-name"><%= current_user.name %></span>
+        <% end %>
         <%= button_to session_path, method: :delete, class: "button button--quiet button--icon sidebar__signout", aria: { label: "Sign out" }, title: "Sign out" do %>
           <%= icon("log-out") %>
         <% end %>

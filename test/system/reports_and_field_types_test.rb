@@ -6,6 +6,8 @@ class ReportsAndFieldTypesTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_selector "h1", text: "Today"
+    visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
 
@@ -52,6 +54,7 @@ class ReportsAndFieldTypesTest < ApplicationSystemTestCase
     assert_text "Added Opted in."
 
     visit contact_path(contacts(:jordan))
+    find(".empty-fields__toggle").click
     find("a[aria-label='Edit Channels']").click
     within "turbo-frame[id='inline_custom:channels_contact_#{contacts(:jordan).id}']" do
       check "Email"

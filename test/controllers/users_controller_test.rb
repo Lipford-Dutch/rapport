@@ -74,5 +74,47 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
     patch reactivate_user_path(users(:deactivated_member))
     assert_response :forbidden
+
+    patch promote_user_path(users(:member))
+    assert_response :forbidden
+    patch demote_user_path(target)
+    assert_response :forbidden
+  end
+
+  test "an owner promotes a member, who can then demote them back" do
+    sign_in_as(users(:owner))
+    get users_path
+    assert_select "form[action=?]", promote_user_path(users(:member))
+    assert_select "form[action=?]", demote_user_path(users(:owner)), count: 0
+
+    patch promote_user_path(users(:member))
+    assert_redirected_to users_path
+    assert users(:member).reload.owner?
+
+    get users_path
+    assert_select "form[action=?]", demote_user_path(users(:member))
+    patch demote_user_path(users(:owner))
+    assert_redirected_to root_path, "an owner who steps down cannot see Users"
+    assert users(:owner).reload.member?
+  end
+
+  test "the last active owner is never demoted" do
+    users(:deactivated_member).update!(role: "owner")
+    sign_in_as(users(:owner))
+    patch demote_user_path(users(:owner))
+    assert_redirected_to users_path
+    assert_match "only active owner", flash[:alert]
+    assert users(:owner).reload.owner?
+  end
+
+  test "an owner's own password is changed on the account page, not here" do
+    sign_in_as(users(:owner))
+    patch reset_password_user_path(users(:owner)), params: { password: "newpassword456", password_confirmation: "newpassword456" }
+    assert_redirected_to account_path
+    assert users(:owner).reload.authenticate("password123")
+
+    get users_path
+    assert_select "form[popover][action=?]", reset_password_user_path(users(:member))
+    assert_select "button[popovertarget=reset_password_user_2]"
   end
 end

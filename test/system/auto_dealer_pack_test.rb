@@ -14,6 +14,8 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_selector "h1", text: "Today"
+    visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
 
@@ -102,7 +104,7 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     choose "pack_name_auto-dealer"
     check "Include sample data"
     click_button "Create owner account"
-    assert_selector "h1", text: "Contacts"
+    assert_selector "h1", text: "Today"
 
     visit deal_board_path
     assert_no_selector ".pipeline-switch"

@@ -8,9 +8,8 @@ module ApplicationCable
 
     private
       def set_current_user
-        if (session = Session.includes(:user).find_by(id: cookies.signed[:session_id])) && session.user&.active?
-          self.current_user = session.user
-        end
+        session, = Session.from_cookies(cookies.signed)
+        self.current_user = session.user if session&.user&.active?
       end
   end
 end

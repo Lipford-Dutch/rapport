@@ -48,4 +48,55 @@ class ActivitiesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form#composer_company_101"
     assert_select "#timeline_empty_company_101", "No activity yet."
   end
+
+  test "an entry logged for an earlier time lands in its place on the timeline" do
+    deal = deals(:renewal)
+    post deal_activities_path(deal), params: { activity: { kind: "call", body: "Earlier call", occurred_at: "2026-01-20T09:15" } }, as: :turbo_stream
+    entry = deal.activities.find_by!(body: "Earlier call")
+    assert_equal Time.utc(2026, 1, 20, 9, 15), entry.occurred_at
+    assert_equal Time.utc(2026, 1, 21, 14, 2), deal.reload.last_activity_at
+    assert_select "turbo-stream[action='update'][target='timeline_deal_301'] template li.activity" do |items|
+      assert_operator items.index { |li| li["id"] == "activity_502" }, :<, items.index { |li| li["id"] == "activity_#{entry.id}" }
+    end
+
+    # With the zone a browser sends.
+    post deal_activities_path(deal), params: { activity: { kind: "call", body: "Zoned", occurred_at: "2026-01-20T14:15:00.000Z" } }
+    assert_equal Time.utc(2026, 1, 20, 14, 15), deal.activities.find_by!(body: "Zoned").occurred_at
+  end
+
+  test "a company's rolled-up timeline keeps its contacts' entries when one is backdated" do
+    company = companies(:northstar)
+    params = { activity: { kind: "note", body: "Old visit", occurred_at: "2026-01-01T09:00" } }
+    post company_activities_path(company), params: params.merge(scope: "all"), as: :turbo_stream
+    assert_select "turbo-stream[target='timeline_company_101'] #activity_501"
+    assert_select "input[name=scope][value=all]"
+
+    post company_activities_path(company), params: params.deep_merge(scope: "direct", activity: { occurred_at: "2025-01-01T09:00" }), as: :turbo_stream
+    assert_select "turbo-stream[target='timeline_company_101'] #activity_501", 0
+  end
+
+  test "a time to come, or no time at all, is refused; blank is now" do
+    deal = deals(:renewal)
+    [ 1.day.from_now.iso8601, "2026-13-45T99:00", "soon" ].each do |bad|
+      assert_no_difference("Activity.count", bad) do
+        post deal_activities_path(deal), params: { activity: { kind: "note", body: "Kept", occurred_at: bad } }, as: :turbo_stream
+      end
+      assert_response :unprocessable_entity
+      assert_select "textarea", /Kept/
+    end
+    freeze_time do
+      post deal_activities_path(deal), params: { activity: { kind: "note", body: "Now", occurred_at: "" } }
+      assert_equal Time.current, deal.activities.find_by!(body: "Now").occurred_at
+    end
+  end
+
+  test "editing an entry can move when it happened, and leaving it alone keeps the seconds" do
+    sign_in_as(users(:owner))
+    entry = activities(:intro_call)
+    entry.update_columns(occurred_at: Time.utc(2026, 1, 18, 9, 30, 42))
+    patch activity_path(entry), params: { activity: { body: "Same time", occurred_at: "2026-01-18T09:30" } }
+    assert_equal 42, entry.reload.occurred_at.sec
+    patch activity_path(entry), params: { activity: { body: "Moved", occurred_at: "2026-01-17T08:00" } }
+    assert_equal Time.utc(2026, 1, 17, 8), entry.reload.occurred_at
+  end
 end

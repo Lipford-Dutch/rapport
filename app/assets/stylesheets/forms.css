@@ -20,7 +20,7 @@
 input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 .field--error .input, .field--error .input:hover { border-color: var(--danger); }
 .hint { font: var(--type-meta); color: var(--ink-muted); }
-.field--error .hint { color: var(--danger); }
+.hint--error, .field--error .hint { color: var(--danger); }
 
 /* Custom field values: chips for a multi-select, a check for a ticked box. */
 .choices { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }

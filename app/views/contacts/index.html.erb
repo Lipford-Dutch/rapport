@@ -23,8 +23,10 @@
 </div>
 
 <% if @contacts.any? %>
+  <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { contacts_path(p) },
+        options: [ %w[Name name], %w[Company company], %w[Title title], %w[Email email], %w[Phone phone], %w[Updated updated_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
   <div class="table-wrap">
-    <table class="table table--responsive" data-controller="row-link">
+    <table class="table table--responsive table--compact" data-controller="row-link">
       <thead>
         <tr>
           <th scope="col" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
@@ -72,7 +74,7 @@
                 <span><%= contact.full_name %></span>
               <% end %>
             </td>
-            <td data-label="Company">
+            <td data-label="Company" class="table__sub">
               <% if contact.company %>
                 <%= link_to contact.company.name, contact.company, class: "table__link" %>
               <% else %>
@@ -86,7 +88,7 @@
             <% @selected_custom_fields.each do |field| %>
               <td data-label="<%= field.label %>"><%= format_custom_value(contact, field) %></td>
             <% end %>
-            <td data-label="Updated"><%= format_date(contact.updated_at) %></td>
+            <td data-label="Updated" class="table__note"><%= format_date(contact.updated_at) %></td>
             <% if @show_last_activity %>
               <td data-label="Last activity"><%= format_date(contact.last_activity_at) %></td>
             <% end %>

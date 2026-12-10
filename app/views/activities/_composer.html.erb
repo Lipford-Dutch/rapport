@@ -1,3 +1,5 @@
+<%# scope: which of a company's timelines the page shows, so an entry logged for
+    an earlier time lands in its place on it. %>
 <% message_templates = MessageTemplate.active.ordered.to_a %>
 <%= form_with model: [ subject, activity ], id: dom_id(subject, :composer), class: "composer", data: { controller: "template-picker" } do |form| %>
   <% if activity.errors.any? %>
@@ -37,7 +39,11 @@
   <% end %>
   <%= form.label :body, "What happened", class: "sr-only" %>
   <%= form.text_area :body, class: "input composer__input", required: true, placeholder: "What happened?", data: { template_picker_target: "input" } %>
+  <% if local_assigns[:scope] %>
+    <%= hidden_field_tag :scope, scope, id: nil %>
+  <% end %>
   <div class="composer__foot">
+    <%= render "activities/when_field", form: form, activity: activity %>
     <%= form.submit "Log activity", class: "button" %>
   </div>
 <% end %>

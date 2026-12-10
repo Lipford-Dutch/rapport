@@ -8,6 +8,7 @@
 <% end %>
 <%= render "form", saved_view: @saved_view %>
 
+<% if @saved_view.deletable_by?(current_user) %>
 <section class="form-section form-section--danger" aria-labelledby="delete_view_heading">
   <div class="form-section__head">
     <h2 class="form-section__title" id="delete_view_heading">Delete this view</h2>
@@ -26,3 +27,4 @@
     <% end %>
   </div>
 </section>
+<% end %>

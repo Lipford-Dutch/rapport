@@ -6,7 +6,7 @@ Each account has one of two roles.
 | Role | Can |
 |---|---|
 | **Owner** | Everything a member can, plus manage **Users**, **Custom fields** and **Packs** (including pipelines) under **Workspace** in the sidebar. |
-| **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; make and edit saved views; use templates and search. |
+| **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; make and edit saved views, and delete the ones they made; use templates and search. |
 
 The first account, made at [first run](../getting-started/first-run.md), is
 an owner.
@@ -18,8 +18,10 @@ Owners open **Workspace**, **Users**, and fill in **Add a member**: **Name**,
 password**. Press **Add member**, then give the person their email and
 password.
 
-A member added here is always a member. To add another owner, use the
-command line on the computer rapport runs on:
+A member added here is always a member. **Make owner** beside their name
+promotes them, and **Make member** turns an owner back into a member; the last
+active owner can be neither demoted nor deactivated. Another owner can also be
+added from the command line on the computer rapport runs on:
 
 ```sh
 bin/rapport user add --name "Pat Lee" --email pat@example.com --role owner
@@ -30,7 +32,10 @@ It asks for the password; passwords are never typed as part of the command.
 
 ## Passwords
 
-There is no "forgot password" email. An owner resets a member's password on
+Change your own by clicking your name at the bottom of the sidebar: type the
+current password, then the new one twice. It signs you out everywhere else.
+
+There is no "forgot password" email. An owner resets someone else's password on
 the **Users** page: **Reset password**, type the new one twice, **Save
 password**. From the command line, `bin/rapport user passwd <email>` does the
 same, for any account.
@@ -51,6 +56,10 @@ until the window clears. Limiting per account stops password guessing across
 changing addresses, with the trade-off that anyone who knows a member's email
 address can temporarily lock that account out for three minutes by sending ten
 wrong passwords.
+
+A browser stays signed in until it has gone 30 days unused. **Your account**
+(your name in the sidebar) lists the browsers you are signed in on;
+**Sign out other sessions** leaves only the one you are using.
 
 ## Agents
 

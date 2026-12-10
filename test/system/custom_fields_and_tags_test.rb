@@ -6,6 +6,8 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_selector "h1", text: "Today"
+    visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
 
@@ -60,7 +62,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Maya Patel"
     assert_text "SPRING26"
     assert_text "15"
-    assert_text "Aug 20"
+    assert_text "Aug 20, 2026"
     assert_text "Priority"
 
     # Inline click-to-edit in the rail via Turbo Frame
@@ -152,7 +154,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Northstar renewal"
     assert_text "MSA-2026"
     assert_text "12"
-    assert_text "Nov 15"
+    assert_text "Nov 15, 2026"
     assert_text "Annual"
 
     # Inline click-to-edit on the deal rail

@@ -12,8 +12,6 @@
     <% end %>
   </div>
 
-  <%= render "activities/composer", subject: subject, activity: Activity.new(kind: "note") %>
-
   <%= render "activities/pinned", subject: subject, pinned: local_assigns.fetch(:pinned) { subject.pinned_activities.to_a } %>
 
   <ol id="<%= dom_id(subject, :timeline) %>" class="timeline" aria-label="Timeline">

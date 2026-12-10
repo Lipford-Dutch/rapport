@@ -25,6 +25,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 900 ] do |options|
     options.binary = chrome_bin if chrome_bin
+    options.add_option("goog:loggingPrefs", { browser: "ALL" })
+  end
+
+  # No page a system test visits may trip the content security policy. Asked
+  # before Capybara's own teardown, which leaves the page.
+  def before_teardown
+    refused = page.driver.browser.logs.get(:browser).map(&:message).grep(/content security policy/i)
+    assert_empty refused, "the browser refused something under the content security policy"
+  ensure
+    super
   end
 
   # Opens a saved view from the list's Views menu.

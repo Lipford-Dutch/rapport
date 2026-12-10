@@ -1,0 +1,4 @@
+<section class="compose-section" aria-labelledby="<%= dom_id(subject, :compose_heading) %>">
+  <h2 id="<%= dom_id(subject, :compose_heading) %>" class="sr-only">Log activity</h2>
+  <%= render "activities/composer", subject: subject, activity: Activity.new(kind: "note"), scope: local_assigns[:scope] %>
+</section>

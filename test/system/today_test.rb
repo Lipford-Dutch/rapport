@@ -7,7 +7,7 @@ class TodayTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
-    assert_selector "h1", text: "Contacts"
+    assert_selector "h1", text: "Today"
   end
 
   test "Today shows the summary, a rotting deal that opens on click, and team activity" do
@@ -29,7 +29,16 @@ class TodayTest < ApplicationSystemTestCase
     task = tasks(:call_jordan)
     assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
     find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
-    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}.task--done"
+    assert_no_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
+    assert_selector ".today-status", text: "Task completed: #{task.title}"
+    assert_selector "[data-metric='due-tasks']", text: /\A2\z/
+    assert_selector "#taskless-deals", text: "Northstar renewal"
+    assert_selector "#nav_count_attention", text: /\A3\z/
     assert task.reload.done?
+
+    click_button "Undo"
+    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
+    assert_selector "#nav_count_attention", text: /\A4\z/
+    assert_not task.reload.done?
   end
 end

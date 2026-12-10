@@ -1,0 +1,7 @@
+<%# Before the stylesheet, so a chosen theme is there at the first paint. The theme controller owns it from then on. %>
+<%= javascript_tag nonce: true do %>
+  try {
+    const theme = window.localStorage.getItem("rapport:theme")
+    if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme)
+  } catch {}
+<% end %>

@@ -28,7 +28,7 @@ class SavedViewsController < ApplicationController
   end
 
   def create
-    @saved_view = SavedView.new(build_attributes)
+    @saved_view = SavedView.new(build_attributes.merge(created_by: Current.user))
     if @saved_view.save
       redirect_to list_path_for(@saved_view), notice: "Saved view created."
     else
@@ -48,12 +48,18 @@ class SavedViewsController < ApplicationController
   end
 
   def destroy
+    unless @saved_view.deletable_by?(Current.user)
+      return redirect_back_or_to list_path_for(@saved_view), status: :see_other,
+        alert: "Only the member who made this view, or an owner, can delete it."
+    end
+
     @saved_view.destroy!
     redirect_to list_root_for(@saved_view), notice: "Deleted the view #{@saved_view.name}."
   end
 
   def duplicate
     copy = @saved_view.duplicate
+    copy.created_by = Current.user
     if copy.save
       redirect_to edit_saved_view_path(copy), notice: "Duplicated as #{copy.name}."
     else

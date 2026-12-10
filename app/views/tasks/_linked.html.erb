@@ -1,7 +1,7 @@
 <% schedulable = TaskSchedule::SUBJECT_TYPES.include?(subject.class.name) %>
 <% running_runs = schedulable ? subject.running_schedule_runs.to_a : [] %>
 <% startable = schedulable ? TaskSchedule.startable.where.not(id: running_runs.map(&:task_schedule_id)).to_a : [] %>
-<section class="fact-group" aria-labelledby="<%= dom_id(subject, :tasks_heading) %>">
+<section id="<%= dom_id(subject, :tasks) %>" class="fact-group" aria-labelledby="<%= dom_id(subject, :tasks_heading) %>">
   <div class="fact-group__head">
     <h2 id="<%= dom_id(subject, :tasks_heading) %>" class="fact-group__title">Open tasks</h2>
     <% if startable.any? %>
@@ -43,7 +43,12 @@
   <% else %>
     <p class="muted">No open tasks.</p>
   <% end %>
+  <% if (unsaved = local_assigns[:unsaved]) %>
+    <p class="hint hint--error" role="alert"><%= unsaved.errors.full_messages.to_sentence %></p>
+  <% elsif (added = local_assigns[:added]) %>
+    <p class="hint" role="status">Task added<%= " for #{added.owner.name}" unless added.owner == current_user %>.</p>
+  <% end %>
   <%= render "tasks/quick_form",
-    task: Task.new(owner: Current.user, due_on: Date.current),
+    task: unsaved || Task.new(owner: Current.user, due_on: Date.current),
     url: polymorphic_path([ subject, :tasks ]) %>
 </section>

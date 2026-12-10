@@ -29,8 +29,10 @@
 </div>
 
 <% if @deals.any? %>
+  <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { deals_path(p) },
+        options: [ %w[Name name], %w[Contact contact], %w[Stage stage], %w[Value value], %w[Owner owner], %w[Updated updated_at], %w[Closed closed_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
   <div class="table-wrap">
-    <table class="table table--responsive" data-controller="row-link">
+    <table class="table table--responsive table--compact" data-controller="row-link">
       <thead>
         <tr>
           <% [ %w[Name name], %w[Contact contact], %w[Stage stage] ].each do |label, column| %>
@@ -77,9 +79,9 @@
             <td data-label="Name">
               <%= link_to deal.name, deal, class: "table__name" %>
             </td>
-            <td data-label="Contact"><%= link_to deal.contact.full_name, deal.contact, class: "table__link" %></td>
-            <td data-label="Stage"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
-            <td data-label="Value" class="table__end"><%= money(deal.value) %></td>
+            <td data-label="Contact" class="table__sub"><%= link_to deal.contact.full_name, deal.contact, class: "table__link" %></td>
+            <td data-label="Stage" class="table__note"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
+            <td data-label="Value" class="table__lead table__end"><%= money(deal.value) %></td>
             <td data-label="Owner"><%= deal.owner.name %></td>
             <td data-label="Tags"><%= render_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>
             <% if @outcome_columns.include?("status") %>

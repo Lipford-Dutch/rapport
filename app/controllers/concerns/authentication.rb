@@ -43,16 +43,34 @@ module Authentication
     end
 
     def find_session_by_cookie
-      return unless cookies.signed[:session_id]
+      session, cookie = Session.from_cookies(cookies.signed)
+      return unless session
 
-      session = Session.includes(:user).find_by(id: cookies.signed[:session_id])
-      if session&.user&.active?
-        session
-      elsif session
+      unless session.user.active?
         session.destroy
-        cookies.delete(:session_id)
-        nil
+        cookies.delete(cookie)
+        return
       end
+
+      if cookie == Session::LEGACY_COOKIE
+        cookies.delete(cookie)
+        refresh_session(session)
+      elsif session.refresh_due?
+        refresh_session(session)
+      end
+      session
+    end
+
+    # Starts the session's 30 days again, here and in the browser.
+    def refresh_session(session)
+      session.touch
+      write_session_cookie(session)
+    end
+
+    def write_session_cookie(session)
+      cookies.signed[Session::COOKIE] = {
+        value: session.id, expires: Session::LIFETIME.from_now, httponly: true, same_site: :lax
+      }
     end
 
     # Only a page the person asked for is worth returning to: not a form post,
@@ -79,14 +97,14 @@ module Authentication
       session[:return_to_after_authenticating] = return_to if return_to
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
-        cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
+        write_session_cookie(session)
       end
     end
 
     def terminate_session
       Current.session&.destroy
       Current.session = nil
-      cookies.delete(:session_id)
+      cookies.delete(Session::COOKIE)
       discard_import_in_progress
       reset_session
     end

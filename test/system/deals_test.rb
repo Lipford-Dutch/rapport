@@ -6,6 +6,8 @@ class DealsTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_selector "h1", text: "Today"
+    visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
 
@@ -66,7 +68,7 @@ class DealsTest < ApplicationSystemTestCase
     assert_equal stages(:proposal), deals(:renewal).reload.stage
 
     within "#card_deal_301" do
-      find("summary[aria-label='Move Northstar renewal']").click
+      find("button[aria-label='Move Northstar renewal']").click
       select "Negotiation", from: "Move to"
       click_button "Move"
     end

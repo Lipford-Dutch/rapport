@@ -1,0 +1,6 @@
+<% if @task.persisted? %>
+  <%= turbo_stream.replace dom_id(@subject, :tasks), partial: "tasks/linked", locals: { subject: @subject, tasks: @subject.open_tasks, added: @task } %>
+  <%= render "shared/nav_counts" %>
+<% else %>
+  <%= turbo_stream.replace dom_id(@subject, :tasks), partial: "tasks/linked", locals: { subject: @subject, tasks: @subject.open_tasks, unsaved: @task } %>
+<% end %>

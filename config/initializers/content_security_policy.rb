@@ -1,29 +1,22 @@
-# Be sure to restart your server when you modify this file.
+# Everything rapport serves comes from its own origin: no CDN, no inline style
+# attributes, and only the inline scripts Rails marks with this response's nonce
+# (the import map, its loader and the theme script in the layouts' <head>).
+Rails.application.configure do
+  config.content_security_policy do |policy|
+    policy.default_src     :self
+    policy.base_uri        :none
+    policy.connect_src     :self
+    policy.font_src        :self
+    policy.form_action     :self
+    policy.frame_ancestors :none
+    # blob: is the preview of a photo or logo chosen but not yet uploaded.
+    policy.img_src         :self, :data, :blob
+    policy.object_src      :none
+    policy.script_src      :self
+    policy.style_src       :self
+  end
 
-# Define an application-wide content security policy.
-# See the Securing Rails Applications Guide for more information:
-# https://guides.rubyonrails.org/security.html#content-security-policy-header
-
-# Rails.application.configure do
-#   config.content_security_policy do |policy|
-#     policy.default_src :self, :https
-#     policy.font_src    :self, :https, :data
-#     policy.img_src     :self, :https, :data
-#     policy.object_src  :none
-#     policy.script_src  :self, :https
-#     policy.style_src   :self, :https
-#     # Specify URI for violation reports
-#     # policy.report_uri "/csp-violation-report-endpoint"
-#   end
-#
-#   # Generate session nonces for permitted importmap, inline scripts, and inline styles.
-#   config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
-#   config.content_security_policy_nonce_directives = %w(script-src style-src)
-#
-#   # Automatically add `nonce` to `javascript_tag`, `javascript_include_tag`, and `stylesheet_link_tag`
-#   # if the corresponding directives are specified in `content_security_policy_nonce_directives`.
-#   # config.content_security_policy_nonce_auto = true
-#
-#   # Report violations without enforcing the policy.
-#   # config.content_security_policy_report_only = true
-# end
+  # Turbo reads the nonce from csp_meta_tag for its progress bar's <style>.
+  config.content_security_policy_nonce_generator = ->(_request) { SecureRandom.base64(16) }
+  config.content_security_policy_nonce_directives = %w[script-src style-src]
+end

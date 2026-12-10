@@ -1,9 +1,9 @@
 class UsersController < ApplicationController
   before_action :require_owner
-  before_action :set_user, only: %i[ reset_password deactivate reactivate ]
+  before_action :set_user, only: %i[ reset_password promote demote deactivate reactivate ]
 
   def index
-    @users = User.ordered
+    load_users
     @new_user = User.new
   end
 
@@ -12,13 +12,17 @@ class UsersController < ApplicationController
     if @new_user.save
       redirect_to users_path, notice: "Added #{@new_user.name}."
     else
-      @users = User.ordered
+      load_users
       render :index, status: :unprocessable_entity
     end
   end
 
+  # Owners set other people's passwords here; their own, like everyone's, on
+  # the account page, where the current one is asked for.
   def reset_password
-    if @user.reset_password(
+    if @user == current_user
+      redirect_to account_path, alert: "Change your own password here."
+    elsif @user.reset_password(
       password: params[:password].to_s,
       password_confirmation: params[:password_confirmation].to_s
     )
@@ -28,6 +32,19 @@ class UsersController < ApplicationController
     end
   end
 
+  def promote
+    @user.promote!
+    redirect_to users_path, notice: "#{@user.name} is now an owner.", status: :see_other
+  end
+
+  def demote
+    @user.demote!
+    # An owner who steps down can no longer see this page.
+    redirect_to (@user == current_user ? root_path : users_path), notice: "#{@user.name} is now a member.", status: :see_other
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to users_path, alert: e.record.errors.full_messages.to_sentence, status: :see_other
+  end
+
   def deactivate
     if @user == current_user
       redirect_to users_path, alert: "You cannot deactivate your own account."
@@ -35,6 +52,8 @@ class UsersController < ApplicationController
       @user.deactivate!
       redirect_to users_path, notice: "Deactivated #{@user.name}."
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to users_path, alert: e.record.errors.full_messages.to_sentence, status: :see_other
   end
 
   def reactivate
@@ -43,6 +62,11 @@ class UsersController < ApplicationController
   end
 
   private
+    def load_users
+      @users = User.ordered
+      @active_owner_count = User.active.owners.count
+    end
+
     def set_user
       @user = User.find(params[:id])
     end

@@ -1,0 +1,6 @@
+<%# Mine | Team: one member's own work, or everyone's. %>
+<nav class="segmented" aria-label="Whose work to show">
+  <% Today::SCOPES.each do |scope| %>
+    <%= link_to scope.capitalize, path.call(scope), "aria-current": (scope == current ? "page" : nil) %>
+  <% end %>
+</nav>

@@ -42,6 +42,16 @@
 /* Today (/attention) reuses the report tiles; a tile with work waiting is tinted. */
 .report-metric--attention { border-color: color-mix(in srgb, var(--attention) 28%, transparent); background: var(--attention-tint); }
 .report-metric--attention .report-metric__value { color: var(--attention); }
+.today-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.today-work .report-metrics { margin: 0; }
+@media (max-width: 640px) {
+  /* Two across, so the work under them is not a screen away. */
+  .today-work .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .today-work .report-metric { padding: var(--space-3); }
+  .today-work .report-metric__value { font: var(--type-heading); overflow-wrap: anywhere; }
+}
+.today-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--ink-muted); }
+.today-status:not(:has(p)) { display: none; }
 .today-caught-up { margin: var(--space-4) 0; border: 1px dashed var(--line); border-radius: var(--radius-lg); }
 .today-caught-up .icon { width: 24px; height: 24px; color: var(--won); }
 .today-caught-up strong { color: var(--ink); }

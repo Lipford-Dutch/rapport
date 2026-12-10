@@ -1,7 +1,14 @@
 <% if @activity.persisted? %>
-  <%= turbo_stream.prepend dom_id(@subject, :timeline), partial: "activities/activity", locals: { activity: @activity } %>
+  <% if @timeline %>
+    <%# Logged for an earlier time: redraw the list so it lands in its place. %>
+    <%= turbo_stream.update dom_id(@subject, :timeline) do %>
+      <%= render partial: "activities/activity", collection: @timeline, formats: :html, locals: { context: @subject } %>
+    <% end %>
+  <% else %>
+    <%= turbo_stream.prepend dom_id(@subject, :timeline), partial: "activities/activity", locals: { activity: @activity, context: @subject } %>
+  <% end %>
   <%= turbo_stream.remove dom_id(@subject, :timeline_empty) %>
-  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: Activity.new(kind: @activity.kind) } %>
+  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: Activity.new(kind: @activity.kind), scope: @scope } %>
 <% else %>
-  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: @activity } %>
+  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: @activity, scope: @scope } %>
 <% end %>

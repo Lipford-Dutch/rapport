@@ -70,7 +70,7 @@
 .deal__foot .chip--rot { margin-left: auto; }
 .deal__foot .chip--rot + .deal__no-task { margin-left: 0; }
 .deal-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.deal__menu > summary { width: 28px; min-height: 28px; height: 28px; }
+.deal__menu.button { width: 28px; min-height: 28px; height: 28px; }
 
 @media (max-width: 640px) {
   .stage-controls__outcomes { margin-left: 0; }
@@ -82,8 +82,11 @@
   .board-column.is-collapsed .board-column__stats { display: flex; }
   .board-column.is-collapsed .board-column__body { display: block; }
   .board-column__toggle { display: none; }
-  .deal__menu > summary { width: 44px; min-height: 44px; height: 44px; }
   .board-column:not(.is-active-stage) { display: none; }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .deal__menu.button { width: 44px; min-height: 44px; height: 44px; }
 }
 
 /* Pipeline tabs, a select below 640px (DESIGN §6). */

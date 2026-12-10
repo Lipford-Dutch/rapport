@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -188,6 +188,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "group_by"
+    t.integer "created_by_id"
+    t.index ["created_by_id"], name: "index_saved_views_on_created_by_id"
     t.index ["record_type", "key"], name: "index_saved_views_on_record_type_and_key", unique: true
     t.index ["record_type", "position"], name: "index_saved_views_on_record_type_and_position"
   end
@@ -298,6 +300,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180000) do
   add_foreign_key "deals", "pipelines"
   add_foreign_key "deals", "stages"
   add_foreign_key "deals", "users", column: "owner_id"
+  add_foreign_key "saved_views", "users", column: "created_by_id"
   add_foreign_key "schedule_runs", "task_schedules"
   add_foreign_key "schedule_runs", "users", column: "started_by_id"
   add_foreign_key "sessions", "users"

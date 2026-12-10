@@ -69,6 +69,19 @@ module ApplicationHelper
     value.present? ? value : tag.span("None", class: "muted")
   end
 
+  # A phone number that dials. "555-0100 ext. 12" dials the extension after it.
+  def phone_link(phone)
+    return tag.span("None", class: "muted") if phone.blank?
+
+    number, extension = phone.to_s.split(/\s*(?:ext(?:ension)?\.?|x|#)\s*(?=\d+\s*\z)/i, 2)
+    digits = number.to_s.gsub(/[^0-9+]/, "")
+    return phone.to_s if digits.blank?
+
+    uri = "tel:#{digits}"
+    uri += ";ext=#{extension.strip}" if extension.present?
+    link_to(phone, uri, class: "table__link num")
+  end
+
   def external_link(url)
     return tag.span("None", class: "muted") if url.blank?
 

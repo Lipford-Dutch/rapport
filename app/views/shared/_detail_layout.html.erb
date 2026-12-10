@@ -1,6 +1,15 @@
+<%# rail_summary: the line that stands for the details where they fold (below 960px). %>
 <div class="detail-layout">
-  <aside class="detail-rail" aria-label="Details">
-    <%= rail %>
+  <aside class="detail-rail" aria-label="Details" data-controller="rail">
+    <button type="button" class="detail-rail__toggle" aria-expanded="false" aria-controls="detail_rail_body"
+            data-rail-target="toggle" data-action="rail#toggle">
+      <%= icon("chevron-right", size: :sm, class: "detail-rail__chevron") %>
+      <span class="detail-rail__label">Details</span>
+      <span class="detail-rail__summary"><%= local_assigns[:rail_summary] %></span>
+    </button>
+    <div id="detail_rail_body" class="detail-rail__body">
+      <%= rail %>
+    </div>
   </aside>
   <div class="detail-main">
     <%= yield %>

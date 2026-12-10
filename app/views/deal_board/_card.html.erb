@@ -21,17 +21,16 @@
         <span>No next task</span>
       </span>
     <% end %>
-    <details class="menu deal__menu">
-      <summary class="button button--quiet button--icon" aria-label="Move <%= deal.name %>">
-        <%= icon("ellipsis") %>
-      </summary>
-      <%= form_with url: deal_board_move_path(deal), method: :patch, class: "menu__list menu__panel", data: { board_move: true } do |form| %>
-        <div class="field">
-          <%= form.label :stage_id, "Move to", for: dom_id(deal, :move_stage) %>
-          <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input", id: dom_id(deal, :move_stage) %>
-        </div>
-        <%= form.submit "Move", class: "button" %>
-      <% end %>
-    </details>
+    <button type="button" class="button button--quiet button--icon deal__menu" popovertarget="<%= dom_id(deal, :move) %>" aria-label="Move <%= deal.name %>">
+      <%= icon("ellipsis") %>
+    </button>
+    <%= form_with url: deal_board_move_path(deal), method: :patch, id: dom_id(deal, :move), class: "popover popover--form",
+          html: { popover: "auto", "aria-label": "Move #{deal.name}" }, data: { board_move: true, controller: "popover" } do |form| %>
+      <div class="field">
+        <%= form.label :stage_id, "Move to", for: dom_id(deal, :move_stage) %>
+        <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input", id: dom_id(deal, :move_stage) %>
+      </div>
+      <%= form.submit "Move", class: "button" %>
+    <% end %>
   </div>
 </li>
