@@ -34,6 +34,21 @@ module Rapport
         return cli.usage_error("give one query (quote it if it has spaces)", text: USAGE_TEXT) unless args.size == 1
         return cli.usage_error("--limit must be between 1 and 500", text: USAGE_TEXT) unless (1..500).cover?(limit)
 
+        if cli.remote?
+          body = cli.remote_client.get("/api/v1/search", query: { q: args.first, limit: limit })
+          rows = Array(body["data"])
+          if json
+            cli.out.puts JSON.pretty_generate(rows)
+          else
+            rows.each do |r|
+              title = r["archived"] ? "#{r['title']} (archived)" : r["title"]
+              snippet = r["snippet"].to_s.tr("\n\t", "  ")
+              cli.out.puts [ r["record_type"], r["record_id"], title, snippet ].join("\t")
+            end
+          end
+          return OK
+        end
+
         cli.boot_rails
         Rapport::Search.ensure_built!
         results = Rapport::Search.query(args.first, limit: limit)

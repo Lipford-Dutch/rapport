@@ -49,3 +49,21 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 - `GET /api/v1/schedules`, `GET /api/v1/schedules/:id`, `POST /api/v1/schedules/:id/start`, `POST /api/v1/schedule_runs/:id/stop`
 - `GET|POST /api/v1/{contacts|companies|deals}/:id/files`, `GET|DELETE /api/v1/{contacts|companies|deals}/:id/files/:file_id`
 - `POST /api/v1/bulk` (up to 100 operations per request, optional `atomic: true`)
+- `GET /api/v1/events?since_id=&types=&limit=` (append-only `DomainEvent` cursor pull feed; supports comma-separated event types and wildcards like `deal.*`)
+
+## Outbound webhooks (`/webhooks`)
+
+Workspace owners can manage outbound webhooks under **Workspace → Webhooks** (`/webhooks`), with delivery history, **Test Ping**, and **Replay**.
+
+- Events are emitted in `after_commit` for core CRM mutations (`contact.*`, `company.*`, `deal.*`, `task.*`, `activity.*`) plus a daily recurring job (`DailyDomainEventsJob`) that emits deduplicated `deal.rotting` and `task.due` events and prunes old events (default 30-day retention via `RAPPORT_EVENT_RETENTION_DAYS`).
+- Deliveries run on Solid Queue (`DeliverWebhookJob`) with exponential backoff retries (5 attempts) and a 4 KB response cap.
+- Every outbound delivery is signed with both **Standard Webhooks** headers (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64-HMAC-SHA256>`) and `X-Rapport-Signature-256: sha256=<hex>` (`X-Rapport-Timestamp`, `X-Rapport-Event`, `X-Rapport-Delivery`).
+- Target URLs pass a strict SSRF + DNS-pinning guard rejecting loopback, private, link-local, and cloud metadata IP ranges with proxies and redirects disabled. Set `RAPPORT_ALLOW_LOCAL_WEBHOOKS=1` only for local testing.
+
+## Inbound lead webhooks (`POST /hooks/in/:token`)
+
+Workspace owners can create inbound lead capture endpoints under **Workspace → Webhooks → Inbound webhooks** (`/inbound_webhooks`).
+
+- Accepts `application/json` or `application/x-www-form-urlencoded` payloads (up to 256 KB, rate-limited via `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`, default 60/min).
+- Upserts the contact (and optional company), applies configured default tags, and optionally creates a deal (in the configured default owner/pipeline/stage) and logs an activity note.
+- Optionally requires HMAC-SHA256 verification via `X-Rapport-Signature-256` or `X-Hub-Signature-256`.

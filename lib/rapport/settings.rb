@@ -88,6 +88,9 @@ module Rapport
 
     # Requests per minute per API token (or IP before auth) for /api/v1 and /mcp.
     DEFAULT_API_RATE_LIMIT = 300
+    DEFAULT_EVENT_RETENTION_DAYS = 30
+    DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT = 60
+    TRUE_WORDS = %w[true 1 yes on].freeze
 
     def api_rate_limit(env = ENV)
       raw = env["RAPPORT_API_RATE_LIMIT"].to_s.strip
@@ -97,6 +100,34 @@ module Rapport
       value.positive? ? value : DEFAULT_API_RATE_LIMIT
     rescue ArgumentError
       DEFAULT_API_RATE_LIMIT
+    end
+
+    # Escape hatch for local development/testing of outbound webhooks against
+    # loopback or private IP ranges. Off by default.
+    def allow_local_webhooks?(env = ENV)
+      TRUE_WORDS.include?(env["RAPPORT_ALLOW_LOCAL_WEBHOOKS"].to_s.strip.downcase)
+    end
+
+    # Retention period (in days) for append-only domain_events before daily pruning.
+    def event_retention_days(env = ENV)
+      raw = env["RAPPORT_EVENT_RETENTION_DAYS"].to_s.strip
+      return DEFAULT_EVENT_RETENTION_DAYS if raw.empty?
+
+      value = Integer(raw, 10)
+      value.positive? ? value : DEFAULT_EVENT_RETENTION_DAYS
+    rescue ArgumentError
+      DEFAULT_EVENT_RETENTION_DAYS
+    end
+
+    # Requests per minute per inbound webhook token / IP for POST /hooks/in/:token.
+    def inbound_webhook_rate_limit(env = ENV)
+      raw = env["RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT"].to_s.strip
+      return DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT if raw.empty?
+
+      value = Integer(raw, 10)
+      value.positive? ? value : DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT
+    rescue ArgumentError
+      DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT
     end
 
     # The health check answers over plain HTTP and to any Host.

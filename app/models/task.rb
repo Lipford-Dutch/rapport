@@ -1,5 +1,7 @@
 # Something a member has to do by a date, optionally about a contact, company or deal.
 class Task < ApplicationRecord
+  include EmitsDomainEvents
+
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
   RESCHEDULE_PRESETS = %w[tomorrow next_week].freeze
 

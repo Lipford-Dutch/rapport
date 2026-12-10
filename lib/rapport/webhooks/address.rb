@@ -1,0 +1,119 @@
+require "ipaddr"
+require "resolv"
+require "uri"
+
+module Rapport
+  module Webhooks
+    # Strict SSRF & DNS-pinning guard for outbound webhook targets.
+    # Validates scheme/host, resolves DNS, rejects loopback/private/link-local/
+    # metadata/CGNAT/multicast/reserved IPs unless RAPPORT_ALLOW_LOCAL_WEBHOOKS=1,
+    # and returns a pinned IP string for Net::HTTP#ipaddr=.
+    module Address
+      class InvalidUrl < StandardError; end
+      class BlockedAddress < StandardError; end
+
+      BLOCKED_RANGES = [
+        IPAddr.new("0.0.0.0/8"),          # "This network"
+        IPAddr.new("10.0.0.0/8"),         # RFC 1918 private
+        IPAddr.new("100.64.0.0/10"),      # RFC 6598 CGNAT
+        IPAddr.new("127.0.0.0/8"),        # Loopback
+        IPAddr.new("169.254.0.0/16"),     # Link-local / cloud metadata (AWS/GCP/Azure)
+        IPAddr.new("172.16.0.0/12"),      # RFC 1918 private
+        IPAddr.new("192.0.0.0/24"),       # IETF protocol assignments
+        IPAddr.new("192.0.2.0/24"),       # TEST-NET-1
+        IPAddr.new("192.168.0.0/16"),     # RFC 1918 private
+        IPAddr.new("198.18.0.0/15"),      # Benchmarking
+        IPAddr.new("198.51.100.0/24"),    # TEST-NET-2
+        IPAddr.new("203.0.113.0/24"),     # TEST-NET-3
+        IPAddr.new("224.0.0.0/4"),        # Multicast
+        IPAddr.new("240.0.0.0/4"),        # Reserved / broadcast
+        IPAddr.new("::/128"),             # Unspecified IPv6
+        IPAddr.new("::1/128"),            # Loopback IPv6
+        IPAddr.new("fc00::/7"),           # Unique local IPv6
+        IPAddr.new("fe80::/10"),          # Link-local IPv6
+        IPAddr.new("ff00::/8"),           # Multicast IPv6
+        IPAddr.new("2001:db8::/32")       # Documentation IPv6
+      ].freeze
+
+      ALLOWED_SCHEMES = %w[http https].freeze
+
+      module_function
+
+      # Parses and validates the syntactic structure of a webhook URL.
+      def parse!(raw_url)
+        str = raw_url.to_s.strip
+        raise InvalidUrl, "Webhook URL is required" if str.empty?
+
+        uri = URI.parse(str)
+        unless uri.is_a?(URI::HTTP) && ALLOWED_SCHEMES.include?(uri.scheme.to_s.downcase)
+          raise InvalidUrl, "Webhook URL must start with http:// or https://"
+        end
+        if uri.host.to_s.strip.empty?
+          raise InvalidUrl, "Webhook URL must include a hostname"
+        end
+        if uri.userinfo.present?
+          raise InvalidUrl, "Webhook URL must not contain credentials"
+        end
+
+        uri
+      rescue URI::InvalidURIError => e
+        raise InvalidUrl, "Invalid webhook URL: #{e.message}"
+      end
+
+      # Resolves the URL's host and verifies every resolved IP is public (unless
+      # allow_local is true). Returns [uri, pinned_ip_string].
+      def resolve_and_validate!(raw_url, allow_local: Rapport::Settings.allow_local_webhooks?, resolver: nil)
+        uri = parse!(raw_url)
+        host = uri.host.delete_prefix("[").delete_suffix("]")
+
+        ips = resolve_ips(host, resolver: resolver)
+        raise BlockedAddress, "Could not resolve host #{host}" if ips.empty?
+
+        unless allow_local
+          ips.each do |ip|
+            if blocked_ip?(ip)
+              raise BlockedAddress, "Webhook target #{host} resolves to a blocked address (#{ip})"
+            end
+          end
+        end
+
+        # Prefer IPv4 when both exist for predictable socket connectivity.
+        pinned = ips.find(&:ipv4?) || ips.first
+        [ uri, pinned.to_s ]
+      end
+
+      def blocked_ip?(ip)
+        addr = ip.is_a?(IPAddr) ? ip : IPAddr.new(ip.to_s)
+        if addr.ipv4_mapped?
+          return blocked_ip?(addr.native)
+        end
+
+        BLOCKED_RANGES.any? { |range| range.include?(addr) }
+      rescue IPAddr::InvalidAddressError
+        true
+      end
+
+      def resolve_ips(host, resolver: nil)
+        begin
+          return [ IPAddr.new(host) ]
+        rescue IPAddr::InvalidAddressError
+          # Not an IP literal; resolve via DNS.
+        end
+
+        raw_addresses = if resolver
+          Array(resolver.call(host))
+        else
+          Resolv.getaddresses(host)
+        end
+
+        raw_addresses.filter_map do |addr|
+          IPAddr.new(addr.to_s)
+        rescue IPAddr::InvalidAddressError
+          nil
+        end
+      rescue Resolv::ResolvError, SocketError
+        []
+      end
+    end
+  end
+end

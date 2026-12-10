@@ -32,6 +32,40 @@ prints its own usage with `--help`.
 | 2 | The command was typed wrong: an unknown option or a missing argument (including a missing `--as` / `RAPPORT_USER` on a write). |
 | 3 | Something named was not found: a record id, a file, a saved view key, or an unknown or deactivated member. |
 | 4 | The input was refused: a record that does not validate, a bad pack, a damaged backup, an import row that failed. |
+| 5 | Remote authentication or authorization failed (`401`/`403`) or token-origin pinning refused a cross-host request. |
+
+## Remote mode (`login`, `logout`, `whoami`)
+
+When `RAPPORT_URL` is set or a profile is saved in `~/.config/rapport/config.toml`
+(override with `RAPPORT_CONFIG`), `bin/rapport` skips booting Rails and talks
+directly to `/api/v1` over stdlib `Net::HTTP`:
+
+```sh
+bin/rapport login --url https://crm.example.com --token rap_YOUR_TOKEN
+bin/rapport whoami --json
+bin/rapport today --scope mine --json
+bin/rapport events list --since-id 0 --types "deal.*" --json
+bin/rapport logout
+```
+
+Saved tokens are origin-pinned (`scheme://host:port`): overriding `RAPPORT_URL`
+to a different host without an explicit `RAPPORT_TOKEN` exits with code `5`
+rather than sending your saved token to another server. Set `RAPPORT_LOCAL=1`
+to force local database mode.
+
+Additional CLI parity commands (supported in both local and remote modes):
+
+```sh
+bin/rapport today [--scope mine|team] [--json]
+bin/rapport reports [--pipeline KEY] [--range 30d|90d|12m|all] [--json]
+bin/rapport templates list|show <key_or_id>|render <key_or_id> --subject-type TYPE --subject-id ID [--json]
+bin/rapport schedules list|show <key_or_id>|start <key_or_id> --subject-type TYPE --subject-id ID [--json]|stop <run_id> [--json]
+bin/rapport views list|show <key_or_id> [--record-type TYPE] [--json]
+bin/rapport events list [--since-id N] [--types t1,t2] [--limit N] [--json]
+bin/rapport deals advance|reopen <id> [--json]
+bin/rapport tasks reopen <id> [--json]
+bin/rapport tasks reschedule <id> --due-on <YYYY-MM-DD|tomorrow|next_week> [--json]
+```
 
 ## Acting as a member
 

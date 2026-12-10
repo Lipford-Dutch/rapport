@@ -8,6 +8,7 @@ class Deal < ApplicationRecord
   include Searchable
   include HasFiles
   include Deal::Sorting
+  include EmitsDomainEvents
 
   STATUSES = %w[open won lost].freeze
   # decimal(14, 2) holds up to 12 digits before the decimal point.

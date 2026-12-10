@@ -131,6 +131,9 @@ module Rapport
           # Search records
           curl -H "Authorization: Bearer $RAPPORT_TOKEN" "#{base_url}/api/v1/search?q=renewal"
 
+          # Poll domain events since an event id
+          curl -H "Authorization: Bearer $RAPPORT_TOKEN" "#{base_url}/api/v1/events?since_id=0&types=deal.*,task.due&limit=50"
+
           # Upsert a contact safely with Idempotency-Key
           curl -X POST \\
             -H "Authorization: Bearer $RAPPORT_TOKEN" \\

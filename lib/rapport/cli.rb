@@ -13,6 +13,7 @@ module Rapport
     USAGE = 2
     NOT_FOUND = 3
     INVALID = 4
+    AUTH_ERROR = 5
 
     class MissingDatabase < StandardError; end
 
@@ -26,12 +27,32 @@ module Rapport
       COMMANDS[name] = Command.new(name, summary, usage, action)
     end
 
-    attr_reader :out, :err, :input
+    attr_reader :out, :err, :input, :env
 
-    def initialize(out: $stdout, err: $stderr, input: $stdin)
+    def initialize(out: $stdout, err: $stderr, input: $stdin, env: ENV)
       @out = out
       @err = err
       @input = input
+      @env = env
+    end
+
+    def cli_config
+      @cli_config ||= Config.new(env: env)
+    end
+
+    def remote_config(profile: nil)
+      cli_config.resolve_remote(profile: profile)
+    end
+
+    def remote?(profile: nil)
+      !remote_config(profile: profile).nil?
+    end
+
+    def remote_client(profile: nil)
+      cfg = remote_config(profile: profile)
+      raise Config::OriginMismatchError, "No remote server configured" unless cfg
+
+      RemoteClient.new(base_url: cfg[:url], token: cfg[:token])
     end
 
     def run(argv)
@@ -51,6 +72,22 @@ module Rapport
 
       command.action.call(args, self)
     rescue MissingDatabase => e
+      err.puts "rapport: #{e.message}"
+      ERROR
+    rescue Config::OriginMismatchError, RemoteClient::AuthError => e
+      err.puts "rapport: #{e.message}"
+      AUTH_ERROR
+    rescue RemoteClient::NotFoundError => e
+      err.puts "rapport: #{e.message}"
+      NOT_FOUND
+    rescue RemoteClient::ValidationError => e
+      if e.errors.any?
+        e.errors.each { |msg| err.puts "rapport: #{msg}" }
+      else
+        err.puts "rapport: #{e.message}"
+      end
+      INVALID
+    rescue RemoteClient::Error => e
       err.puts "rapport: #{e.message}"
       ERROR
     end
@@ -125,5 +162,7 @@ module Rapport
   end
 end
 
+require_relative "cli/config"
+require_relative "cli/remote_client"
 require_relative "cli/record_helpers"
 Dir[File.expand_path("cli/*.rb", __dir__)].sort.each { |file| require file }
