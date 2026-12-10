@@ -1,8 +1,11 @@
 require "mcp"
+require_relative "resources"
+require_relative "prompts"
 
 module Rapport
   module Mcp
-    # Builds and runs the stdio MCP server over the official `mcp` Ruby SDK.
+    # Builds and runs the MCP server over the official `mcp` Ruby SDK for both
+    # local stdio (`bin/rapport mcp`) and remote Streamable HTTP (`POST /mcp`).
     module Server
       DEFAULT_AGENT = "agent"
       MAX_TEXT_LENGTH = 4_000
@@ -26,6 +29,9 @@ module Rapport
           version: Rapport::VERSION,
           instructions: build_instructions(read_only: effective_read_only, actor: resolved_actor),
           tools: tools,
+          resources: Resources.build_static(actor: resolved_actor),
+          resource_templates: Resources.build_templates(actor: resolved_actor),
+          prompts: Prompts.build(actor: resolved_actor),
           configuration: configuration
         )
       end
@@ -91,8 +97,15 @@ module Rapport
         end
       end
 
-      def error_response(message)
-        MCP::Tool::Response.new([ { type: "text", text: message.to_s } ], error: true)
+      def error_response(message, code: :error, details: nil)
+        payload = {
+          error: {
+            code: code.to_s,
+            message: message.to_s,
+            details: details
+          }.compact
+        }
+        MCP::Tool::Response.new([ { type: "text", text: JSON.pretty_generate(payload) } ], error: true)
       end
 
       def reject_extra!(tool_name, extra)
@@ -106,21 +119,28 @@ module Rapport
       # actor: the member the server acts as. They are checked again on every
       # call, reads included, so a deactivated member is shut out at once.
       def safely(actor = nil)
-        Current.reset
+        prev_token = Current.api_token
+        prev_agent = Current.agent_name
+        Current.clear_custom_fields_cache
+        Current.saved_views_cache = nil
         Rapport::Records.resolve_user(actor) if actor
         yield
       rescue Rapport::Records::Error => e
-        error_response(e.message)
+        details = e.messages.size > 1 ? e.messages : nil
+        error_response(e.message, code: e.code, details: details)
       rescue StandardError => e
         $stderr.puts("rapport: MCP tool failure: #{e.class}: #{e.message}")
-        error_response("Internal error while executing tool.")
+        error_response("Internal error while executing tool.", code: :internal_error)
       ensure
-        Current.reset
+        Current.clear_custom_fields_cache
+        Current.saved_views_cache = nil
+        Current.api_token = prev_token
+        Current.agent_name = prev_agent
       end
 
       def build_instructions(read_only:, actor:)
         if read_only
-          "rapport CRM MCP server (read-only mode). Write tools are disabled; start with --as <email> (without --read-only) to enable writes."
+          "rapport CRM MCP server (read-only mode). Write tools are disabled; start with --as <email> (without --read-only) or use a read_write API token to enable writes."
         else
           "rapport CRM MCP server acting as #{actor.name} (#{actor.email_address})."
         end

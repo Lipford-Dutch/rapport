@@ -9,7 +9,9 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
     "setup#create",
     "sessions#new",
     "sessions#create",
-    "calendar_feeds#show" # authenticated by the private token in its path
+    "calendar_feeds#show", # authenticated by the private token in its path
+    "discovery#llms_txt",  # public zero-PII agent discovery
+    "discovery#well_known" # public zero-PII agent discovery
   ].freeze
 
   SAMPLE_IDS = {
@@ -39,7 +41,11 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
         .gsub(/:[a-z_]+/, (SAMPLE_IDS[controller] || 1).to_s)
 
       process(verb.downcase.to_sym, path)
-      assert_redirected_to new_session_path, "Expected #{verb} #{path} (#{endpoint}) to require authentication"
+      if controller == "mcp" || controller.start_with?("api/")
+        assert_response :unauthorized, "Expected #{verb} #{path} (#{endpoint}) to return 401 without a Bearer token"
+      else
+        assert_redirected_to new_session_path, "Expected #{verb} #{path} (#{endpoint}) to require authentication"
+      end
       checked += 1
     end
 

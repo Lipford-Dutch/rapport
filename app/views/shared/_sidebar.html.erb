@@ -109,6 +109,12 @@
             <span>Schedules</span>
           <% end %>
         </li>
+        <li>
+          <%= link_to api_tokens_path, "aria-current": (controller_name == "api_tokens" ? "page" : nil) do %>
+            <%= icon("bot") %>
+            <span>API &amp; Agents</span>
+          <% end %>
+        </li>
       </ul>
     </nav>
 

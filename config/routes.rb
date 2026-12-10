@@ -155,6 +155,98 @@ Rails.application.routes.draw do
     end
   end
 
+  # Public zero-PII agent discovery (disableable via RAPPORT_PUBLIC_DISCOVERY=false).
+  get "llms.txt" => "discovery#llms_txt", as: :llms_txt, format: false
+  get ".well-known/rapport.json" => "discovery#well_known", as: :well_known_rapport, format: false
+
+  # Remote Streamable HTTP MCP endpoint (stateless, Bearer ApiToken auth).
+  match "mcp" => "mcp#handle", via: %i[ get post delete ]
+
+  # Self-service API & agent tokens (Settings -> API & Agents).
+  resources :api_tokens, path: "settings/api", only: %i[ index create ] do
+    member do
+      patch :revoke
+    end
+  end
+
+  # Core REST/JSON HTTP API v1 (Bearer ApiToken auth, RFC 9457 errors).
+  namespace :api do
+    namespace :v1 do
+      get "me" => "meta#me"
+      get "schema" => "meta#schema"
+      get "openapi.json" => "meta#openapi", format: false
+      get "skill.md" => "meta#skill", format: false
+
+      concern :api_attachable do
+        resources :files, only: %i[ index create show destroy ]
+      end
+
+      resources :contacts, only: %i[ index show create update ], concerns: :api_attachable do
+        collection { post :upsert }
+        member do
+          post :archive
+          post :restore
+        end
+      end
+
+      resources :companies, only: %i[ index show create update ], concerns: :api_attachable do
+        collection { post :upsert }
+        member do
+          post :archive
+          post :restore
+          get :timeline
+        end
+      end
+
+      resources :deals, only: %i[ index show create update ], concerns: :api_attachable do
+        collection { post :upsert }
+        member do
+          post :archive
+          post :restore
+          post :move
+          post :advance
+          post :win
+          post :lose
+          post :reopen
+          get :stage_changes
+        end
+      end
+
+      resources :tasks, only: %i[ index show create update ] do
+        member do
+          post :complete
+          post :reopen
+          post :reschedule
+        end
+      end
+
+      resources :activities, only: %i[ index show create update destroy ] do
+        member do
+          post :pin
+          post :unpin
+        end
+      end
+
+      get "search" => "search#index"
+      get "today" => "today#show"
+      get "reports/summary" => "reports#summary"
+
+      resources :saved_views, only: %i[ index show ]
+      resources :templates, only: %i[ index show ] do
+        member do
+          post :render, action: :render_template
+        end
+      end
+      resources :schedules, only: %i[ index show ] do
+        member do
+          post :start
+        end
+      end
+      post "schedule_runs/:id/stop" => "schedule_runs#stop"
+      post "bulk" => "bulk#create"
+    end
+  end
+
   # Each member's private, read-only feed of open tasks for a calendar app;
   # the token in the link is the only credential.
   get "calendar/:token.ics" => "calendar_feeds#show", as: :calendar_feed, format: false, defaults: { format: "ics" }

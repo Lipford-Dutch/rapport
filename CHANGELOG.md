@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+AI-forward connectivity P0 (M19–M21, #84):
+
+1. **API & Agent tokens (M19):** `ApiToken` (`rap_` prefix + 256-bit random token shown once, SHA-256 digest at rest, `read_only`/`read_write` access levels, optional `agent_label` and expiration, 1-minute debounced `last_used_at`, automatic revocation on `User#deactivate!`), `TokenAuthentication` with configurable per-minute rate limiting, `bin/rapport token create|list|revoke`, **Settings → API & Agents** UI with copy-paste Claude Code, Codex, `.mcp.json`, CLI, and `curl` snippets, and zero-PII public discovery at `GET /llms.txt` and `GET /.well-known/rapport.json` (disableable via `RAPPORT_PUBLIC_DISCOVERY=false`).
+2. **Remote Streamable HTTP MCP & tool parity (M20):** Stateless `POST/GET/DELETE /mcp` endpoint over the `mcp` gem's `StreamableHTTPTransport` with per-request server construction and JSON-RPC 2.0 pre-transport error frames (keeping `bin/rapport mcp` stdio first-class); full v0.2.2+v0.3 tool parity (`describe_schema`, `get_today`, `get_report`, `render_template`, `start_schedule`, `stop_schedule_run`, `advance_deal`, `reopen_deal`, `reopen_task`, `reschedule_task`, `archive_record`/`restore_record`, `pin_activity`, `delete_activity`, `upsert_record`), MCP Resources (`rapport://schema`, `rapport://today`, `rapport://records/{type}/{id}`, `rapport://templates/{key}`), MCP Prompts (`daily_briefing`, `draft_followup`, `prep_for_call`), structured error payloads, and consistent `{ data, pagination, notes }` list responses.
+3. **REST/JSON HTTP API v1, OpenAPI 3.1 & `skill.md` (M21):** `/api/v1` with RFC 9457 `application/problem+json` errors, opaque Base64 cursor pagination, canonicalized `Idempotency-Key` replay/conflict detection, full resource endpoints (including rolled-up company timeline, deal stage history, multipart file upload/sandboxed download, and 100-op `bulk` with optional `atomic: true`), dynamic `GET /api/v1/openapi.json` (OpenAPI 3.1), and dynamic `GET /api/v1/skill.md`.
+
 Pipeline foundations and duplicate protection (#83):
 
 1. **Expected close is built in:** a date on every deal (form, inline edit,

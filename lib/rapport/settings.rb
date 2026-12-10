@@ -80,6 +80,25 @@ module Rapport
       !FALSE_WORDS.include?(env["RAPPORT_ASSUME_SSL"].to_s.strip.downcase)
     end
 
+    # Public zero-PII discovery endpoints (/llms.txt, /.well-known/rapport.json).
+    # On by default; set RAPPORT_PUBLIC_DISCOVERY=false to return 404.
+    def public_discovery?(env = ENV)
+      !FALSE_WORDS.include?(env["RAPPORT_PUBLIC_DISCOVERY"].to_s.strip.downcase)
+    end
+
+    # Requests per minute per API token (or IP before auth) for /api/v1 and /mcp.
+    DEFAULT_API_RATE_LIMIT = 300
+
+    def api_rate_limit(env = ENV)
+      raw = env["RAPPORT_API_RATE_LIMIT"].to_s.strip
+      return DEFAULT_API_RATE_LIMIT if raw.empty?
+
+      value = Integer(raw, 10)
+      value.positive? ? value : DEFAULT_API_RATE_LIMIT
+    rescue ArgumentError
+      DEFAULT_API_RATE_LIMIT
+    end
+
     # The health check answers over plain HTTP and to any Host.
     def ssl_options
       { redirect: { exclude: HEALTH_CHECK } }

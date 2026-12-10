@@ -323,11 +323,12 @@ class RapportRecordsPipelinesTest < ActiveSupport::TestCase
 
     tool = Rapport::Mcp::ReadTools.list_records_tool(users(:member))
     response = tool.call(type: "deal", pipeline: "long", include_all: true)
-    assert_equal [ 305 ], JSON.parse(response.content.first[:text]).map { |d| d["id"] }
-    mine = JSON.parse(tool.call(type: "deal", view: "mine").content.first[:text])
+    assert_equal [ 305 ], JSON.parse(response.content.first[:text])["data"].map { |d| d["id"] }
+    mine = JSON.parse(tool.call(type: "deal", view: "mine").content.first[:text])["data"]
     assert_equal Deal.active.where(owner: users(:member)).count, mine.size
     unattended = JSON.parse(Rapport::Mcp::ReadTools.list_records_tool(nil).call(type: "deal", view: "mine").content.first[:text])
-    assert_equal({ "records" => [], "notes" => [ Rapport::Views::Tokens::NO_USER_NOTE ] }, unattended)
+    assert_equal [], unattended["data"]
+    assert_equal [ Rapport::Views::Tokens::NO_USER_NOTE ], unattended["notes"]
   end
 
   test "a member deactivated after the caller loaded them can no longer write" do

@@ -228,8 +228,10 @@ class RapportMcpTest < ActiveSupport::TestCase
 
       view_res = rpc.call("tools/call", { name: "list_records", arguments: { type: "deal", view: "high_value" } })
       assert_not view_res.dig("result", "isError")
-      rows = JSON.parse(view_res.dig("result", "content", 0, "text"))
-      assert_equal [ 305, 301 ], rows.map { |d| d["id"] }
+      list_payload = JSON.parse(view_res.dig("result", "content", 0, "text"))
+      assert_equal [ 305, 301 ], list_payload["data"].map { |d| d["id"] }
+      assert_kind_of Hash, list_payload["pagination"]
+      assert_kind_of Array, list_payload["notes"]
 
       bad_view = rpc.call("tools/call", { name: "list_records", arguments: { type: "deal", view: "missing_view" } })
       assert_equal true, bad_view.dig("result", "isError")
