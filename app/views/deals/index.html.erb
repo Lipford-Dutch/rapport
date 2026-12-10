@@ -30,7 +30,7 @@
 
 <% if @deals.any? %>
   <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { deals_path(p) },
-        options: [ %w[Name name], %w[Contact contact], %w[Stage stage], %w[Value value], %w[Owner owner], %w[Updated updated_at], %w[Closed closed_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
+        options: [ %w[Name name], %w[Contact contact], %w[Stage stage], %w[Value value], %w[Owner owner], [ "Expected close", "expected_close_on" ], %w[Updated updated_at], %w[Closed closed_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
   <div class="table-wrap">
     <table class="table table--responsive table--compact" data-controller="row-link">
       <thead>
@@ -46,6 +46,11 @@
           <th scope="col" aria-sort="<%= aria_sort_for("owner", current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link "Owner", "owner", **sort_args %>
           </th>
+          <% if @show_expected_close %>
+            <th scope="col" aria-sort="<%= aria_sort_for("expected_close_on", current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link "Expected close", "expected_close_on", **sort_args %>
+            </th>
+          <% end %>
           <th scope="col">Tags</th>
           <% [ %w[Status status], [ "Lost reason", "lost_reason" ] ].select { |_, c| @outcome_columns.include?(c) }.each do |label, column| %>
             <th scope="col" aria-sort="<%= aria_sort_for(column, current_sort: @sort, current_dir: @direction) %>">
@@ -68,7 +73,7 @@
           <% end %>
         </tr>
       </thead>
-      <% columns = 6 + (@outcome_columns & %w[status lost_reason]).size + @selected_custom_fields.size + 1 + (@show_last_activity ? 1 : 0) %>
+      <% columns = 6 + (@show_expected_close ? 1 : 0) + (@outcome_columns & %w[status lost_reason]).size + @selected_custom_fields.size + 1 + (@show_last_activity ? 1 : 0) %>
       <% list_sections(@deals).each do |section| %>
       <tbody>
         <% if section.group %>
@@ -83,6 +88,9 @@
             <td data-label="Stage" class="table__note"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
             <td data-label="Value" class="table__lead table__end"><%= money(deal.value) %></td>
             <td data-label="Owner"><%= deal.owner.name %></td>
+            <% if @show_expected_close %>
+              <td data-label="Expected close"><%= format_calendar_date(deal.expected_close_on) %></td>
+            <% end %>
             <td data-label="Tags"><%= render_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>
             <% if @outcome_columns.include?("status") %>
               <td data-label="Status"><%= deal.status.capitalize %></td>

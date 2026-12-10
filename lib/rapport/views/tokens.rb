@@ -69,7 +69,7 @@ module Rapport
           type = custom_type&.call(key) || CustomField.find_cached(record_type.to_s, key)&.field_type
           type == "date"
         else
-          Query::CORE_FILTER_FIELDS.dig(record_type.to_s, field.to_s, :type) == :datetime
+          Query::CORE_FILTER_FIELDS.dig(record_type.to_s, field.to_s, :type).in?(%i[date datetime])
         end
       end
 

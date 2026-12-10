@@ -2,6 +2,7 @@ class CompaniesController < ApplicationController
   include InlineEditable
   include RecordListable
   include CsvStreaming
+  include DuplicateWarning
 
   INLINE_FIELDS = {
     "website" => { kind: :url, label: "Website" },
@@ -36,10 +37,16 @@ class CompaniesController < ApplicationController
   def create
     @company = Company.new(company_params)
     if @company.save
+      warn_of_duplicates(@company)
       redirect_to @company, notice: "Company created."
     else
       render :new, status: :unprocessable_entity
     end
+  end
+
+  # The form's check, as the name or website is typed.
+  def duplicates
+    render_duplicates(Company.new(params.permit(:name, :website)))
   end
 
   def edit

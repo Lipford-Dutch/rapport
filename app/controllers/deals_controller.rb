@@ -7,6 +7,7 @@ class DealsController < ApplicationController
   VIEWS = %w[open won lost archived].freeze
   INLINE_FIELDS = {
     "value" => { kind: :currency, label: "Value" },
+    "expected_close_on" => { kind: :date, label: "Expected close" },
     "contact_id" => { kind: :select_contact, label: "Contact" },
     "company_id" => { kind: :select_company, label: "Company" },
     "owner_id" => { kind: :select_owner, label: "Owner" },
@@ -21,6 +22,8 @@ class DealsController < ApplicationController
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
     select_pipeline(saved_view_pipeline_key || params[:pipeline], allow_archived: true)
     @outcome_columns = (@active_saved_view&.column_list || []) & %w[status lost_reason closed_at]
+    @show_expected_close = @sort == "expected_close_on" ||
+      (@active_saved_view ? @active_saved_view.column_list.include?("expected_close_on") : @view == "open")
 
     scope =
       if @active_saved_view
@@ -49,7 +52,7 @@ class DealsController < ApplicationController
       contact_id: params[:contact_id],
       company_id: params[:company_id],
       owner: Current.user,
-      stage: @pipeline.visible_stages.first
+      stage: @pipeline.offered_stages.first
     )
     set_form_options
   end
@@ -124,7 +127,7 @@ class DealsController < ApplicationController
 
     def deal_params
       params.require(:deal).permit(
-        :name, :contact_id, :company_id, :value, :owner_id, :stage_id, :external_id, :tag_list,
+        :name, :contact_id, :company_id, :value, :expected_close_on, :owner_id, :stage_id, :external_id, :tag_list,
         custom_fields: Deal.permitted_custom_field_params
       )
     end

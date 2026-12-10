@@ -41,6 +41,8 @@ module Rapport
             op == "eq" ? scope.where(owner_id: @user.id) : scope.where.not(owner_id: @user.id)
           elsif (key = Query.extract_custom_key(field))
             apply_custom(scope, key, op, Tokens.date(value).iso8601)
+          elsif Query::CORE_FILTER_FIELDS.dig(@record_type, field, :type) == :date
+            apply_arel_op(scope, @model.arel_table[field], op, Tokens.date(value), :date)
           else
             apply_day(scope, @model.arel_table[field], op, Tokens.date(value))
           end
@@ -162,11 +164,25 @@ module Rapport
             apply_association(scope, meta[:assoc], meta[:column], op, value)
           when :contact_name
             apply_contact_name(scope, op, value)
+          when :date
+            apply_date(scope, @model.arel_table[field], op, value)
           else
             attr = @model.arel_table[field]
             coerced = coerce_core_value(meta[:type], value)
             apply_arel_op(scope, attr, op, coerced, meta[:type])
           end
+        end
+
+        # A calendar day compared with one; a value that is no date matches nothing.
+        def apply_date(scope, attr, op, value)
+          return apply_arel_op(scope, attr, op, value, :date) unless %w[eq not_eq gt lt].include?(op)
+
+          day = begin
+            Date.iso8601(value.to_s.strip)
+          rescue Date::Error
+            return op == "not_eq" ? scope : scope.none
+          end
+          apply_arel_op(scope, attr, op, day, :date)
         end
 
         def apply_association(scope, assoc, column, op, value)

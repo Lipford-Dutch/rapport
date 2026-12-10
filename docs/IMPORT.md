@@ -25,7 +25,7 @@ it will be read.
 |---|---|
 | Contact | `external_id`, `first_name`, `last_name`, `full_name` (split at the first space), `email`, `phone`, `title`, `notes`, `company` (by name), `company_external_id`, `tags` |
 | Company | `external_id`, `name`, `website`, `phone`, `address`, `notes`, `tags` |
-| Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `status`, `lost_reason`, `closed_on`, `tags` |
+| Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `status`, `lost_reason`, `expected_close_on` (`YYYY-MM-DD`), `closed_on`, `tags` |
 
 Every active custom field is a target as `custom.<key>`. Values are checked as
 the record form checks them: numbers as plain numbers, dates as `YYYY-MM-DD`,
@@ -53,14 +53,37 @@ yes and `false`, `no` or `0` as no. A URL must start with `http://` or
   the same outcome again changes nothing.
 - An archived pipeline takes no new deals.
 
-## external_id
+## Matching
 
-`external_id` is the duplicate key. A row whose `external_id` belongs to an
-existing record updates that record when any mapped value differs, or is counted
-as `unchanged` when nothing changed, so importing the same file again changes
+A row that matches an existing record updates it when any mapped value
+differs, or is counted as `unchanged`, so importing the same file again changes
 nothing new (`Imported: 0 created, 0 updated, N unchanged, 0 failed.`). A row
-without one always creates a record. The same `external_id` twice in one file is
-an error on the later line.
+that matches nothing creates a record. The mapping and preview steps say what
+the columns you mapped will match on. In order:
+
+1. **`external_id`**, for every record type.
+2. **A contact's `email`**, whatever its case.
+3. **A company's `website`**, by its domain: `https://www.example.com/about`,
+   `http://example.com` and `example.com` are one. Sites many businesses share,
+   such as facebook.com, do not count.
+4. **A company's `name`**, exact but for its case and spaces.
+
+Deals match by `external_id` only. An active record is matched before an
+archived one. A record matched by email, website or name keeps the
+`external_id` it has, and takes the row's if it has none.
+
+rapport does not guess between two records or fold two rows into one:
+
+- The same `external_id` twice in a file is an error on the later line. So is
+  the same email, website or name, when the rows also have the same name and do
+  not each have an `external_id` of their own.
+- Two people on one email address, by different names, are two contacts.
+- When several records here share the key, the one with the row's name is
+  updated. If none or several have it, the row is an error; give it an
+  `external_id`.
+
+A `website` without `http://` or `https://` (`example.com`) is read as
+`https://example.com`.
 
 ## Bad rows
 

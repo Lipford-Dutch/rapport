@@ -33,6 +33,10 @@ Press **Add a contact** (or **Add a company**), or press ++c++ on the list.
 | Notes | Free text shown on the contact's page. |
 | Tags | Comma-separated, such as `vip, wholesale`. |
 
+If a contact with the same email, or a company with the same website or name,
+is already here, the form says so with a link to it. It is only a note: you can
+save the second one.
+
 A company has a **Name**, **Website**, **Phone**, **Address**, **External
 ID**, **Notes** and **Tags**. Any [custom fields](custom-fields-and-tags.md)
 appear in the form under their group headings.

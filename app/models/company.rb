@@ -6,6 +6,7 @@ class Company < ApplicationRecord
   include Searchable
   include HasFiles
   include HasPicture
+  include DuplicateDetectable
 
   SORT_COLUMNS = %w[name website phone created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
@@ -47,6 +48,20 @@ class Company < ApplicationRecord
 
   def self.sort_direction(direction)
     direction.to_s.downcase == "desc" ? "desc" : "asc"
+  end
+
+  def likely_duplicates
+    ids = []
+    if (host = self.class.website_key(website))
+      pattern = "%#{self.class.sanitize_sql_like(host)}%"
+      ids += self.class.where("website LIKE ? ESCAPE '\\'", pattern).pluck(:id, :website)
+        .filter_map { |id, site| id if self.class.website_key(site) == host }
+    end
+    scope = self.class.where(id: ids)
+    if (key = self.class.name_key(name))
+      scope = scope.or(self.class.where("LOWER(TRIM(name)) = ?", key))
+    end
+    scope
   end
 
   # The company's own entries together with those on its contacts and deals,

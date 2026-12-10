@@ -1,39 +1,27 @@
 module Rapport
   module Importer
     # Writes rows through the models so every validation applies. Rows are
-    # matched by external_id, so a repeat import updates; rows without one
-    # always create. Batch plan: one transaction per BATCH_SIZE rows and a
+    # matched to existing records by Matcher, so a repeat import updates
+    # instead of making copies. Batch plan: one transaction per BATCH_SIZE rows and a
     # savepoint per row, so a bad row rolls back alone and is reported with its
     # line number while the good rows around it are kept.
     class Runner
       BATCH_SIZE = 100
 
-      # The message for a row whose external_id an earlier row in the file used.
-      def self.duplicate_message(row, mapping, seen)
-        header = mapping.external_id_header
-        id = header && row[header].presence
-        return nil unless id
-        return "external_id #{id} is already used on line #{seen[id]} of this file" if seen.key?(id)
-
-        seen[id] = row.line
-        nil
-      end
-
-      def initialize(file, mapping, user: nil, move_deals: true)
+      # match_existing: false matches by external_id alone.
+      def initialize(file, mapping, user: nil, move_deals: true, match_existing: true)
         @file = file
-        @mapping = mapping
-        @builder = RowBuilder.new(mapping, user: user, move_deals: move_deals)
+        @builder = RowBuilder.new(mapping, rows: file.rows, user: user, move_deals: move_deals, match_existing: match_existing)
       end
 
       def call
         report = Report.new
-        seen = {}
         @file.rows.each_slice(BATCH_SIZE) do |batch|
           saved = []
           Rapport::Search.deferring do
             ActiveRecord::Base.transaction do
               @builder.preload(batch)
-              batch.each { |row| write(row, seen, report, saved) }
+              batch.each { |row| write(row, report, saved) }
             end
           end
           Rapport::Search.index_all(saved)
@@ -42,17 +30,13 @@ module Rapport
       end
 
       private
-        def write(row, seen, report, saved)
-          if (duplicate = self.class.duplicate_message(row, @mapping, seen))
-            return report.add(row.line, :error, [ duplicate ])
-          end
-
+        def write(row, report, saved)
           built = @builder.build(row)
           return report.add(row.line, :error, built.messages) if built.messages.any?
 
           record = built.record
           if record.persisted? && record.valid? && @builder.unchanged?(built)
-            return report.add(row.line, :unchanged)
+            return report.add(row.line, :unchanged, matched_by: built.matched_by)
           end
 
           new_company = record.respond_to?(:company) && record.company&.new_record?
@@ -62,7 +46,7 @@ module Rapport
           end
           saved << record
           saved << record.company if new_company
-          report.add(row.line, built.action)
+          report.add(row.line, built.action, matched_by: built.matched_by)
         rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey => e
           @builder.reset_cache
           messages = e.respond_to?(:record) && e.record ? e.record.errors.full_messages : [ e.message.lines.first.strip ]

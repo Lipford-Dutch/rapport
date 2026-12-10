@@ -36,6 +36,8 @@
   </details>
 <% end %>
 
+<%= render "shared/duplicate_notice", record: @contact %>
+
 <% rail_content = capture do %>
   <section class="fact-group" aria-labelledby="contact-details-heading">
     <div class="fact-group__head">

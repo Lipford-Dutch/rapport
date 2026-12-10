@@ -8,8 +8,9 @@ module Rapport
 
         Imports a UTF-8 CSV file. Columns are matched to fields from their
         headers unless --map names a YAML file of "header: field" lines under
-        "columns:". Rows with an external_id that already exists update that
-        record; rows without one create. --dry-run reports what would happen
+        "columns:". A row that matches an existing record updates it: by
+        external_id, else a contact by email and a company by website domain,
+        then name. The rest create. --dry-run reports what would happen
         and writes nothing. Exits 4 if any row fails (line numbers on stderr),
         3 if a file is missing. See docs/IMPORT.md.
       TEXT
@@ -51,7 +52,10 @@ module Rapport
         importer = dry_run ? Rapport::Importer::Preview : Rapport::Importer::Runner
         report = importer.new(file, mapping, user: user).call
 
-        print_mapping(cli, mapping) if dry_run
+        if dry_run
+          print_mapping(cli, mapping)
+          cli.out.puts mapping.match_summary
+        end
         cli.out.puts summary(report, dry_run)
         report.error_lines.each { |line| cli.err.puts line }
         report.ok? ? OK : INVALID

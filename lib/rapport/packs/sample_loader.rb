@@ -1,7 +1,8 @@
 module Rapport
   module Packs
     # Loads a pack's sample/*.csv through the CSV importer (Rapport::Importer),
-    # the one path for CSV in the app. Rows match by external_id, so loading
+    # the one path for CSV in the app. Rows match by external_id alone, never a member's own record that happens to
+    # share a name or email, so loading
     # twice makes no duplicates; deals link to contacts and companies by
     # external id. Runs inside the caller's transaction and raises Error on a
     # bad row so the install rolls back.
@@ -43,7 +44,7 @@ module Rapport
           unmapped = csv.headers.reject { |h| mapping.target_for(h) || h.start_with?("custom.") }
           raise Error, "#{entry['file']}: no #{record_type.downcase} field for column #{unmapped.join(', ')}" if unmapped.any?
 
-          report = Rapport::Importer::Runner.new(csv, mapping, user: @owner, move_deals: false).call
+          report = Rapport::Importer::Runner.new(csv, mapping, user: @owner, move_deals: false, match_existing: false).call
           raise Error, "#{entry['file']}: #{report.error_lines.join('; ')}" unless report.ok?
 
           report.created + report.updated

@@ -15,13 +15,15 @@ class ReportsAndFieldTypesTest < ApplicationSystemTestCase
     deals(:pilot).update_columns(closed_at: 2.days.ago)
     deals(:spring_order).update_columns(closed_at: 3.days.ago)
 
-    click_link "Packs"
+    # With no probabilities there is no forecast to show, only where to set them.
+    click_link "Reports"
+    assert_no_selector "[data-metric='weighted-value']"
+    click_link "Set stage probabilities"
     within "#pipeline_1" do
-      find("summary", text: "Stage probabilities").click
-      fill_in "Qualified", with: "50"
-      click_button "Save probabilities"
+      fill_in "stage_probability_12", with: "50"
+      click_button "Save stages"
     end
-    assert_text "Saved the stage probabilities for Sales pipeline."
+    assert_text "Saved the stages of Sales pipeline."
 
     click_link "Reports"
     assert_selector "h1", text: "Reports"

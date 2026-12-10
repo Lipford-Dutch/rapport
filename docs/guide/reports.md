@@ -22,23 +22,32 @@ bookmark opens the same report.
 | Figure | What it counts |
 |---|---|
 | Open pipeline | The value of every open deal in the pipeline, and how many there are. |
-| Weighted forecast | Each open stage's value times its **probability**. A stage without a probability counts at 100%, and the tile names it. |
+| Weighted forecast | Each open stage's value times its **probability**. A stage without a probability counts at 100%, and the tile names it. With no probability on any stage there is nothing to weigh, so the tile is gone; owners see a link to set them. |
 | Won | The value and number of deals won in the period. |
 | Win rate | Deals won as a share of deals won or lost in the period. |
 
 ## Stage probabilities
 
 A stage's probability is the chance, from 0 to 100%, that a deal sitting in
-it is won. Owners set them on the **Packs** page: under each pipeline, open
-**Stage probabilities**, type a number for each stage, and press **Save
-probabilities**. Leave a stage blank to count it at 100%. A pack can also
-set them (see [the pack format](../PACKS.md)); reinstalling a pack that does
-not set them keeps yours.
+it is won. Owners set them on the **Pipelines** page (see [Changing a
+pipeline's stages](deals.md#changing-a-pipelines-stages)). Leave a stage blank
+to count it at 100%. The packs that come with rapport start each stage with a
+guess; change it to what you see in practice.
 
 ## The sections
 
 - **Open pipeline by stage**: each open stage with its deals, value, share of
   the pipeline's value as a bar, and its probability.
+- **Forecast by expected close**: the open deals by the month of their
+  **Expected close** date: what is past its date, the next six months, later,
+  and what has no date. **Weighted** is each deal's value times its stage's
+  probability.
+- **Through the stages**: for each stage, the deals that reached it in the
+  period, how many have since **moved on** (to a later stage, or won), that
+  share as **Conversion**, and the **Average stay** of those that left in the
+  period. It reads the history of every deal's moves, so renaming a stage
+  changes nothing. The history starts when rapport is updated to keep it:
+  a deal older than that starts at the stage it was then in.
 - **Won and lost by month**: for every month of the period, the deals won and
   lost, with their value. All time shows the latest 24 months; the summary
   still counts every month.

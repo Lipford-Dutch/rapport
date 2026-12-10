@@ -37,7 +37,7 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     get mapping_import_path
     assert_response :success
     assert_select "select#columns_0 option[selected][value=external_id]"
-    assert_select ".chip--key:not([hidden])", count: 1
+    assert_select ".chip--key:not([hidden])", count: 2 # External ID and Email
     assert_select ".import-mapping__fields dd", text: "Riley"
 
     columns = { "0" => "external_id", "1" => "first_name", "2" => "last_name", "3" => "email", "6" => "company", "7" => "tags", "8" => "custom.account_tier" }

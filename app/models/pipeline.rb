@@ -5,11 +5,12 @@ class Pipeline < ApplicationRecord
   include Archivable
 
   DEFAULT_KEY = "default"
+  # Key, name, probability and rotting days: the general pack's pipeline.
   DEFAULT_STAGES = [
-    %w[lead Lead],
-    %w[qualified Qualified],
-    %w[proposal Proposal],
-    %w[negotiation Negotiation]
+    [ "lead", "Lead", 10, 7 ],
+    [ "qualified", "Qualified", 25, 10 ],
+    [ "proposal", "Proposal", 50, 14 ],
+    [ "negotiation", "Negotiation", 75, 14 ]
   ].freeze
 
   has_many :stages, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :pipeline
@@ -45,6 +46,32 @@ class Pipeline < ApplicationRecord
     stages.reject { |stage| stage.hidden? && stage.id != including&.id && occupied.exclude?(stage.id) }
   end
 
+  # The stages a new deal starts in unless told otherwise: the ones not hidden
+  # (or, where a pack hides them all, every one).
+  def offered_stages
+    stages.reject(&:hidden?).presence || stages.to_a
+  end
+
+  # Moves a stage one place up (-1) or down (1). True when it moved.
+  def move_stage!(stage, delta)
+    order = stages.reload.to_a
+    index = order.index(stage)
+    target = index + delta
+    return false unless target.between?(0, order.size - 1)
+
+    order.insert(target, order.delete_at(index))
+    place_stages!(order)
+    true
+  end
+
+  # Numbers the stages in the order given.
+  def place_stages!(order)
+    transaction do
+      order.each_with_index { |stage, index| stage.update!(position: index) unless stage.position == index }
+    end
+    stages.reset
+  end
+
   def primary?
     active? && self.class.current == self
   end
@@ -76,10 +103,12 @@ class Pipeline < ApplicationRecord
   def self.ensure_default!
     transaction do
       pipeline = find_or_create_by!(key: DEFAULT_KEY) { |p| p.name = "Sales pipeline" }
-      DEFAULT_STAGES.each_with_index do |(key, name), index|
+      DEFAULT_STAGES.each_with_index do |(key, name, probability, rotting_days), index|
         pipeline.stages.find_or_create_by!(key: key) do |stage|
           stage.name = name
           stage.position = index
+          stage.probability = probability
+          stage.rotting_days = rotting_days
         end
       end
       pipeline

@@ -6,6 +6,7 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
   GENERAL_DIR = Rails.root.join("packs/general")
 
   def clear_pack_tables!
+    DealStageChange.delete_all
     Deal.delete_all
     Stage.delete_all
     Pipeline.delete_all
@@ -24,7 +25,8 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert_equal "general", InstalledPack.find_by!(name: "general").name
     assert_equal 1, Pipeline.count
     assert_equal 4, Stage.count
-    assert_equal 3, CustomField.count
+    assert_equal 2, CustomField.count
+    assert_equal [ [ 10, 7 ], [ 25, 10 ], [ 50, 14 ], [ 75, 14 ] ], Pipeline.find_by!(key: "default").stages.pluck(:probability, :rotting_days)
     assert_equal 6, SavedView.count
     assert_equal 3, MessageTemplate.count
 
@@ -190,7 +192,7 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert_equal "default", Pipeline.current.key
   end
 
-  test "a stage's hidden flag validates, installs, exports and can be turned off" do
+  test "a stage's hidden flag validates, installs, exports, and stays as the app has it on a reinstall" do
     clear_pack_tables!
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.0\ndescription: Studio\nformat: 1\n")
@@ -215,7 +217,7 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       File.write(File.join(dir, "pack.yml"), "---\nname: studio\nversion: 1.0.1\ndescription: Studio\nformat: 1\n")
       File.write(File.join(dir, "pipelines.yml"), "---\n- key: projects\n  name: Projects\n  stages:\n  - key: inquiry\n    name: Inquiry\n  - key: retired\n    name: Retired\n")
       assert Rapport::Packs::Installer.install(dir).success?
-      assert_not pipeline.stages.find_by!(key: "retired").hidden?
+      assert pipeline.stages.find_by!(key: "retired").hidden?, "a pack never changes a stage already there"
     end
   end
 
@@ -277,6 +279,7 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
   test "sample deals without any member are refused, and nothing is installed" do
     Task.delete_all
     Activity.delete_all
+    DealStageChange.delete_all
     Deal.delete_all
     Session.delete_all
     User.delete_all

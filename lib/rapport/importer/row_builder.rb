@@ -1,23 +1,28 @@
 module Rapport
   module Importer
     # Turns one CSV row into an unsaved record through its model's own setters:
-    # found by external_id (an update) or new (a create). Blank cells leave a
+    # one Matcher finds (an update) or a new one (a create). Blank cells leave a
     # field as it is. Problems finding linked records come back as messages;
     # the caller runs the model's validations.
     class RowBuilder
-      # outcome: a DealOutcome to apply once the deal is saved, or nil.
-      Built = Data.define(:record, :action, :messages, :outcome)
+      # record: nil when the row repeats another or could be any of several
+      # records. outcome: a DealOutcome to apply once the deal is saved, or nil.
+      # matched_by: what found the existing record.
+      Built = Data.define(:record, :action, :messages, :outcome, :matched_by)
 
       MODELS = { "Contact" => Contact, "Company" => Company, "Deal" => Deal }.freeze
       ATTRIBUTES = {
         "Contact" => %w[external_id first_name last_name email phone title notes],
         "Company" => %w[external_id name website phone address notes],
-        "Deal" => %w[external_id name]
+        "Deal" => %w[external_id name expected_close_on]
       }.freeze
 
-      # move_deals: false leaves an existing deal's pipeline and stage alone.
-      def initialize(mapping, user: nil, move_deals: true)
+      # rows: every row of the file, so a row never takes the record another
+      # row names by external_id. move_deals: false leaves an existing deal's
+      # pipeline and stage alone.
+      def initialize(mapping, rows: [], user: nil, move_deals: true, match_existing: true)
         @mapping = mapping
+        @matcher = Matcher.new(mapping, rows: rows, match_existing: match_existing)
         @move_deals = move_deals
         @model = MODELS.fetch(mapping.record_type)
         @user = user
@@ -27,17 +32,12 @@ module Rapport
 
       def reset_cache
         @companies = {}
-        @existing = {}
-        @preloaded = false
+        @matcher.reset_cache
       end
 
       # Loads the records a batch of rows will update, so each row is not a query.
       def preload(rows)
-        ids = rows.filter_map { |row| cell(row, "external_id") }
-        scope = @model.where(external_id: ids)
-        scope = scope.includes(:tags) if @mapping.header_for("tags")
-        @existing = scope.index_by(&:external_id)
-        @preloaded = true
+        @matcher.preload(rows)
       end
 
       def unchanged?(built)
@@ -53,8 +53,11 @@ module Rapport
 
       def build(row)
         messages = []
-        external_id = cell(row, "external_id")
-        record = (external_id && existing_record(external_id)) || @model.new
+        match = @matcher.find(row)
+        return Built.new(record: nil, action: :error, messages: [ match.error ], outcome: nil, matched_by: nil) if match.error
+
+        record = match.record || @model.new
+        @matcher.claim(row, record)
         action = record.new_record? ? :create : :update
 
         assign_core(record, row)
@@ -65,11 +68,12 @@ module Rapport
         case record
         when Contact then link_contact(record, row, messages)
         when Deal
+          record.stage_changed_by = @user
           link_deal(record, row, messages)
           outcome = read_outcome(record, row, messages)
         end
 
-        Built.new(record: record, action: action, messages: messages, outcome: outcome)
+        Built.new(record: record, action: action, messages: messages, outcome: outcome, matched_by: match.by)
       end
 
       def user
@@ -77,10 +81,6 @@ module Rapport
       end
 
       private
-        def existing_record(external_id)
-          @existing[external_id] || (@model.find_by(external_id: external_id) unless @preloaded)
-        end
-
         def cell(row, target)
           header = @mapping.header_for(target)
           header && row[header].presence
@@ -89,8 +89,26 @@ module Rapport
         def assign_core(record, row)
           ATTRIBUTES.fetch(@mapping.record_type).each do |attr|
             value = cell(row, attr)
-            record.public_send(:"#{attr}=", value) if value
+            next unless value
+            # A record matched some other way keeps the external_id it has: it
+            # is the key some other file knows it by.
+            next if attr == "external_id" && record.persisted? && record.external_id.present?
+
+            value = website_value(record, value) if attr == "website"
+            value = value[0, 10] if attr == "expected_close_on" && value.match?(/\A\d{4}-\d{2}-\d{2}[T ]/)
+            record.public_send(:"#{attr}=", value)
           end
+        end
+
+        # A bare domain, as most CRMs export it, becomes an address; a record
+        # that already has a fuller address on that domain keeps it.
+        BARE_DOMAIN = %r{\A[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/?#:]\S*)?\z}i
+
+        def website_value(record, value)
+          return value unless BARE_DOMAIN.match?(value)
+
+          key = Company.website_key(value)
+          key && Company.website_key(record.website) == key ? record.website : "https://#{value}"
         end
 
         def assign_custom(record, row)
@@ -158,7 +176,7 @@ module Rapport
 
             deal.stage = stage unless deal.stage_id == stage.id
           elsif deal.stage.nil?
-            deal.stage = pipeline.stages.min_by(&:position)
+            deal.stage = pipeline.offered_stages.first
           end
           deal.pipeline = pipeline if deal.new_record? || deal.stage&.pipeline_id == pipeline.id
         end

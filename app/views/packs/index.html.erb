@@ -32,73 +32,7 @@
   <% end %>
 </section>
 
-<section class="form-section" aria-labelledby="pipelines-heading">
-  <div class="form-section__head">
-    <h2 id="pipelines-heading" class="form-section__title">Pipelines</h2>
-  </div>
-  <p class="muted">The main pipeline is the one the board and new deals open on. Archive a pipeline you do not use: its won and lost deals stay readable.</p>
-
-  <ul class="pipeline-list">
-    <% primary = @all_pipelines.find(&:active?) %>
-    <% @all_pipelines.each do |pipeline| %>
-      <% open_count = @open_deal_counts.fetch(pipeline.id, 0) %>
-      <li class="pipeline-list__item" id="<%= dom_id(pipeline) %>">
-        <div class="pipeline-list__name">
-          <strong><%= pipeline.name %></strong>
-          <span class="meta mono"><%= pipeline.key %></span>
-          <% if pipeline == primary %><span class="chip chip--won">Main</span><% end %>
-          <% if pipeline.archived? %><span class="chip">Archived</span><% end %>
-        </div>
-        <span class="meta">
-          <%= pluralize(pipeline.stages.size, "stage") %> · <%= pluralize(open_count, "open deal") %><%= " · from the #{pipeline.pack_name} pack" if pipeline.pack_name %>
-        </span>
-        <div class="pipeline-list__actions">
-          <% if pipeline.archived? %>
-            <%= link_to "Won and lost deals", deals_path(pipeline: pipeline.key, view: "won"), class: "button button--quiet" %>
-            <%= button_to "Restore", restore_pipeline_path(pipeline), method: :patch, class: "button" %>
-          <% else %>
-            <%= button_to "Archive", archive_pipeline_path(pipeline), method: :patch, class: "button",
-              "aria-label": "Archive #{pipeline.name}" %>
-          <% end %>
-        </div>
-        <% unless pipeline.archived? %>
-          <details class="pipeline-list__probabilities">
-            <summary>Stage probabilities</summary>
-            <%= form_with url: probabilities_pipeline_path(pipeline), method: :patch, class: "stage-probabilities" do %>
-              <p class="hint">The chance, from 0 to 100%, that a deal in each stage is won. Reports weights the open pipeline by it; a blank stage counts at 100%.</p>
-              <div class="stage-probabilities__grid">
-                <% pipeline.stages.each do |stage| %>
-                  <div class="field">
-                    <%= label_tag "probability_#{stage.id}", stage.name %>
-                    <%= number_field_tag "probabilities[#{stage.id}]", stage.probability, id: "probability_#{stage.id}",
-                      min: 0, max: 100, step: 1, placeholder: "100", class: "input num" %>
-                  </div>
-                <% end %>
-              </div>
-              <%= submit_tag "Save probabilities", name: nil, class: "button" %>
-            <% end %>
-          </details>
-          <details class="pipeline-list__probabilities pipeline-list__rotting">
-            <summary>Rotting limits</summary>
-            <%= form_with url: rotting_pipeline_path(pipeline), method: :patch, class: "stage-probabilities" do %>
-              <p class="hint">How many days a deal may sit in each stage with no call, note, meeting or message before it is flagged as idle on the board, the deals list and Today, and as rotting at twice that. A blank stage never rots.</p>
-              <div class="stage-probabilities__grid">
-                <% pipeline.stages.each do |stage| %>
-                  <div class="field">
-                    <%= label_tag "rotting_days_#{stage.id}", stage.name %>
-                    <%= number_field_tag "rotting_days[#{stage.id}]", stage.rotting_days, id: "rotting_days_#{stage.id}",
-                      min: 1, max: Stage::MAX_ROTTING_DAYS, step: 1, placeholder: "Never", class: "input num" %>
-                  </div>
-                <% end %>
-              </div>
-              <%= submit_tag "Save rotting limits", name: nil, class: "button" %>
-            <% end %>
-          </details>
-        <% end %>
-      </li>
-    <% end %>
-  </ul>
-</section>
+<p class="muted"><%= link_to "Pipelines", pipelines_path %> has the stages your packs added, to rename, reorder, hide and weigh, and is where a pipeline is archived.</p>
 
 <section class="form-section" aria-labelledby="available-packs-heading">
   <div class="form-section__head">

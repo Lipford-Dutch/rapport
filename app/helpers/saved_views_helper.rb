@@ -21,6 +21,8 @@ module SavedViewsHelper
       format_custom_value(record, field)
     elsif grouping.field == "status"
       group.key.to_s.capitalize
+    elsif group.key.is_a?(Date)
+      format_calendar_date(group.key)
     else
       group.key.to_s
     end

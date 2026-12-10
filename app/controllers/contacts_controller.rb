@@ -2,6 +2,7 @@ class ContactsController < ApplicationController
   include InlineEditable
   include RecordListable
   include CsvStreaming
+  include DuplicateWarning
 
   INLINE_FIELDS = {
     "email" => { kind: :email, label: "Email" },
@@ -35,11 +36,17 @@ class ContactsController < ApplicationController
   def create
     @contact = Contact.new(contact_params)
     if @contact.save
+      warn_of_duplicates(@contact)
       redirect_to @contact, notice: "Contact created."
     else
       @companies = available_companies(@contact)
       render :new, status: :unprocessable_entity
     end
+  end
+
+  # The form's check, as the email is typed.
+  def duplicates
+    render_duplicates(Contact.new(params.permit(:email)))
   end
 
   def edit

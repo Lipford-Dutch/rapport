@@ -32,6 +32,7 @@ module Rapport
           "owner" => { type: :association, assoc: :owner, column: :name, label: "Owner" },
           "pipeline" => { type: :association, assoc: :pipeline, column: :key, label: "Pipeline" },
           "lost_reason" => { type: :text, label: "Lost reason" },
+          "expected_close_on" => { type: :date, label: "Expected close" },
           "contact" => { type: :contact_name, label: "Contact" },
           "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
           "closed_at" => { type: :datetime, label: "Closed" },
@@ -50,7 +51,7 @@ module Rapport
       CORE_COLUMNS = {
         "Contact" => %w[name company title email phone tags updated_at last_activity_at],
         "Company" => %w[name website phone address tags updated_at last_activity_at],
-        "Deal" => %w[name contact stage value owner tags status lost_reason closed_at updated_at last_activity_at]
+        "Deal" => %w[name contact stage value owner tags status lost_reason expected_close_on closed_at updated_at last_activity_at]
       }.freeze
 
       # Core columns a list shows only when a view asks for them; the rest of
@@ -58,7 +59,7 @@ module Rapport
       OPTIONAL_COLUMNS = {
         "Contact" => %w[last_activity_at],
         "Company" => %w[last_activity_at],
-        "Deal" => %w[status lost_reason closed_at last_activity_at]
+        "Deal" => %w[status lost_reason expected_close_on closed_at last_activity_at]
       }.freeze
 
       OP_LABELS = {

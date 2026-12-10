@@ -12,6 +12,7 @@ class AutoDealerPackTest < ActiveSupport::TestCase
   FORBIDDEN = /ssn|social.?security|licen[cs]e.?(number|no\b|#)|date.?of.?birth|\bdob\b|birth.?date|credit.?app|routing|account.?(number|no\b|#)|bank/i
 
   def clear_pack_tables!
+    DealStageChange.delete_all
     Deal.delete_all
     Stage.delete_all
     Pipeline.delete_all

@@ -30,9 +30,13 @@ module Rapport
           "contact_external_id" => "Contact (by external ID)", "contact_email" => "Contact (by email)",
           "company" => "Company (by name)", "company_external_id" => "Company (by external ID)",
           "owner_email" => "Owner (by email)", "status" => "Status (open, won or lost)",
-          "lost_reason" => "Lost reason", "closed_on" => "Closed on", "tags" => "Tags"
+          "lost_reason" => "Lost reason", "expected_close_on" => "Expected close", "closed_on" => "Closed on", "tags" => "Tags"
         }
       }.freeze
+
+      # What matches a row to an existing record when its external_id does not.
+      MATCH_KEYS = { "Contact" => %w[email], "Company" => %w[website name], "Deal" => [] }.freeze
+      MATCH_LABELS = { "external_id" => "External ID", "email" => "email", "website" => "website domain", "name" => "name" }.freeze
 
       # Normalized header => target, for headers that are not a target's own name.
       SYNONYMS = {
@@ -47,7 +51,14 @@ module Rapport
         "deal" => "name", "deal_name" => "name", "amount" => "value",
         "owner" => "owner_email", "contact" => "contact_email", "street" => "address", "pipeline_stage" => "stage",
         "stage_key" => "stage", "pipeline_key" => "pipeline", "closed_at" => "closed_on", "closed_date" => "closed_on",
-        "outcome" => "status", "reason" => "lost_reason"
+        "outcome" => "status", "reason" => "lost_reason",
+        # A CRM's "close date" is the day an open deal should close; a file exported
+        # before the column was built in names it as a custom field.
+        "close_date" => "expected_close_on", "expected_close_date" => "expected_close_on",
+        "expected_closing_date" => "expected_close_on", "custom_expected_close_on" => "expected_close_on",
+        "website_url" => "website", "domain" => "website", "company_domain_name" => "website", "domain_name" => "website",
+        "e_mail_1_value" => "email", "phone_1_value" => "phone",
+        "organization_name" => "company", "organization_title" => "title"
       }.freeze
 
       attr_reader :record_type, :columns
@@ -119,6 +130,21 @@ module Rapport
 
       def external_id_header
         header_for("external_id")
+      end
+
+      # What can match a row to an existing record, with the fields mapped here:
+      # external_id first, then MATCH_KEYS in order.
+      def match_targets
+        [ "external_id", *MATCH_KEYS.fetch(record_type) ].select { |target| header_for(target) }
+      end
+
+      # "Rows match existing contacts by External ID, then by email; ..."
+      def match_summary
+        kind = record_type.downcase
+        return "No column can match existing #{kind.pluralize}, so every row creates a new #{kind}." if match_targets.empty?
+
+        keys = match_targets.map { |target| MATCH_LABELS.fetch(target) }
+        "Rows match existing #{kind.pluralize} by #{keys.join(', then by ')}; a match is updated and the rest are created."
       end
 
       def errors

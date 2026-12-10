@@ -32,7 +32,7 @@ module Rapport
           input_schema: {
             properties: {
               type: { type: "string", enum: RECORD_TYPES, description: "Record type to create." },
-              fields: { type: "object", description: "Standard record attributes." },
+              fields: { type: "object", description: "Standard record attributes. #{SchemaBuilder.standard_fields_summary(:create)}." },
               custom: custom_schema,
               tags: { type: "array", items: { type: "string" }, description: "Tag names to assign." }
             },
@@ -56,7 +56,7 @@ module Rapport
             properties: {
               type: { type: "string", enum: RECORD_TYPES, description: "Record type to update." },
               id: { type: "integer", description: "Record id." },
-              fields: { type: "object", description: "Standard record attributes to change." },
+              fields: { type: "object", description: "Standard record attributes to change. #{SchemaBuilder.standard_fields_summary(:update)}." },
               custom: custom_schema,
               tags: { type: "array", items: { type: "string" }, description: "Replacement tag names." }
             },

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Pipeline foundations and duplicate protection (#83):
+
+1. **Expected close is built in:** a date on every deal (form, inline edit,
+   list, sort, filters, grouping, CSV, CLI and MCP) with a forecast by month on
+   Reports. The general pack's custom field of that name is migrated, with its
+   values and the views that use it.
+2. **Stage history:** every stage a deal enters is recorded with who moved it,
+   when, and by which agent. Reports shows conversion and average stay per
+   stage, unaffected by renaming one.
+3. **Pipelines page (owners):** add, rename, reorder, hide and weigh stages in
+   the app, in place of the forms on Packs. Installing a pack again never
+   changes a stage that is already there; it only adds the missing ones.
+4. **Honest forecasts:** both packs ship probabilities and rotting limits for
+   new pipelines (`general` 1.2.0, `auto-dealer` 1.3.0). With none set, Reports
+   links to the stage editor instead of repeating the open total.
+5. **Fewer duplicates:** an import without a matching `external_id` matches
+   contacts by email and companies by website domain or name, and adding one by
+   hand that is already here says so without getting in the way.
+
 ## 0.2.2 (2026-12-08)
 
 Sticky CRM workflows, Today command center, task schedules, templates, reports,

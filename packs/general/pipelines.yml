@@ -4,9 +4,17 @@
   stages:
   - key: lead
     name: Lead
+    probability: 10
+    rotting_days: 7
   - key: qualified
     name: Qualified
+    probability: 25
+    rotting_days: 10
   - key: proposal
     name: Proposal
+    probability: 50
+    rotting_days: 14
   - key: negotiation
     name: Negotiation
+    probability: 75
+    rotting_days: 14

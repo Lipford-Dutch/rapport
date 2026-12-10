@@ -11,6 +11,9 @@
 .report-metric__value { color: var(--ink); font: var(--type-page-title); letter-spacing: var(--tracking-page-title); }
 .report-metric__note { color: var(--ink-muted); font: var(--type-meta); }
 
+.report-metrics--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.report-metric--quiet { background: transparent; box-shadow: none; }
+
 .report-section { margin-top: var(--space-4); }
 .report-table th[scope="row"] { font-weight: 600; text-align: left; }
 .report-table__bar-col { width: 40%; min-width: 120px; }
@@ -30,11 +33,11 @@
 .report-legend__item--lost::before { background: var(--danger); }
 
 @media (max-width: 960px) {
-  .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-metrics, .report-metrics--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
-  .report-metrics { grid-template-columns: minmax(0, 1fr); }
+  .report-metrics, .report-metrics--three { grid-template-columns: minmax(0, 1fr); }
   .report-table__bar-col, .report-table__optional { display: none; }
   .report-pair { grid-template-columns: minmax(48px, 1fr) auto; }
 }

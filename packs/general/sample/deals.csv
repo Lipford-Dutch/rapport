@@ -1,4 +1,4 @@
-external_id,name,contact_external_id,company_external_id,pipeline_key,stage_key,value,custom.expected_close_on,tags
+external_id,name,contact_external_id,company_external_id,pipeline_key,stage_key,value,expected_close_on,tags
 gen-d-1,Alder & Pine annual retainer,gen-c-1,gen-co-1,default,proposal,8500.00,2026-06-30,retainer
 gen-d-2,Redwood warehouse rollout,gen-c-2,gen-co-2,default,negotiation,24000.00,2026-07-15,enterprise
 gen-d-3,Birch Creek seasonal order,gen-c-3,gen-co-3,default,qualified,3200.00,2026-05-20,seasonal

@@ -40,10 +40,43 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".pipeline-tabs a[aria-current='page']", "Long pipeline"
     assert_select "[data-metric='open-value']", "$15,000.00"
     assert_select "[data-report='months'] tbody tr", 12
-    assert_select ".report-metric__note", text: /No stage has a probability yet/
+    # A member, who cannot set them, sees no tile for a forecast with no probabilities.
+    assert_select "[data-metric='weighted-value']", 0
+    assert_select "[data-metric='weighted-setup']", 0
 
     get reports_path(range: "nope")
     assert_select ".report-ranges a[aria-current='page']", "Last 90 days"
+  end
+
+  test "with no probabilities an owner is pointed at the stage editor instead of a copy of the open total" do
+    sign_in_as(users(:owner))
+    get reports_path
+    assert_select "[data-metric='weighted-value']", 0
+    assert_select "[data-metric='weighted-setup'] a[href='#{pipelines_path(anchor: "pipeline_1")}']", "Set stage probabilities"
+
+    stages(:lead).update!(probability: 0)
+    get reports_path
+    assert_select "[data-metric='weighted-value']", "$4,200.00"
+    assert_select "[data-metric='weighted-setup']", 0
+  end
+
+  test "forecasts by close month and shows how deals move through the stages" do
+    get reports_path
+    assert_select "p.muted", text: /No open deal has an expected close date yet/
+    assert_select "p.muted", text: "No deal moved through this pipeline in this period."
+
+    deals(:renewal).update!(expected_close_on: Date.current + 1)
+    deals(:renewal).move_to!(stages(:proposal), by: users(:owner))
+    get reports_path
+    assert_select "[data-report='forecast'] tbody tr", 6
+    assert_select "[data-report='forecast'] th", text: "Weighted", count: 0
+    assert_select "[data-report='conversion'] th[scope='row']", "Proposal"
+    assert_select "[data-report='conversion'] tbody tr:nth-child(3) td.num", "1"
+
+    stages(:proposal).update!(probability: 50, name: "Offer")
+    get reports_path
+    assert_select "[data-report='forecast'] td", "$2,100.00"
+    assert_select "[data-report='conversion'] th[scope='row']", "Offer"
   end
 
   test "empty sections say so" do

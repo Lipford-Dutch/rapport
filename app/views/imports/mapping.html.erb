@@ -13,7 +13,7 @@
   </div>
 <% end %>
 
-<%= form_with url: mapping_import_path, method: :patch, class: "import-mapping", data: { controller: "import-mapping", action: "change->import-mapping#refresh" } do %>
+<%= form_with url: mapping_import_path, method: :patch, class: "import-mapping", data: { controller: "import-mapping", import_mapping_keys_value: Rapport::Importer::Mapping::MATCH_LABELS.slice("external_id", *Rapport::Importer::Mapping::MATCH_KEYS.fetch(@mapping.record_type)).to_a, import_mapping_noun_value: @mapping.record_type.downcase, import_mapping_plural_value: @mapping.record_type.pluralize.downcase, action: "change->import-mapping#refresh" } do %>
   <div class="import-mapping__columns table-wrap">
     <table class="table">
       <thead>
@@ -35,7 +35,7 @@
                       options_for_select([ [ "Skip this column", "skip" ] ] + targets.map { |value, label| [ label, value ] }, target),
                       id: "columns_#{i}", class: "input",
                       data: { import_mapping_target: "select", header: header, sample: sample&.[](header).to_s } %>
-                <span class="chip chip--key" data-import-mapping-target="keyMark" <%= "hidden" unless target == "external_id" %>>Duplicate key</span>
+                <span class="chip chip--key" data-import-mapping-target="keyMark" <%= "hidden" unless @mapping.match_targets.include?(target) %>>Duplicate key</span>
               </div>
             </td>
           </tr>
@@ -47,11 +47,7 @@
   <aside class="import-mapping__preview" aria-labelledby="sample-preview-title">
     <h2 id="sample-preview-title" class="form-section__title">Sample row (line <%= sample&.line || 2 %>)</h2>
     <p class="hint" data-import-mapping-target="keyNote">
-      <% if (key = @mapping.external_id_header) %>
-        Rows match existing <%= @mapping.record_type.pluralize.downcase %> by <strong><%= key %></strong>; a match is updated.
-      <% else %>
-        No column is the External ID, so every row creates a new <%= @mapping.record_type.downcase %>.
-      <% end %>
+      <%= @mapping.match_summary %>
     </p>
     <dl class="import-mapping__fields" data-import-mapping-target="preview" data-labels="<%= targets.to_json %>">
       <% @mapping.columns.each do |header, target| %>

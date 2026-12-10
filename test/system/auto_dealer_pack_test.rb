@@ -80,7 +80,7 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
 
   test "archiving a pipeline with open deals is refused; an unused one is archived and leaves the tabs" do
     install_and_sign_in
-    visit packs_path
+    visit pipelines_path
     within("#pipeline_2") { click_button "Archive" }
     assert_text "Long pipeline still has 1 open deal"
 

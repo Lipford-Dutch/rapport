@@ -1,8 +1,9 @@
 module Rapport
   module Reports
     # The numbers behind the Reports page for one pipeline over a period: the
-    # open pipeline by stage and its weighted forecast, deals won and lost by
-    # month, why deals were lost, and how much each member logged. Archived
+    # open pipeline by stage and its weighted forecast, when it should close,
+    # how deals move through the stages, deals won and lost by month, why deals
+    # were lost, and how much each member logged. Archived
     # deals are left out, as they are from every list.
     class Summary
       RANGES = {
@@ -15,6 +16,14 @@ module Rapport
       # All time shows at most this many months, the latest ones.
       MAX_MONTHS = 24
 
+      # The forecast by close month looks this many months ahead.
+      FORECAST_MONTHS = 6
+
+      ForecastRow = Data.define(:key, :label, :count, :value, :weighted)
+      # reached: deals that came into the stage in the period; moved_on: those
+      # that have since gone to a later stage or been won; seconds: how long a
+      # stay that ended in the period lasted on average, nil when none did.
+      ConversionRow = Data.define(:stage, :reached, :moved_on, :rate, :seconds)
       StageRow = Data.define(:stage, :count, :value, :share, :weighted)
       MonthRow = Data.define(:month, :won_count, :won_value, :lost_count, :lost_value)
       ReasonRow = Data.define(:reason, :count, :value)
@@ -94,6 +103,58 @@ module Rapport
         end
       end
 
+      # The open pipeline by the month each deal should close: what is past its
+      # date, each coming month, what is later, and what has no date.
+      def forecast_rows
+        @forecast_rows ||= begin
+          months = Array.new(FORECAST_MONTHS) { |i| @today.beginning_of_month.next_month(i) }
+          chances = stages.to_h { |stage| [ stage.id, stage.probability || 100 ] }
+          deals = open_deals.pluck(:expected_close_on, :stage_id, :value).map do |date, stage_id, value|
+            value = BigDecimal(value.to_s)
+            [ forecast_key(date, months), value, value * chances.fetch(stage_id, 100) / 100 ]
+          end
+          by_key = deals.group_by(&:first)
+          rows = [ [ :past, "Past its date" ], *months.map { |m| [ m, m.strftime("%b %Y") ] }, [ :later, "Later" ], [ :none, "No date" ] ]
+          rows.filter_map do |key, label|
+            found = by_key.fetch(key, [])
+            # The months ahead are always shown; the others only with deals.
+            next if found.empty? && key.is_a?(Symbol)
+
+            ForecastRow.new(key: key, label: label, count: found.size,
+              value: found.sum(BigDecimal("0")) { |row| row[1] }, weighted: found.sum(BigDecimal("0")) { |row| row[2] })
+          end
+        end
+      end
+
+      def forecast_dated?
+        forecast_rows.any? { |row| row.key != :none && row.count.positive? }
+      end
+
+      # Through the stages
+
+      # One row per stage in order, read from each deal's stage history
+      # (DealStageChange), which keeps stages by id: renaming one changes nothing.
+      def conversion_rows
+        @conversion_rows ||= begin
+          stays = stage_stays
+          stages.filter_map do |stage|
+            here = stays.select { |stay| stay[:stage_id] == stage.id }
+            reached = here.select { |stay| period.cover?(stay[:entered]) }.uniq { |stay| stay[:deal_id] }
+            moved_on = reached.count { |stay| stay[:moved_on] }
+            lengths = here.filter_map { |stay| stay[:left] - stay[:entered] if stay[:left] && period.cover?(stay[:left]) }
+            next if stage.hidden? && reached.empty? && lengths.empty?
+
+            ConversionRow.new(stage: stage, reached: reached.size, moved_on: moved_on,
+              rate: (moved_on.fdiv(reached.size) if reached.any?),
+              seconds: (lengths.sum / lengths.size if lengths.any?))
+          end
+        end
+      end
+
+      def conversion_any?
+        conversion_rows.any? { |row| row.reached.positive? || row.seconds }
+      end
+
       # Won and lost in the period
 
       def won_count = closed_in_period.count { |row| row[:status] == "won" }
@@ -167,6 +228,36 @@ module Rapport
 
         def open_deals
           deals.open
+        end
+
+        def forecast_key(date, months)
+          if date.nil? then :none
+          elsif date < @today then :past
+          elsif months.include?(date.beginning_of_month) then date.beginning_of_month
+          else :later
+          end
+        end
+
+        # Every stay of a deal in a stage of this pipeline: when it came in,
+        # when it left (or closed there; nil while it is still there), and
+        # whether it has since gone further: to a later stage, or won.
+        def stage_stays
+          positions = stages.each_with_index.to_h { |stage, index| [ stage.id, index ] }
+          outcomes = deals.pluck(:id, :status, :closed_at).to_h { |id, status, closed_at| [ id, [ status, closed_at ] ] }
+          changes = DealStageChange.where(deal_id: deals.select(:id)).in_order.pluck(:deal_id, :to_stage_id, :changed_at)
+          changes.group_by(&:first).flat_map do |deal_id, steps|
+            status, closed_at = outcomes.fetch(deal_id)
+            steps.each_with_index.filter_map do |(_, stage_id, entered), index|
+              next unless positions.key?(stage_id)
+
+              later = steps.drop(index + 1)
+              furthest = later.filter_map { |step| positions[step[1]] }.max
+              # An import may date a closing before the deal reached rapport.
+              left = later.any? ? later.first[2] : ([ closed_at, entered ].max if closed_at)
+              { deal_id: deal_id, stage_id: stage_id, entered: entered, left: left,
+                moved_on: status == "won" || (furthest.present? && furthest > positions[stage_id]) }
+            end
+          end
         end
 
         def closed_in_period

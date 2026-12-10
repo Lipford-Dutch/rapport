@@ -6,7 +6,7 @@ module Rapport
       ALLOWED = {
         "contact" => %w[first_name last_name email phone title notes company_id external_id].freeze,
         "company" => %w[name website phone address notes external_id].freeze,
-        "deal" => %w[name contact_id company_id value owner_id pipeline_id stage_id external_id].freeze,
+        "deal" => %w[name contact_id company_id value owner_id pipeline_id stage_id expected_close_on external_id].freeze,
         "task" => %w[title due_on owner_id subject_type subject_id].freeze,
         "activity" => %w[subject_type subject_id kind body occurred_at].freeze
       }.freeze
@@ -76,6 +76,8 @@ module Rapport
         when "deal"
           permitted["owner_id"] = actor.id if permitted["owner_id"].blank?
           apply_deal_stage_defaults(permitted, attrs)
+          record.stage_changed_by = actor
+          record.stage_changed_by_agent = agent_name
         when "task"
           permitted["owner_id"] = actor.id if permitted["owner_id"].blank?
           normalize_subject_attrs(permitted)
@@ -232,7 +234,7 @@ module Rapport
           permitted["pipeline_id"] = pipeline ? pipeline.id : stage.pipeline_id
         else
           target_pipeline = pipeline || Pipeline.current
-          if (first_stage = target_pipeline&.stages&.first)
+          if (first_stage = target_pipeline&.offered_stages&.first)
             permitted["stage_id"] = first_stage.id
             permitted["pipeline_id"] = pipeline ? pipeline.id : first_stage.pipeline_id
           end

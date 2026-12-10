@@ -21,6 +21,7 @@ module ActiveSupport
     def delete_all_users
       Activity.delete_all
       Task.delete_all
+      DealStageChange.delete_all
       Deal.delete_all
       Session.delete_all
       User.delete_all

@@ -26,8 +26,8 @@ Click anywhere on a card to open the deal. A card says **No next task** when
 no open task is planned for the deal.
 
 An empty stage folds into a slim rail with its name running down; you can
-still drop a card on it, and its arrow opens it. A stage a pack has marked
-hidden stays on the board only while deals sit in it.
+still drop a card on it, and its arrow opens it. A hidden stage stays on the
+board only while deals sit in it.
 
 On a narrow screen the board shows one stage at a time; the **Stage** list
 above it picks which.
@@ -46,7 +46,8 @@ Export, Filter, Tag, Columns and Save view buttons as the
 Press **Add a deal** on the board or the list, on a contact's or company's
 page, or press ++c++. A deal needs a **Name** and a **Contact**. The
 **Company** fills in from the contact's company when left empty. Pick the
-**Value**, the **Owner** (the member responsible) and the **Stage**; the
+**Value**, the **Expected close** date if you have one, the **Owner** (the
+member responsible) and the **Stage**; the
 deal goes in the pipeline you are looking at.
 
 ## A deal's page
@@ -71,18 +72,16 @@ Each move, win, loss and reopening is written to the deal's
 [timeline](activities.md) with who did it and when, such as "Moved from
 Proposal to Negotiation".
 
-The left column has the deal's **Details** (value, status, contact, company,
-owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
+The left column has the deal's **Details** (value, expected close, status,
+contact, company, owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
 click a value to change it in place.
 
 ## Deals that have gone quiet
 
 A stage can have a **rotting limit**: the number of days a deal may sit in it
 with no call, note, meeting or message before rapport flags it. Owners set
-them on the **Packs** page: under each pipeline, open **Rotting limits**, type
-a number of days for each stage, and press **Save rotting limits**. A blank
-stage never rots. A pack can also set them with `rotting_days` (see [the pack
-format](../PACKS.md)); reinstalling a pack that does not set them keeps yours.
+them on the [Pipelines page](#changing-a-pipelines-stages). A blank stage never
+rots.
 
 The clock starts from the deal's last member-written activity, or from when
 the deal was made if it has none; stage moves and other system entries do not
@@ -92,6 +91,22 @@ limit it turns red, **Rotting · 24d**. Logging an activity on the deal clears
 it. Won, lost and archived deals never rot. [Today](tasks.md#today) lists every
 rotting deal.
 
+## Changing a pipeline's stages
+
+Owners open **Workspace**, **Pipelines**. Each pipeline lists its stages:
+
+- **Rename** a stage by typing over its name. Set its **Probability**, the
+  chance a deal in it is won, and the days it is **Rotting after**. **Save
+  stages** keeps every change in that pipeline.
+- **Up** and **Down** change the order, which is the order of the board.
+- **Hide** takes a stage off the board and out of the stage lists once no open
+  deal is in it. Deals closed there and the reports keep it, and **Show**
+  brings it back. A stage is never deleted.
+- **Add stage** puts a new one at the end.
+
+What you change here stays. Installing or updating a pack later adds the
+stages it has that you do not, and leaves yours as they are.
+
 ## More than one pipeline
 
 A pack can add its own pipeline. When there is more than one, the board, the
@@ -99,7 +114,7 @@ deals list and the new-deal form show a **tab per pipeline**, and each deal
 stays in the pipeline it was made in.
 
 The **main pipeline** is the one the board and new deals open on. Owners
-manage pipelines on the **Packs** page, under **Pipelines**:
+manage pipelines on the **Pipelines** page:
 
 - The main pipeline is marked **Main**. Installing a pack with **Make this
   the main pipeline** ticked moves that pack's pipeline to the front.

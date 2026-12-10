@@ -137,7 +137,10 @@ gem. Search is an SQLite FTS5 virtual table (`search_entries`), which
 
 - **Contact**, **Company**, **Deal**, **Activity**, **Task**, **User**: integer ids,
   plus a stable `external_id` on contacts and companies so a repeated import updates
-  instead of duplicating.
+  instead of duplicating (else a contact matches by email, a company by website
+  domain or name).
+- **Deal stage change**: one row per stage a deal enters, with when, who and which
+  agent; the Reports page's conversion and time in stage read it by stage id.
 - **Pipeline** and **Stage**: defined by the installed pack; a deal belongs to one
   stage.
 - **Custom field**: a definition (record type, key, label, type, options,
@@ -192,11 +195,14 @@ GET  /custom_fields/:id/edit, PATCH /custom_fields/:id owner-only field edit (ke
 PATCH /custom_fields/:id/move_up, /move_down           owner-only field reorder
 PATCH /custom_fields/:id/retire, /restore              owner-only retire (keeps values) and restore
 GET  /packs, POST /packs/install                       owner-only packs admin with pre-install preview and install (primary=1 makes its pipeline the main one)
+GET  /pipelines, PATCH /pipelines/:id                  owner-only stage editor: one form saves every stage's name, probability and rotting days, and moves, hides or shows one
+POST /pipelines/:id/stages                             owner-only; adds a stage at the end
 PATCH /pipelines/:id/archive, /pipelines/:id/restore   owner-only; archive refused while the pipeline has open deals
 GET  /saved_views/new, POST /saved_views               create a saved view (members and owners)
 GET  /saved_views/:id/edit, PATCH /saved_views/:id     edit a saved view (including pack-shipped views)
 GET  /templates                                        read-only message templates with copy button
 GET  /contacts, POST /contacts      list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
+GET  /contacts/duplicates (?email=), /companies/duplicates (?name=, ?website=)   the new-record form's duplicate check, a Turbo Frame
 GET  /contacts/new, /contacts/:id, /contacts/:id/edit, PATCH /contacts/:id
 PATCH /contacts/:id/archive, /contacts/:id/restore
 GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
@@ -300,6 +306,12 @@ Decided on 2026-12-04:
 5. **No relationship to contractorcrm.** rapport is its own product: it shares
    no code, data or roadmap with `contractorcrm`, and neither depends on the
    other.
+
+Decided on 2026-12-09:
+
+- **Stages edited in the app win over a pack reinstall.** Installing a pack
+  again only adds the stages that are missing; names, order, probabilities,
+  rotting days and hidden flags stay as they are in the app.
 
 Still open:
 

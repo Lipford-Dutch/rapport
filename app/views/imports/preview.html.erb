@@ -11,6 +11,13 @@
   <div class="<%= "import-counts--errors" if @report.failed.positive? %>"><dt>Skipped with errors</dt><dd class="num"><%= @report.failed %></dd></div>
 </dl>
 
+<p class="hint" data-import-matches>
+  <%= @mapping.match_summary %>
+  <% if @report.matches.any? %>
+    In this file: <%= @report.matches.map { |key, count| "#{pluralize(count, "row")} matched by #{Rapport::Importer::Mapping::MATCH_LABELS.fetch(key)}" }.to_sentence %>.
+  <% end %>
+</p>
+
 <%= render "imports/errors", report: @report %>
 
 <div class="actions">

@@ -38,3 +38,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 @media (max-width: 640px) {
   .input { min-height: 44px; }
 }
+
+/* A quiet word that a record like this one is already here. */
+/* Out of the grid while empty, but still there for a screen reader to watch. */
+.duplicate-check:not(:has(.duplicate-note)) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.duplicate-note { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--attention-tint); color: var(--ink); font: var(--type-meta); }
+.duplicate-note .icon { flex: none; margin-top: 1px; color: var(--attention); }

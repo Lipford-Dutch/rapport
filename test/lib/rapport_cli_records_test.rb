@@ -184,7 +184,7 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
   test "pack install --primary makes the pack's pipeline the main one" do
     out, err, code = run_cli([ "pack", "install", Rails.root.join("packs/auto-dealer").to_s, "--primary" ])
     assert_equal Rapport::CLI::OK, code, err
-    assert_match "auto-dealer 1.2.0 installed", out
+    assert_match "auto-dealer 1.3.0 installed", out
     assert_equal "road_to_the_sale", Pipeline.current.key
   end
 

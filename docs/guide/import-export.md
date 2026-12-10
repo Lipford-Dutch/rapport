@@ -13,7 +13,9 @@ rule; this page is the walk-through.
   its company, and a deal row needs its contact.
 - Give each row an **external ID** if you can, such as the record's number in
   the old system. Importing the same file again then updates those records
-  instead of making copies.
+  instead of making copies. Without one, a contact is matched by its email and
+  a company by its website or name, so a file from Google or HubSpot updates
+  who you already have. See [Matching](../IMPORT.md#matching).
 
 ## Importing in the app
 

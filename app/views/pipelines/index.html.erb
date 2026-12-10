@@ -1,0 +1,9 @@
+<% content_for :title, "Pipelines" %>
+
+<%= render "shared/page_heading", title: "Pipelines",
+  subtitle: "The stages a deal moves through. What you change here stays when a pack is installed again." %>
+
+<% primary = @pipelines.find(&:active?) %>
+<% @pipelines.each do |pipeline| %>
+  <%= render "pipelines/pipeline", pipeline: pipeline, primary: pipeline == primary %>
+<% end %>

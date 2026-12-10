@@ -17,7 +17,7 @@
   <div class="field">
     <%= label_tag :file, "CSV file" %>
     <%= file_field_tag :file, accept: ".csv,text/csv", required: true, class: "input" %>
-    <p class="hint">UTF-8 CSV with a header row, up to 10 MB and 50,000 rows. Rows with an External ID update the record that has it.</p>
+    <p class="hint">UTF-8 CSV with a header row, up to 10 MB and 50,000 rows. A row that matches an existing record updates it: by External ID, else a contact by email and a company by website domain or name.</p>
   </div>
 
   <div class="actions">

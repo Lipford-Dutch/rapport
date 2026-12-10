@@ -1,0 +1,6 @@
+<%# Where a new record's form says one like it is already here. Locals: record. %>
+<% unless record.persisted? %>
+  <div class="form-grid__full duplicate-check" role="status">
+    <%= render "shared/duplicates", record: record, duplicates: (record.errors.any? ? record.possible_duplicates : []) %>
+  </div>
+<% end %>

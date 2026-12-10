@@ -1,0 +1,9 @@
+<%# The duplicate check's Turbo Frame, empty when nothing looks the same. Locals: record, duplicates. %>
+<%= turbo_frame_tag "duplicates", data: { duplicate_check_target: "frame" } do %>
+  <% if duplicates.any? %>
+    <p class="duplicate-note">
+      <%= icon("circle-alert", size: :sm) %>
+      <span>There is already <%= duplicate_phrase(record) %>: <%= duplicate_links(duplicates) %>. You can still save this one.</span>
+    </p>
+  <% end %>
+<% end %>
