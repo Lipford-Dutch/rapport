@@ -1,0 +1,7 @@
+<%# Once, after a record is added that looks like one already here. Locals: record. %>
+<% if flash[:duplicates_of] == record.to_global_id.to_s && (duplicates = record.possible_duplicates).any? %>
+  <div class="duplicate-note" role="status">
+    <%= icon("circle-alert", size: :sm) %>
+    <span>There was already <%= duplicate_phrase(record) %>: <%= duplicate_links(duplicates) %>.</span>
+  </div>
+<% end %>

@@ -48,6 +48,7 @@ class PipelineTest < ActiveSupport::TestCase
       Pipeline.ensure_default!
     end
 
+    DealStageChange.delete_all
     Deal.delete_all
     Stage.delete_all
     Pipeline.delete_all

@@ -51,8 +51,8 @@ class Rapport::Importer::RunnerTest < ActiveSupport::TestCase
     assert_equal [ "caf\u00e9" ], Contact.find_by!(external_id: "uni-1").tag_names
   end
 
-  test "rows without an external_id always create" do
-    csv = "First name,Email\nNo,one@x.example\n"
+  test "rows with nothing to match on always create" do
+    csv = "First name,Phone\nNo,555-0177\n"
     2.times { assert_equal 1, import(csv).created }
     assert_equal 2, Contact.where(first_name: "No").count
   end

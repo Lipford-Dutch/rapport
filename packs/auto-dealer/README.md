@@ -67,6 +67,12 @@ Stages 1 to 5 follow a published BDC funnel; stages 5 to 10 follow the "road
 to the sale" the floor uses. Walk-in customers start at stage 5. See
 `SOURCES.md` entries 1 and 3.
 
+Each stage starts with a probability (5% at Lead received to 95% at Pending
+delivery), which weighs the forecast on Reports, and a rotting limit of 3 to 14
+days. **These numbers are starting guesses, not from the sources**; an owner
+changes them, and the stages themselves, under **Pipelines**, and installing
+the pack again keeps what was changed.
+
 ## The fields
 
 Contacts:

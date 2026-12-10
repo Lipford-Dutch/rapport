@@ -2,7 +2,7 @@
 module Deal::Sorting
   extend ActiveSupport::Concern
 
-  SORT_COLUMNS = %w[name contact stage value owner status lost_reason closed_at updated_at last_activity_at created_at].freeze
+  SORT_COLUMNS = %w[name contact stage value owner status lost_reason expected_close_on closed_at updated_at last_activity_at created_at].freeze
   DEFAULT_SORT = "updated_at"
 
   included do
@@ -19,6 +19,9 @@ module Deal::Sorting
           joins(:stage).order(Stage.arel_table[:position].send(dir), arel_table[:id].asc)
         when "owner"
           joins(:owner).order(User.arel_table[:name].send(dir), arel_table[:id].asc)
+        when "expected_close_on"
+          # A deal with no date comes last either way.
+          order(arel_table[:expected_close_on].send(dir).nulls_last, arel_table[:id].asc)
         else
           order(arel_table[col].send(dir), arel_table[:id].asc)
         end

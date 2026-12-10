@@ -73,6 +73,7 @@ echo '{"name":"Kitchen refit","contact_id":5,"value":"4200"}' | bin/rapport deal
 ```
 
 A new deal without a stage starts in the main pipeline's first stage.
+`--set expected_close_on=2026-06-30` sets the day it should close.
 
 ### deals
 

@@ -19,6 +19,16 @@ module ReportsHelper
     number_to_percentage(fraction * 100, precision: 0)
   end
 
+  # How long something took on average: "5 hours", "4.2 days"; nil reads as a dash.
+  def report_duration(seconds)
+    return "—" if seconds.nil?
+    return "under an hour" if seconds < 1.hour
+    return pluralize((seconds / 1.hour).floor, "hour") if seconds < 1.day
+
+    days = (seconds / 1.day.to_f).round(1)
+    days == days.to_i ? pluralize(days.to_i, "day") : "#{days} days"
+  end
+
   # The share one count is of the largest, for bars that compare rows.
   def report_share(value, max)
     max.to_f.positive? ? value.to_f / max.to_f : 0.0

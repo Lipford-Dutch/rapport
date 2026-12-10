@@ -11,7 +11,7 @@ class PipelinesControllerTest < ActionDispatch::IntegrationTest
   test "archiving is refused with a clear message while open deals use the pipeline" do
     sign_in_as(users(:owner))
     patch archive_pipeline_path(pipelines(:long))
-    assert_redirected_to packs_path(anchor: "pipelines-heading")
+    assert_redirected_to pipelines_path
     assert_equal "Long pipeline still has 1 open deal; mark them won or lost before archiving it", flash[:alert]
     assert pipelines(:long).reload.active?
   end
@@ -30,7 +30,7 @@ class PipelinesControllerTest < ActionDispatch::IntegrationTest
     get deals_path(pipeline: "long", view: "won")
     assert_select "a.table__name", text: "Harbor catalog project"
     assert_select ".pipeline-tabs a[aria-current='page']", text: "Long pipeline (archived)"
-    get packs_path
+    get pipelines_path
     assert_select "#pipeline_2 .chip", text: "Archived"
 
     patch restore_pipeline_path(pipelines(:long))
@@ -38,58 +38,141 @@ class PipelinesControllerTest < ActionDispatch::IntegrationTest
   end
 end
 
-class PipelineProbabilitiesControllerTest < ActionDispatch::IntegrationTest
-  test "an owner sets and clears stage probabilities from the Packs page" do
+class PipelineStageEditorTest < ActionDispatch::IntegrationTest
+  setup { @pipeline = pipelines(:default) }
+
+  def stage_names = @pipeline.stages.reload.map(&:name)
+
+  test "only an owner sees or uses the editor" do
+    sign_in_as(users(:member))
+    get root_path
+    assert_select ".sidebar a[href='#{pipelines_path}']", 0
+
+    get pipelines_path
+    assert_response :forbidden
+    patch pipeline_path(@pipeline), params: { stages: { stages(:lead).id => { name: "Hacked", probability: "10" } } }
+    assert_response :forbidden
+    assert_no_difference -> { Stage.count } do
+      post pipeline_stages_path(@pipeline), params: { stage: { name: "Hacked" } }
+      assert_response :forbidden
+    end
+    assert_equal [ "Lead", nil ], stages(:lead).reload.values_at(:name, :probability)
+  end
+
+  test "an owner finds it under Workspace and from Packs" do
     sign_in_as(users(:owner))
     get packs_path
-    assert_select "input[name='probabilities[#{stages(:lead).id}]']"
-
-    patch probabilities_pipeline_path(pipelines(:default)), params: {
-      probabilities: { stages(:lead).id => "10", stages(:qualified).id => "40", stages(:proposal).id => "" }
-    }
-    assert_redirected_to packs_path(anchor: "pipeline_1")
-    assert_equal [ 10, 40, nil, nil ], pipelines(:default).stages.reload.map(&:probability)
-
-    patch probabilities_pipeline_path(pipelines(:default)), params: { probabilities: { stages(:lead).id => "150" } }
-    assert_redirected_to packs_path(anchor: "pipeline_1")
-    assert_match "Lead: probability", flash[:alert]
-    assert_equal 10, stages(:lead).reload.probability
+    assert_select ".sidebar a[href='#{pipelines_path}']", text: "Pipelines"
+    assert_select "main a[href='#{pipelines_path}']"
+    get pipelines_path
+    assert_select ".sidebar a[aria-current='page']", text: "Pipelines"
+    assert_select "#pipeline_1 input[name='stages[11][name]'][value='Lead']"
+    assert_select "#pipeline_1 .chip", text: "Main"
   end
 
-  test "a member cannot set probabilities" do
-    sign_in_as(users(:member))
-    patch probabilities_pipeline_path(pipelines(:default)), params: { probabilities: { stages(:lead).id => "10" } }
-    assert_response :forbidden
-    assert_nil stages(:lead).reload.probability
-  end
-end
-
-class PipelineRottingControllerTest < ActionDispatch::IntegrationTest
-  test "an owner sets and clears rotting limits from the Packs page" do
+  test "renames stages and sets and clears their probability and rotting days" do
     sign_in_as(users(:owner))
-    get packs_path
-    assert_select "input[name='rotting_days[#{stages(:lead).id}]']"
+    patch pipeline_path(@pipeline), params: { stages: {
+      stages(:lead).id => { name: "Enquiry", probability: "10", rotting_days: "7" },
+      stages(:qualified).id => { name: "Qualified", probability: "40", rotting_days: "" }
+    } }
+    assert_redirected_to pipelines_path(anchor: "pipeline_1")
+    assert_equal "Saved the stages of Sales pipeline.", flash[:notice]
+    assert_equal [ "Enquiry", "lead", 10, 7 ], stages(:lead).reload.values_at(:name, :key, :probability, :rotting_days)
+    assert_equal [ 40, nil ], stages(:qualified).reload.values_at(:probability, :rotting_days)
 
-    patch rotting_pipeline_path(pipelines(:default)), params: {
-      rotting_days: { stages(:lead).id => "7", stages(:qualified).id => "14", stages(:proposal).id => "" }
-    }
-    assert_redirected_to packs_path(anchor: "pipeline_1")
-    assert_equal "Saved the rotting limits for #{pipelines(:default).name}.", flash[:notice]
-    assert_equal [ 7, 14, nil, nil ], pipelines(:default).stages.reload.map(&:rotting_days)
-
-    patch rotting_pipeline_path(pipelines(:default)), params: { rotting_days: { stages(:lead).id => "0" } }
-    assert_match "Lead: rotting days", flash[:alert]
-    assert_equal 7, stages(:lead).reload.rotting_days
-
-    patch rotting_pipeline_path(pipelines(:default)), params: { rotting_days: { stages(:lead).id => "" } }
-    assert_nil stages(:lead).reload.rotting_days
+    patch pipeline_path(@pipeline), params: { stages: { stages(:lead).id => { name: "Enquiry", probability: "", rotting_days: "" } } }
+    assert_equal [ nil, nil ], stages(:lead).reload.values_at(:probability, :rotting_days)
   end
 
-  test "a member cannot set rotting limits" do
-    sign_in_as(users(:member))
-    patch rotting_pipeline_path(pipelines(:default)), params: { rotting_days: { stages(:lead).id => "7" } }
-    assert_response :forbidden
-    assert_nil stages(:lead).reload.rotting_days
+  test "one bad value saves nothing and comes back with everything typed" do
+    sign_in_as(users(:owner))
+    [ { probability: "150" }, { probability: "12.5" }, { rotting_days: "0" }, { name: " " } ].each do |bad|
+      patch pipeline_path(@pipeline), params: { stages: {
+        stages(:lead).id => { name: "Enquiry", probability: "10" }, stages(:qualified).id => { name: "Qualified" }.merge(bad)
+      } }
+      assert_response :unprocessable_entity
+      assert_select ".flash--alert", text: /\AQualified: /
+      assert_select "input[name='stages[11][name]'][value='Enquiry']"
+      assert_equal [ "Lead", nil ], stages(:lead).reload.values_at(:name, :probability)
+    end
+  end
+
+  test "a stage of another pipeline, or anything but a form, is ignored" do
+    sign_in_as(users(:owner))
+    patch pipeline_path(@pipeline), params: { stages: { stages(:long_1).id => { name: "Hijacked" } }, hide: stages(:long_1).id }
+    assert_redirected_to pipelines_path(anchor: "pipeline_1")
+    assert_equal [ "Step 1", false ], stages(:long_1).reload.values_at(:name, :hidden)
+    patch pipeline_path(@pipeline), params: { stages: "nonsense" }
+    assert_redirected_to pipelines_path(anchor: "pipeline_1")
+    patch pipeline_path(id: 999_999)
+    assert_response :not_found
+  end
+
+  test "moves a stage up and down, keeping what was typed, and stops at the ends" do
+    sign_in_as(users(:owner))
+    patch pipeline_path(@pipeline), params: { move_up: stages(:proposal).id, stages: { stages(:lead).id => { name: "Enquiry" } } }
+    assert_equal %w[Enquiry Proposal Qualified Negotiation], stage_names
+    assert_equal "Moved Proposal up.", flash[:notice]
+    patch pipeline_path(@pipeline), params: { move_down: stages(:lead).id }
+    assert_equal %w[Proposal Enquiry Qualified Negotiation], stage_names
+    patch pipeline_path(@pipeline), params: { move_up: stages(:proposal).id }
+    patch pipeline_path(@pipeline), params: { move_down: stages(:negotiation).id }
+    assert_equal %w[Proposal Enquiry Qualified Negotiation], stage_names
+
+    get deal_board_path
+    assert_equal %w[Proposal Enquiry Qualified Negotiation], css_select(".board-column h2").map(&:text)
+  end
+
+  test "adds a stage at the end with a key from its name" do
+    sign_in_as(users(:owner))
+    post pipeline_stages_path(@pipeline), params: { stage: { name: "Lead", probability: "90", rotting_days: "5" } }
+    assert_redirected_to pipelines_path(anchor: "pipeline_1")
+    added = @pipeline.stages.reload.last
+    assert_equal [ "Lead", "lead_2", 90, 5 ], added.values_at(:name, :key, :probability, :rotting_days)
+
+    post pipeline_stages_path(@pipeline), params: { stage: { name: "見積" } }
+    assert_equal "stage", @pipeline.stages.reload.last.key
+
+    post pipeline_stages_path(@pipeline), params: { stage: { name: "Kept", probability: "900" } }
+    assert_response :unprocessable_entity
+    assert_select "#pipeline_1 #new_stage_name_1[value='Kept']"
+    assert_select "#pipeline_2 #new_stage_name_2[value]", 0
+  end
+
+  test "a hidden stage leaves the board and new deals once empty, but keeps the deals it has" do
+    sign_in_as(users(:owner))
+    patch pipeline_path(@pipeline), params: { hide: stages(:qualified).id }
+    patch pipeline_path(@pipeline), params: { hide: stages(:proposal).id }
+    assert stages(:qualified).reload.hidden?
+
+    # Qualified still holds the renewal, so it keeps its lane; empty Proposal goes.
+    get deal_board_path
+    assert_equal %w[Lead Qualified Negotiation], css_select(".board-column h2").map(&:text)
+    get new_deal_path
+    assert_equal %w[Lead Qualified Negotiation], css_select("#deal_stage_id option").map(&:text)
+    get deal_path(deals(:renewal))
+    assert_response :success
+    assert_select ".stage-bar .meta", text: /Qualified/
+
+    deals(:renewal).move_to!(stages(:lead))
+    get deal_board_path
+    assert_equal %w[Lead Negotiation], css_select(".board-column h2").map(&:text)
+    get new_deal_path
+    assert_equal %w[Lead Negotiation], css_select("#deal_stage_id option").map(&:text)
+
+    patch pipeline_path(@pipeline), params: { show: stages(:qualified).id }
+    get new_deal_path
+    assert_equal %w[Lead Qualified Negotiation], css_select("#deal_stage_id option").map(&:text)
+  end
+
+  test "the last stage showing cannot be hidden" do
+    sign_in_as(users(:owner))
+    %i[lead qualified proposal].each { |key| patch pipeline_path(@pipeline), params: { hide: stages(key).id } }
+    patch pipeline_path(@pipeline), params: { hide: stages(:negotiation).id }
+    assert_response :unprocessable_entity
+    assert_select ".flash--alert", text: "Negotiation: a pipeline needs at least one stage showing; show another one first."
+    assert_not stages(:negotiation).reload.hidden?
   end
 end
 

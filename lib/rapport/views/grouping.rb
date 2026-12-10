@@ -19,7 +19,8 @@ module Rapport
           "owner" => { fk: :owner_id, order_by: [ "User", :name ] },
           "status" => { column: :status },
           "company" => { fk: :company_id, order_by: [ "Company", :name ] },
-          "lost_reason" => { column: :lost_reason }
+          "lost_reason" => { column: :lost_reason },
+          "expected_close_on" => { column: :expected_close_on }
         }
       }.freeze
 

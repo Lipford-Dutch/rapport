@@ -24,14 +24,15 @@ class PacksControllerTest < ActionDispatch::IntegrationTest
 
     post install_packs_path, params: { name: "general", sample: "1" }
     assert_redirected_to packs_path
-    assert InstalledPack.exists?(name: "general", version: "1.1.0")
+    assert InstalledPack.exists?(name: "general", version: "1.2.0")
     assert Contact.exists?(external_id: "gen-c-1")
   end
 
-  test "the packs page offers to make a pack's pipeline the main one and lists pipelines with archive buttons" do
+  test "the packs page offers to make a pack's pipeline the main one, and the Pipelines page lists them with archive buttons" do
     sign_in_as(users(:owner))
     get packs_path
     assert_select "input#primary_auto-dealer[checked]"
+    get pipelines_path
     assert_select "#pipeline_1 .chip", text: "Main"
     assert_select "#pipeline_2 button", text: "Archive"
 

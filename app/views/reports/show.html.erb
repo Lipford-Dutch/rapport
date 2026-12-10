@@ -16,25 +16,34 @@
   <% end %>
 </nav>
 
-<section class="report-metrics" aria-label="Summary">
+<% weighted_tile = report.probabilities_set? || current_user.owner? %>
+<section class="report-metrics<%= " report-metrics--three" unless weighted_tile %>" aria-label="Summary">
   <div class="report-metric">
     <p class="report-metric__label">Open pipeline</p>
     <p class="report-metric__value num" data-metric="open-value"><%= number_to_currency(report.open_value) %></p>
     <p class="report-metric__note num"><%= pluralize(report.open_count, "open deal") %></p>
   </div>
-  <div class="report-metric">
-    <p class="report-metric__label">Weighted forecast</p>
-    <p class="report-metric__value num" data-metric="weighted-value"><%= number_to_currency(report.weighted_value) %></p>
-    <p class="report-metric__note">
-      <% if !report.probabilities_set? %>
-        No stage has a probability yet, so every open deal counts at 100%.
-      <% elsif report.unweighted_stages.any? %>
-        <%= report.unweighted_stages.map(&:name).to_sentence %> <%= report.unweighted_stages.one? ? "has" : "have" %> no probability and count<%= "s" if report.unweighted_stages.one? %> at 100%.
-      <% else %>
-        Each stage's value times its probability.
-      <% end %>
-    </p>
-  </div>
+  <% if report.probabilities_set? %>
+    <div class="report-metric">
+      <p class="report-metric__label">Weighted forecast</p>
+      <p class="report-metric__value num" data-metric="weighted-value"><%= number_to_currency(report.weighted_value) %></p>
+      <p class="report-metric__note">
+        <% if report.unweighted_stages.any? %>
+          <%= report.unweighted_stages.map(&:name).to_sentence %> <%= report.unweighted_stages.one? ? "has" : "have" %> no probability and count<%= "s" if report.unweighted_stages.one? %> at 100%.
+        <% else %>
+          Each stage's value times its probability.
+        <% end %>
+      </p>
+    </div>
+  <% elsif weighted_tile %>
+    <%# With no probabilities the forecast would only repeat the open total. %>
+    <div class="report-metric report-metric--quiet" data-metric="weighted-setup">
+      <p class="report-metric__label">Weighted forecast</p>
+      <p class="report-metric__note">
+        <%= link_to "Set stage probabilities", pipelines_path(anchor: (dom_id(@pipeline) if @pipeline)) %> to see what the open pipeline is likely to bring in.
+      </p>
+    </div>
+  <% end %>
   <div class="report-metric">
     <p class="report-metric__label">Won</p>
     <p class="report-metric__value num" data-metric="won-value"><%= number_to_currency(report.won_value) %></p>
@@ -93,6 +102,84 @@
     </div>
   <% else %>
     <p class="muted">There is no pipeline to report on yet.</p>
+  <% end %>
+</section>
+
+<section class="fact-group report-section" aria-labelledby="report-forecast-heading">
+  <div class="fact-group__head">
+    <h2 id="report-forecast-heading" class="fact-group__title">Forecast by expected close</h2>
+    <span class="meta num"><%= pluralize(report.open_count, "open deal") %></span>
+  </div>
+  <% if report.forecast_dated? %>
+    <% max_forecast = report.forecast_rows.map(&:value).max %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="forecast">
+        <thead>
+          <tr>
+            <th scope="col">Expected close</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Compared with the largest</span></th>
+            <th scope="col" class="table__end">Deals</th>
+            <th scope="col" class="table__end">Value</th>
+            <% if report.probabilities_set? %>
+              <th scope="col" class="table__end">Weighted</th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.forecast_rows.each do |row| %>
+            <tr>
+              <th scope="row" class="num"><%= row.label %></th>
+              <td class="report-table__bar-col"><%= report_bar(report_share(row.value, max_forecast)) %></td>
+              <td class="table__end num"><%= row.count %></td>
+              <td class="table__end num"><%= number_to_currency(row.value) %></td>
+              <% if report.probabilities_set? %>
+                <td class="table__end num"><%= number_to_currency(row.weighted) %></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">No open deal has an expected close date yet. Set one on a deal's page to see the forecast by month.</p>
+  <% end %>
+</section>
+
+<section class="fact-group report-section" aria-labelledby="report-conversion-heading">
+  <div class="fact-group__head">
+    <h2 id="report-conversion-heading" class="fact-group__title">Through the stages</h2>
+    <span class="meta"><%= report.range_label %></span>
+  </div>
+  <% if report.conversion_any? %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="conversion">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Share that moved on</span></th>
+            <th scope="col" class="table__end">Reached</th>
+            <th scope="col" class="table__end">Moved on</th>
+            <th scope="col" class="table__end">Conversion</th>
+            <th scope="col" class="table__end report-table__optional">Average stay</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.conversion_rows.each do |row| %>
+            <tr>
+              <th scope="row"><%= row.stage.name %></th>
+              <td class="report-table__bar-col"><%= report_bar(row.rate || 0) %></td>
+              <td class="table__end num"><%= row.reached %></td>
+              <td class="table__end num"><%= row.moved_on %></td>
+              <td class="table__end num"><%= report_percent(row.rate) %></td>
+              <td class="table__end num report-table__optional"><%= report_duration(row.seconds) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Deals that came into each stage in the period, and how many have since gone to a later stage or been won.</p>
+  <% else %>
+    <p class="muted">No deal moved through this pipeline in this period.</p>
   <% end %>
 </section>
 

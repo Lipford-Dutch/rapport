@@ -4,21 +4,41 @@
   stages:
   - key: lead_received
     name: Lead received
+    probability: 5
+    rotting_days: 3
   - key: contact_attempted
     name: Contact attempted
+    probability: 10
+    rotting_days: 3
   - key: conversation
     name: Conversation
+    probability: 20
+    rotting_days: 7
   - key: appointment_set
     name: Appointment set
+    probability: 30
+    rotting_days: 7
   - key: appointment_shown
     name: Appointment shown
+    probability: 45
+    rotting_days: 7
   - key: demo_drive
     name: Demo drive
+    probability: 55
+    rotting_days: 7
   - key: write_up
     name: Write-up
+    probability: 65
+    rotting_days: 7
   - key: negotiation
     name: Negotiation
+    probability: 75
+    rotting_days: 7
   - key: finance_office
     name: Finance office
+    probability: 90
+    rotting_days: 10
   - key: pending_delivery
     name: Pending delivery
+    probability: 95
+    rotting_days: 14

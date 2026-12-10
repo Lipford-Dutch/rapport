@@ -1,6 +1,6 @@
 <%= render "shared/form_errors", record: contact %>
 
-<%= form_with model: contact, class: "form", multipart: true do |form| %>
+<%= form_with model: contact, class: "form", multipart: true, data: duplicate_check_data(contact) do |form| %>
   <div class="form-section">
     <div class="form-grid">
       <div class="field">
@@ -15,8 +15,10 @@
 
       <div class="field">
         <%= form.label :email, "Email" %>
-        <%= form.email_field :email, class: "input" %>
+        <%= form.email_field :email, class: "input", data: { duplicate_check_target: "field" } %>
       </div>
+
+      <%= render "shared/duplicate_check", record: contact %>
 
       <div class="field">
         <%= form.label :phone, "Phone" %>

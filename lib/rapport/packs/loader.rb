@@ -29,6 +29,7 @@ module Rapport
         templates = read_templates
         schedules = read_yaml("schedules.yml", required: false)
         samples = read_samples
+        use_core_expected_close(fields, views)
 
         Pack.new(
           dir: @root,
@@ -49,6 +50,26 @@ module Rapport
             dir: @dir, meta: nil, pipelines: nil, fields: nil,
             views: nil, templates: [], schedules: nil, samples: {}, load_errors: errors.freeze
           )
+        end
+
+        # A deal's expected close was a custom field of the general pack before
+        # it was built in. A pack exported then still carries it: read its date
+        # field as the built-in one, so installing it does not bring back a twin.
+        def use_core_expected_close(fields, views)
+          list = fields["deal"] if fields.is_a?(Hash)
+          return unless list.is_a?(Array)
+
+          old = list.find { |f| f.is_a?(Hash) && f["key"] == "expected_close_on" && f["type"] == "date" }
+          return unless old
+
+          list.delete(old)
+          swap = ->(name) { %w[custom.expected_close_on custom:expected_close_on].include?(name) ? "expected_close_on" : name }
+          Array((views["deal"] if views.is_a?(Hash))).grep(Hash).each do |view|
+            Array(view["filters"]).grep(Hash).each { |f| f["field"] = swap.(f["field"]) if f.key?("field") }
+            view["columns"] = view["columns"].map(&swap) if view["columns"].is_a?(Array)
+            view["sort"]["field"] = swap.(view["sort"]["field"]) if view["sort"].is_a?(Hash) && view["sort"].key?("field")
+            view["group_by"] = swap.(view["group_by"]) if view.key?("group_by")
+          end
         end
 
         def check_directory_tree!

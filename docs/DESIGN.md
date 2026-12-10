@@ -313,6 +313,12 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   member-written activities. Today and Tasks open on `Mine`, with a
   `Mine | Team` segmented filter; the sidebar badge counts only the member's
   own due tasks and rotting deals.
+- **Stage editor (Pipelines page):** one hairline table per pipeline whose
+  cells are inputs, saved by one button; Up, Down and Hide are quiet buttons of
+  the same form, so nothing typed is lost. A hidden stage's inputs are
+  `ink-muted` beside a neutral `Hidden` chip.
+- **Duplicate note:** one line on `attention-tint` with a `circle-alert` icon
+  and links to the records that look the same. It informs and never blocks.
 - **Rotting indicator (M15):** a deal idle past its stage's `rotting_days`
   carries an `attention` chip (`Idle · 6d`); at twice the limit or more it
   takes the `danger` chip (`Rotting · 20d`). Shown on the board card, the

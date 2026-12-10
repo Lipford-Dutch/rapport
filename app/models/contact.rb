@@ -6,6 +6,7 @@ class Contact < ApplicationRecord
   include Searchable
   include HasFiles
   include HasPicture
+  include DuplicateDetectable
 
   SORT_COLUMNS = %w[name email phone title company created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
@@ -53,6 +54,11 @@ class Contact < ApplicationRecord
 
   def self.sort_direction(direction)
     direction.to_s.downcase == "desc" ? "desc" : "asc"
+  end
+
+  def likely_duplicates
+    key = self.class.email_key(email)
+    key ? self.class.where(email: key) : self.class.none
   end
 
   def full_name

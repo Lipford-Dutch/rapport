@@ -1,59 +1,76 @@
-# Owner-only: archive a pipeline nobody uses, or bring it back. The rules
-# (no open deals, never the last active pipeline) live in Pipeline#archive!.
+# Owner-only: every pipeline and its stages, which owners rename, reorder,
+# weigh and hide here. Archiving a pipeline follows Pipeline#archive!'s rules
+# (no open deals, never the last active one).
 class PipelinesController < ApplicationController
-  include ActionView::RecordIdentifier
+  include PipelineEditor
 
   before_action :require_owner
-  before_action :set_pipeline
+  before_action :set_pipeline, only: %i[ archive restore ]
+
+  def index
+    load_pipelines
+  end
+
+  # Saves every stage's fields, then does what the pressed button asks: move a
+  # stage up or down, hide it or show it again.
+  def update
+    load_pipelines
+    @pipeline = @pipelines.find { |pipeline| pipeline.id == params[:id].to_i } || raise(ActiveRecord::RecordNotFound)
+    Stage.transaction do
+      save_stages
+      notice = stage_action
+      redirect_to pipelines_path(anchor: dom_id(@pipeline)), notice: notice || "Saved the stages of #{@pipeline.name}.", status: :see_other
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    flash.now[:alert] = "#{e.record.name_in_database}: #{e.record.errors.full_messages.to_sentence}."
+    render :index, status: :unprocessable_entity
+  end
 
   def archive
     @pipeline.archive!
-    redirect_to packs_path(anchor: "pipelines-heading"), notice: "Archived #{@pipeline.name}."
+    redirect_to pipelines_path, notice: "Archived #{@pipeline.name}."
   rescue ActiveRecord::RecordInvalid
-    redirect_to packs_path(anchor: "pipelines-heading"), alert: @pipeline.errors.full_messages.to_sentence
+    redirect_to pipelines_path, alert: @pipeline.errors.full_messages.to_sentence
   end
 
   def restore
     @pipeline.restore!
-    redirect_to packs_path(anchor: "pipelines-heading"), notice: "Restored #{@pipeline.name}."
-  end
-
-  # Each stage's chance of closing as won, for the weighted forecast on Reports;
-  # a blank leaves the stage without one (counted at 100%).
-  def probabilities
-    given = params.fetch(:probabilities, {}).permit(*@pipeline.stages.map { |s| s.id.to_s })
-    Stage.transaction do
-      @pipeline.stages.each do |stage|
-        next unless given.key?(stage.id.to_s)
-
-        stage.update!(probability: given[stage.id.to_s].presence)
-      end
-    end
-    redirect_to packs_path(anchor: dom_id(@pipeline)), notice: "Saved the stage probabilities for #{@pipeline.name}."
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to packs_path(anchor: dom_id(@pipeline)),
-      alert: "#{e.record.name}: probability #{e.record.errors[:probability].to_sentence}."
-  end
-
-  # Days a deal may sit in each stage without a member-written activity before
-  # it is flagged as rotting; a blank turns the indicator off for that stage.
-  def rotting
-    given = params.fetch(:rotting_days, {}).permit(*@pipeline.stages.map { |s| s.id.to_s })
-    Stage.transaction do
-      @pipeline.stages.each do |stage|
-        next unless given.key?(stage.id.to_s)
-
-        stage.update!(rotting_days: given[stage.id.to_s].presence)
-      end
-    end
-    redirect_to packs_path(anchor: dom_id(@pipeline)), notice: "Saved the rotting limits for #{@pipeline.name}."
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to packs_path(anchor: dom_id(@pipeline)),
-      alert: "#{e.record.name}: rotting days #{e.record.errors[:rotting_days].to_sentence}."
+    redirect_to pipelines_path, notice: "Restored #{@pipeline.name}."
   end
 
   private
     def set_pipeline
       @pipeline = Pipeline.find(params[:id])
+    end
+
+    def save_stages
+      # Keyed by stage id: { "12" => { "name" => "Lead", ... } }
+      given = params.permit(stages: %i[ name probability rotting_days ]).to_h.fetch(:stages, {})
+      fields = @pipeline.stages.select { |stage| given.key?(stage.id.to_s) }
+      fields.each { |stage| stage.assign_attributes(given[stage.id.to_s]) }
+      # Every stage takes what was typed before any is saved, so a refused
+      # form comes back with all of it.
+      fields.each(&:save!)
+    end
+
+    def stage_action
+      { move_up: -1, move_down: 1 }.each do |name, delta|
+        next unless (stage = chosen_stage(name))
+
+        @pipeline.move_stage!(stage, delta)
+        return "Moved #{stage.name} #{delta.negative? ? "up" : "down"}."
+      end
+      if (stage = chosen_stage(:hide))
+        stage.update!(hidden: true)
+        return "Hid #{stage.name}."
+      end
+      if (stage = chosen_stage(:show))
+        stage.update!(hidden: false)
+        "#{stage.name} is showing again."
+      end
+    end
+
+    def chosen_stage(name)
+      @pipeline.stages.find { |stage| stage.id == params[name].to_i } if params[name].present?
     end
 end

@@ -53,7 +53,7 @@ their own keys. A new pipeline goes after the ones already there; installing
 with `--primary` (or "Make this the main pipeline" on the Packs page, and
 always at first-run setup) moves the pack's first pipeline to the front, so
 the board and new deals open on it. An owner can archive a pipeline nobody uses
-from the Packs page: refused while it has open deals, otherwise it leaves the
+from the Pipelines page: refused while it has open deals, otherwise it leaves the
 tabs and forms and its won and lost deals stay readable. Choosing a pack with
 its own pipeline at first-run setup archives the pipelines already there that
 hold no deals.
@@ -71,8 +71,14 @@ Each stage mapping has:
 | `key` | yes | Unique within the pipeline (`a-z`, `0-9`, `_`, `-`) |
 | `name` | yes | Display name |
 | `hidden` | no | `true` or `false` (default `false`). A hidden stage keeps its deals but leaves the board and the stage pickers once no open deal sits in it; nothing is deleted and the flag can be turned off again |
-| `probability` | no | A whole number from `0` to `100`: the chance that a deal in this stage closes as won. The Reports page weights the open pipeline by it; a stage without one counts at 100%. Left out, an install keeps the probability an owner set on the Packs page |
-| `rotting_days` | no | A whole number of days from `1` to `3650`. An open deal in this stage with no member-written activity for longer than this is flagged as rotting on the board, the deals list, the deal page and Today. Left out, an install keeps the limit an owner set on the Packs page; a stage with none never rots |
+| `probability` | no | A whole number from `0` to `100`: the chance that a deal in this stage closes as won. The Reports page weights the open pipeline by it; a stage without one counts at 100%. |
+| `rotting_days` | no | A whole number of days from `1` to `3650`. An open deal in this stage with no member-written activity for longer than this is flagged as rotting on the board, the deals list, the deal page and Today. A stage with none never rots |
+
+Stages are edited in the app too (**Pipelines**), and an edit there wins:
+everything above is what a stage **starts** with. Installing again, or a newer
+version, leaves a stage that is already there exactly as it is (name, order,
+`probability`, `rotting_days`, `hidden`) and adds only the stages that are
+missing, each after the stage listed before it.
 
 ## `fields.yml`
 
@@ -116,7 +122,7 @@ record type holds a list of saved views matched by `(record_type, key)`.
 | `filters` | no | List of filter mappings (`field`, `op`, and `value` unless valueless) |
 | `sort` | no | Mapping with `field` and `direction` (`asc` or `desc`) |
 | `columns` | no | List of core columns or `custom.<key>` references (deals may show `status`, `lost_reason` and `closed_at`; any record type may show `last_activity_at`) |
-| `group_by` | no | One field to group the list by, with a count per group (and a value total for deals): `contact`: `company`, `title`; `deal`: `stage`, `owner`, `status`, `company`, `lost_reason`; or `custom.<key>` on any record type |
+| `group_by` | no | One field to group the list by, with a count per group (and a value total for deals): `contact`: `company`, `title`; `deal`: `stage`, `owner`, `status`, `company`, `lost_reason`, `expected_close_on`; or `custom.<key>` on any record type |
 
 ### Filter fields and operators
 
@@ -124,7 +130,7 @@ record type holds a list of saved views matched by `(record_type, key)`.
   a field defined in this pack's `fields.yml` or an existing active custom field).
   - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`, `last_activity_at`
   - `company` core fields: `name`, `website`, `phone`, `address`, `created_at`, `updated_at`, `last_activity_at`
-  - `deal` core fields: `name`, `status`, `stage`, `pipeline` (by key), `value`, `owner`, `contact`, `company`, `lost_reason`, `closed_at`, `created_at`, `updated_at`, `last_activity_at`
+  - `deal` core fields: `name`, `status`, `stage`, `pipeline` (by key), `value`, `owner`, `contact`, `company`, `lost_reason`, `expected_close_on`, `closed_at`, `created_at`, `updated_at`, `last_activity_at`
   - `last_activity_at` is when a member last logged a call, note, meeting or
     message on the record. Stage moves, wins and field edits do not change it,
     so it is not the same as `updated_at`.
@@ -151,7 +157,7 @@ record type holds a list of saved views matched by `(record_type, key)`.
 
 - `field`: a core sort column (`contact`: `name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`, `last_activity_at`;
   `company`: `name`, `website`, `phone`, `created_at`, `updated_at`, `last_activity_at`;
-  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `status`, `lost_reason`, `closed_at`, `updated_at`, `last_activity_at`, `created_at`) or `custom.<key>`.
+  `deal`: `name`, `contact`, `stage`, `value`, `owner`, `status`, `lost_reason`, `expected_close_on`, `closed_at`, `updated_at`, `last_activity_at`, `created_at`) or `custom.<key>`.
 - `direction`: `asc` or `desc`.
 
 ## `templates/`
@@ -257,7 +263,8 @@ Installing a pack is **additive**, **idempotent**, and **transactional**:
 1. Every file is validated before anything is written; any error stops the install.
 2. Everything runs in one database transaction: a failure mid-install rolls everything back.
 3. Missing pipelines, stages, custom fields, saved views, templates, and schedules are created by key.
-4. Existing labels, groups, positions, stage names, and stage `hidden` flags are updated to match the pack.
+4. Existing field and view labels, groups, and positions are updated to match the pack. Existing stages are
+   left as they are: what an owner changed in the app wins.
    A pipeline keeps its place among the pipelines unless the install makes it the main one.
 5. Nothing is ever deleted: existing stages, fields, views, templates, schedules, and user records are untouched.
 6. Changing an existing custom field's `type` or `key` is refused with a validation error.

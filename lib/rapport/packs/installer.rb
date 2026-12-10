@@ -1,9 +1,10 @@
 module Rapport
   module Packs
     # Applies a validated Pack inside one transaction. Additive and idempotent:
-    # creates missing rows by key (templates and schedules only when missing),
-    # updates labels/groups/positions/stage names, hidden flags, probabilities and rotting days,
-    # never deletes anything, and never changes a custom field's type or key.
+    # creates missing rows by key (stages, templates and schedules only when
+    # missing, since they are edited in the app and an edit there wins),
+    # updates field and view labels, groups and positions, never deletes
+    # anything, and never changes a custom field's type or key.
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
 
@@ -100,18 +101,29 @@ module Rapport
             end
             pipeline.save! if pipeline.new_record? || pipeline.changed?
 
-            Array(pdata["stages"]).each_with_index do |sdata, s_idx|
-              stage = pipeline.stages.find_or_initialize_by(key: sdata["key"])
-              stage.name = sdata["name"]
-              stage.position = s_idx
-              stage.hidden = sdata["hidden"] == true
-              # A probability the pack leaves out stays as an owner set it.
-              stage.probability = sdata["probability"] if sdata.key?("probability")
-              # Likewise rotting_days: an owner's limit survives a reinstall.
-              stage.rotting_days = sdata["rotting_days"] if sdata.key?("rotting_days")
-              stage.save! if stage.new_record? || stage.changed?
-            end
+            install_stages(pipeline, Array(pdata["stages"]))
           end
+        end
+
+        # Owners rename, reorder, weigh and hide stages in the app, so a stage
+        # already there is left exactly as it is. A missing one goes in after
+        # the stage the pack lists before it (first, when it lists none).
+        def install_stages(pipeline, list)
+          order = pipeline.stages.reload.to_a
+          missing = list.reject { |sdata| order.any? { |stage| stage.key == sdata["key"] } }
+          return if missing.empty?
+
+          list.each_with_index do |sdata, index|
+            next unless missing.include?(sdata)
+
+            before = list.first(index).last
+            place = before ? order.index { |stage| stage.key == before["key"] } + 1 : 0
+            order.insert(place, pipeline.stages.create!(
+              key: sdata["key"], name: sdata["name"], position: order.size, hidden: sdata["hidden"] == true,
+              probability: sdata["probability"], rotting_days: sdata["rotting_days"]
+            ))
+          end
+          pipeline.place_stages!(order)
         end
 
         def install_fields(pack)

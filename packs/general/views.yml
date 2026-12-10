@@ -57,7 +57,7 @@ deal:
   - contact
   - stage
   - value
-  - custom.expected_close_on
+  - expected_close_on
 - key: high_value
   name: High value
   filters:
@@ -76,7 +76,7 @@ deal:
   - stage
   - value
   - owner
-  - custom.expected_close_on
+  - expected_close_on
 - key: in_proposal
   name: In proposal
   filters:

@@ -25,6 +25,11 @@
       </div>
 
       <div class="field">
+        <%= form.label :expected_close_on, "Expected close" %>
+        <%= form.date_field :expected_close_on, class: "input num" %>
+      </div>
+
+      <div class="field">
         <%= form.label :owner_id, "Owner" %>
         <%= form.collection_select :owner_id, owners, :id, :name, {}, { class: "input" } %>
       </div>

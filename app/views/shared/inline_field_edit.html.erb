@@ -24,6 +24,8 @@
         <%= form.collection_select :owner_id, spec[:owners], :id, :name, {}, { autofocus: true, class: "input", required: true } %>
       <% elsif spec[:kind] == :currency %>
         <%= form.number_field spec[:field_key], step: "0.01", min: 0, autofocus: true, class: "input num" %>
+      <% elsif spec[:kind] == :date %>
+        <%= form.date_field spec[:field_key], autofocus: true, class: "input num" %>
       <% elsif spec[:kind] == :textarea %>
         <%= form.text_area spec[:field_key], rows: 2, autofocus: true, class: "input" %>
       <% elsif spec[:kind] == :email %>

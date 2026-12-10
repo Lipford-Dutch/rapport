@@ -1,0 +1,104 @@
+<% heading_id = dom_id(pipeline, :heading) %>
+<% open_count = pipeline.stages.sum { |stage| @open_deal_counts.fetch(stage.id, 0) } %>
+<section class="fact-group pipeline-editor" id="<%= dom_id(pipeline) %>" aria-labelledby="<%= heading_id %>">
+  <div class="fact-group__head">
+    <div class="pipeline-editor__name">
+      <h2 id="<%= heading_id %>" class="fact-group__title"><%= pipeline.name %></h2>
+      <% if primary %><span class="chip chip--won">Main</span><% end %>
+      <% if pipeline.archived? %><span class="chip">Archived</span><% end %>
+      <span class="meta">
+        <%= pluralize(pipeline.stages.size, "stage") %> · <%= pluralize(open_count, "open deal") %><%= " · from the #{pipeline.pack_name} pack" if pipeline.pack_name.present? %>
+      </span>
+    </div>
+    <div class="actions">
+      <% if pipeline.archived? %>
+        <%= link_to "Won and lost deals", deals_path(pipeline: pipeline.key, view: "won"), class: "button button--quiet" %>
+        <%= button_to "Restore", restore_pipeline_path(pipeline), method: :patch, class: "button" %>
+      <% else %>
+        <%= button_to "Archive", archive_pipeline_path(pipeline), method: :patch, class: "button button--quiet", "aria-label": "Archive #{pipeline.name}" %>
+      <% end %>
+    </div>
+  </div>
+
+  <% unless pipeline.archived? %>
+    <%= form_with url: pipeline_path(pipeline), method: :patch, class: "stage-editor" do %>
+      <%# First in the form, so pressing Enter in a field saves rather than moving a stage. %>
+      <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save</button>
+      <div class="table-wrap">
+        <table class="table table--responsive stage-editor__table">
+          <thead>
+            <tr>
+              <th scope="col">Stage</th>
+              <th scope="col">Probability (%)</th>
+              <th scope="col">Rotting after (days)</th>
+              <th scope="col" class="table__end">Open deals</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% pipeline.stages.each_with_index do |stage, index| %>
+              <% name = stage.name_in_database %>
+              <tr id="<%= dom_id(stage, :row) %>" class="<%= "stage-editor__row--hidden" if stage.hidden_in_database %>">
+                <td data-label="Stage">
+                  <span class="stage-editor__name">
+                    <%= text_field_tag "stages[#{stage.id}][name]", stage.name, id: "stage_name_#{stage.id}", class: "input", required: true,
+                      maxlength: ApplicationRecord::SHORT_TEXT_MAX, "aria-label": "Name of #{name}" %>
+                    <% if stage.hidden_in_database %><span class="chip">Hidden</span><% end %>
+                  </span>
+                </td>
+                <td data-label="Probability (%)">
+                  <%= number_field_tag "stages[#{stage.id}][probability]", stage.probability, id: "stage_probability_#{stage.id}",
+                    min: 0, max: 100, step: 1, placeholder: "Not set", class: "input num", "aria-label": "Probability of #{name}" %>
+                </td>
+                <td data-label="Rotting after (days)">
+                  <%= number_field_tag "stages[#{stage.id}][rotting_days]", stage.rotting_days, id: "stage_rotting_days_#{stage.id}",
+                    min: 1, max: Stage::MAX_ROTTING_DAYS, step: 1, placeholder: "Never", class: "input num", "aria-label": "Rotting days of #{name}" %>
+                </td>
+                <td data-label="Open deals" class="table__end num"><%= @open_deal_counts.fetch(stage.id, 0) %></td>
+                <td data-label="Actions">
+                  <div class="actions">
+                    <button type="submit" name="move_up" value="<%= stage.id %>" class="button button--quiet" aria-label="Move <%= name %> up" <%= "disabled" if index.zero? %>>Up</button>
+                    <button type="submit" name="move_down" value="<%= stage.id %>" class="button button--quiet" aria-label="Move <%= name %> down" <%= "disabled" if index == pipeline.stages.size - 1 %>>Down</button>
+                    <% if stage.hidden_in_database %>
+                      <button type="submit" name="show" value="<%= stage.id %>" class="button button--quiet" aria-label="Show <%= name %>">Show</button>
+                    <% else %>
+                      <button type="submit" name="hide" value="<%= stage.id %>" class="button button--quiet" aria-label="Hide <%= name %>">Hide</button>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">
+        Probability is the chance a deal in the stage is won; Reports weighs the forecast by it, and a stage with none counts in full.
+        A deal with no activity for longer than the rotting days is flagged as idle.
+        A hidden stage leaves the board and the stage lists once its last open deal moves on; its history and closed deals stay.
+      </p>
+      <div class="actions">
+        <button type="submit" class="button button--primary" aria-label="Save stages of <%= pipeline.name %>">Save stages</button>
+      </div>
+    <% end %>
+
+    <% draft = @new_stage if @new_stage&.pipeline_id == pipeline.id %>
+    <%= form_with url: pipeline_stages_path(pipeline), class: "stage-editor__add" do %>
+      <div class="field">
+        <%= label_tag "new_stage_name_#{pipeline.id}", "New stage" %>
+        <%= text_field_tag "stage[name]", draft&.name, id: "new_stage_name_#{pipeline.id}", class: "input", required: true, maxlength: ApplicationRecord::SHORT_TEXT_MAX %>
+      </div>
+      <div class="field">
+        <%= label_tag "new_stage_probability_#{pipeline.id}", "Probability (%)" %>
+        <%= number_field_tag "stage[probability]", draft&.probability, id: "new_stage_probability_#{pipeline.id}", min: 0, max: 100, step: 1, class: "input num" %>
+      </div>
+      <div class="field">
+        <%= label_tag "new_stage_rotting_days_#{pipeline.id}", "Rotting after (days)" %>
+        <%= number_field_tag "stage[rotting_days]", draft&.rotting_days, id: "new_stage_rotting_days_#{pipeline.id}", min: 1, max: Stage::MAX_ROTTING_DAYS, step: 1, class: "input num" %>
+      </div>
+      <button type="submit" class="button" aria-label="Add a stage to <%= pipeline.name %>">
+        <%= icon("plus", size: :sm) %>
+        <span>Add stage</span>
+      </button>
+    <% end %>
+  <% end %>
+</section>

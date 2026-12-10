@@ -137,6 +137,93 @@ class Rapport::Reports::SummaryTest < ActiveSupport::TestCase
     assert_equal 4, summary.activity_total
   end
 
+  test "the forecast groups open deals by the month they should close" do
+    at = ->(record, date) { record.update_columns(expected_close_on: date) }
+    at.(deal(@new, 1000), TODAY - 1)
+    at.(deal(@new, 100), TODAY)
+    at.(deal(@late, 200), Date.new(2026, 6, 30))
+    at.(deal(@open, 400), Date.new(2026, 11, 30))
+    at.(deal(@late, 800), Date.new(2026, 12, 1))
+    deal(@new, 50)
+    at.(deal(@late, 9999, status: "won", closed_on: TODAY), TODAY)
+    at.(deal(@late, 8888, archived: true), TODAY)
+
+    rows = summary.forecast_rows
+    assert_equal [ "Past its date", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Later", "No date" ], rows.map(&:label)
+    assert_equal [ 1, 2, 0, 0, 0, 0, 1, 1, 1 ], rows.map(&:count)
+    assert_equal [ 1000, 300, 0, 0, 0, 0, 400, 800, 50 ], rows.map(&:value)
+    # 100 * 10% + 200 * 75%; no probability counts in full
+    assert_equal [ 100, 160, 0, 0, 0, 0, 400, 600, 5 ], rows.map(&:weighted)
+    assert_equal summary.weighted_value, rows.sum(&:weighted)
+    assert summary.forecast_dated?
+  end
+
+  test "the forecast shows only the months when every deal has one of them" do
+    assert_equal 6, summary.forecast_rows.size
+    assert_not summary.forecast_dated?
+    deal(@new, 50)
+    assert_not summary.forecast_dated?
+  end
+
+  # A deal's walk through the stages: [stage, days before TODAY] each.
+  def walk(*steps, **options)
+    record = deal(steps.first.first, 100, **options)
+    record.stage_changes.delete_all
+    steps.each_cons(2).to_a.unshift([ [ nil ], steps.first ]).each do |(from, *), (to, days_ago)|
+      record.stage_changes.create!(from_stage: from, to_stage: to, changed_at: (TODAY - days_ago).in_time_zone.change(hour: 12))
+    end
+    record.update_columns(stage_id: steps.last.first.id)
+    record
+  end
+
+  def conversion(range = "90d")
+    summary(range).conversion_rows.to_h { |r| [ r.stage.key, [ r.reached, r.moved_on, r.seconds && (r.seconds / 1.day) ] ] }
+  end
+
+  test "stage conversion and time in stage come from the history" do
+    walk([ @new, 30 ], [ @late, 20 ], [ @open, 5 ])                                           # new 10 days, late 15
+    walk([ @new, 30 ], [ @open, 10 ])                                                         # new 20 days, skips late
+    walk([ @new, 8 ])                                                                         # still there
+    walk([ @new, 12 ], [ @late, 6 ], status: "won", closed_on: TODAY - 2)                     # new 6, late 4
+    walk([ @late, 9 ], [ @new, 4 ], status: "lost", closed_on: TODAY - 1, reason: "Price")    # back, then lost: late 5, new 3
+
+    assert_equal({ "new" => [ 5, 3, 9.75 ], "late" => [ 3, 2, 8.0 ], "open" => [ 2, 0, nil ] }, conversion)
+    rates = summary.conversion_rows.map { |r| r.rate&.round(2) }
+    assert_equal [ 0.6, 0.67, 0.0 ], rates
+    assert summary.conversion_any?
+  end
+
+  test "renaming a stage, or hiding it, changes no figure" do
+    walk([ @new, 30 ], [ @late, 20 ])
+    before = conversion
+    @new.update!(name: "Enquiry", hidden: true)
+    @late.update!(name: "Nearly there")
+    @pipeline.reload
+    assert_equal before, conversion
+    assert_equal [ "Enquiry", "Nearly there", "Open" ], summary.conversion_rows.map { |r| r.stage.name }
+  end
+
+  test "conversion counts only what happened in the period, each deal once, in this pipeline" do
+    walk([ @new, 200 ], [ @late, 100 ], [ @new, 20 ], [ @late, 15 ], [ @new, 10 ])
+    assert_equal [ 1, 1, 5.0 ], conversion["new"]
+    # 80 days from the 100th day back to the 20th, and 5 days after that.
+    assert_equal [ 1, 0, 42.5 ], conversion["late"], "back to an earlier stage is not moving on"
+    assert_equal [ 0, 0, nil ], conversion("30d")["open"]
+
+    archived = walk([ @new, 5 ])
+    archived.update_columns(archived_at: Time.current)
+    moved = walk([ @new, 5 ], [ stages(:lead), 3 ])
+    moved.update_columns(pipeline_id: pipelines(:default).id)
+    assert_equal 1, conversion["new"].first
+    assert_equal({}, Summary.new(pipeline: nil, today: TODAY).conversion_rows.to_h { |r| [ r, r ] })
+  end
+
+  test "an empty history says so, and a closing dated before the deal was here never counts negative time" do
+    assert_not summary.conversion_any?
+    walk([ @new, 2 ], status: "won", closed_on: TODAY - 40)
+    assert_equal [ 1, 1, 0.0 ], conversion["new"]
+  end
+
   test "no pipeline reports nothing" do
     report = Summary.new(pipeline: nil, today: TODAY)
     assert_empty report.stage_rows

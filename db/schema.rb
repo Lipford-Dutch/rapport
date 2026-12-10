@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -90,6 +90,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.datetime "last_activity_at"
     t.index ["archived_at"], name: "index_contacts_on_archived_at"
     t.index ["company_id"], name: "index_contacts_on_company_id"
+    t.index ["email"], name: "index_contacts_on_email"
     t.index ["external_id"], name: "index_contacts_on_external_id", unique: true, where: "external_id IS NOT NULL"
     t.index ["last_activity_at"], name: "index_contacts_on_last_activity_at"
     t.index ["last_name", "first_name"], name: "index_contacts_on_last_name_and_first_name"
@@ -112,6 +113,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["record_type", "retired_at", "position"], name: "index_custom_fields_on_record_type_and_retired_at_and_position"
   end
 
+  create_table "deal_stage_changes", force: :cascade do |t|
+    t.integer "deal_id", null: false
+    t.integer "from_stage_id"
+    t.integer "to_stage_id", null: false
+    t.integer "changed_by_id"
+    t.string "agent_name"
+    t.datetime "changed_at", null: false
+    t.index ["deal_id", "changed_at"], name: "index_deal_stage_changes_on_deal_id_and_changed_at"
+    t.index ["to_stage_id", "changed_at"], name: "index_deal_stage_changes_on_to_stage_id_and_changed_at"
+  end
+
   create_table "deals", force: :cascade do |t|
     t.string "name", null: false
     t.integer "contact_id", null: false
@@ -122,15 +134,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.integer "stage_id", null: false
     t.string "status", default: "open", null: false
     t.datetime "closed_at"
-    t.text "lost_reason"
+    t.string "lost_reason"
     t.string "external_id"
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.json "custom_values", default: {}, null: false
     t.datetime "last_activity_at"
+    t.date "expected_close_on"
     t.index ["company_id"], name: "index_deals_on_company_id"
     t.index ["contact_id"], name: "index_deals_on_contact_id"
+    t.index ["expected_close_on"], name: "index_deals_on_expected_close_on"
     t.index ["external_id"], name: "index_deals_on_external_id", unique: true, where: "external_id IS NOT NULL"
     t.index ["last_activity_at"], name: "index_deals_on_last_activity_at"
     t.index ["owner_id"], name: "index_deals_on_owner_id"
@@ -295,6 +309,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activities", "users"
   add_foreign_key "contacts", "companies", on_delete: :nullify
+  add_foreign_key "deal_stage_changes", "deals"
+  add_foreign_key "deal_stage_changes", "stages", column: "from_stage_id"
+  add_foreign_key "deal_stage_changes", "stages", column: "to_stage_id"
+  add_foreign_key "deal_stage_changes", "users", column: "changed_by_id"
   add_foreign_key "deals", "companies", on_delete: :nullify
   add_foreign_key "deals", "contacts"
   add_foreign_key "deals", "pipelines"

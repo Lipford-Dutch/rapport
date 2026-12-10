@@ -18,7 +18,7 @@ only adds; it never deletes anything.
 
 | Pack | What it adds |
 |---|---|
-| `general` | A plain four-stage sales pipeline (Lead, Qualified, Proposal, Negotiation), three fields (a contact's Source, a company's size, a deal's expected close), six saved views, three templates, and a small sample set. Installed by default. |
+| `general` | A plain four-stage sales pipeline (Lead, Qualified, Proposal, Negotiation), two fields (a contact's Source, a company's size), six saved views, three templates, and a small sample set. Installed by default. |
 | `auto-dealer` | A ten-stage car-sales pipeline, 38 fields, 16 views, 19 templates and an invented sample store. Built from published sources and not yet used by a dealership. See [The auto-dealer pack](auto-dealer.md). |
 
 ## More

@@ -22,17 +22,21 @@ class ImportTest < ApplicationSystemTestCase
 
     assert_selector "h1", text: "Map columns"
     assert_selector ".stepper__step[aria-current=step]", text: "Map columns"
-    assert_selector ".chip--key", text: "Duplicate key", count: 1
+    assert_selector ".chip--key", text: "Duplicate key", count: 2
+    assert_text "Rows match existing contacts by External ID, then by email"
     within(".import-mapping__fields") { assert_text "Riley" }
 
     # Changing a column updates the sample preview and the duplicate-key mark live.
     select "Notes", from: "Title"
     within(".import-mapping__fields") { assert_selector "dt", text: "Notes" }
     select "Skip this column", from: "External ID"
+    assert_text "Rows match existing contacts by email; a match is updated and the rest are created."
+    select "Skip this column", from: "Email"
     assert_no_selector ".chip--key", text: "Duplicate key"
-    assert_text "every row creates a new record"
+    assert_text "No column can match existing contacts, so every row creates a new contact."
+    select "Email", from: "Email"
     select "External ID", from: "External ID"
-    assert_selector ".chip--key", text: "Duplicate key", count: 1
+    assert_selector ".chip--key", text: "Duplicate key", count: 2
 
     click_button "Check rows"
     assert_selector "h1", text: "Check and import"
@@ -40,6 +44,7 @@ class ImportTest < ApplicationSystemTestCase
       assert_text "To create\n3"
       assert_text "To update\n1"
     end
+    assert_text "In this file: 1 row matched by External ID."
 
     # The first click disables the button (a synthetic event submits nothing).
     page.execute_script("document.getElementById('import-run-form').dispatchEvent(new Event('submit', { cancelable: true }))")

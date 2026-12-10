@@ -1,17 +1,19 @@
 <%= render "shared/form_errors", record: company %>
 
-<%= form_with model: company, class: "form", multipart: true do |form| %>
+<%= form_with model: company, class: "form", multipart: true, data: duplicate_check_data(company) do |form| %>
   <div class="form-section">
     <div class="form-grid">
       <div class="field">
         <%= form.label :name, "Name" %>
-        <%= form.text_field :name, required: true, autofocus: true, class: "input" %>
+        <%= form.text_field :name, required: true, autofocus: true, class: "input", data: { duplicate_check_target: "field" } %>
       </div>
 
       <div class="field">
         <%= form.label :website, "Website" %>
-        <%= form.url_field :website, placeholder: "https://example.com", class: "input" %>
+        <%= form.url_field :website, placeholder: "https://example.com", class: "input", data: { duplicate_check_target: "field" } %>
       </div>
+
+      <%= render "shared/duplicate_check", record: company %>
 
       <div class="field">
         <%= form.label :phone, "Phone" %>

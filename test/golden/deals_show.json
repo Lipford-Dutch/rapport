@@ -9,6 +9,7 @@
   "pipeline_id": 1,
   "stage_id": 12,
   "stage_key": "qualified",
+  "expected_close_on": null,
   "status": "open",
   "closed_at": null,
   "lost_reason": null,

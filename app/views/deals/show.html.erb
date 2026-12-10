@@ -46,6 +46,13 @@
         <% end %>
       </dd>
 
+      <dt>Expected close</dt>
+      <dd>
+        <%= render "shared/inline_field", record: @deal, field_key: "expected_close_on", label: "Expected close", empty: @deal.expected_close_on.nil? do %>
+          <%= format_calendar_date(@deal.expected_close_on) %>
+        <% end %>
+      </dd>
+
       <dt>Status</dt>
       <dd><%= @deal.open? ? "Open" : deal_state(@deal) %></dd>
 

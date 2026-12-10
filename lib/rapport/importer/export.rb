@@ -25,7 +25,7 @@ module Rapport
         "Deal" => {
           "id" => :id, "external_id" => :external_id, "name" => :name, "value" => ->(r) { format("%.2f", r.value) },
           "pipeline" => ->(r) { r.pipeline.key }, "stage" => ->(r) { r.stage.key }, "status" => :status,
-          "lost_reason" => :lost_reason,
+          "lost_reason" => :lost_reason, "expected_close_on" => ->(r) { r.expected_close_on&.iso8601 },
           "contact_external_id" => ->(r) { r.contact.external_id }, "contact_email" => ->(r) { r.contact.email },
           "company" => ->(r) { r.company&.name }, "company_external_id" => ->(r) { r.company&.external_id },
           "owner_email" => ->(r) { r.owner.email_address }, "tags" => ->(r) { r.tag_list.presence },

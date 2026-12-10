@@ -15,12 +15,9 @@ pipeline is archived. See [First run](../getting-started/first-run.md).
 
 Owners open **Workspace**, **Packs**.
 
-![The Packs page: the Pipelines list with the general pack's Sales pipeline marked Main and an Archive button, then the available packs, auto-dealer and general, each with its counts, a note on where it came from, a preview link, and the install options](../assets/screens/packs.png)
-
 - **Installed packs** lists what is installed, with its version and date.
-- **Pipelines** lists every pipeline, which pack it came from, its stages and
-  open deals. The main one is marked **Main**. See
-  [More than one pipeline](../guide/deals.md#more-than-one-pipeline).
+- A link to **Pipelines**, where the stages packs added are changed. See
+  [Changing a pipeline's stages](../guide/deals.md#changing-a-pipelines-stages).
 - **Available packs** lists every pack folder found, with what it holds: how
   many pipelines, stages, custom fields, saved views, templates and sample
   records. A pack built from research rather than from people in the trade
@@ -55,7 +52,9 @@ main one. In Docker, put `docker compose exec rapport` in front.
 
 - It **adds** what is missing: pipelines, stages, fields, views and
   templates, each matched by its key.
-- It **updates** labels, groups, order and stage names to match the pack.
+- It **updates** field and view labels, groups and order to match the pack.
+- It **leaves stages alone** once they are there: names, order, probabilities,
+  rotting days and hidden stages stay as you have them in the app.
 - It **never deletes** anything: existing stages, fields, views, templates
   and records stay.
 - A template that already exists, edited or archived in the app, is left as

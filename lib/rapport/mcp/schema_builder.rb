@@ -26,6 +26,15 @@ module Rapport
         }
       end
 
+      # The standard attributes `fields` takes, by record type.
+      def standard_fields_summary(mode)
+        lines = Records::Attributes::ALLOWED.keys.map do |type|
+          keys = Records::Attributes.settable_keys(type, mode) - %w[custom tags]
+          "#{type}: #{keys.map { |key| key.end_with?("_on") ? "#{key} (YYYY-MM-DD)" : key }.join(', ')}"
+        end
+        lines.join("; ")
+      end
+
       def field_schema(field)
         prop = case field.field_type
         when "number", "currency"
@@ -79,7 +88,7 @@ module Rapport
         return "No pipelines configured." if pipelines.empty?
 
         pipelines.each_with_index.map do |pipeline, index|
-          stage_list = pipeline.stages.map { |s| "#{s.key} (#{s.name})" }.join(", ")
+          stage_list = pipeline.stages.map { |s| "#{s.key} (#{s.name}#{", hidden" if s.hidden?})" }.join(", ")
           "#{pipeline.name} [#{pipeline.key}]#{' (primary)' if index.zero?}: #{stage_list}"
         end.join("\n")
       end

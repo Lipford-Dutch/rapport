@@ -38,13 +38,14 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :pipelines, only: [] do
+  # Pipelines and their stages. One form saves every stage of a pipeline (and
+  # moves or hides one, by the button pressed), so no edit is lost to another.
+  resources :pipelines, only: %i[ index update ] do
     member do
       patch :archive
       patch :restore
-      patch :probabilities
-      patch :rotting
     end
+    resources :stages, only: :create
   end
 
   resources :saved_views, only: %i[ new create edit update destroy ] do
@@ -114,6 +115,7 @@ Rails.application.routes.draw do
   end
 
   resources :contacts, except: :destroy, concerns: %i[ trackable attachable schedulable ] do
+    get :duplicates, on: :collection
     resource :avatar, only: %i[ show update destroy ], controller: "record_pictures"
     member do
       patch :archive
@@ -122,6 +124,7 @@ Rails.application.routes.draw do
   end
 
   resources :companies, except: :destroy, concerns: %i[ trackable attachable ] do
+    get :duplicates, on: :collection
     resource :logo, only: %i[ show update destroy ], controller: "record_pictures"
     member do
       patch :archive

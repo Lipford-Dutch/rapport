@@ -17,7 +17,8 @@ class PacksSampleLoaderTest < ActiveSupport::TestCase
     deal = Deal.find_by!(external_id: "gen-d-1")
     assert_equal [ "gen-c-1", "gen-co-1", "proposal", users(:owner) ],
       [ deal.contact.external_id, deal.company.external_id, deal.stage.key, deal.owner ]
-    assert_equal "2026-06-30", deal.custom_values["expected_close_on"]
+    assert_equal Date.new(2026, 6, 30), deal.expected_close_on
+    assert_empty deal.custom_values
     assert_equal %w[design], Company.find_by!(external_id: "gen-co-1").tag_names
   end
 

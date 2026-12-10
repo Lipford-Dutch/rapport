@@ -18,11 +18,17 @@ class Deal < ApplicationRecord
   belongs_to :owner, class_name: "User"
   belongs_to :pipeline
   belongs_to :stage
+  has_many :stage_changes, class_name: "DealStageChange", dependent: :delete_all
+
+  # Who the next stage change is recorded under, and the agent acting for
+  # them; the signed-in member unless set.
+  attr_accessor :stage_changed_by, :stage_changed_by_agent
 
   normalizes :name, with: ->(v) { v.strip }
   normalizes :lost_reason, :external_id, with: ->(v) { v.strip.presence }
 
   before_validation :assign_defaults, on: :create
+  after_save :record_stage_change, if: :saved_change_to_stage_id?
 
   validates :name, presence: true
   validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
@@ -37,6 +43,7 @@ class Deal < ApplicationRecord
   validates :lost_reason, presence: true, if: :lost?
   validate :company_must_exist, if: -> { company_id.present? }
   validate :stage_in_pipeline
+  validate :expected_close_on_is_a_date
   validate :stage_frozen_once_closed
   validate :put_away_while_archived, on: :update
   validate :pipeline_active, if: -> { new_record? || will_save_change_to_pipeline_id? }
@@ -110,6 +117,8 @@ class Deal < ApplicationRecord
     return true if new_stage == from
 
     transaction do
+      self.stage_changed_by = by
+      self.stage_changed_by_agent = agent_name
       update!(stage: new_stage)
       log!("Moved from #{from.name} to #{new_stage.name}", by, agent_name: agent_name)
     end
@@ -160,6 +169,7 @@ class Deal < ApplicationRecord
       pipeline_id: pipeline_id,
       stage_id: stage_id,
       stage_key: stage.key,
+      expected_close_on: expected_close_on&.iso8601,
       status: status,
       closed_at: closed_at&.utc&.iso8601,
       lost_reason: lost_reason,
@@ -215,6 +225,29 @@ class Deal < ApplicationRecord
     def assign_defaults
       self.pipeline ||= stage&.pipeline
       self.company ||= contact&.company if company_id.nil?
+    end
+
+    # Every way a stage changes (the web, the board, an import, the CLI, an
+    # agent) saves the deal, so this is the one place its history is written.
+    def record_stage_change
+      stage_changes.create!(
+        from_stage_id: stage_id_before_last_save,
+        to_stage_id: stage_id,
+        changed_by: stage_changed_by || Current.user,
+        agent_name: stage_changed_by_agent.presence,
+        changed_at: previously_new_record? ? created_at : Time.current
+      )
+      self.stage_changed_by = self.stage_changed_by_agent = nil
+    end
+
+    # A date column quietly reads text it cannot parse as no date at all, and
+    # day and month the wrong way round; refuse anything but YYYY-MM-DD.
+    def expected_close_on_is_a_date
+      raw = expected_close_on_before_type_cast
+      return unless raw.is_a?(String) && raw.strip.present?
+      return if expected_close_on.present? && ISO_DATE_FORMAT.match?(raw.strip)
+
+      errors.add(:expected_close_on, "must be a valid date (YYYY-MM-DD)")
     end
 
     def company_must_exist

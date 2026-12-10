@@ -4,23 +4,26 @@ import { Controller } from "@hotwired/stimulus"
 // column selects while a member maps a CSV file.
 export default class extends Controller {
   static targets = ["select", "preview", "keyMark", "keyNote"]
+  // keys: [field, words] pairs that can match existing records, in order.
+  static values = { keys: Array, noun: String, plural: String }
 
   refresh() {
     const labels = JSON.parse(this.previewTarget.dataset.labels || "{}")
     const rows = []
-    let keyHeader = null
+    const chosen = new Set(this.selectTargets.map((select) => select.value))
+    const keys = this.keysValue.filter(([field]) => chosen.has(field))
 
     this.selectTargets.forEach((select, index) => {
       const value = select.value
-      this.keyMarkTargets[index].hidden = value !== "external_id"
-      if (value === "external_id") keyHeader = select.dataset.header
+      this.keyMarkTargets[index].hidden = !keys.some(([field]) => field === value)
       if (value !== "skip") rows.push([labels[value] || value, select.dataset.sample || "None"])
     })
 
     this.previewTarget.replaceChildren(...rows.map(([label, sample]) => this.entry(label, sample)))
-    this.keyNoteTarget.textContent = keyHeader
-      ? `Rows match existing records by ${keyHeader}; a match is updated.`
-      : "No column is the External ID, so every row creates a new record."
+    // The same words as Rapport::Importer::Mapping#match_summary.
+    this.keyNoteTarget.textContent = keys.length
+      ? `Rows match existing ${this.pluralValue} by ${keys.map(([, words]) => words).join(", then by ")}; a match is updated and the rest are created.`
+      : `No column can match existing ${this.pluralValue}, so every row creates a new ${this.nounValue}.`
   }
 
   entry(label, sample) {

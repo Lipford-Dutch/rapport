@@ -129,6 +129,12 @@
             <% end %>
           </li>
           <li>
+            <%= link_to pipelines_path, "aria-current": (%w[pipelines stages].include?(controller_name) ? "page" : nil) do %>
+              <%= icon("square-kanban") %>
+              <span>Pipelines</span>
+            <% end %>
+          </li>
+          <li>
             <%= link_to packs_path, "aria-current": (controller_name == "packs" ? "page" : nil) do %>
               <%= icon("package") %>
               <span>Packs</span>

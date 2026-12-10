@@ -37,7 +37,7 @@ class SetupControllerTest < ActionDispatch::IntegrationTest
     owner = User.last
     assert owner.owner?
     assert_equal "owner@startup.example", owner.email_address
-    assert InstalledPack.exists?(name: "general", version: "1.1.0")
+    assert InstalledPack.exists?(name: "general", version: "1.2.0")
     assert Contact.exists?(external_id: "gen-c-1")
   end
 
