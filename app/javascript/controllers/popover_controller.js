@@ -9,12 +9,19 @@ const EDGE = 8
 
 export default class extends Controller {
   connect() {
-    // Asked for before it opens, run once it is open and before it is painted.
+    // Asked for before it opens, run once it is open and before it is painted,
+    // so it never shows unplaced. The toggle event, which comes later, places
+    // it again for a page that is not drawing frames.
     this.onBeforeToggle = (event) => {
+      delete this.element.dataset.placed
       if (event.newState === "open") requestAnimationFrame(() => this.place())
+    }
+    this.onToggle = (event) => {
+      if (event.newState === "open") this.place()
     }
     this.onMove = () => this.place()
     this.element.addEventListener("beforetoggle", this.onBeforeToggle)
+    this.element.addEventListener("toggle", this.onToggle)
     window.addEventListener("resize", this.onMove)
     // Capture: a board or table scrolling under it does not bubble.
     window.addEventListener("scroll", this.onMove, true)
@@ -22,6 +29,7 @@ export default class extends Controller {
 
   disconnect() {
     this.element.removeEventListener("beforetoggle", this.onBeforeToggle)
+    this.element.removeEventListener("toggle", this.onToggle)
     window.removeEventListener("resize", this.onMove)
     window.removeEventListener("scroll", this.onMove, true)
   }
@@ -39,5 +47,6 @@ export default class extends Controller {
     const left = Math.min(anchor.right - width, window.innerWidth - EDGE - width)
     this.element.style.top = `${Math.max(EDGE, Math.min(top, window.innerHeight - EDGE - height))}px`
     this.element.style.left = `${Math.max(EDGE, left)}px`
+    this.element.dataset.placed = ""
   }
 }

@@ -79,7 +79,7 @@ class SetupAndSigninTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Today"
     visit users_path
     find("button[aria-label='Reset password for Sam Chen']").click
-    popover = find("#reset_password_user_2")
+    popover = find("#reset_password_user_2[data-placed]")
     assert page.evaluate_script(<<~JS, popover), "the whole popover is in view and on top"
       (() => {
         const box = arguments[0].getBoundingClientRect()

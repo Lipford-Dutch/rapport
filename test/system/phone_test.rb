@@ -65,7 +65,8 @@ class PhoneTest < ApplicationSystemTestCase
     deals(:renewal).update!(stage: stages(:lead))
     visit deal_board_path
     find("button[aria-label='Move Northstar renewal']").click
-    popover = find("#move_deal_301")
+    # Placed in the frame after it opens, which a busy machine can be slow to draw.
+    popover = find("#move_deal_301[data-placed]")
     left_of_board, below_button = page.evaluate_script(<<~JS, popover)
       (() => {
         const box = arguments[0].getBoundingClientRect()
