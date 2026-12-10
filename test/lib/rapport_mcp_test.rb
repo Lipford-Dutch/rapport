@@ -376,4 +376,58 @@ class RapportMcpTest < ActiveSupport::TestCase
     stdout&.close unless stdout&.closed?
     stderr&.close unless stderr&.closed?
   end
+
+  test "MCP tool calls reset Current so custom fields added between calls are persisted" do
+    server = Rapport::Mcp::Server.build(actor: users(:owner))
+
+    first_res = server.tools["update_record"].call(
+      type: "contact",
+      id: contacts(:jordan).id,
+      custom: { account_tier: "Preferred" }
+    )
+    assert_not first_res.error?
+
+    # Simulate another process (e.g. the web UI) adding a CustomField without
+    # triggering this process's after_save cache clear.
+    now = Time.current
+    CustomField.insert!({
+      record_type: "Contact",
+      key: "badge_code",
+      label: "Badge code",
+      field_type: "text",
+      position: 99,
+      required: false,
+      created_at: now,
+      updated_at: now
+    })
+
+    update_res = server.tools["update_record"].call(
+      type: "contact",
+      id: contacts(:jordan).id,
+      custom: { badge_code: "B-42" }
+    )
+    assert_not update_res.error?, update_res.content.first[:text]
+    payload = JSON.parse(update_res.content.first[:text])
+    assert_equal "B-42", payload.dig("custom", "badge_code")
+    assert_equal "B-42", contacts(:jordan).reload.custom_values["badge_code"]
+  end
+
+  test "SchemaBuilder preserves schemas when different record types share a custom field key" do
+    CustomField.create!(record_type: "Contact", key: "shared_code", label: "Contact code", field_type: "select", options: %w[A B])
+    CustomField.create!(record_type: "Company", key: "shared_code", label: "Company code", field_type: "number")
+
+    schema = Rapport::Mcp::SchemaBuilder.custom_fields_schema
+    shared = schema.dig(:properties, "shared_code")
+    assert_kind_of Array, shared[:anyOf]
+    assert_equal 2, shared[:anyOf].size
+    assert_includes shared[:anyOf].map { |s| s[:type] }, "string"
+    assert_includes shared[:anyOf].map { |s| s[:type] }, "number"
+    assert_match(/Contact/, shared[:description])
+    assert_match(/Company/, shared[:description])
+
+    # Unique keys keep their direct schema shape.
+    tier = schema.dig(:properties, "account_tier")
+    assert_equal "string", tier[:type]
+    assert_equal %w[Standard Preferred Enterprise], tier[:enum]
+  end
 end

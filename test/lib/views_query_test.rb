@@ -60,6 +60,68 @@ class ViewsQueryTest < ActiveSupport::TestCase
     assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "tag", "op" => "is_present" } ])
   end
 
+  test "combining multiple tag is filters matches records with all tags" do
+    contacts(:jordan).update!(tag_list: "vip, hot")
+    contacts(:maya).update!(tag_list: "vip")
+
+    ids = query("Contact", [
+      { "field" => "tag", "op" => "eq", "value" => "vip" },
+      { "field" => "tag", "op" => "eq", "value" => "hot" }
+    ])
+    assert_equal [ contacts(:jordan).id ], ids
+  end
+
+  test "contains filters escape _ and % across tags, custom fields, multi_select, and deal contact names" do
+    CustomField.create!(record_type: "Contact", key: "discount_note", label: "Discount note", field_type: "text")
+    CustomField.create!(record_type: "Contact", key: "perks", label: "Perks", field_type: "multi_select",
+      options: [ "vip_tier", "vipXtier", "50% off", "500 off" ])
+    Current.clear_custom_fields_cache
+
+    contacts(:jordan).update!(
+      first_name: "vip_tier",
+      last_name: "50%",
+      tag_list: "vip_tier, 50%",
+      custom_fields: { "discount_note" => "vip_tier 50%", "perks" => [ "vip_tier", "50% off" ] }
+    )
+    contacts(:maya).update!(
+      first_name: "vipXtier",
+      last_name: "500",
+      tag_list: "vipxtier, 500",
+      custom_fields: { "discount_note" => "vipXtier 500", "perks" => [ "vipXtier", "500 off" ] }
+    )
+
+    # Tags
+    assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "tag", "op" => "contains", "value" => "vip_tier" } ])
+    assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "tag", "op" => "contains", "value" => "50%" } ])
+
+    # Scalar custom field
+    assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "custom.discount_note", "op" => "contains", "value" => "vip_tier" } ])
+    assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "custom.discount_note", "op" => "contains", "value" => "50%" } ])
+
+    # Multi-select custom field
+    assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "custom.perks", "op" => "contains", "value" => "vip_tier" } ])
+    assert_equal [ contacts(:jordan).id ], query("Contact", [ { "field" => "custom.perks", "op" => "contains", "value" => "50%" } ])
+
+    # Deal contact name
+    deal_jordan = Deal.create!(name: "Escape Jordan", pipeline: pipelines(:default), stage: stages(:lead), owner: users(:owner), contact: contacts(:jordan))
+    deal_maya = Deal.create!(name: "Escape Maya", pipeline: pipelines(:default), stage: stages(:lead), owner: users(:owner), contact: contacts(:maya))
+    base = Deal.where(id: [ deal_jordan.id, deal_maya.id ])
+
+    by_underscore = Rapport::Views::Query.new(
+      record_type: "Deal",
+      base_scope: base,
+      filters: [ { "field" => "contact", "op" => "contains", "value" => "vip_tier" } ]
+    ).relation.pluck(:id)
+    assert_equal [ deal_jordan.id ], by_underscore
+
+    by_percent = Rapport::Views::Query.new(
+      record_type: "Deal",
+      base_scope: base,
+      filters: [ { "field" => "contact", "op" => "contains", "value" => "50%" } ]
+    ).relation.pluck(:id)
+    assert_equal [ deal_jordan.id ], by_percent
+  end
+
   test "saved view bumps version on change and Query.from_view runs it" do
     view = SavedView.create!(
       record_type: "Contact",

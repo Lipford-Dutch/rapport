@@ -6,7 +6,7 @@ module Rapport
     # savepoint per row, so a bad row rolls back alone and is reported with its
     # line number while the good rows around it are kept.
     class Runner
-      BATCH_SIZE = 500
+      BATCH_SIZE = 100
 
       # The message for a row whose external_id an earlier row in the file used.
       def self.duplicate_message(row, mapping, seen)

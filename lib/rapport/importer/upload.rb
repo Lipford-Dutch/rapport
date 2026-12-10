@@ -47,12 +47,24 @@ module Rapport
         end
       end
 
-      def initialize(token)
+      def initialize(token, dir: nil)
         @token = token
+        @dir = dir
       end
 
       def dir
-        self.class.root.join(token)
+        @dir || self.class.root.join(token)
+      end
+
+      # Atomically moves the upload folder so only one request can run it.
+      # Returns a claimed Upload pointing at the moved folder, or nil if
+      # another request already claimed or removed it.
+      def claim
+        target = self.class.root.join("#{token}.claimed")
+        File.rename(dir, target)
+        self.class.new(token, dir: target)
+      rescue Errno::ENOENT, Errno::EEXIST, Errno::ENOTEMPTY
+        nil
       end
 
       def csv_path

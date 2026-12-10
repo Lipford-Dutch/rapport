@@ -93,7 +93,7 @@ module Rapport
         attrs = stringify_attrs(raw_attrs)
         validate_keys!(type, attrs, mode: :update)
         permitted = extract_permitted(type, attrs)
-        normalize_subject_attrs(permitted) if %w[task activity].include?(type)
+        normalize_subject_attrs(permitted) if type == "task"
 
         record.assign_attributes(permitted)
         assign_extensions(record, attrs)
@@ -122,6 +122,8 @@ module Rapport
           else
             keys -= %w[stage_id pipeline_id]
           end
+        elsif type == "activity" && mode == :update
+          keys -= %w[subject_type subject_id]
         end
         keys.concat(%w[custom tags]) if EXTENSIBLE_MODELS.key?(type)
         keys
@@ -137,6 +139,10 @@ module Rapport
 
         if type == "deal" && mode == :update && DEAL_STAGE_KEYS.include?(key)
           return "#{key} cannot be updated directly (use move_deal_stage or 'bin/rapport deals move')"
+        end
+
+        if type == "activity" && mode == :update && %w[subject_type subject_id].include?(key)
+          return "#{key} cannot be updated on an existing activity"
         end
 
         if type == "task" && key == "completed_at"

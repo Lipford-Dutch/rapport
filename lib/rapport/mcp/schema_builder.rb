@@ -7,32 +7,15 @@ module Rapport
 
       def custom_fields_schema
         properties = {}
-        CustomField.active.ordered.each do |field|
-          prop = case field.field_type
-          when "number", "currency"
-            { type: "number" }
-          when "date"
-            { type: "string", format: "date" }
-          when "select"
-            { type: "string", enum: Array(field.options) }
-          when "multi_select"
-            { type: "array", items: { type: "string", enum: Array(field.options) }, uniqueItems: true }
-          when "checkbox"
-            { type: "boolean" }
-          when "url"
-            { type: "string", format: "uri" }
-          when "email"
-            { type: "string", format: "email" }
+        CustomField.active.ordered.group_by(&:key).each do |key, fields|
+          properties[key] = if fields.size == 1
+            field_schema(fields.first)
           else
-            { type: "string" }
+            {
+              anyOf: fields.map { |f| field_schema(f) },
+              description: fields.map { |f| field_description(f) }.join(" / ")
+            }
           end
-
-          qualifiers = [ field.record_type ]
-          qualifiers << "group: #{field.group_name}" if field.group_name.present?
-          qualifiers << "required" if field.required?
-          qualifiers << field.type_label.downcase unless %w[text number date select].include?(field.field_type)
-          prop[:description] = "#{field.label} (#{qualifiers.join(', ')})"
-          properties[field.key] = prop
         end
 
         {
@@ -41,6 +24,38 @@ module Rapport
           properties: properties,
           additionalProperties: true
         }
+      end
+
+      def field_schema(field)
+        prop = case field.field_type
+        when "number", "currency"
+          { type: "number" }
+        when "date"
+          { type: "string", format: "date" }
+        when "select"
+          { type: "string", enum: Array(field.options) }
+        when "multi_select"
+          { type: "array", items: { type: "string", enum: Array(field.options) }, uniqueItems: true }
+        when "checkbox"
+          { type: "boolean" }
+        when "url"
+          { type: "string", format: "uri" }
+        when "email"
+          { type: "string", format: "email" }
+        else
+          { type: "string" }
+        end
+
+        prop[:description] = field_description(field)
+        prop
+      end
+
+      def field_description(field)
+        qualifiers = [ field.record_type ]
+        qualifiers << "group: #{field.group_name}" if field.group_name.present?
+        qualifiers << "required" if field.required?
+        qualifiers << field.type_label.downcase unless %w[text number date select].include?(field.field_type)
+        "#{field.label} (#{qualifiers.join(', ')})"
       end
 
       def custom_fields_summary

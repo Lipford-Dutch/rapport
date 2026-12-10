@@ -52,11 +52,20 @@ class ImportsController < ApplicationController
     mapping = @upload.mapping
     return redirect_to(mapping_import_path, alert: mapping.errors.to_sentence) unless mapping.valid?
 
-    @report = Rapport::Importer::Runner.new(@upload.csv, mapping, user: Current.user).call
-    @record_type = @upload.record_type
-    @filename = @upload.filename
-    discard_upload
+    claimed = @upload.claim
+    return redirect_already_started unless claimed
+
+    begin
+      session.delete(:import_token)
+      @report = Rapport::Importer::Runner.new(claimed.csv, mapping, user: Current.user).call
+      @record_type = claimed.record_type
+      @filename = claimed.filename
+    ensure
+      claimed.destroy
+    end
     render :done
+  rescue Errno::ENOENT
+    redirect_already_started
   end
 
   def destroy
@@ -77,6 +86,11 @@ class ImportsController < ApplicationController
 
     def discard_upload
       Rapport::Importer::Upload.find(session.delete(:import_token))&.destroy
+    end
+
+    def redirect_already_started
+      session.delete(:import_token)
+      redirect_to new_import_path, alert: "That import has already been started.", status: :see_other
     end
 
     def reject_upload(message)
