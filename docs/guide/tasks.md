@@ -25,7 +25,7 @@ is marked **Today**; one that is late is marked **Overdue** with the number of
 days, such as "Overdue · 2d". "Today" follows the app's time zone (see
 [Settings](../reference/settings.md)).
 
-On the Tasks page each task about a record links to it.
+The Tasks page opens on your own tasks; **Team** shows everyone's. On it each task about a record links to it.
 
 ## Moving and editing a task
 
@@ -50,7 +50,7 @@ A pack can bring its own.
   tasks lists the active schedules. Pick one and it adds a task for each step,
   due that many days from today (day 0 is today). A deal's tasks go to the
   deal's owner, a contact's to you. They are ordinary tasks: they appear on the
-  Tasks page, in Needs attention and in your calendar feed, and you can tick,
+  Tasks page, on Today and in your calendar feed, and you can tick,
   snooze or edit them like any other.
 - **Starting by itself**: a schedule set to start when a deal is won (or lost)
   also starts when you mark a deal won (or lost), from the app, the command
@@ -84,20 +84,23 @@ from that computer.
 
 ## Today
 
-**Today**, at the top of the sidebar (++g++ then ++a++), is the page to start
-the day with. Its count adds up overdue and due-today tasks and deals with no
-next task. The page shows:
+**Today**, at the top of the sidebar (++g++ then ++a++), is the page you
+land on after signing in. It opens on your own work; **Team** shows everyone's.
+Its count in the sidebar adds up your overdue and due-today tasks and your
+rotting deals. The page shows:
 
 - **Four tiles**: the open pipeline (deals and value), deals won this month,
   tasks overdue or due today, and rotting deals (tinted when there are any).
-- **Overdue and due today**: everyone's tasks, with the same complete,
-  **Tomorrow** and **Next week** buttons as the Tasks page.
+- **Overdue and due today**: tasks, with the same complete,
+  **Tomorrow** and **Next week** buttons as the Tasks page. Ticked one by
+  mistake? **Undo** appears at the top.
 - **Rotting deals**: open deals that have gone longer than their stage's
   rotting limit with no activity, oldest first, with the stage, the days idle,
   the value and the owner. It appears only when a deal is rotting; see
   [Deals that have gone quiet](deals.md#deals-that-have-gone-quiet).
 - **Deals with no next task**: open deals that have no open task about them.
-  Add a task on the deal to take it off this list.
+  Add a task on the deal to take it off this list. It stops at ten, with a
+  link to the rest.
 - **Recent team activity**: the last ten calls, notes, meetings and messages
   logged by anyone, with who, when and on which record.
 

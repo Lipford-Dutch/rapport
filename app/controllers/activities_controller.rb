@@ -11,9 +11,11 @@ class ActivitiesController < ApplicationController
 
   def create
     @subject = find_subject
+    @scope = params[:scope].presence_in(%w[all direct]) if @subject.is_a?(Company)
     @activity = @subject.activities.build(activity_params.merge(user: Current.user))
 
-    if @activity.save
+    if assign_occurred_at && @activity.save
+      @timeline = shown_timeline unless shown_timeline.first == @activity
       respond_to do |format|
         format.turbo_stream
         format.html { redirect_to @subject, notice: "Activity logged.", status: :see_other }
@@ -32,7 +34,8 @@ class ActivitiesController < ApplicationController
 
   def update
     @return_to = safe_return_path(params[:return_to])
-    if @activity.update(activity_params)
+    @activity.assign_attributes(activity_params)
+    if assign_occurred_at && @activity.save
       redirect_to back_path, notice: "Activity updated.", status: :see_other
     else
       render :edit, status: :unprocessable_entity
@@ -88,6 +91,39 @@ class ActivitiesController < ApplicationController
 
     def back_path
       @return_to || polymorphic_path(@activity.subject)
+    end
+
+    # The timeline on the page the entry was logged from.
+    def shown_timeline
+      @subject.is_a?(Company) && @scope != "direct" ? @subject.rolled_up_timeline : @subject.timeline
+    end
+
+    # When it happened, from the form: blank leaves it as it is (now, for a new
+    # entry). False, with the error on the entry, for a time that cannot be
+    # read or is still to come; a minute's grace covers a fast clock.
+    def assign_occurred_at
+      value = params[:activity][:occurred_at]
+      return true if value.blank?
+
+      time = parse_time(value)
+      # The field holds minutes: one left alone must not trim the seconds.
+      return true if time && @activity.occurred_at&.change(sec: 0) == time.change(sec: 0)
+
+      if time.nil?
+        @activity.errors.add(:base, "When is not a date and time")
+      elsif time > 1.minute.from_now
+        @activity.errors.add(:base, "When cannot be in the future")
+      else
+        @activity.occurred_at = time
+        return true
+      end
+      false
+    end
+
+    def parse_time(value)
+      Time.zone.parse(value.to_s)
+    rescue ArgumentError
+      nil
     end
 
     def activity_params

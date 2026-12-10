@@ -14,21 +14,22 @@
         </span>
       <% end %>
     </summary>
-    <dl class="facts" aria-labelledby="custom-group-<%= idx %>-heading">
-      <% fields.each do |field| %>
-        <% raw = record.raw_custom_value(field.key) %>
-        <dt><%= field.label %></dt>
-        <dd>
-          <%= render "shared/inline_field",
-            record: record,
-            field_key: "custom:#{field.key}",
-            label: field.label,
-            linked: field.linked_value?,
-            empty: raw.nil? || raw.to_s.strip.empty? do %>
-            <%= format_custom_value(record, field) %>
-          <% end %>
-        </dd>
-      <% end %>
-    </dl>
+    <% empty, filled = fields.partition { |field| empty_custom_value?(record, field) } %>
+    <% if filled.any? %>
+      <dl class="facts" aria-labelledby="custom-group-<%= idx %>-heading">
+        <%= render partial: "shared/custom_field_fact", collection: filled, as: :field, locals: { record: record, empty: false } %>
+      </dl>
+    <% end %>
+    <% if empty.any? %>
+      <details class="empty-fields">
+        <summary class="empty-fields__toggle">
+          <span class="empty-fields__show">Show <%= pluralize(empty.size, "empty field") %></span>
+          <span class="empty-fields__hide">Hide <%= pluralize(empty.size, "empty field") %></span>
+        </summary>
+        <dl class="facts" aria-label="Empty fields in <%= group_name || "Custom fields" %>">
+          <%= render partial: "shared/custom_field_fact", collection: empty, as: :field, locals: { record: record, empty: true } %>
+        </dl>
+      </details>
+    <% end %>
   </details>
 <% end %>

@@ -1,1 +1,7 @@
-<%= turbo_stream.replace dom_id(task), partial: "tasks/task", locals: { task: task, today: today } %>
+<% if params[:from] == "today" %>
+  <%= turbo_stream.replace "today_work", partial: "needs_attention/work",
+        locals: { today: Today.new(member: Current.user, scope: params[:owner], date: today), changed: changed } %>
+<% else %>
+  <%= turbo_stream.replace dom_id(task), partial: "tasks/task", locals: { task: task, today: today, from: (params[:from] == "record" ? "record" : nil) } %>
+<% end %>
+<%= render "shared/nav_counts" %>

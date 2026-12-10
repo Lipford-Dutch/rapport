@@ -1,0 +1,9 @@
+<%# When it happened; left blank, now. %>
+<label class="when-field">
+  <span>When</span>
+  <%= form.datetime_local_field :occurred_at, value: activity.occurred_at&.strftime("%Y-%m-%dT%H:%M"), class: "input when-field__input num",
+        id: dom_id(activity, :occurred_at), data: { controller: "local-datetime", local_datetime_at_value: activity.occurred_at&.iso8601 } %>
+  <% if activity.new_record? %>
+    <span class="when-field__hint">blank for now</span>
+  <% end %>
+</label>

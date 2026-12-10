@@ -3,8 +3,7 @@ module CustomFieldsHelper
     return tag.span("None", class: "muted") unless date
 
     parsed = date.is_a?(Date) ? date : Date.iso8601(date.to_s)
-    label = parsed.year == Time.current.utc.year ? parsed.strftime("%b %-d") : parsed.strftime("%b %-d, %Y")
-    tag.time(label, datetime: parsed.iso8601, title: parsed.iso8601, class: "num")
+    tag.time(parsed.strftime("%b %-d, %Y"), datetime: parsed.iso8601, title: parsed.iso8601, class: "num")
   rescue Date::Error
     date.to_s
   end
@@ -28,9 +27,7 @@ module CustomFieldsHelper
       email = value.to_s
       URI::MailTo::EMAIL_REGEXP.match?(email) ? mail_to(email, email, class: "table__link") : email
     when "phone"
-      phone = value.to_s
-      digits = phone.gsub(/[^0-9+]/, "")
-      digits.present? ? link_to(phone, "tel:#{digits}", class: "table__link num") : phone
+      phone_link(value.to_s)
     when "checkbox"
       format_checkbox_value(value)
     when "multi_select"
@@ -44,6 +41,12 @@ module CustomFieldsHelper
     else
       value.to_s
     end
+  end
+
+  # A field with nothing in it: unset, blank, or a multi-select with no choice.
+  def empty_custom_value?(record, field)
+    raw = record.raw_custom_value(field.key)
+    raw.nil? || (raw.respond_to?(:empty?) && raw.empty?) || raw.to_s.strip.empty?
   end
 
   def format_checkbox_value(value)

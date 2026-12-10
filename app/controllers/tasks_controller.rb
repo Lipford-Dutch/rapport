@@ -9,7 +9,9 @@ class TasksController < ApplicationController
 
   def index
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
+    @owner = Today::SCOPES.include?(params[:owner]) ? params[:owner] : default_owner
     scope = Task.includes(:owner, :subject)
+    scope = scope.where(owner: Current.user) if @owner == "mine"
     scope = @view == "done" ? scope.done.order(completed_at: :desc, id: :desc) : scope.open.ordered
     return stream_csv(Rapport::Importer::Export.new("Task", scope), "tasks-#{@view}") if request.format.csv?
 
@@ -28,9 +30,16 @@ class TasksController < ApplicationController
     @task.owner ||= Current.user
 
     if @task.save
-      redirect_to (@subject || tasks_path), notice: "Task added.", status: :see_other
+      respond_to do |format|
+        # On a record's page only its task list is redrawn, so the page keeps its place.
+        format.turbo_stream { @subject ? render(:create) : redirect_to(tasks_path, notice: added_notice, status: :see_other) }
+        format.html { redirect_to (@subject || tasks_path), notice: added_notice, status: :see_other }
+      end
     elsif @subject
-      redirect_to @subject, alert: @task.errors.full_messages.to_sentence, status: :see_other
+      respond_to do |format|
+        format.turbo_stream { render :create, status: :unprocessable_entity }
+        format.html { redirect_to @subject, alert: @task.errors.full_messages.to_sentence, status: :see_other }
+      end
     else
       render :new, status: :unprocessable_entity
     end
@@ -62,12 +71,12 @@ class TasksController < ApplicationController
     end
 
     @task.reschedule!(due_on)
-    respond_with_task("Task moved to #{due_on.strftime('%b %-d')}.")
+    respond_with_task("Task moved to #{due_on.strftime('%b %-d, %Y')}.")
   end
 
   def complete
     @task.complete!
-    respond_with_task("Task completed.")
+    respond_with_task("Task completed.", undo: reopen_task_path(@task))
   end
 
   def reopen
@@ -76,13 +85,28 @@ class TasksController < ApplicationController
   end
 
   private
+    # A list opens on one's own tasks; a CSV link that names no owner keeps
+    # meaning every task.
+    def default_owner
+      request.format.csv? ? "team" : "mine"
+    end
+
     def set_task
       @task = Task.includes(:owner, :subject).find(params[:id])
     end
 
-    def respond_with_task(notice)
+    # The task list opens on one's own tasks, so a task given to someone else
+    # says whose list it went to.
+    def added_notice
+      @task.owner == Current.user ? "Task added." : "Task added for #{@task.owner.name}."
+    end
+
+    def respond_with_task(notice, undo: nil)
       respond_to do |format|
-        format.turbo_stream { render :update, locals: { task: @task, today: Date.current } }
+        format.turbo_stream do
+          changed = { text: "#{notice.delete_suffix('.')}: #{@task.title}", undo: undo }
+          render :update, locals: { task: @task, today: Date.current, changed: changed }
+        end
         format.html { redirect_back_or_to tasks_path, notice: notice, status: :see_other }
       end
     end

@@ -1,0 +1,11 @@
+<dt><%= field.label %></dt>
+<dd>
+  <%= render "shared/inline_field",
+    record: record,
+    field_key: "custom:#{field.key}",
+    label: field.label,
+    linked: field.linked_value?,
+    empty: empty do %>
+    <%= format_custom_value(record, field) %>
+  <% end %>
+</dd>

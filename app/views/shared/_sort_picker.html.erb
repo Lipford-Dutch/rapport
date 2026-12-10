@@ -1,0 +1,21 @@
+<%# Sorting for a phone, where a table's column headers are hidden.
+    options: [label, column] pairs; path: the list's path for some params. %>
+<% current = options.find { |_, column| column == sort } %>
+<% options = [ [ "Default order", "" ] ] + options unless current %>
+<%= form_with url: path.call({}), method: :get, class: "sort-picker", data: { controller: "auto-submit" } do %>
+  <% base_params.except(:sort, :dir, :page).each do |key, value| %>
+    <% Array(value).each do |item| %>
+      <%= hidden_field_tag value.is_a?(Array) ? "#{key}[]" : key, item, id: nil %>
+    <% end %>
+  <% end %>
+  <%= hidden_field_tag :dir, direction, id: nil %>
+  <label for="sort-picker">Sort by</label>
+  <%= select_tag :sort, options_for_select(options, sort), id: "sort-picker", class: "input", data: { action: "auto-submit#submit" } %>
+  <% flipped = direction == "desc" ? "asc" : "desc" %>
+  <%= link_to path.call(base_params.merge(sort: sort.presence, dir: flipped).compact), class: "button",
+        aria: { label: direction == "desc" ? "Descending; sort ascending" : "Ascending; sort descending" } do %>
+    <%= icon("arrow-up-down", size: :sm) %>
+    <span><%= direction == "desc" ? "Descending" : "Ascending" %></span>
+  <% end %>
+  <noscript><%= submit_tag "Sort", name: nil, class: "button" %></noscript>
+<% end %>

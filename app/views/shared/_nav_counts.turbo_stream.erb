@@ -1,0 +1,6 @@
+<%# The sidebar's counts of work, after a change to it. %>
+<% primary_navigation_items.select { |item| %i[attention tasks].include?(item.key) }.each do |item| %>
+  <%= turbo_stream.replace "nav_count_#{item.key}" do %>
+    <%= nav_count(item) %>
+  <% end %>
+<% end %>

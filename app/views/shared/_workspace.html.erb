@@ -1,4 +1,10 @@
-<%# Linked deals, open tasks and the activity timeline for a contact or company. %>
-<%= render "deals/linked", subject: subject, deals: subject.deals.active.includes(:stage, :owner).order(updated_at: :desc, id: :desc) %>
+<%# The main column of a contact or company: log something, what is next, what
+    it is linked to, what happened, and files last. A block adds sections
+    before the timeline. %>
+<%= render "activities/compose", subject: subject, scope: local_assigns[:activity_scope] %>
 <%= render "tasks/linked", subject: subject, tasks: subject.open_tasks %>
+<%= render "shared/notes", record: subject %>
+<%= render "deals/linked", subject: subject, deals: subject.deals.active.includes(:stage, :owner).order(updated_at: :desc, id: :desc) %>
+<%= yield %>
 <%= render "activities/timeline", subject: subject, activities: local_assigns[:activities] || subject.timeline, scope: local_assigns[:activity_scope] %>
+<%= render "shared/files", record: subject %>

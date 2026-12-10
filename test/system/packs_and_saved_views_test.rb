@@ -7,6 +7,8 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_selector "h1", text: "Today"
+    visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
 

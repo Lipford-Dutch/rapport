@@ -11,6 +11,7 @@
     <meta name="turbo-cache-control" content="no-preview">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
+    <%= render "shared/theme_script" %>
 
     <%= yield :head %>
 
@@ -27,11 +28,11 @@
     data-controller="shortcuts drawer search menu"
     data-shortcut-routes="<%= keyboard_shortcut_routes(create_path: content_for(:shortcut_create_path)).to_json %>"
     data-search-url-value="<%= search_path %>"
-    data-action="keydown.esc@window->drawer#keydown keydown.esc@window->menu#escape click@document->menu#clickOutside shortcuts:search->search#open turbo:before-cache@document->search#close"
+    data-action="keydown.esc@window->drawer#keydown keydown.esc@window->menu#escape click@document->menu#clickOutside shortcuts:search->search#open turbo:before-cache@document->search#close turbo:before-cache@document->drawer#close"
   >
     <a class="skip-link" href="#main">Skip to main content</a>
 
-    <header class="mobile-bar">
+    <header class="mobile-bar" data-drawer-target="page">
       <button
         type="button"
         class="button button--quiet button--icon"
@@ -57,7 +58,7 @@
       <div class="sidebar-backdrop" data-drawer-target="backdrop" data-action="click->drawer#close"></div>
       <%= render "shared/sidebar" %>
 
-      <main id="main" class="main" tabindex="-1">
+      <main id="main" class="main" tabindex="-1" data-drawer-target="page">
         <%= render "shared/flash" %>
         <%= yield %>
       </main>

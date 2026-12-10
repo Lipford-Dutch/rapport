@@ -2,6 +2,7 @@
 <% content_for :shortcut_create_path, new_task_path %>
 
 <%= render "shared/page_heading", title: "Tasks" do %>
+  <%= render "shared/owner_filter", current: @owner, path: ->(owner) { tasks_path(view: @view, owner: owner) } %>
   <%= link_to new_task_path, class: "button button--primary" do %>
     <%= icon("plus") %>
     <span>Add a task</span>
@@ -15,13 +16,13 @@
 <div class="view-bar">
   <nav class="view-tabs" aria-label="Task views">
     <% TasksController::VIEWS.each do |view| %>
-      <%= link_to view.capitalize, tasks_path(view: view), "aria-current": (@view == view ? "page" : nil) %>
+      <%= link_to view.capitalize, tasks_path(view: view, owner: @owner), "aria-current": (@view == view ? "page" : nil) %>
     <% end %>
   </nav>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "task") %></span>
   <div class="view-bar__end">
-    <%= link_to tasks_path(view: @view, format: "csv"), class: "button", download: "", data: { turbo: false } do %>
+    <%= link_to tasks_path(view: @view, owner: @owner, format: "csv"), class: "button", download: "", data: { turbo: false } do %>
       <%= icon("download", size: :sm) %>
       <span>Export</span>
     <% end %>
@@ -32,10 +33,10 @@
   <ul class="tasks" aria-label="<%= @view.capitalize %> tasks">
     <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
   </ul>
-  <%= render "shared/pagination", page: @page, base_params: { view: @view } %>
+  <%= render "shared/pagination", page: @page, base_params: { view: @view, owner: @owner } %>
 <% else %>
   <div class="empty">
-    <p><%= @view == "done" ? "No finished tasks yet." : "No open tasks." %></p>
+    <p><%= @view == "done" ? "No finished tasks yet." : (@owner == "mine" ? "You have no open tasks." : "No open tasks.") %></p>
   </div>
 <% end %>
 

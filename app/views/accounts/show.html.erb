@@ -1,0 +1,49 @@
+<% content_for :title, "Your account" %>
+
+<%= render "shared/page_heading", title: "Your account", subtitle: "#{current_user.name} · #{current_user.email_address} · #{current_user.role.capitalize}" %>
+
+<section class="fact-group" aria-labelledby="password-heading">
+  <h2 id="password-heading" class="fact-group__title">Change your password</h2>
+  <%= render "shared/form_errors", record: current_user %>
+  <%= form_with url: password_account_path, method: :patch, class: "form form--narrow" do |form| %>
+    <%# For password managers, which save a password against a user name. %>
+    <%= hidden_field_tag :username, current_user.email_address, id: nil, autocomplete: "username" %>
+    <div class="field">
+      <%= form.label :current_password, "Current password" %>
+      <%= form.password_field :current_password, required: true, maxlength: 72, autocomplete: "current-password", class: "input" %>
+    </div>
+    <div class="field">
+      <%= form.label :password, "New password" %>
+      <%= form.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input", "aria-describedby": "password-hint" %>
+      <p class="hint" id="password-hint">At least 8 characters. Changing it signs you out everywhere else.</p>
+    </div>
+    <div class="field">
+      <%= form.label :password_confirmation, "Confirm new password" %>
+      <%= form.password_field :password_confirmation, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+    </div>
+    <div class="actions">
+      <%= form.submit "Change password", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="sessions-heading">
+  <div class="fact-group__head">
+    <h2 id="sessions-heading" class="fact-group__title">Where you are signed in</h2>
+    <% if @sessions.size > 1 %>
+      <%= button_to "Sign out other sessions", other_sessions_account_path, method: :delete, class: "button" %>
+    <% end %>
+  </div>
+  <p class="hint">A browser you have not used for <%= Session::LIFETIME.in_days.to_i %> days is signed out by itself.</p>
+  <ul class="sessions">
+    <% @sessions.each do |session| %>
+      <li class="sessions__item" id="<%= dom_id(session) %>">
+        <span class="sessions__browser"><%= browser_label(session.user_agent) %></span>
+        <% if session == Current.session %>
+          <span class="chip">This browser</span>
+        <% end %>
+        <span class="meta num"><%= safe_join([ session.ip_address.presence, safe_join([ "last used ", format_date(session.updated_at, with_time: true) ]) ].compact, " · ") %></span>
+      </li>
+    <% end %>
+  </ul>
+</section>

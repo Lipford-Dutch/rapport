@@ -10,9 +10,17 @@ Rails.application.routes.draw do
   resources :users, only: %i[ index create ] do
     member do
       patch :reset_password
+      patch :promote
+      patch :demote
       patch :deactivate
       patch :reactivate
     end
+  end
+
+  # The signed-in member's own password and signed-in browsers.
+  resource :account, only: :show do
+    patch :password, action: :update_password
+    delete :other_sessions, action: :sign_out_others
   end
 
   resources :custom_fields, only: %i[ index create edit update ] do
@@ -67,6 +75,7 @@ Rails.application.routes.draw do
   end
 
   get "attention" => "needs_attention#show", as: :needs_attention
+  get "attention/deals" => "needs_attention#deals", as: :deals_without_next_task
   get "reports" => "reports#show", as: :reports
   get "search" => "search#show", as: :search
 
@@ -148,5 +157,5 @@ Rails.application.routes.draw do
   get "calendar/:token.ics" => "calendar_feeds#show", as: :calendar_feed, format: false, defaults: { format: "ics" }
   resource :calendar_token, only: :update
 
-  root "contacts#index"
+  root "needs_attention#show"
 end

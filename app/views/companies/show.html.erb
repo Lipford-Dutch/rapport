@@ -49,8 +49,8 @@
 
       <dt>Phone</dt>
       <dd>
-        <%= render "shared/inline_field", record: @company, field_key: "phone", label: "Phone", empty: @company.phone.blank? do %>
-          <%= @company.phone %>
+        <%= render "shared/inline_field", record: @company, field_key: "phone", label: "Phone", linked: true, empty: @company.phone.blank? do %>
+          <%= phone_link(@company.phone) %>
         <% end %>
       </dd>
 
@@ -83,52 +83,48 @@
   <%= render "shared/custom_fields_rail", record: @company %>
 <% end %>
 
-<%= render "shared/detail_layout", rail: rail_content do %>
-  <%= render "shared/notes", record: @company %>
-
-  <section class="fact-group" aria-labelledby="company-contacts-heading">
-    <div class="fact-group__head">
-      <h2 id="company-contacts-heading" class="fact-group__title">Contacts</h2>
-      <%= link_to new_contact_path(company_id: @company.id), class: "button" do %>
-        <%= icon("plus") %>
-        <span>Add a contact</span>
-      <% end %>
-    </div>
-
-    <% if @contacts.any? %>
-      <div class="table-wrap">
-        <table class="table table--responsive" data-controller="row-link">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Title</th>
-              <th scope="col">Email</th>
-              <th scope="col">Phone</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% @contacts.each do |contact| %>
-              <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
-                <td data-label="Name">
-                  <%= link_to contact, class: "table__name" do %>
-                    <%= avatar(contact) %>
-                    <span><%= contact.full_name %></span>
-                  <% end %>
-                </td>
-                <td data-label="Title"><%= display_value(contact.title) %></td>
-                <td data-label="Email"><%= display_value(contact.email) %></td>
-                <td data-label="Phone"><%= display_value(contact.phone) %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
+<%= render "shared/detail_layout", rail: rail_content, rail_summary: [ @company.phone, (external_link_label(@company.website) if @company.website.present?) ].compact_blank.join(" · ") do %>
+  <%= render layout: "shared/workspace", locals: { subject: @company, activities: @activities, activity_scope: @activity_scope } do %>
+    <section class="fact-group" aria-labelledby="company-contacts-heading">
+      <div class="fact-group__head">
+        <h2 id="company-contacts-heading" class="fact-group__title">Contacts</h2>
+        <%= link_to new_contact_path(company_id: @company.id), class: "button" do %>
+          <%= icon("plus") %>
+          <span>Add a contact</span>
+        <% end %>
       </div>
-    <% else %>
-      <p class="muted">No contacts linked to this company.</p>
-    <% end %>
-  </section>
 
-  <%= render "shared/files", record: @company %>
-
-  <%= render "shared/workspace", subject: @company, activities: @activities, activity_scope: @activity_scope %>
+      <% if @contacts.any? %>
+        <div class="table-wrap">
+          <table class="table table--responsive table--compact" data-controller="row-link">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Title</th>
+                <th scope="col">Email</th>
+                <th scope="col">Phone</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @contacts.each do |contact| %>
+                <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
+                  <td data-label="Name">
+                    <%= link_to contact, class: "table__name" do %>
+                      <%= avatar(contact) %>
+                      <span><%= contact.full_name %></span>
+                    <% end %>
+                  </td>
+                  <td data-label="Title" class="table__sub"><%= display_value(contact.title) %></td>
+                  <td data-label="Email"><%= display_value(contact.email) %></td>
+                  <td data-label="Phone" class="table__lead"><%= phone_link(contact.phone) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <p class="muted">No contacts linked to this company.</p>
+      <% end %>
+    </section>
+  <% end %>
 <% end %>

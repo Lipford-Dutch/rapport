@@ -51,8 +51,8 @@
 
       <dt>Phone</dt>
       <dd>
-        <%= render "shared/inline_field", record: @contact, field_key: "phone", label: "Phone", empty: @contact.phone.blank? do %>
-          <%= @contact.phone %>
+        <%= render "shared/inline_field", record: @contact, field_key: "phone", label: "Phone", linked: true, empty: @contact.phone.blank? do %>
+          <%= phone_link(@contact.phone) %>
         <% end %>
       </dd>
 
@@ -92,10 +92,6 @@
   <%= render "shared/custom_fields_rail", record: @contact %>
 <% end %>
 
-<%= render "shared/detail_layout", rail: rail_content do %>
-  <%= render "shared/notes", record: @contact %>
-
-  <%= render "shared/files", record: @contact %>
-
+<%= render "shared/detail_layout", rail: rail_content, rail_summary: [ @contact.phone, @contact.email ].compact_blank.join(" · ") do %>
   <%= render "shared/workspace", subject: @contact %>
 <% end %>

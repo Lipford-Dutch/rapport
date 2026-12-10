@@ -41,10 +41,16 @@
 .menu__item:hover { background: var(--surface-hover); color: var(--ink); }
 .menu__item--danger { color: var(--danger); }
 .menu__item--danger:hover { background: var(--danger-tint); color: var(--danger); }
+/* A native popover (Reset password, a board card's Move): in the top layer, so no scrolling container clips it. The popover controller places it. */
+.popover { position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-100); color: var(--ink); box-shadow: var(--shadow-md); cursor: auto; }
+.popover:popover-open { display: grid; gap: 2px; }
+.popover--form { min-width: 260px; padding: var(--space-3); }
+.popover--form:popover-open { gap: var(--space-2); }
 .menu__separator { height: 1px; margin: var(--space-1) 0; background: var(--line); }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) {
   .button,
   .segmented button, .segmented a { min-height: 44px; }
+  .menu__item { min-height: 44px; }
   .button--icon { width: 44px; min-height: 44px; }
 }

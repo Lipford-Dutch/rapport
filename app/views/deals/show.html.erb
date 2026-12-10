@@ -47,7 +47,10 @@
       </dd>
 
       <dt>Status</dt>
-      <dd><%= deal_state(@deal) %></dd>
+      <dd><%= @deal.open? ? "Open" : deal_state(@deal) %></dd>
+
+      <dt>Stage</dt>
+      <dd><%= @deal.stage.name %></dd>
 
       <% if @deal.lost? %>
         <dt>Lost reason</dt>
@@ -105,9 +108,10 @@
   <%= render "shared/custom_fields_rail", record: @deal %>
 <% end %>
 
-<%= render "shared/detail_layout", rail: rail_content do %>
+<%= render "shared/detail_layout", rail: rail_content, rail_summary: safe_join([ money(@deal.value), @deal.contact.full_name, @deal.owner.name ], " · ") do %>
   <%= render "stage_bar", deal: @deal, stages: @stages %>
+  <%= render "activities/compose", subject: @deal %>
   <%= render "tasks/linked", subject: @deal, tasks: @tasks %>
-  <%= render "shared/files", record: @deal %>
   <%= render "activities/timeline", subject: @deal, activities: @activities %>
+  <%= render "shared/files", record: @deal %>
 <% end %>

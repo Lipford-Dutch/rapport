@@ -1,0 +1,14 @@
+<% content_for :title, "Deals with no next task" %>
+
+<%= render "shared/page_heading", title: "Deals with no next task",
+  breadcrumb: safe_join([ link_to("Today", needs_attention_path(owner: @today.scope)), " / Deals with no next task" ]) do %>
+  <%= render "shared/owner_filter", current: @today.scope, path: ->(owner) { deals_without_next_task_path(owner: owner) } %>
+<% end %>
+
+<p class="view-bar__count"><%= pluralize(@page.total_count, "deal") %></p>
+<% if @page.records.any? %>
+  <%= render "needs_attention/taskless_deals", deals: @page.records %>
+  <%= render "shared/pagination", page: @page, base_params: { owner: @today.scope } %>
+<% else %>
+  <div class="empty"><p><%= @today.mine? ? "Each of your open deals has a next task." : "Every open deal has a next task." %></p></div>
+<% end %>

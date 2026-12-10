@@ -5,6 +5,8 @@ class SavedView < ApplicationRecord
   VALUELESS_OPS = %w[is_empty is_present].freeze
   DIRECTIONS = %w[asc desc].freeze
 
+  belongs_to :created_by, class_name: "User", optional: true
+
   normalizes :key, with: ->(v) { v.to_s.strip.downcase }
   normalizes :name, with: ->(v) { v.to_s.strip }
   normalizes :pack_name, with: ->(v) { v.to_s.strip.downcase.presence }
@@ -32,6 +34,11 @@ class SavedView < ApplicationRecord
 
   def from_pack?
     pack_name.present?
+  end
+
+  # Views are shared: the member who made one, or an owner, may delete it.
+  def deletable_by?(member)
+    member.present? && (member.owner? || (created_by_id.present? && created_by_id == member.id))
   end
 
   def sort_field

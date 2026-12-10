@@ -107,7 +107,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "deleting a view removes it and returns to its list; a pack view says the pack brings it back" do
-    sign_in_as(users(:member))
+    sign_in_as(users(:owner))
     view = saved_views(:high_value_deals)
 
     get edit_saved_view_path(view)
@@ -206,5 +206,26 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
 
     get companies_path(saved_view: SavedView.find_by!(name: "Extra 3").key)
     assert_select "details.sidebar-disclosure[open]"
+  end
+
+  test "only a view's maker or an owner may delete it" do
+    sign_in_as(users(:member))
+    pack_view = saved_views(:high_value_deals)
+    get edit_saved_view_path(pack_view)
+    assert_select "#delete_view_heading", 0
+    assert_select ".sidebar-view button", text: /Delete/, count: 0
+    assert_no_difference("SavedView.count") { delete saved_view_path(pack_view) }
+    assert_redirected_to deals_path(saved_view: pack_view.key)
+    assert_match "or an owner", flash[:alert]
+
+    post saved_views_path, params: { saved_view: { record_type: "Contact", name: "Mine", filters: [] } }
+    mine = SavedView.find_by!(name: "Mine")
+    assert_equal users(:member), mine.created_by
+    post duplicate_saved_view_path(pack_view)
+    assert_equal users(:member), SavedView.order(:id).last.created_by
+    assert_difference("SavedView.count", -1) { delete saved_view_path(mine) }
+
+    others = SavedView.create!(record_type: "Contact", name: "Owner's", created_by: users(:owner))
+    assert_no_difference("SavedView.count") { delete saved_view_path(others) }
   end
 end

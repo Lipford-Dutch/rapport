@@ -110,6 +110,6 @@
 
   <div class="actions">
     <%= form.submit saved_view.new_record? ? "Save view" : "Update view", class: "button button--primary" %>
-    <%= link_to "Cancel", saved_view.persisted? ? saved_view_list_path(saved_view) : root_path, class: "button button--quiet" %>
+    <%= link_to "Cancel", saved_view_list_path(saved_view), class: "button button--quiet" %>
   </div>
 <% end %>

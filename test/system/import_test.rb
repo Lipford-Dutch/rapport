@@ -6,6 +6,8 @@ class ImportTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_selector "h1", text: "Today"
+    visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
 
@@ -38,6 +40,11 @@ class ImportTest < ApplicationSystemTestCase
       assert_text "To create\n3"
       assert_text "To update\n1"
     end
+
+    # The first click disables the button (a synthetic event submits nothing).
+    page.execute_script("document.getElementById('import-run-form').dispatchEvent(new Event('submit', { cancelable: true }))")
+    assert_button "Importing...", disabled: true
+    visit preview_import_path
 
     click_button "Import 4 contacts"
     assert_selector "h1", text: "Import finished"

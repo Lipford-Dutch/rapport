@@ -39,22 +39,31 @@
             </td>
             <td data-label="Actions">
               <div class="actions">
-                <details class="menu">
-                  <summary class="button">Reset password</summary>
-                  <div class="menu__list">
-                    <%= form_with url: reset_password_user_path(user), method: :patch, class: "form" do |form| %>
-                      <div class="field">
-                        <%= form.label :password, "New password", for: "user_#{user.id}_password" %>
-                        <%= form.password_field :password, id: "user_#{user.id}_password", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
-                      </div>
-                      <div class="field">
-                        <%= form.label :password_confirmation, "Confirm", for: "user_#{user.id}_password_confirmation" %>
-                        <%= form.password_field :password_confirmation, id: "user_#{user.id}_password_confirmation", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
-                      </div>
-                      <%= form.submit "Save password", class: "button button--primary" %>
-                    <% end %>
-                  </div>
-                </details>
+                <% if user == current_user %>
+                  <%= link_to "Change password", account_path, class: "button" %>
+                <% else %>
+                  <button type="button" class="button" popovertarget="<%= dom_id(user, :reset_password) %>" aria-label="Reset password for <%= user.name %>">Reset password</button>
+                  <%= form_with url: reset_password_user_path(user), method: :patch, id: dom_id(user, :reset_password), class: "popover popover--form",
+                        html: { popover: "auto", "aria-label": "Reset password for #{user.name}" }, data: { controller: "popover" } do |form| %>
+                    <div class="field">
+                      <%= form.label :password, "New password", for: "user_#{user.id}_password" %>
+                      <%= form.password_field :password, id: "user_#{user.id}_password", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+                    </div>
+                    <div class="field">
+                      <%= form.label :password_confirmation, "Confirm", for: "user_#{user.id}_password_confirmation" %>
+                      <%= form.password_field :password_confirmation, id: "user_#{user.id}_password_confirmation", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+                    </div>
+                    <%= form.submit "Save password", class: "button button--primary" %>
+                  <% end %>
+                <% end %>
+
+                <% if user.active? && user.member? %>
+                  <%= button_to "Make owner", promote_user_path(user), method: :patch, class: "button",
+                        form: { data: { turbo_confirm: "Make #{user.name} an owner? Owners manage users, custom fields and packs." } } %>
+                <% elsif user.active? && @active_owner_count > 1 %>
+                  <%= button_to "Make member", demote_user_path(user), method: :patch, class: "button",
+                        form: { data: { turbo_confirm: user == current_user ? "Step down as an owner? You will no longer be able to manage users." : "Make #{user.name} a member?" } } %>
+                <% end %>
 
                 <% unless user == current_user %>
                   <% if user.active? %>

@@ -116,4 +116,17 @@ class UserTest < ActiveSupport::TestCase
       assert_equal "1", count_out.strip
     end
   end
+
+  test "the last active owner can be neither demoted nor deactivated" do
+    owner = users(:owner)
+    assert_raises(ActiveRecord::RecordInvalid) { owner.demote! }
+    assert_raises(ActiveRecord::RecordInvalid) { owner.reload.deactivate! }
+    assert owner.reload.owner? && owner.active?
+
+    users(:member).promote!
+    owner.deactivate!
+    assert_raises(ActiveRecord::RecordInvalid) { users(:member).demote! }
+    owner.reload.reactivate!
+    assert_nothing_raised { users(:member).reload.demote! }
+  end
 end

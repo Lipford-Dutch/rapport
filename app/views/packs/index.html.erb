@@ -228,7 +228,7 @@
             <% end %>
             <% if Array(pack.pipelines).any? %>
               <label class="columns-form__option">
-                <%= check_box_tag :primary, "1", true, id: "primary_#{pack.name}" %>
+                <%= check_box_tag :primary, "1", !installed, id: "primary_#{pack.name}" %>
                 <span>Make this the main pipeline</span>
               </label>
             <% end %>

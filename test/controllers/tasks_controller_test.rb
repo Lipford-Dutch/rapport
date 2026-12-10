@@ -7,7 +7,7 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
 
   test "index lists open tasks with due chips, and done tasks on the Done tab" do
     travel_to Time.utc(2026, 2, 10, 12) do
-      get tasks_path
+      get tasks_path(owner: "team")
       assert_response :success
       assert_select "#task_401 .chip--overdue", "Overdue · 9d"
       assert_select "#task_402 .chip--attention", "Today"
@@ -16,7 +16,7 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
       assert_select "#task_401 a.task__about", "Northstar renewal"
     end
 
-    get tasks_path(view: "done")
+    get tasks_path(view: "done", owner: "team")
     assert_select "#task_403.task--done"
     assert_select "#task_401", 0
   end
@@ -85,5 +85,55 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     assert_select "#task_401"
     get deal_path(deals(:spring_order))
     assert_select "#task_403", 0, "a done task is not an open task"
+  end
+
+  test "the list opens on one's own tasks, and every link on it keeps the choice" do
+    get tasks_path
+    assert_select "#task_401"
+    assert_select "#task_402", 0
+    get tasks_path(owner: "team")
+    assert_select "#task_402"
+    assert_select "a[href=?]", tasks_path(view: "done", owner: "team"), text: "Done"
+    assert_select "a[href=?]", tasks_path(view: "open", owner: "team", format: "csv")
+  end
+
+  test "ticking a task on Today redraws its sections, tiles and the sidebar's counts" do
+    travel_to Time.utc(2026, 2, 10, 12) do
+      sign_in_as(users(:owner))
+      patch complete_task_path(tasks(:call_jordan), from: "today", owner: "mine"), as: :turbo_stream
+      assert_select "turbo-stream[action='replace'][target='today_work'] template" do
+        assert_select "[data-metric='due-tasks']", "0"
+        assert_select "#task_401", 0
+        assert_select "#taskless-deals a.table__name", "Northstar renewal"
+        assert_select ".today-status", /Task completed: Call Jordan/
+        assert_select "form[action=?]", reopen_task_path(tasks(:call_jordan))
+      end
+      assert_select "turbo-stream[target='nav_count_attention'] template span", "0"
+      assert_select "turbo-stream[target='nav_count_tasks'] template span", "2"
+
+      patch reschedule_task_path(tasks(:send_quote), preset: "tomorrow", from: "today", owner: "team"), as: :turbo_stream
+      assert_select "turbo-stream[target='today_work'] [data-metric='due-tasks']", "0"
+    end
+  end
+
+  test "a task ticked on its own record's page does not grow a link to that page" do
+    get deal_path(deals(:renewal))
+    assert_select "#task_401 input[name='from'][value='record']"
+    patch complete_task_path(tasks(:call_jordan), from: "record"), as: :turbo_stream
+    assert_select "turbo-stream[target='task_401'] a.task__about", 0
+  end
+
+  test "adding a task on a record redraws its task list in place; a bad one keeps what was typed" do
+    deal = deals(:long_deal)
+    post deal_tasks_path(deal), params: { task: { title: "Send samples", due_on: "2026-03-01", owner_id: 2 } }, as: :turbo_stream
+    assert_select "turbo-stream[action='replace'][target='tasks_deal_305'] template" do
+      assert_select ".task__title", "Send samples"
+      assert_select "[role=status]", /Task added for Sam Chen/
+    end
+
+    post deal_tasks_path(deal), params: { task: { title: "No date", due_on: "" } }, as: :turbo_stream
+    assert_response :unprocessable_entity
+    assert_select "[role=alert]", /Due on can't be blank/
+    assert_select "input[name='task[title]'][value='No date']"
   end
 end
