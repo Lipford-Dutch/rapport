@@ -1,8 +1,47 @@
 # rapport MCP Server
 
-`bin/rapport mcp` runs a local stdio [Model Context Protocol](https://modelcontextprotocol.io) server backed by the same `Rapport::Records` and ActiveRecord model rules as the web UI and CLI.
+rapport exposes a [Model Context Protocol](https://modelcontextprotocol.io) server backed by the same `Rapport::Records` and ActiveRecord model rules as the web UI, CLI, and REST API. It supports two first-class transports:
 
-## Starting the server
+- **Remote Streamable HTTP (`POST /mcp`)**: stateless HTTP MCP authenticated with a personal `Authorization: Bearer rap_<token>` header, ready for deployed servers, Claude Code, Codex, and custom agents. Each request builds a fresh server so custom field schemas, pipelines, templates, and schedules are never stale.
+- **Local stdio (`bin/rapport mcp`)**: runs locally over stdin/stdout for users with shell access to the install.
+
+## Connecting over Streamable HTTP (`/mcp`)
+
+Create a personal API token under **Settings → API & Agents** (`/settings/api`) or via `bin/rapport token create --user <email> --name "<label>"`.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http rapport https://crm.example.com/mcp \
+  --header "Authorization: Bearer rap_YOUR_TOKEN"
+```
+
+### Codex
+
+```bash
+export RAPPORT_TOKEN="rap_YOUR_TOKEN"
+codex mcp add rapport --url https://crm.example.com/mcp --bearer-token-env-var RAPPORT_TOKEN
+```
+
+### `.mcp.json`
+
+```json
+{
+  "mcpServers": {
+    "rapport": {
+      "type": "http",
+      "url": "https://crm.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer rap_YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+Pre-transport authentication (`401`), authorization (`403`), and rate-limit (`429`) errors return valid JSON-RPC 2.0 error frames. Read-only tokens (`access_level: "read_only"`) omit every write tool from `tools/list` and refuse write calls.
+
+## Starting the local stdio server
 
 ```bash
 bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]
@@ -13,37 +52,65 @@ bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]
 - `--read-only`: disables every write tool. Write tools are omitted from `tools/list`, and calling one returns an error.
 - Without `--as` (and with `RAPPORT_USER` unset), the server starts in read-only mode and says so in its `initialize` instructions.
 
-There are no API tokens or remote HTTP endpoints in v1; the server runs over stdio for a user who already has shell access to the install. `stdout` carries only JSON-RPC protocol frames; logs go to the Rails log file or `stderr`.
+`stdout` carries only JSON-RPC protocol frames; logs go to the Rails log file or `stderr`.
 
 ## Exposed tools
 
-Read-only tools (always registered):
+### Read-only tools (always registered)
 
 - `search`: full-text FTS5 search across contacts, companies, deals, and activities (including custom field values and tags), bounded by `limit` (default 20, max 50).
-- `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) with `limit` (default 50, max 200), `offset`, optional `view` (saved view key for contacts, companies, and deals; `@me` in a view means the acting member, and with none the result says it matched nothing), optional `pipeline` (a pipeline key, deals only), and optional `include_all` (includes archived records or completed tasks). Contacts, companies and deals carry `last_activity_at`: when a member last logged a call, note, meeting or message on the record (null if never), so a view such as `last_activity_at lt "@today-3"` finds records nobody has been in touch about.
-- `get_record`: fetch a single record by `type` and `id`.
-- `describe_fields`: inspect the active custom field definitions (key, label, type, select options, required flag, group) and configured pipeline stages. In `custom`, a `multi_select` value is a list of options, a `checkbox` a boolean, and a `currency` a number.
+- `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) returning a consistent `{ data, pagination, notes }` envelope, bounded by `limit` (default 50, max 200) and `offset`, with optional `view`, `pipeline` (deals only), `subject_type`/`subject_id` (activities), and `include_all`.
+- `get_record`: fetch a single record by `type` and `id` (for deals, also includes `stage_changes` history).
+- `describe_fields`: inspect the active custom field definitions and configured pipeline stages.
+- `describe_schema`: inspect the full workspace schema — custom fields grouped by record type, pipelines and stages (with `probability`, `rotting_days`, and `hidden`), saved views, active users, message templates, follow-up schedules, and installed packs.
+- `get_today`: fetch the Today command center snapshot (`scope: "mine"` or `"team"`): overdue and due-today tasks, rotting deals, taskless open deals, and summary totals.
+- `get_report`: fetch the pipeline report summary (`pipeline`, `range`: `30d`, `90d`, `12m`, or `all`): open pipeline by stage, weighted forecast by expected close month, stage conversion and stay times, won/lost by month, lost reasons, and member activity.
+- `render_template`: render a message template (`template` key or id) with merge variables filled in for a contact, company, or deal.
 
-Write tools (registered only when `--as` / `RAPPORT_USER` is set and `--read-only` is not passed):
+### Write tools (registered only with read-write access)
 
-- `create_record`: create a contact, company, deal, task, or activity. Pass standard attributes in `fields`, custom field values in `custom`, and tag names in `tags`.
+- `create_record`: create a contact, company, deal, task, or activity (`fields`, `custom`, `tags`).
 - `update_record`: update an existing record's `fields`, `custom` values, or `tags`.
-- `move_deal_stage`: move an open deal to another stage in its own pipeline (the stage key is looked up there only) and log the move on its timeline. Its description lists the stages of each active pipeline, the main one first.
+- `upsert_record`: create or update a contact, company, or deal by matching `external_id` (or contact `email`, or company `website`/`name`).
+- `archive_record`: archive a contact, company, or deal.
+- `restore_record`: restore an archived contact, company, or deal.
+- `move_deal_stage`: move an open deal to another stage in its own pipeline and log the move on its timeline.
+- `advance_deal`: advance an open deal to the next visible stage in its pipeline.
 - `close_deal`: mark an open deal as `won` or `lost` (`lost` requires `reason`).
+- `reopen_deal`: reopen a won or lost deal back to open status.
 - `log_activity`: log a `note`, `call`, `meeting`, or `message` on a contact, company, or deal timeline.
+- `pin_activity`: pin or unpin a member-written activity (`pinned: true|false`, up to 3 pinned per record).
+- `delete_activity`: delete a member-written activity (authors can delete their own; owners can delete any; system entries cannot be deleted).
 - `complete_task`: mark an open task complete.
+- `reopen_task`: reopen a completed task.
+- `reschedule_task`: reschedule a task's due date using `YYYY-MM-DD` or a preset (`tomorrow`, `next_week`).
+- `start_schedule`: start a follow-up task schedule on a deal or contact, creating one task per step.
+- `stop_schedule_run`: stop a running follow-up schedule run and remove its remaining open tasks.
 
-Tool descriptions and the `custom` object schema on `create_record` and `update_record` are built at server start from the installed custom field definitions, so an agent sees every field from the active industry pack. Deleting and archiving records are not exposed to agents in v1.
+## MCP Resources & Prompts
 
-Invalid writes return `isError: true` with the model's validation messages (never a stack trace or file path), including unknown, non-settable, or retired field keys. Unknown record ids and unknown saved view keys return a not-found error.
+Static resources and URI templates:
 
-To keep responses bounded, any single text field longer than 4,000 characters in an MCP response (such as long activity bodies or record notes) is truncated to 4,000 characters with `"truncated": true` beside it.
+- `rapport://schema` — full workspace schema JSON.
+- `rapport://today` — Today command center snapshot JSON.
+- `rapport://records/{type}/{id}` — single CRM record JSON.
+- `rapport://templates/{key}` — raw message template JSON.
 
-A single JSON-RPC request line over stdio is limited to 4 MB; a larger line causes the server to write an error to `stderr` and exit non-zero.
+Prompts:
 
-## Ruby path in GUI MCP clients
+- `daily_briefing` — daily CRM briefing from Today (`scope`: `mine` or `team`).
+- `draft_followup` — personalized follow-up draft for a record (`subject_type`, `subject_id`, optional `template_key`, `goal`).
+- `prep_for_call` — call-prep brief with record facts, recent timeline, and open tasks (`subject_type`, `subject_id`).
 
-`bin/rapport` uses `#!/usr/bin/env ruby`. On macOS, a client started from a GUI or `launchd` often inherits a minimal `PATH` (`/usr/bin:/bin`) and finds the system Ruby 2.6 instead of Ruby 3.4. Point the client at the full Ruby 3.4 binary (or a small wrapper script that sets `PATH`):
+## Error handling & response bounds
+
+Invalid writes return `isError: true` with a structured JSON payload (`{ "error": { "code", "message", "details" } }`) containing the model's validation messages (never a stack trace or file path).
+
+To keep responses bounded, any single text field longer than 4,000 characters in an MCP response is truncated to 4,000 characters with `"truncated": true` beside it. A single JSON-RPC request line over stdio is limited to 4 MB.
+
+## Ruby path in GUI stdio MCP clients
+
+`bin/rapport` uses `#!/usr/bin/env ruby`. On macOS, a client started from a GUI or `launchd` often inherits a minimal `PATH` (`/usr/bin:/bin`) and finds the system Ruby 2.6 instead of Ruby 3.4. Point the client at the full Ruby 3.4 binary (or connect over Streamable HTTP `/mcp` instead):
 
 ```toml
 [mcp_servers.rapport]
@@ -53,36 +120,3 @@ args = ["/path/to/rapport/bin/rapport", "mcp", "--as", "member@example.com", "--
 [mcp_servers.rapport.env]
 RAPPORT_DATA = "/path/to/rapport-data"
 ```
-
-## Connecting to Claude Code
-
-Read-write (attributed to a team member, with a custom `RAPPORT_DATA` directory):
-
-```bash
-claude mcp add rapport \
-  -e RAPPORT_DATA=/path/to/rapport-data \
-  -- /path/to/rapport/bin/rapport mcp --as member@example.com --agent "Claude Code"
-```
-
-Read-only:
-
-```bash
-claude mcp add rapport-readonly \
-  -e RAPPORT_DATA=/path/to/rapport-data \
-  -- /path/to/rapport/bin/rapport mcp --read-only
-```
-
-## Connecting to Codex
-
-Add an entry to `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.rapport]
-command = "/path/to/rapport/bin/rapport"
-args = ["mcp", "--as", "member@example.com", "--agent", "Codex"]
-
-[mcp_servers.rapport.env]
-RAPPORT_DATA = "/path/to/rapport-data"
-```
-
-For read-only access in Codex, replace `args` with `["mcp", "--read-only"]`.

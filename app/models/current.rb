@@ -1,6 +1,9 @@
 class Current < ActiveSupport::CurrentAttributes
-  attribute :session, :custom_fields_cache, :saved_views_cache
-  delegate :user, to: :session, allow_nil: true
+  attribute :session, :api_token, :agent_name, :custom_fields_cache, :saved_views_cache
+
+  def user
+    session&.user || api_token&.user
+  end
 
   def self.custom_fields_for(record_type)
     self.custom_fields_cache ||= {}

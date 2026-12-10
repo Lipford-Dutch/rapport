@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_110100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -54,6 +54,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
     t.index ["subject_type", "subject_id", "occurred_at"], name: "idx_on_subject_type_subject_id_occurred_at_b88bf398ae"
     t.index ["subject_type", "subject_id", "pinned_at"], name: "index_activities_on_subject_type_and_subject_id_and_pinned_at"
     t.index ["user_id"], name: "index_activities_on_user_id"
+  end
+
+  create_table "api_idempotency_keys", force: :cascade do |t|
+    t.integer "api_token_id", null: false
+    t.string "idempotency_key", null: false
+    t.string "http_method", null: false
+    t.string "request_path", null: false
+    t.string "request_fingerprint", null: false
+    t.integer "response_status", null: false
+    t.string "response_content_type", null: false
+    t.text "response_body", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["api_token_id", "idempotency_key"], name: "index_api_idempotency_keys_on_api_token_id_and_idempotency_key", unique: true
+    t.index ["api_token_id"], name: "index_api_idempotency_keys_on_api_token_id"
+    t.index ["expires_at"], name: "index_api_idempotency_keys_on_expires_at"
+  end
+
+  create_table "api_tokens", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "name", null: false
+    t.string "agent_label"
+    t.string "access_level", default: "read_write", null: false
+    t.string "prefix", null: false
+    t.string "digest", null: false
+    t.datetime "expires_at"
+    t.datetime "last_used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["digest"], name: "index_api_tokens_on_digest", unique: true
+    t.index ["user_id", "revoked_at"], name: "index_api_tokens_on_user_id_and_revoked_at"
+    t.index ["user_id"], name: "index_api_tokens_on_user_id"
   end
 
   create_table "companies", force: :cascade do |t|
@@ -308,6 +341,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activities", "users"
+  add_foreign_key "api_idempotency_keys", "api_tokens"
+  add_foreign_key "api_tokens", "users"
   add_foreign_key "contacts", "companies", on_delete: :nullify
   add_foreign_key "deal_stage_changes", "deals"
   add_foreign_key "deal_stage_changes", "stages", column: "from_stage_id"

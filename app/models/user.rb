@@ -3,6 +3,7 @@ class User < ApplicationRecord
 
   has_secure_password
   has_many :sessions, dependent: :destroy
+  has_many :api_tokens, dependent: :destroy
   has_many :created_views, class_name: "SavedView", foreign_key: :created_by_id, inverse_of: :created_by, dependent: :nullify
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
@@ -68,6 +69,7 @@ class User < ApplicationRecord
     transaction do
       update!(deactivated_at: Time.current)
       sessions.delete_all
+      api_tokens.unrevoked.update_all(revoked_at: Time.current)
     end
   end
 

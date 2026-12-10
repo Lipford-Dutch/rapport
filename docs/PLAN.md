@@ -266,6 +266,9 @@ worktree. `Depends on` shows which milestones can run in parallel.
 | M16 | Interactive message templates with CRUD & merge variables (`v0.2.2`) | M9 | `accept.sh` + template CRUD + composer picker | Done (#78) |
 | M17 | Follow-up task schedules / cadences (`schedules.yml`) (`v0.2.2`) | M14, M16 | `accept.sh` + pack schedule round-trip | Done (#80) |
 | M18 | Lightweight reports & richer custom field types (`v0.2.2`) | M11, M13 | `accept.sh` + `/reports` + `v0.2.2` release tag | Done (#77) |
+| M19 | `ApiToken` auth, Settings → API & Agents UI, `bin/rapport token` & public discovery | M1, M7 | `accept.sh` + token auth + `/llms.txt` + `/.well-known/rapport.json` | Done (#84) |
+| M20 | Remote Streamable HTTP MCP (`/mcp`), v0.2.2+v0.3 tool parity, Resources & Prompts | M19 | `accept.sh` + stateless `/mcp` + resources/prompts | Done (#84) |
+| M21 | Core REST/JSON HTTP API (`/api/v1`), RFC 9457 errors, cursor pagination, idempotency, OpenAPI 3.1 & `skill.md` | M19, M20 | `accept.sh` + route-covered OpenAPI 3.1 + `skill.md` | Done (#84) |
 
 M2 and M3 can run side by side; M5 and M7 beside M4. For `v0.2.1`, M10, M11 and M12 run in parallel after M9; for `v0.2.2`, M14 and M16 run in parallel, followed by M15, M17 and M18. Each milestone is a GitHub issue: M0–M8 are #1–#9, M9–M18 are #61–#70.
 

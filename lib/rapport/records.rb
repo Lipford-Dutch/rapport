@@ -1,8 +1,11 @@
+require_relative "records/operations"
+
 module Rapport
   # Shared plain-Ruby service layer for reading and writing CRM records.
   # Both bin/rapport CLI commands and the MCP server call this module;
   # business rules stay in the ActiveRecord models.
   module Records
+    extend Operations
     class Error < StandardError
       attr_reader :messages, :code
 
@@ -88,7 +91,11 @@ module Rapport
     end
 
     # Rows plus notes for the reader (for example, "@me matches nothing").
-    ListResult = Data.define(:rows, :notes)
+    ListResult = Data.define(:rows, :notes, :has_more) do
+      def initialize(rows:, notes: [], has_more: false)
+        super
+      end
+    end
 
     def list(type, **options)
       list_result(type, **options).rows
@@ -116,7 +123,9 @@ module Rapport
         scope = scope.order(:id)
       end
 
-      ListResult.new(rows: scope.limit(bounded_limit).offset(bounded_offset).map(&:to_cli_hash), notes: notes)
+      fetched = scope.limit(bounded_limit + 1).offset(bounded_offset).to_a
+      has_more = fetched.size > bounded_limit
+      ListResult.new(rows: fetched.first(bounded_limit).map(&:to_cli_hash), notes: notes, has_more: has_more)
     end
 
     def show(type, id)

@@ -116,6 +116,7 @@ nav:
   - Agents and the command line:
       - Command line: reference/command-line.md
       - MCP: MCP.md
+      - REST API v1: API.md
   - Reference:
       - Settings: reference/settings.md
       - Changelog: reference/changelog.md

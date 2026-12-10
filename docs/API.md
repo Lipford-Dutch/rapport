@@ -1,0 +1,51 @@
+# rapport REST API v1
+
+rapport ships a JSON HTTP API under `/api/v1`, authenticated with personal `ApiToken` bearer credentials and backed by the same `Rapport::Records` and ActiveRecord model rules as the web UI, CLI, and MCP server.
+
+## Authentication & tokens
+
+Create a personal token in the web UI under **Settings → API & Agents** (`/settings/api`) or from the CLI:
+
+```bash
+bin/rapport token create --user member@example.com --name "Sync Script" --agent "SyncBot"
+bin/rapport token list --user member@example.com
+bin/rapport token revoke <id>
+```
+
+Tokens carry the `rap_` prefix + 256 bits of random hex and are shown only once on creation; only the SHA-256 digest is stored at rest. Send the token on every request:
+
+```bash
+curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
+```
+
+- Every active member can create unlimited personal tokens (`read_only` or `read_write`, optional `agent_label` and expiration).
+- Owners can view and revoke any token across the workspace.
+- Deactivating a user automatically revokes all of their active tokens.
+- Requests are rate-limited (default 300/min per token, configurable via `RAPPORT_API_RATE_LIMIT`).
+
+## Public discovery & dynamic documentation
+
+- `GET /llms.txt` and `GET /.well-known/rapport.json` publish zero-PII endpoint discovery (set `RAPPORT_PUBLIC_DISCOVERY=false` to return `404`).
+- `GET /api/v1/openapi.json` (authenticated) serves a dynamic OpenAPI 3.1.0 specification reflecting the instance's installed custom fields and pipelines.
+- `GET /api/v1/skill.md` (authenticated) serves a dynamic Markdown skill guide tailored to the instance's installed pack, pipelines, stages, custom fields, templates, schedules, and saved views.
+
+## Errors, pagination & idempotency
+
+- **Errors**: RFC 9457 `application/problem+json` with `type`, `title`, `status`, `detail`, `instance`, and optional `errors`.
+- **Pagination**: List endpoints return `{ data, pagination: { limit, next_cursor, has_more }, notes }` using opaque Base64 cursors (`?limit=50&cursor=<token>`).
+- **Idempotency**: Pass `Idempotency-Key: <unique-key>` on any mutating request (`POST`, `PATCH`, `PUT`, `DELETE`). Request JSON bodies are canonicalized before fingerprinting so key ordering or whitespace differences replay cleanly with `Idempotency-Replayed: true`, while reusing a key with a different payload returns `422`.
+
+## Endpoints
+
+- `GET /api/v1/me`, `GET /api/v1/schema`, `GET /api/v1/openapi.json`, `GET /api/v1/skill.md`
+- `GET|POST /api/v1/contacts`, `POST /api/v1/contacts/upsert`, `GET|PATCH /api/v1/contacts/:id`, `POST /api/v1/contacts/:id/archive|restore`
+- `GET|POST /api/v1/companies`, `POST /api/v1/companies/upsert`, `GET|PATCH /api/v1/companies/:id`, `POST /api/v1/companies/:id/archive|restore`, `GET /api/v1/companies/:id/timeline`
+- `GET|POST /api/v1/deals`, `POST /api/v1/deals/upsert`, `GET|PATCH /api/v1/deals/:id`, `POST /api/v1/deals/:id/archive|restore|move|advance|win|lose|reopen`, `GET /api/v1/deals/:id/stage_changes`
+- `GET|POST /api/v1/tasks`, `GET|PATCH /api/v1/tasks/:id`, `POST /api/v1/tasks/:id/complete|reopen|reschedule`
+- `GET|POST /api/v1/activities`, `GET|PATCH|DELETE /api/v1/activities/:id`, `POST /api/v1/activities/:id/pin|unpin`
+- `GET /api/v1/search?q=...`, `GET /api/v1/today?scope=mine|team`, `GET /api/v1/reports/summary?pipeline=...&range=90d`
+- `GET /api/v1/saved_views`, `GET /api/v1/saved_views/:id`
+- `GET /api/v1/templates`, `GET /api/v1/templates/:id`, `POST /api/v1/templates/:id/render`
+- `GET /api/v1/schedules`, `GET /api/v1/schedules/:id`, `POST /api/v1/schedules/:id/start`, `POST /api/v1/schedule_runs/:id/stop`
+- `GET|POST /api/v1/{contacts|companies|deals}/:id/files`, `GET|DELETE /api/v1/{contacts|companies|deals}/:id/files/:file_id`
+- `POST /api/v1/bulk` (up to 100 operations per request, optional `atomic: true`)

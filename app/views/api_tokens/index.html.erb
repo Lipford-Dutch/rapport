@@ -1,0 +1,244 @@
+<% content_for :title, "API & Agents" %>
+
+<%= render "shared/page_heading", title: "API & Agents", subtitle: "Connect Claude Code, Codex, scripts, and custom agents over Streamable HTTP MCP or REST API v1." %>
+
+<% base_url = request.base_url %>
+<% snippet_token = @created_plaintext.presence || "rap_YOUR_TOKEN_HERE" %>
+
+<% if @created_plaintext.present? %>
+  <section class="token-reveal" aria-labelledby="new-token-heading" data-controller="copy">
+    <div class="token-reveal__head">
+      <h2 id="new-token-heading" class="token-reveal__title">Token created: <%= @created_token.name %></h2>
+      <button type="button" class="button button--primary" data-action="click->copy#copy">
+        <%= icon("copy", size: :sm) %>
+        <span data-copy-target="label">Copy token</span>
+      </button>
+    </div>
+    <p class="hint">Copy this token now. For your security, it will not be shown again.</p>
+    <pre class="token-reveal__code" data-copy-target="source"><%= @created_plaintext %></pre>
+  </section>
+<% end %>
+
+<section class="fact-group" aria-labelledby="create-token-heading">
+  <h2 id="create-token-heading" class="fact-group__title">Create an API token</h2>
+
+  <%= render "shared/form_errors", record: @new_token %>
+
+  <%= form_with model: @new_token, url: api_tokens_path, class: "form" do |form| %>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Token name" %>
+        <%= form.text_field :name, required: true, placeholder: "e.g. Claude Code (laptop)", class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :agent_label, "Agent label (optional)" %>
+        <%= form.text_field :agent_label, placeholder: "e.g. Claude Code, Codex, Sync Script", class: "input" %>
+        <p class="hint">Shown beside your name on timeline entries written with this token.</p>
+      </div>
+
+      <div class="field">
+        <%= form.label :access_level, "Access level" %>
+        <%= form.select :access_level, [ [ "Read & write", "read_write" ], [ "Read-only", "read_only" ] ], {}, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= label_tag :expires_in, "Expiration" %>
+        <%= select_tag :expires_in, options_for_select([ [ "Never", "never" ], [ "30 days", "30d" ], [ "90 days", "90d" ], [ "1 year", "365d" ] ], "never"), class: "input" %>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Generate token", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="snippets-heading">
+  <div class="fact-group__head">
+    <h2 id="snippets-heading" class="fact-group__title">Quick connect snippets</h2>
+    <span class="hint"><%= @created_plaintext.present? ? "Pre-filled with your new token" : "Generate a token above to pre-fill" %></span>
+  </div>
+
+  <div class="snippet-grid">
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">Claude Code (HTTP MCP)</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">claude mcp add --transport http rapport <%= base_url %>/mcp --header "Authorization: Bearer <%= snippet_token %>"</pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">Codex (HTTP MCP)</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">export RAPPORT_TOKEN="<%= snippet_token %>"
+codex mcp add rapport --url <%= base_url %>/mcp --bearer-token-env-var RAPPORT_TOKEN</pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">.mcp.json</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source"><%= JSON.pretty_generate({
+        mcpServers: {
+          rapport: {
+            type: "http",
+            url: "#{base_url}/mcp",
+            headers: {
+              Authorization: "Bearer #{snippet_token}"
+            }
+          }
+        }
+      }) %></pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">REST API (curl) &amp; Skill</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">curl -H "Authorization: Bearer <%= snippet_token %>" <%= base_url %>/api/v1/me
+curl -H "Authorization: Bearer <%= snippet_token %>" <%= base_url %>/api/v1/skill.md</pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">Local CLI (token &amp; stdio MCP)</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">bin/rapport mcp --as <%= current_user.email_address %>
+bin/rapport token list --user <%= current_user.email_address %></pre>
+    </article>
+  </div>
+</section>
+
+<section class="fact-group" aria-labelledby="your-tokens-heading">
+  <div class="fact-group__head">
+    <h2 id="your-tokens-heading" class="fact-group__title">Your tokens</h2>
+    <span class="view-bar__count"><%= pluralize(@own_tokens.size, "token") %></span>
+  </div>
+
+  <% if @own_tokens.empty? %>
+    <p class="hint">No tokens yet. Generate one above to connect an agent or script.</p>
+  <% else %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Prefix</th>
+            <th scope="col">Access</th>
+            <th scope="col">Last used</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @own_tokens.each do |token| %>
+            <tr id="<%= dom_id(token) %>">
+              <td data-label="Name">
+                <strong><%= token.name %></strong>
+                <% if token.agent_label.present? %>
+                  <span class="chip"><%= token.agent_label %></span>
+                <% end %>
+              </td>
+              <td data-label="Prefix"><span class="token-prefix"><%= token.prefix %>…</span></td>
+              <td data-label="Access"><%= token.read_only? ? "Read-only" : "Read & write" %></td>
+              <td data-label="Last used"><%= token.last_used_at ? format_date(token.last_used_at, with_time: true) : "Never" %></td>
+              <td data-label="Status">
+                <% if token.revoked? %>
+                  <span class="chip chip--lost">Revoked</span>
+                <% elsif token.expired? %>
+                  <span class="chip chip--lost">Expired</span>
+                <% else %>
+                  <span>Active</span>
+                <% end %>
+              </td>
+              <td data-label="Actions">
+                <% unless token.revoked? %>
+                  <%= button_to "Revoke", revoke_api_token_path(token), method: :patch, class: "button button--danger",
+                        form: { data: { turbo_confirm: "Revoke \"#{token.name}\"? Any agent using it will lose access immediately." } } %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
+
+<% if current_user.owner? && @team_tokens.present? %>
+  <section class="fact-group" aria-labelledby="team-tokens-heading">
+    <div class="fact-group__head">
+      <h2 id="team-tokens-heading" class="fact-group__title">Team tokens</h2>
+      <span class="view-bar__count"><%= pluralize(@team_tokens.size, "token") %></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Member</th>
+            <th scope="col">Name</th>
+            <th scope="col">Prefix</th>
+            <th scope="col">Access</th>
+            <th scope="col">Last used</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @team_tokens.each do |token| %>
+            <tr id="<%= dom_id(token) %>">
+              <td data-label="Member"><%= token.user.name %> (<%= token.user.email_address %>)</td>
+              <td data-label="Name">
+                <strong><%= token.name %></strong>
+                <% if token.agent_label.present? %>
+                  <span class="chip"><%= token.agent_label %></span>
+                <% end %>
+              </td>
+              <td data-label="Prefix"><span class="token-prefix"><%= token.prefix %>…</span></td>
+              <td data-label="Access"><%= token.read_only? ? "Read-only" : "Read & write" %></td>
+              <td data-label="Last used"><%= token.last_used_at ? format_date(token.last_used_at, with_time: true) : "Never" %></td>
+              <td data-label="Status">
+                <% if token.revoked? %>
+                  <span class="chip chip--lost">Revoked</span>
+                <% elsif token.expired? %>
+                  <span class="chip chip--lost">Expired</span>
+                <% else %>
+                  <span>Active</span>
+                <% end %>
+              </td>
+              <td data-label="Actions">
+                <% unless token.revoked? %>
+                  <%= button_to "Revoke", revoke_api_token_path(token), method: :patch, class: "button button--danger",
+                        form: { data: { turbo_confirm: "Revoke #{token.user.name}'s token \"#{token.name}\"?" } } %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% end %>
