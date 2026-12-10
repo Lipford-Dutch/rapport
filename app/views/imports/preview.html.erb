@@ -21,16 +21,7 @@
     <%= button_to "Import #{pluralize(ready, @upload.record_type.downcase)}", run_import_path,
       class: "button button--primary",
       data: { disable_with: "Importing..." },
-      form: { id: "import-run-form", data: { turbo: false } } %>
-    <%= javascript_tag nonce: true do %>
-      document.getElementById("import-run-form")?.addEventListener("submit", function (event) {
-        const button = this.querySelector("button[type=submit], input[type=submit]");
-        if (!button) return;
-        if (button.disabled) { event.preventDefault(); return; }
-        button.disabled = true;
-        button.textContent = button.dataset.disableWith || "Importing...";
-      });
-    <% end %>
+      form: { id: "import-run-form", data: { turbo: false, controller: "submit-once", action: "submit-once#submit" } } %>
   <% end %>
   <%= link_to "Back to mapping", mapping_import_path, class: "button" %>
   <%= button_to "Cancel", import_path, method: :delete, class: "button button--quiet" %>

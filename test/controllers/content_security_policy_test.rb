@@ -33,4 +33,10 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
     get contact_file_path(contacts(:jordan), contacts(:jordan).files.first)
     assert_equal "sandbox", response.headers["Content-Security-Policy"]
   end
+
+  test "no view has an inline script of its own, which a Turbo visit would not run" do
+    views = Rails.root.glob("app/views/**/*.erb").reject { |path| path.basename.to_s == "_theme_script.html.erb" }
+    offenders = views.select { |path| path.read.match?(/javascript_tag|<script/) }
+    assert_empty offenders.map { |path| path.relative_path_from(Rails.root).to_s }
+  end
 end

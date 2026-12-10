@@ -1,6 +1,8 @@
 # Everything rapport serves comes from its own origin: no CDN, no inline style
 # attributes, and only the inline scripts Rails marks with this response's nonce
-# (the import map, its loader and the theme script in the layouts' <head>).
+# (the import map, its loader and the theme script in the layouts' <head>). A
+# script inside a page's body has no chance: Turbo swaps the body in under the
+# policy of the page first loaded, whose nonce was another. Use Stimulus.
 Rails.application.configure do
   config.content_security_policy do |policy|
     policy.default_src     :self

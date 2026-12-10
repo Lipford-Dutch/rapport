@@ -41,6 +41,11 @@ class ImportTest < ApplicationSystemTestCase
       assert_text "To update\n1"
     end
 
+    # The first click disables the button (a synthetic event submits nothing).
+    page.execute_script("document.getElementById('import-run-form').dispatchEvent(new Event('submit', { cancelable: true }))")
+    assert_button "Importing...", disabled: true
+    visit preview_import_path
+
     click_button "Import 4 contacts"
     assert_selector "h1", text: "Import finished"
     assert_text "3 created, 1 updated, 0 unchanged, 0 skipped with errors."
