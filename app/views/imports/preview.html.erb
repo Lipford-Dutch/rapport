@@ -22,7 +22,7 @@
       class: "button button--primary",
       data: { disable_with: "Importing..." },
       form: { id: "import-run-form", data: { turbo: false } } %>
-    <%= javascript_tag do %>
+    <%= javascript_tag nonce: true do %>
       document.getElementById("import-run-form")?.addEventListener("submit", function (event) {
         const button = this.querySelector("button[type=submit], input[type=submit]");
         if (!button) return;

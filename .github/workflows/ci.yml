@@ -35,6 +35,9 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Install libvips
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips
+
       - name: Run the acceptance
         run: bash scripts/accept.sh
 
@@ -60,6 +63,9 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+
+      - name: Install vips
+        run: brew install vips
 
       - name: Run the acceptance
         run: bash scripts/accept.sh
