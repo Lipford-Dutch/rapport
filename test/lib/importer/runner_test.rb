@@ -119,10 +119,10 @@ class Rapport::Importer::RunnerTest < ActiveSupport::TestCase
     assert_includes Rapport::Search.query("Lumen").map(&:record_type), "Contact"
   end
 
-  # Batch plan: one transaction per 500 rows, a savepoint per row, and the search
+  # Batch plan: one transaction per 100 rows, a savepoint per row, and the search
   # index written once per batch. About 15 seconds here; the bound below only
   # catches a slowdown that grows with the row count.
-  test "imports 10,000 rows in batches of 500" do
+  test "imports 10,000 rows in batches of 100" do
     csv = +"external_id,first_name,last_name,email,priority_score\n"
     10_000.times { |i| csv << "bulk-#{i},First#{i},Last#{i},bulk#{i}@example.com,#{i}\n" }
 

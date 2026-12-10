@@ -170,4 +170,53 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_includes URI(export["href"]).query, "tag=vip"
     assert_select "a[href=?]", new_import_path(record_type: "Contact"), text: "Import CSV"
   end
+
+  test "double-submitted import with the same upload token imports records only once" do
+    upload("no_ext.csv", content: "First name,Last name\nAda,Lovelace\n")
+    get preview_import_path
+    assert_response :success
+    assert_select "form#import-run-form button[data-disable-with='Importing...']", text: "Import 1 contact"
+
+    cookie_header = request.headers["Cookie"]
+    test_case = self
+    second_status = nil
+    second_location = nil
+    triggered = false
+
+    runner_call = Rapport::Importer::Runner.instance_method(:call)
+    Rapport::Importer::Runner.define_method(:call) do
+      unless triggered
+        triggered = true
+        other = test_case.open_session
+        other.post test_case.run_import_path, headers: { "Cookie" => cookie_header }
+        second_status = other.response.status
+        second_location = other.response.location
+      end
+      runner_call.bind_call(self)
+    end
+
+    begin
+      assert_difference -> { Contact.where(first_name: "Ada", last_name: "Lovelace").count }, 1 do
+        post run_import_path
+      end
+      assert_response :success
+      assert_includes [ 302, 303 ], second_status
+      assert_equal new_import_url, second_location
+    ensure
+      Rapport::Importer::Runner.define_method(:call, runner_call)
+    end
+  end
+
+  test "concurrent claim on the same upload succeeds only once" do
+    upload("race.csv", content: "First name,Last name\nGrace,Hopper\n")
+    first_ref = Rapport::Importer::Upload.find(token)
+    second_ref = Rapport::Importer::Upload.find(token)
+
+    claimed = first_ref.claim
+    assert_not_nil claimed
+    assert_nil second_ref.claim
+    assert_nil Rapport::Importer::Upload.find(token)
+  ensure
+    claimed&.destroy
+  end
 end

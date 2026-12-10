@@ -16,8 +16,9 @@ class TablesTest < ApplicationSystemTestCase
   end
 
   test "a Ctrl-click on a row opens the record in a new tab" do
+    modifier = RUBY_PLATFORM.include?("darwin") ? :meta : :control
     new_window = window_opened_by do
-      find("tr.table__row--clickable", text: "Jordan Ellis").find("td[data-label='Title']").click(:control)
+      find("tr.table__row--clickable", text: "Jordan Ellis").find("td[data-label='Title']").click(modifier)
     end
     within_window(new_window) { assert_selector "h1", text: "Jordan Ellis" }
     assert_selector "h1", text: "Contacts"

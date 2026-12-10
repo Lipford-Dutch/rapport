@@ -133,7 +133,9 @@ Leave `--profile tunnel` on every later `up`, or add `COMPOSE_PROFILES=tunnel`
 to `.env` so plain `docker compose up -d` includes it.
 
 Cloudflare Access (in the same dashboard) can put a login in front of the
-whole hostname; it is optional, and rapport's own sign-in still applies.
+whole hostname; it is optional, and rapport's own sign-in still applies. If you
+enable Cloudflare Access, add a bypass rule for `/calendar/*` so external
+calendar apps can still fetch token-authenticated `.ics` feeds.
 
 ## 5. Updating
 
@@ -171,7 +173,7 @@ server {
     server_name crm.example.com;
     ssl_certificate     /etc/letsencrypt/live/crm.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/crm.example.com/privkey.pem;
-    client_max_body_size 20m;
+    client_max_body_size 100m;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -184,6 +186,11 @@ server {
     }
 }
 ```
+
+`client_max_body_size` is set to `100m` so multi-file uploads are not rejected
+at the proxy before reaching rapport (attachments allow up to 25 MB per file
+and up to 20 files per upload; raise it further if your team uploads large
+batches at once).
 
 If the proxy runs on another machine, change the `ports` line in
 `compose.yml` from `127.0.0.1:` to the private address it reaches, never to

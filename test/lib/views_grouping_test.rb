@@ -91,4 +91,24 @@ class ViewsGroupingTest < ActiveSupport::TestCase
     assert_equal "stage", copy.group_by
     assert_nil copy.pack_name
   end
+
+  test "grouped deal total sums equal-value deals when filtered by tag" do
+    first_deal = Deal.create!(name: "Equal A", pipeline: pipelines(:default), stage: stages(:lead), owner: users(:owner), contact: contacts(:jordan), value: 500, tag_list: "vip")
+    second_deal = Deal.create!(name: "Equal B", pipeline: pipelines(:default), stage: stages(:lead), owner: users(:owner), contact: contacts(:maya), value: 500, tag_list: "vip")
+
+    base = Deal.where(id: [ first_deal.id, second_deal.id ])
+    filtered = Rapport::Views::Query.new(
+      record_type: "Deal",
+      base_scope: base,
+      filters: [ { "field" => "tag", "op" => "eq", "value" => "vip" } ]
+    ).relation
+
+    grouping = Grouping.for("Deal", "stage")
+    scope = grouping.order(filtered)
+    groups = grouping.groups(scope, scope)
+
+    assert_equal 1, groups.size
+    assert_equal 2, groups.first.count
+    assert_equal BigDecimal("1000"), groups.first.total
+  end
 end

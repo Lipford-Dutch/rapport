@@ -136,9 +136,13 @@ module Rapport
     end
 
     def update(type, id, attrs, actor:, agent_name: nil)
-      resolve_user(actor)
+      user = resolve_user(actor)
       kind = canonical_type(type)
       record = find_record!(kind, id)
+      if kind == "activity" && !record.editable_by?(user)
+        message = record.system_entry? ? "This entry was written by rapport and cannot be changed" : "You can only edit activities you wrote"
+        raise ValidationError.new(message)
+      end
       Attributes.assign_for_update(record, kind, attrs)
       record.save!
       record.reload.to_cli_hash

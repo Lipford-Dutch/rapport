@@ -34,6 +34,8 @@ class DeployConfigTest < ActiveSupport::TestCase
   test "the deployment guide names every variable" do
     guide = Rails.root.join("docs/DEPLOY.md").read
     compose_variables.each { |name| assert_includes guide, name }
+    assert_match(/client_max_body_size 100m;/, guide)
+    assert_includes guide, "/calendar/*"
   end
 
   test "the image keeps its data under /data and its secrets out" do

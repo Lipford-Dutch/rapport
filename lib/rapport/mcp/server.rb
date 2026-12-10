@@ -106,6 +106,7 @@ module Rapport
       # actor: the member the server acts as. They are checked again on every
       # call, reads included, so a deactivated member is shut out at once.
       def safely(actor = nil)
+        Current.reset
         Rapport::Records.resolve_user(actor) if actor
         yield
       rescue Rapport::Records::Error => e
@@ -113,6 +114,8 @@ module Rapport
       rescue StandardError => e
         $stderr.puts("rapport: MCP tool failure: #{e.class}: #{e.message}")
         error_response("Internal error while executing tool.")
+      ensure
+        Current.reset
       end
 
       def build_instructions(read_only:, actor:)

@@ -12,7 +12,7 @@ module Taggable
       normalized = Tag.normalize_name(tag_name)
       next all if normalized.blank?
 
-      joins(:tags).where(tags: { name: normalized }).distinct
+      where(id: Tagging.joins(:tag).where(taggable_type: name, tags: { name: normalized }).select(:taggable_id))
     }
   end
 

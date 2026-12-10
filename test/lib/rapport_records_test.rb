@@ -245,6 +245,40 @@ class RapportRecordsTest < ActiveSupport::TestCase
       Rapport::Records.list("deals", view: "does_not_exist")
     end
   end
+
+  test "activity update enforces editable_by? and blocks reparenting" do
+    activity = Rapport::Records.create(
+      "activities",
+      { subject_type: "contact", subject_id: contacts(:jordan).id, kind: "note", body: "Original note" },
+      actor: @member.email_address
+    )
+
+    # Another member (even owner) cannot edit someone else's activity.
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.update("activities", activity[:id], { body: "Hijacked" }, actor: @owner.email_address)
+    end
+    assert_match(/edit/i, err.message)
+    assert_equal "Original note", Activity.find(activity[:id]).body
+
+    # The author cannot reparent an existing activity.
+    err = assert_raises(Rapport::Records::ValidationError) do
+      Rapport::Records.update(
+        "activities",
+        activity[:id],
+        { subject_type: "Company", subject_id: companies(:northstar).id },
+        actor: @member.email_address
+      )
+    end
+    assert_match(/subject_type/, err.message)
+    assert_match(/subject_id/, err.message)
+    reloaded = Activity.find(activity[:id])
+    assert_equal "Contact", reloaded.subject_type
+    assert_equal contacts(:jordan).id, reloaded.subject_id
+
+    # The author can still edit the body/kind of their own activity.
+    updated = Rapport::Records.update("activities", activity[:id], { body: "Edited by author" }, actor: @member.email_address)
+    assert_equal "Edited by author", updated[:body]
+  end
 end
 
 class RapportRecordsPipelinesTest < ActiveSupport::TestCase

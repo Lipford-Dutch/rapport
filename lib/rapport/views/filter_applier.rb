@@ -72,7 +72,7 @@ module Rapport
             pattern = "%#{ActiveRecord::Base.sanitize_sql_like(norm)}%"
             tagged_ids = Tagging.joins(:tag)
               .where(taggable_type: @record_type)
-              .where("LOWER(tags.name) LIKE ?", pattern)
+              .where("LOWER(tags.name) LIKE ? ESCAPE '\\'", pattern)
               .select(:taggable_id)
             scope.where(id: tagged_ids)
           when "gt"
@@ -118,7 +118,7 @@ module Rapport
             scope.where("#{extract} IS NULL OR #{extract} != ?", path, path, norm)
           when "contains"
             pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
-            scope.where("LOWER(CAST(#{extract} AS TEXT)) LIKE ?", path, pattern)
+            scope.where("LOWER(CAST(#{extract} AS TEXT)) LIKE ? ESCAPE '\\'", path, pattern)
           when "gt"
             norm = @model.normalize_custom_query_value(field, value)
             scope.where("#{extract} > ?", path, norm)
@@ -146,7 +146,7 @@ module Rapport
             scope.where("NOT EXISTS (#{chosen} WHERE LOWER(chosen.value) = ?)", path, value.to_s.strip.downcase)
           when "contains"
             pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
-            scope.where("EXISTS (#{chosen} WHERE LOWER(chosen.value) LIKE ?)", path, pattern)
+            scope.where("EXISTS (#{chosen} WHERE LOWER(chosen.value) LIKE ? ESCAPE '\\')", path, pattern)
           when "is_empty"
             scope.where("NOT EXISTS (#{chosen} WHERE chosen.value != '')", path)
           when "is_present"
@@ -186,7 +186,7 @@ module Rapport
             joined.where("LOWER(#{expr}) != ?", value.to_s.downcase)
           when "contains"
             pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
-            joined.where("LOWER(#{expr}) LIKE ?", pattern)
+            joined.where("LOWER(#{expr}) LIKE ? ESCAPE '\\'", pattern)
           when "gt"
             joined.where("#{expr} > ?", value.to_s)
           when "lt"
