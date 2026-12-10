@@ -169,6 +169,18 @@ Rails.application.routes.draw do
     end
   end
 
+  # Outbound webhooks (owner-only settings UI).
+  resources :webhooks, only: %i[ index show create update destroy ] do
+    member do
+      post :ping
+      post "deliveries/:delivery_id/replay", action: :replay, as: :replay_delivery
+    end
+  end
+
+  # Inbound lead capture webhooks (owner-only settings UI + public token receiver).
+  resources :inbound_webhooks, only: %i[ index create update destroy ]
+  post "hooks/in/:token" => "inbound_hooks#create", as: :inbound_hook
+
   # Core REST/JSON HTTP API v1 (Bearer ApiToken auth, RFC 9457 errors).
   namespace :api do
     namespace :v1 do
@@ -244,6 +256,7 @@ Rails.application.routes.draw do
       end
       post "schedule_runs/:id/stop" => "schedule_runs#stop"
       post "bulk" => "bulk#create"
+      get "events" => "events#index"
     end
   end
 

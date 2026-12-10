@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_110100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -186,6 +186,45 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_110100) do
     t.index ["status", "archived_at"], name: "index_deals_on_status_and_archived_at"
   end
 
+  create_table "domain_events", force: :cascade do |t|
+    t.string "event_type", null: false
+    t.string "subject_type", null: false
+    t.integer "subject_id", null: false
+    t.integer "actor_id"
+    t.string "agent_name"
+    t.json "payload", default: {}, null: false
+    t.string "dedup_key"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_domain_events_on_actor_id"
+    t.index ["dedup_key"], name: "index_domain_events_on_dedup_key", unique: true, where: "dedup_key IS NOT NULL"
+    t.index ["event_type", "id"], name: "index_domain_events_on_event_type_and_id"
+    t.index ["occurred_at"], name: "index_domain_events_on_occurred_at"
+    t.index ["subject_type", "subject_id"], name: "index_domain_events_on_subject_type_and_subject_id"
+  end
+
+  create_table "inbound_webhooks", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "token", null: false
+    t.string "signing_secret"
+    t.boolean "active", default: true, null: false
+    t.integer "default_owner_id"
+    t.integer "default_pipeline_id"
+    t.integer "default_stage_id"
+    t.json "default_tags", default: [], null: false
+    t.boolean "create_deal", default: false, null: false
+    t.boolean "create_activity", default: true, null: false
+    t.integer "received_count", default: 0, null: false
+    t.datetime "last_received_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active"], name: "index_inbound_webhooks_on_active"
+    t.index ["default_owner_id"], name: "index_inbound_webhooks_on_default_owner_id"
+    t.index ["default_pipeline_id"], name: "index_inbound_webhooks_on_default_pipeline_id"
+    t.index ["default_stage_id"], name: "index_inbound_webhooks_on_default_stage_id"
+    t.index ["token"], name: "index_inbound_webhooks_on_token", unique: true
+  end
+
   create_table "installed_packs", force: :cascade do |t|
     t.string "name", null: false
     t.string "version", null: false
@@ -338,6 +377,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_110100) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  create_table "webhook_deliveries", force: :cascade do |t|
+    t.integer "webhook_id", null: false
+    t.integer "domain_event_id"
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.json "payload", default: {}, null: false
+    t.string "status", default: "pending", null: false
+    t.integer "attempt_count", default: 0, null: false
+    t.integer "response_code"
+    t.text "response_body"
+    t.text "error_message"
+    t.integer "duration_ms"
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["domain_event_id"], name: "index_webhook_deliveries_on_domain_event_id"
+    t.index ["status"], name: "index_webhook_deliveries_on_status"
+    t.index ["webhook_id", "created_at"], name: "index_webhook_deliveries_on_webhook_id_and_created_at"
+    t.index ["webhook_id"], name: "index_webhook_deliveries_on_webhook_id"
+  end
+
+  create_table "webhooks", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "url", null: false
+    t.string "secret", null: false
+    t.json "event_types", default: [], null: false
+    t.boolean "active", default: true, null: false
+    t.integer "created_by_id"
+    t.datetime "last_delivered_at"
+    t.integer "last_status_code"
+    t.text "last_error"
+    t.integer "consecutive_failures", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active"], name: "index_webhooks_on_active"
+    t.index ["created_by_id"], name: "index_webhooks_on_created_by_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activities", "users"
@@ -353,6 +430,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_110100) do
   add_foreign_key "deals", "pipelines"
   add_foreign_key "deals", "stages"
   add_foreign_key "deals", "users", column: "owner_id"
+  add_foreign_key "domain_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "inbound_webhooks", "pipelines", column: "default_pipeline_id", on_delete: :nullify
+  add_foreign_key "inbound_webhooks", "stages", column: "default_stage_id", on_delete: :nullify
+  add_foreign_key "inbound_webhooks", "users", column: "default_owner_id", on_delete: :nullify
   add_foreign_key "saved_views", "users", column: "created_by_id"
   add_foreign_key "schedule_runs", "task_schedules"
   add_foreign_key "schedule_runs", "users", column: "started_by_id"
@@ -361,6 +442,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_110100) do
   add_foreign_key "taggings", "tags"
   add_foreign_key "tasks", "schedule_runs"
   add_foreign_key "tasks", "users", column: "owner_id"
+  add_foreign_key "webhook_deliveries", "domain_events", on_delete: :nullify
+  add_foreign_key "webhook_deliveries", "webhooks", on_delete: :cascade
+  add_foreign_key "webhooks", "users", column: "created_by_id", on_delete: :nullify
 
   # Virtual tables defined in this database.
   # Note that virtual tables may not work with other database engines. Be careful if changing database.

@@ -164,7 +164,14 @@ module Rapport
           "/api/v1/schedules/{id}/start" => { "post" => op("Start a task schedule on a deal or contact", "Schedules", ok_json, params: [ id_param ]) },
           "/api/v1/schedule_runs/{id}/stop" => { "post" => op("Stop a running task schedule", "Schedules", ok_json, params: [ id_param ]) },
 
-          "/api/v1/bulk" => { "post" => op("Execute up to 100 operations in one request", "Bulk", ok_json) }
+          "/api/v1/bulk" => { "post" => op("Execute up to 100 operations in one request", "Bulk", ok_json) },
+          "/api/v1/events" => {
+            "get" => op("Pull domain events cursor feed", "Events", ok_json, params: [
+              query_param("since_id", "integer", "Return events with id strictly greater than since_id"),
+              query_param("types", "string", "Comma-separated event types or wildcards (e.g. deal.won,deal.*)"),
+              query_param("limit", "integer", "Max events to return (default 50, max 200)")
+            ])
+          }
         }
       end
 
@@ -193,7 +200,21 @@ module Rapport
           "Task" => { type: "object", properties: %w[id title due_on owner_id subject_type subject_id schedule_run_id template_key completed_at created_at updated_at].index_with { { type: [ "string", "integer", "null" ] } } },
           "TaskInput" => { type: "object", properties: Rapport::Records::Attributes::ALLOWED["task"].index_with { { type: [ "string", "integer", "null" ] } } },
           "Activity" => { type: "object", properties: %w[id subject_type subject_id kind body occurred_at user_id agent_name system_entry pinned_at created_at updated_at].index_with { { type: [ "string", "integer", "boolean", "null" ] } } },
-          "ActivityInput" => { type: "object", properties: Rapport::Records::Attributes::ALLOWED["activity"].index_with { { type: [ "string", "integer", "null" ] } } }
+          "ActivityInput" => { type: "object", properties: Rapport::Records::Attributes::ALLOWED["activity"].index_with { { type: [ "string", "integer", "null" ] } } },
+          "DomainEvent" => {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              event_type: { type: "string" },
+              subject_type: { type: "string" },
+              subject_id: { type: "integer" },
+              actor_id: { type: [ "integer", "null" ] },
+              agent_name: { type: [ "string", "null" ] },
+              payload: { type: "object" },
+              occurred_at: { type: "string" },
+              created_at: { type: "string" }
+            }
+          }
         }
       end
 

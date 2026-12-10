@@ -7,6 +7,7 @@ class Company < ApplicationRecord
   include HasFiles
   include HasPicture
   include DuplicateDetectable
+  include EmitsDomainEvents
 
   SORT_COLUMNS = %w[name website phone created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"

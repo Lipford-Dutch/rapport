@@ -6,7 +6,7 @@ module Rapport
 
       def run_list(type, args, cli, usage_text:, &formatter)
         opts = { json: false, include_all: false, limit: nil, offset: 0, subject_type: nil, subject_id: nil, view: nil,
-                 pipeline: nil, as: ENV["RAPPORT_USER"] }
+                 pipeline: nil, as: cli.env["RAPPORT_USER"] }
         parser = OptionParser.new do |o|
           o.on("--json") { opts[:json] = true }
           o.on("--all") { opts[:include_all] = true }
@@ -26,6 +26,27 @@ module Rapport
         parsed = parse_args(parser, args, cli, usage_text)
         return parsed if parsed.is_a?(Integer)
         return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: usage_text) if args.any?
+
+        if cli.remote?
+          query = {
+            include_all: opts[:include_all],
+            limit: opts[:limit],
+            offset: opts[:offset].positive? ? opts[:offset] : nil,
+            view: opts[:view],
+            pipeline: opts[:pipeline],
+            subject_type: opts[:subject_type],
+            subject_id: opts[:subject_id]
+          }
+          body = cli.remote_client.get("/api/v1/#{type}", query: query)
+          Array(body["notes"]).each { |note| cli.err.puts "note: #{note}" }
+          rows = Array(body["data"]).map { |r| symbolize_keys(r) }
+          if opts[:json]
+            cli.out.puts JSON.pretty_generate(rows)
+          else
+            rows.each { |row| cli.out.puts formatter.call(row) }
+          end
+          return OK
+        end
 
         with_records(cli) do
           result = Rapport::Records.list_result(
@@ -58,6 +79,12 @@ module Rapport
         return cli.usage_error("record id is required", text: usage_text) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
 
+        if cli.remote?
+          body = cli.remote_client.get("/api/v1/#{type}/#{args.first}")
+          render_record(body["data"] || body, cli, json: json)
+          return OK
+        end
+
         with_records(cli) do
           record = Rapport::Records.show(type, args.first)
           render_record(record, cli, json: json)
@@ -72,6 +99,12 @@ module Rapport
 
         attrs = build_attrs(opts, cli, usage_text)
         return attrs if attrs.is_a?(Integer)
+
+        if cli.remote?
+          body = cli.remote_client.post("/api/v1/#{type}", body: attrs)
+          render_record(body["data"] || body, cli, json: opts[:json])
+          return OK
+        end
 
         with_records(cli) do
           record = Rapport::Records.create(type, attrs, actor: opts[:as], agent_name: opts[:agent])
@@ -89,6 +122,12 @@ module Rapport
         attrs = build_attrs(opts, cli, usage_text)
         return attrs if attrs.is_a?(Integer)
 
+        if cli.remote?
+          body = cli.remote_client.patch("/api/v1/#{type}/#{args.first}", body: attrs)
+          render_record(body["data"] || body, cli, json: opts[:json])
+          return OK
+        end
+
         with_records(cli) do
           record = Rapport::Records.update(type, args.first, attrs, actor: opts[:as], agent_name: opts[:agent])
           render_record(record, cli, json: opts[:json])
@@ -96,8 +135,14 @@ module Rapport
         end
       end
 
+      def symbolize_keys(hash)
+        return hash unless hash.is_a?(Hash)
+
+        hash.each_with_object({}) { |(k, v), acc| acc[k.to_sym] = v }
+      end
+
       def parse_write_options(args, cli, usage_text)
-        opts = { json: false, json_input: false, sets: [], as: ENV["RAPPORT_USER"], agent: nil }
+        opts = { json: false, json_input: false, sets: [], as: cli.env["RAPPORT_USER"], agent: nil }
         parser = OptionParser.new do |o|
           o.on("--json") { opts[:json] = true }
           o.on("--json-input") { opts[:json_input] = true }

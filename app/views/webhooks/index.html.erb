@@ -1,0 +1,117 @@
+<% content_for :title, "Webhooks" %>
+
+<%= render "shared/page_heading", title: "Webhooks", subtitle: "Push signed CRM events to external automations, or receive leads via inbound webhooks." do %>
+  <%= link_to "Inbound webhooks", inbound_webhooks_path, class: "button button--quiet" %>
+<% end %>
+
+<% if @created_secret.present? %>
+  <section class="token-reveal" aria-labelledby="new-webhook-secret-heading" data-controller="copy">
+    <div class="token-reveal__head">
+      <h2 id="new-webhook-secret-heading" class="token-reveal__title">Signing secret for <%= @created_webhook.name %></h2>
+      <button type="button" class="button button--primary" data-action="click->copy#copy">
+        <%= icon("copy", size: :sm) %>
+        <span data-copy-target="label">Copy secret</span>
+      </button>
+    </div>
+    <p class="hint">Copy this Standard Webhooks signing secret now. Deliveries include <code>webhook-id</code>, <code>webhook-timestamp</code>, <code>webhook-signature</code>, and <code>X-Rapport-Signature-256</code>.</p>
+    <pre class="token-reveal__code" data-copy-target="source"><%= @created_secret %></pre>
+  </section>
+<% end %>
+
+<section class="fact-group" aria-labelledby="create-webhook-heading">
+  <h2 id="create-webhook-heading" class="fact-group__title">Add an outbound webhook</h2>
+
+  <%= render "shared/form_errors", record: @new_webhook %>
+
+  <%= form_with model: @new_webhook, url: webhooks_path, class: "form" do |form| %>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, placeholder: "e.g. Ops Automation", class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :url, "Endpoint URL" %>
+        <%= form.url_field :url, required: true, placeholder: "https://hooks.example.com/rapport", class: "input" %>
+        <p class="hint">Must be an http:// or https:// URL resolving to a public IP.</p>
+      </div>
+
+      <div class="field">
+        <%= label_tag "webhook_event_types_text", "Event types" %>
+        <%= text_field_tag "webhook[event_types_text]", Array(@new_webhook.event_types).join(", "), id: "webhook_event_types_text", placeholder: "* or deal.won, deal.stage_changed, contact.*", class: "input" %>
+        <p class="hint">Comma-separated event types (use <code>*</code> for all events, or prefixes like <code>deal.*</code>).</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Create webhook", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="webhooks-list-heading">
+  <div class="fact-group__head">
+    <h2 id="webhooks-list-heading" class="fact-group__title">Configured webhooks</h2>
+    <span class="view-bar__count"><%= pluralize(@webhooks.size, "webhook") %></span>
+  </div>
+
+  <% if @webhooks.empty? %>
+    <p class="hint">No outbound webhooks configured yet.</p>
+  <% else %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Endpoint</th>
+            <th scope="col">Events</th>
+            <th scope="col">Status</th>
+            <th scope="col">Last delivery</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @webhooks.each do |webhook| %>
+            <tr id="<%= dom_id(webhook) %>">
+              <td data-label="Name">
+                <strong><%= link_to webhook.name, webhook_path(webhook) %></strong>
+              </td>
+              <td data-label="Endpoint"><code><%= webhook.url %></code></td>
+              <td data-label="Events">
+                <% types = Array(webhook.event_types) %>
+                <%= types.empty? || types == [ "*" ] ? "All events (*)" : types.join(", ") %>
+              </td>
+              <td data-label="Status">
+                <% if webhook.active? %>
+                  <span>Active</span>
+                <% else %>
+                  <span class="chip chip--lost">Paused</span>
+                <% end %>
+              </td>
+              <td data-label="Last delivery">
+                <% if webhook.last_delivered_at.present? %>
+                  <%= format_date(webhook.last_delivered_at, with_time: true) %>
+                  <% if webhook.last_status_code.present? %>
+                    (<%= webhook.last_status_code %>)
+                  <% elsif webhook.last_error.present? %>
+                    (error)
+                  <% end %>
+                <% else %>
+                  Never
+                <% end %>
+              </td>
+              <td data-label="Actions">
+                <div class="actions">
+                  <%= link_to "Deliveries", webhook_path(webhook), class: "button button--quiet" %>
+                  <%= button_to "Test ping", ping_webhook_path(webhook), method: :post, class: "button button--quiet" %>
+                  <%= button_to "Delete", webhook_path(webhook), method: :delete, class: "button button--danger",
+                        form: { data: { turbo_confirm: "Delete webhook \"#{webhook.name}\" and its delivery history?" } } %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

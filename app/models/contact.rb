@@ -7,6 +7,7 @@ class Contact < ApplicationRecord
   include HasFiles
   include HasPicture
   include DuplicateDetectable
+  include EmitsDomainEvents
 
   SORT_COLUMNS = %w[name email phone title company created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"

@@ -1,5 +1,6 @@
 ENV["RAILS_ENV"] ||= "test"
 ENV["RAPPORT_TIME_ZONE"] ||= "UTC"
+ENV["RAPPORT_CONFIG"] ||= File::NULL
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "test_helpers/session_test_helper"

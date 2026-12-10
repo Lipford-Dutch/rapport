@@ -7,6 +7,7 @@ class Activity < ApplicationRecord
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
 
   include Searchable
+  include EmitsDomainEvents
 
   belongs_to :subject, polymorphic: true
   belongs_to :user, optional: true

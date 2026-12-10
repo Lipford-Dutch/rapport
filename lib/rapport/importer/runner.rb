@@ -19,9 +19,11 @@ module Rapport
         @file.rows.each_slice(BATCH_SIZE) do |batch|
           saved = []
           Rapport::Search.deferring do
-            ActiveRecord::Base.transaction do
-              @builder.preload(batch)
-              batch.each { |row| write(row, report, saved) }
+            DomainEvent.suppress do
+              ActiveRecord::Base.transaction do
+                @builder.preload(batch)
+                batch.each { |row| write(row, report, saved) }
+              end
             end
           end
           Rapport::Search.index_all(saved)

@@ -146,6 +146,12 @@
               <span>Packs</span>
             <% end %>
           </li>
+          <li>
+            <%= link_to webhooks_path, "aria-current": (%w[webhooks inbound_webhooks].include?(controller_name) ? "page" : nil) do %>
+              <%= icon("link") %>
+              <span>Webhooks</span>
+            <% end %>
+          </li>
         </ul>
       </nav>
     <% end %>

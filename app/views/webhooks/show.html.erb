@@ -1,0 +1,101 @@
+<% content_for :title, @webhook.name %>
+
+<%= render "shared/page_heading", title: @webhook.name, subtitle: @webhook.url do %>
+  <%= link_to "All webhooks", webhooks_path, class: "button button--quiet" %>
+  <%= button_to "Test ping", ping_webhook_path(@webhook), method: :post, class: "button button--primary" %>
+<% end %>
+
+<section class="fact-group" aria-labelledby="webhook-settings-heading">
+  <h2 id="webhook-settings-heading" class="fact-group__title">Settings</h2>
+
+  <%= render "shared/form_errors", record: @webhook %>
+
+  <%= form_with model: @webhook, url: webhook_path(@webhook), method: :patch, class: "form" do |form| %>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :url, "Endpoint URL" %>
+        <%= form.url_field :url, required: true, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= label_tag "webhook_event_types_text", "Event types" %>
+        <%= text_field_tag "webhook[event_types_text]", Array(@webhook.event_types).join(", "), id: "webhook_event_types_text", class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :active, "Active" %>
+        <%= form.select :active, [ [ "Active", true ], [ "Paused", false ] ], {}, class: "input" %>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Save changes", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="deliveries-heading">
+  <div class="fact-group__head">
+    <h2 id="deliveries-heading" class="fact-group__title">Delivery history</h2>
+    <span class="view-bar__count"><%= pluralize(@deliveries.size, "delivery") %></span>
+  </div>
+
+  <% if @deliveries.empty? %>
+    <p class="hint">No deliveries yet. Click "Test ping" above to send a sample event.</p>
+  <% else %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Event</th>
+            <th scope="col">Status</th>
+            <th scope="col">HTTP</th>
+            <th scope="col">Attempts</th>
+            <th scope="col">Duration</th>
+            <th scope="col">Details</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @deliveries.each do |delivery| %>
+            <tr id="<%= dom_id(delivery) %>">
+              <td data-label="Event">
+                <strong><code><%= delivery.event_type %></code></strong>
+                <div class="hint"><%= delivery.event_id %></div>
+              </td>
+              <td data-label="Status">
+                <% if delivery.status == "succeeded" %>
+                  <span>Succeeded</span>
+                <% elsif delivery.status == "failed" %>
+                  <span class="chip chip--lost">Failed</span>
+                <% else %>
+                  <span class="chip">Pending</span>
+                <% end %>
+              </td>
+              <td data-label="HTTP"><%= delivery.response_code || "—" %></td>
+              <td data-label="Attempts"><%= delivery.attempt_count %></td>
+              <td data-label="Duration"><%= delivery.duration_ms ? "#{delivery.duration_ms} ms" : "—" %></td>
+              <td data-label="Details">
+                <% if delivery.error_message.present? %>
+                  <span><%= delivery.error_message.truncate(120) %></span>
+                <% elsif delivery.response_body.present? %>
+                  <code><%= delivery.response_body.truncate(120) %></code>
+                <% else %>
+                  —
+                <% end %>
+              </td>
+              <td data-label="Actions">
+                <%= button_to "Replay", replay_delivery_webhook_path(@webhook, delivery_id: delivery.id), method: :post, class: "button button--quiet" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

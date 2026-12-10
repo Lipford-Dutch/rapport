@@ -1,0 +1,139 @@
+<% content_for :title, "Inbound webhooks" %>
+
+<%= render "shared/page_heading", title: "Inbound webhooks", subtitle: "Accept JSON or form-encoded leads over POST /hooks/in/:token to upsert contacts and optionally open deals." do %>
+  <%= link_to "Outbound webhooks", webhooks_path, class: "button button--quiet" %>
+<% end %>
+
+<% if @created_inbound_webhook.present? %>
+  <section class="token-reveal" aria-labelledby="new-inbound-heading" data-controller="copy">
+    <div class="token-reveal__head">
+      <h2 id="new-inbound-heading" class="token-reveal__title">Inbound endpoint created: <%= @created_inbound_webhook.name %></h2>
+      <button type="button" class="button button--primary" data-action="click->copy#copy">
+        <%= icon("copy", size: :sm) %>
+        <span data-copy-target="label">Copy URL</span>
+      </button>
+    </div>
+    <p class="hint">POST JSON or <code>application/x-www-form-urlencoded</code> payloads to this URL.</p>
+    <pre class="token-reveal__code" data-copy-target="source"><%= inbound_hook_url(token: @created_inbound_webhook.token) %></pre>
+    <% if @created_signing_secret.present? %>
+      <p class="hint">HMAC signing secret (send <code>X-Rapport-Signature-256: sha256=&lt;hex&gt;</code>):</p>
+      <pre class="token-reveal__code"><%= @created_signing_secret %></pre>
+    <% end %>
+  </section>
+<% end %>
+
+<section class="fact-group" aria-labelledby="create-inbound-heading">
+  <h2 id="create-inbound-heading" class="fact-group__title">Create an inbound webhook</h2>
+
+  <%= render "shared/form_errors", record: @new_inbound_webhook %>
+
+  <%= form_with model: @new_inbound_webhook, url: inbound_webhooks_path, class: "form" do |form| %>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true, placeholder: "e.g. Website Contact Form", class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :default_owner_id, "Default owner" %>
+        <%= form.collection_select :default_owner_id, @users, :id, :name, { include_blank: "Workspace owner" }, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :default_pipeline_id, "Default pipeline (for deals)" %>
+        <%= form.collection_select :default_pipeline_id, @pipelines, :id, :name, { include_blank: "Primary pipeline" }, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= label_tag "inbound_webhook_default_tags_text", "Default tags" %>
+        <%= text_field_tag "inbound_webhook[default_tags_text]", Array(@new_inbound_webhook.default_tags).join(", "), id: "inbound_webhook_default_tags_text", placeholder: "web-lead, inbound", class: "input" %>
+      </div>
+
+      <div class="field">
+        <label>
+          <%= form.check_box :create_deal %>
+          Also create a deal for each lead
+        </label>
+      </div>
+
+      <div class="field">
+        <label>
+          <%= form.check_box :create_activity %>
+          Log incoming message/notes as an activity
+        </label>
+      </div>
+
+      <div class="field">
+        <label>
+          <%= check_box_tag :require_signature, "1", false %>
+          Require HMAC-SHA256 signature verification
+        </label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Create inbound webhook", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="inbound-list-heading">
+  <div class="fact-group__head">
+    <h2 id="inbound-list-heading" class="fact-group__title">Configured inbound webhooks</h2>
+    <span class="view-bar__count"><%= pluralize(@inbound_webhooks.size, "endpoint") %></span>
+  </div>
+
+  <% if @inbound_webhooks.empty? %>
+    <p class="hint">No inbound webhooks configured yet.</p>
+  <% else %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Endpoint</th>
+            <th scope="col">Signature</th>
+            <th scope="col">Received</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @inbound_webhooks.each do |hook| %>
+            <tr id="<%= dom_id(hook) %>">
+              <td data-label="Name">
+                <strong><%= hook.name %></strong>
+                <% if hook.default_tags.any? %>
+                  <div class="hint">Tags: <%= hook.default_tags.join(", ") %></div>
+                <% end %>
+              </td>
+              <td data-label="Endpoint"><code><%= inbound_hook_path(token: hook.token) %></code></td>
+              <td data-label="Signature"><%= hook.signing_secret.present? ? "HMAC required" : "Token only" %></td>
+              <td data-label="Received">
+                <%= hook.received_count %>
+                <% if hook.last_received_at.present? %>
+                  <div class="hint"><%= format_date(hook.last_received_at, with_time: true) %></div>
+                <% end %>
+              </td>
+              <td data-label="Status">
+                <% if hook.active? %>
+                  <span>Active</span>
+                <% else %>
+                  <span class="chip chip--lost">Paused</span>
+                <% end %>
+              </td>
+              <td data-label="Actions">
+                <div class="actions">
+                  <%= button_to(hook.active? ? "Pause" : "Resume", inbound_webhook_path(hook), method: :patch,
+                        params: { inbound_webhook: { active: !hook.active? } }, class: "button button--quiet") %>
+                  <%= button_to "Delete", inbound_webhook_path(hook), method: :delete, class: "button button--danger",
+                        form: { data: { turbo_confirm: "Delete inbound webhook \"#{hook.name}\"? Incoming requests to this URL will return 404." } } %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
