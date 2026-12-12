@@ -136,6 +136,10 @@ jobs:
           </plist>
           PLIST
 
+            # Strip .dSYM debug bundles & ensure write permissions before signing
+            find "$APP_PATH/Contents/Resources" -name "*.dSYM" -exec rm -rf {} +
+            chmod -R u+w "$APP_PATH/Contents/Resources"
+
             # Sign all bundled Ruby Mach-O binaries and native gem extensions first
             find "$APP_PATH/Contents/Resources" -type f \( -name "*.dylib" -o -name "*.bundle" -o -name "*.so" -o -perm +111 \) | while IFS= read -r f; do
               if file "$f" | grep -q "Mach-O"; then
@@ -251,10 +255,11 @@ jobs:
 
           Push-Location $appDir
           & "$rubyBin\ruby.exe" --version
-          & "$rubyBin\bundle.cmd" config set --local deployment "true"
-          & "$rubyBin\bundle.cmd" config set --local path "vendor/bundle"
-          & "$rubyBin\bundle.cmd" config set --local without "development test"
-          & "$rubyBin\bundle.cmd" install --jobs 4 --retry 3
+          & "$rubyBin\ruby.exe" -S bundle lock --add-platform x64-mingw-ucrt
+          & "$rubyBin\ruby.exe" -S bundle config set --local deployment "true"
+          & "$rubyBin\ruby.exe" -S bundle config set --local path "vendor/bundle"
+          & "$rubyBin\ruby.exe" -S bundle config set --local without "development test"
+          & "$rubyBin\ruby.exe" -S bundle install --jobs 4 --retry 3
           $env:SECRET_KEY_BASE_DUMMY = "1"
           $env:RAILS_ENV = "production"
           & "$rubyBin\ruby.exe" bin\rails assets:precompile
