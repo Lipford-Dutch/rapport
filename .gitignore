@@ -33,3 +33,8 @@
 # The docs site, built by mkdocs (AGENTS.md, Commands).
 /site/
 /.venv-docs/
+
+# Desktop wrapper build artifacts (staged portable Ruby + Rails app + Rust target)
+/desktop/src-tauri/target/
+/desktop/src-tauri/resources/ruby/
+/desktop/src-tauri/resources/app/
