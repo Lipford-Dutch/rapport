@@ -231,12 +231,9 @@ jobs:
             desktop/src-tauri/target
           key: rapport-tauri-windows-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
 
-      - name: Install tauri-cli
+      - name: Install tauri-cli (prebuilt)
         shell: pwsh
-        run: |
-          if (-not (Get-Command cargo-tauri -ErrorAction SilentlyContinue)) {
-            cargo install tauri-cli --version "^2" --locked
-          }
+        run: npm install -g @tauri-apps/cli@2
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
         shell: pwsh
@@ -262,20 +259,16 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path (Join-Path $appDir "tmp"), (Join-Path $appDir "log"), (Join-Path $appDir "storage") | Out-Null
 
-          $rubyBin = Join-Path $rubyDir "bin"
-          $env:PATH = "$rubyBin;$env:PATH"
-          Remove-Item Env:GEM_HOME -ErrorAction SilentlyContinue
-          Remove-Item Env:GEM_PATH -ErrorAction SilentlyContinue
-          Remove-Item Env:RUBYOPT -ErrorAction SilentlyContinue
-
+          # Use setup-ruby's Ruby 3.4.13 + MSYS2 DevKit to compile native gems into vendor/bundle
+          # (identical 3.4.13 x64-mingw-ucrt ABI as the clean bundled rubyinstaller-3.4.13-1-x64.7z)
           Push-Location $appDir
-          & "$rubyBin\ruby.exe" --version
-          & "$rubyBin\ruby.exe" -S bundle lock --add-platform x64-mingw-ucrt
+          ruby --version
+          bundle lock --add-platform x64-mingw-ucrt
           if ($LASTEXITCODE -ne 0) { throw "bundle lock failed" }
-          & "$rubyBin\ruby.exe" -S bundle config set --local deployment "true"
-          & "$rubyBin\ruby.exe" -S bundle config set --local path "vendor/bundle"
-          & "$rubyBin\ruby.exe" -S bundle config set --local without "development test"
-          & "$rubyBin\ruby.exe" -S bundle install --jobs 4 --retry 3
+          bundle config set --local deployment "true"
+          bundle config set --local path "vendor/bundle"
+          bundle config set --local without "development test"
+          bundle install --jobs 4 --retry 3
           if ($LASTEXITCODE -ne 0) { throw "bundle install failed" }
           $env:SECRET_KEY_BASE_DUMMY = "1"
           $env:RAILS_ENV = "production"
@@ -287,7 +280,7 @@ jobs:
       - name: Build Rapport Windows NSIS installer (Tauri v2)
         working-directory: desktop
         shell: pwsh
-        run: cargo tauri build --bundles nsis
+        run: tauri build --bundles nsis
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
