@@ -91,7 +91,10 @@ jobs:
 
       - name: Build Rapport.app (Tauri v2)
         working-directory: desktop
-        run: cargo tauri build --bundles app
+        run: |
+          chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
+          rm -rf src-tauri/target/release/bundle
+          cargo tauri build --bundles app
 
       - name: Sign, Apple-notarize, staple DMG & upload
         env:
@@ -249,7 +252,7 @@ jobs:
           $extract = Join-Path $env:RUNNER_TEMP "ruby-extract"
           $url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-$env:WINDOWS_RUBY_VERSION/rubyinstaller-$env:WINDOWS_RUBY_VERSION-x64.7z"
           Invoke-WebRequest -Uri $url -OutFile $archive
-          7z x $archive "-o$extract" -y | Out-Null
+          & "C:\Program Files\7-Zip\7z.exe" x $archive "-o$extract" -y | Out-Null
           $inner = Get-ChildItem -Directory $extract | Select-Object -First 1
           Copy-Item -Path (Join-Path $inner.FullName "*") -Destination $rubyDir -Recurse -Force
 
