@@ -272,7 +272,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "bundle install failed" }
           $env:SECRET_KEY_BASE_DUMMY = "1"
           $env:RAILS_ENV = "production"
-          & "$rubyBin\ruby.exe" bin\rails assets:precompile
+          ruby bin\rails assets:precompile
           if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
           Pop-Location
