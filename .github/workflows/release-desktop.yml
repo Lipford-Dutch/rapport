@@ -28,6 +28,12 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup MSYS2 Ruby DevKit toolchain for native gems
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: false
+
       - name: Cache Cargo & Tauri CLI
         uses: actions/cache@v4
         with:
@@ -206,6 +212,12 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup MSYS2 Ruby DevKit toolchain for native gems
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: false
+
       - name: Cache Cargo & Tauri CLI
         uses: actions/cache@v4
         with:
@@ -256,13 +268,16 @@ jobs:
           Push-Location $appDir
           & "$rubyBin\ruby.exe" --version
           & "$rubyBin\ruby.exe" -S bundle lock --add-platform x64-mingw-ucrt
+          if ($LASTEXITCODE -ne 0) { throw "bundle lock failed" }
           & "$rubyBin\ruby.exe" -S bundle config set --local deployment "true"
           & "$rubyBin\ruby.exe" -S bundle config set --local path "vendor/bundle"
           & "$rubyBin\ruby.exe" -S bundle config set --local without "development test"
           & "$rubyBin\ruby.exe" -S bundle install --jobs 4 --retry 3
+          if ($LASTEXITCODE -ne 0) { throw "bundle install failed" }
           $env:SECRET_KEY_BASE_DUMMY = "1"
           $env:RAILS_ENV = "production"
           & "$rubyBin\ruby.exe" bin\rails assets:precompile
+          if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
           Pop-Location
 
@@ -346,6 +361,12 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup MSYS2 Ruby DevKit toolchain for native gems
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: false
+
       - name: Cache Cargo & Tauri CLI
         uses: actions/cache@v4
         with:
@@ -403,7 +424,10 @@ jobs:
 
       - name: Build Rapport Linux AppImage & deb (Tauri v2)
         working-directory: desktop
-        run: cargo tauri build --bundles deb,appimage
+        run: |
+          chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
+          rm -rf src-tauri/target/release/bundle
+          cargo tauri build --bundles deb,appimage
 
       - name: Package & upload Linux builds
         env:
