@@ -102,5 +102,27 @@ class TimelinePaginationTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "turbo-stream[action='update'][target='timeline_contact_#{contact.id}'] template li.activity", count: Activity::TIMELINE_PAGE_SIZE
     assert_select "turbo-stream[action='replace'][target='timeline_more_contact_#{contact.id}'] a", text: "Load older activity"
+    assert_select "turbo-stream[action='update'][target='timeline_notice_contact_#{contact.id}'] .flash", count: 0
+  end
+
+  test "backdating an activity older than page 1 shows a clear notice that it was saved further down" do
+    contact = contacts(:maya)
+    base_time = Time.utc(2026, 6, 4, 12, 0, 0)
+    26.times do |i|
+      contact.activities.create!(
+        kind: "note",
+        body: "Recent #{i + 1}",
+        user: users(:owner),
+        occurred_at: base_time - i.hours
+      )
+    end
+
+    post contact_activities_path(contact),
+      params: { activity: { kind: "call", body: "Way older call", occurred_at: "2025-01-15T09:15" } },
+      as: :turbo_stream
+
+    assert_response :success
+    assert_select "turbo-stream[action='update'][target='timeline_contact_#{contact.id}'] template li.activity", count: Activity::TIMELINE_PAGE_SIZE
+    assert_select "turbo-stream[action='update'][target='timeline_notice_contact_#{contact.id}'] .flash", text: /Logged on .*further down the timeline/
   end
 end

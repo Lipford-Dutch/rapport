@@ -29,14 +29,13 @@ export default class extends Controller {
   }
 
   open() {
-    const currentText = this.inputTarget.value.trim()
-    // When reopening on an already-selected value, show the default list so
-    // the user can browse without having to clear the field first.
-    const query = (this.selectedId && currentText === this.selectedLabel) ? "" : currentText
-    this.fetchOptions(query)
+    this.fetchOptions(this.expectedQuery())
   }
 
   onInput() {
+    this.abortController?.abort()
+    window.clearTimeout(this.timer)
+
     const query = this.inputTarget.value
     this.hiddenTarget.value = ""
     this.options = []
@@ -53,7 +52,6 @@ export default class extends Controller {
     }
 
     this.updateClearButton()
-    window.clearTimeout(this.timer)
     this.timer = window.setTimeout(() => this.fetchOptions(query.trim()), this.delayValue)
   }
 
@@ -101,7 +99,8 @@ export default class extends Controller {
 
   async fetchOptions(query) {
     this.abortController?.abort()
-    this.abortController = new AbortController()
+    const controller = new AbortController()
+    this.abortController = controller
 
     const url = new URL(this.urlValue, window.location.origin)
     if (query) url.searchParams.set("q", query)
@@ -109,11 +108,14 @@ export default class extends Controller {
     try {
       const response = await fetch(url.toString(), {
         headers: { Accept: "application/json" },
-        signal: this.abortController.signal
+        signal: controller.signal
       })
       if (!response.ok) return
 
       const data = await response.json()
+      if (controller.signal.aborted || this.abortController !== controller) return
+      if (query !== this.expectedQuery()) return
+
       const items = Array.isArray(data.results) ? data.results : []
       this.options = []
 
@@ -128,6 +130,13 @@ export default class extends Controller {
     } catch (error) {
       if (error.name !== "AbortError") throw error
     }
+  }
+
+  expectedQuery() {
+    const currentText = this.inputTarget.value.trim()
+    // When reopening on an already-selected value, show the default list so
+    // the user can browse without having to clear the field first.
+    return (this.selectedId && currentText === this.selectedLabel) ? "" : currentText
   }
 
   renderOptions() {
@@ -215,6 +224,8 @@ export default class extends Controller {
   }
 
   close() {
+    window.clearTimeout(this.timer)
+    this.abortController?.abort()
     this.listboxTarget.hidden = true
     this.inputTarget.setAttribute("aria-expanded", "false")
     this.inputTarget.removeAttribute("aria-activedescendant")

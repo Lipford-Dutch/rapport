@@ -74,4 +74,77 @@ class ScalePassTest < ApplicationSystemTestCase
     assert_no_link "Northstar Supply"
     assert_nil contacts(:maya).reload.company_id
   end
+
+  test "combobox drops late responses from earlier queries so Enter never picks a stale option" do
+    visit new_deal_path
+
+    # Delay the first (unfiltered) picker fetch so it resolves AFTER the user types a filter.
+    page.execute_script(<<~JS)
+      window.__origFetch = window.fetch
+      window.__delayedResolve = null
+      window.__delayedAborted = false
+      let firstPicker = true
+      window.fetch = (input, init = {}) => {
+        const url = typeof input === "string" ? input : input.url
+        if (firstPicker && url.includes("/pickers/contacts") && !url.includes("q=")) {
+          firstPicker = false
+          return new Promise((resolve, reject) => {
+            if (init.signal) {
+              init.signal.addEventListener("abort", () => {
+                window.__delayedAborted = true
+                reject(new DOMException("Aborted", "AbortError"))
+              })
+            }
+            window.__delayedResolve = () => resolve(new Response(
+              JSON.stringify({ results: [{ id: 201, label: "Jordan Ellis", subtitle: "Northstar Supply" }] }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            ))
+          })
+        }
+        return window.__origFetch(input, init)
+      }
+    JS
+
+    contact_input = find_field("Contact")
+    contact_input.click
+    # Type a new query while the first fetch is still in flight.
+    contact_input.fill_in with: "maya@harbor"
+    assert_equal true, page.evaluate_script("window.__delayedAborted")
+
+    # Even if a stale resolver tries to fire, only Maya Patel appears and Enter selects her.
+    page.execute_script("window.__delayedResolve && window.__delayedResolve()")
+    assert_selector ".combobox__option", text: "Maya Patel"
+    assert_no_selector ".combobox__option", text: "Jordan Ellis"
+    contact_input.send_keys(:enter)
+
+    assert_equal contacts(:maya).id.to_s, find("#deal_contact_id_value", visible: :all).value
+  ensure
+    page.execute_script("if (window.__origFetch) window.fetch = window.__origFetch")
+  end
+
+  test "backdating an activity older than page 1 shows a confirmation notice and appears when loading older activity" do
+    contact = contacts(:maya)
+    base_time = Time.utc(2026, 7, 1, 12, 0, 0)
+    26.times do |i|
+      contact.activities.create!(
+        kind: "note",
+        body: "Recent note #{i + 1}",
+        user: users(:owner),
+        occurred_at: base_time - i.hours
+      )
+    end
+
+    visit contact_path(contact)
+    within "#composer_contact_#{contact.id}" do
+      fill_in "What happened", with: "Old intro meeting"
+      page.execute_script("document.querySelector('.composer .when-field__input').value = '2025-01-10T09:30'")
+      click_button "Log activity"
+    end
+
+    assert_selector "#timeline_notice_contact_#{contact.id} .flash", text: /Logged on .*further down the timeline/
+    assert_no_text "Old intro meeting"
+
+    click_link "Load older activity"
+    assert_text "Old intro meeting"
+  end
 end

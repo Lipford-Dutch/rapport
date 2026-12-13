@@ -26,7 +26,10 @@ class ActivitiesController < ApplicationController
     @activity = @subject.activities.build(activity_params.merge(user: Current.user))
 
     if assign_occurred_at && @activity.save
-      @timeline_page = Activity.timeline_page(shown_timeline) unless shown_timeline.first == @activity
+      unless shown_timeline.first == @activity
+        @timeline_page = Activity.timeline_page(shown_timeline)
+        @backdated_off_page = @timeline_page.records.none? { |entry| entry.id == @activity.id }
+      end
       respond_to do |format|
         format.turbo_stream
         format.html { redirect_to @subject, notice: "Activity logged.", status: :see_other }

@@ -17,6 +17,8 @@
 
   <%= render "activities/pinned", subject: subject, pinned: local_assigns.fetch(:pinned) { subject.pinned_activities.to_a } %>
 
+  <div id="<%= dom_id(subject, :timeline_notice) %>" class="timeline-notice" role="status" aria-live="polite"></div>
+
   <ol id="<%= dom_id(subject, :timeline) %>" class="timeline" aria-label="Timeline">
     <%= render partial: "activities/activity", collection: activities, locals: { context: subject } %>
   </ol>

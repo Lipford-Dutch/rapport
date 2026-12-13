@@ -10,6 +10,14 @@
   <% else %>
     <%= turbo_stream.prepend dom_id(@subject, :timeline), partial: "activities/activity", locals: { activity: @activity, context: @subject } %>
   <% end %>
+  <%= turbo_stream.update dom_id(@subject, :timeline_notice) do %>
+    <% if @backdated_off_page %>
+      <div class="flash">
+        <%= icon("check") %>
+        <span>Logged on <%= format_date(@activity.occurred_at, with_time: true) %> (further down the timeline).</span>
+      </div>
+    <% end %>
+  <% end %>
   <%= turbo_stream.remove dom_id(@subject, :timeline_empty) %>
   <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: Activity.new(kind: @activity.kind), scope: @scope } %>
 <% else %>
