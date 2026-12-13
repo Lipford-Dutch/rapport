@@ -1,6 +1,9 @@
 <%# scope: for a company, "all" rolls up its contacts' and deals' entries,
     "direct" shows the company's own; nil for a contact or deal. %>
 <% scope = local_assigns[:scope] %>
+<% page = local_assigns[:timeline_page] %>
+<% activities = page ? page.records : local_assigns[:activities] %>
+<% next_cursor = page ? page.next_cursor : local_assigns[:next_cursor] %>
 <section class="activity-section" aria-labelledby="<%= dom_id(subject, :activity_heading) %>">
   <div class="fact-group__head">
     <h2 id="<%= dom_id(subject, :activity_heading) %>" class="fact-group__title">Activity</h2>
@@ -17,6 +20,7 @@
   <ol id="<%= dom_id(subject, :timeline) %>" class="timeline" aria-label="Timeline">
     <%= render partial: "activities/activity", collection: activities, locals: { context: subject } %>
   </ol>
+  <%= render "activities/timeline_more", subject: subject, next_cursor: next_cursor, scope: scope %>
   <% if activities.none? %>
     <p id="<%= dom_id(subject, :timeline_empty) %>" class="muted">No activity yet.</p>
   <% end %>

@@ -5,6 +5,8 @@ class Activity < ApplicationRecord
   KINDS = %w[note call meeting message].freeze
   MAX_PINNED = 3
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
+  TIMELINE_PAGE_SIZE = 25
+  TimelinePage = Data.define(:records, :next_cursor)
 
   include Searchable
   include EmitsDomainEvents
@@ -32,6 +34,45 @@ class Activity < ApplicationRecord
 
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }
   scope :pinned, -> { where.not(pinned_at: nil).order(pinned_at: :desc, id: :desc) }
+
+  # Cursor-based pagination for a record's timeline (newest_first: occurred_at DESC, id DESC).
+  # Uses limit + 1 to detect whether older entries remain without a separate COUNT(*).
+  def self.timeline_page(scope, before: nil, limit: TIMELINE_PAGE_SIZE)
+    page_size = limit.to_i.clamp(1, 100)
+    rows = apply_timeline_cursor(scope, before).limit(page_size + 1).to_a
+    has_more = rows.size > page_size
+    records = has_more ? rows.first(page_size) : rows
+    next_cursor = has_more ? timeline_cursor_for(records.last) : nil
+    TimelinePage.new(records: records, next_cursor: next_cursor)
+  end
+
+  def self.timeline_cursor_for(activity)
+    return nil unless activity
+
+    "#{activity.occurred_at.utc.iso8601(6)},#{activity.id}"
+  end
+
+  def self.parse_timeline_cursor(cursor)
+    return nil if cursor.blank?
+
+    time_str, id_str = cursor.to_s.split(",", 2)
+    return nil if time_str.blank? || id_str.blank? || !id_str.match?(/\A\d+\z/)
+
+    [ Time.iso8601(time_str).utc, id_str.to_i ]
+  rescue ArgumentError
+    nil
+  end
+
+  def self.apply_timeline_cursor(scope, before)
+    parsed = parse_timeline_cursor(before)
+    return scope unless parsed
+
+    occurred_at, id = parsed
+    scope.where(
+      "activities.occurred_at < ? OR (activities.occurred_at = ? AND activities.id < ?)",
+      occurred_at, occurred_at, id
+    )
+  end
 
   # A member may change only an entry they wrote (or an agent wrote for them).
   def editable_by?(member)

@@ -1,0 +1,9 @@
+<% scope = local_assigns[:scope] %>
+<div id="<%= dom_id(subject, :timeline_more) %>" class="timeline-more">
+  <% if next_cursor.present? %>
+    <%= link_to "Load older activity",
+      polymorphic_path([ subject, :activities ], before: next_cursor, scope: scope),
+      class: "button",
+      data: { turbo_stream: true } %>
+  <% end %>
+</div>

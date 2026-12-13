@@ -1,0 +1,77 @@
+require "application_system_test_case"
+
+class ScalePassTest < ApplicationSystemTestCase
+  setup do
+    visit new_session_path
+    fill_in "Email address", with: users(:owner).email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Today"
+  end
+
+  test "timeline loads older activity incrementally without a full page reload" do
+    contact = contacts(:maya)
+    base_time = Time.utc(2026, 7, 1, 12, 0, 0)
+    32.times do |i|
+      contact.activities.create!(
+        kind: "note",
+        body: "Paged note #{i + 1}",
+        user: users(:owner),
+        occurred_at: base_time - i.minutes
+      )
+    end
+
+    visit contact_path(contact)
+    page.execute_script("window.timelineMarker = 'kept'")
+
+    assert_selector "#timeline_contact_#{contact.id} li.activity", count: Activity::TIMELINE_PAGE_SIZE
+    assert_text "Paged note 1"
+    assert_no_text "Paged note 32"
+    assert_link "Load older activity"
+
+    click_link "Load older activity"
+
+    assert_selector "#timeline_contact_#{contact.id} li.activity", count: 32
+    assert_text "Paged note 32"
+    assert_no_link "Load older activity"
+    assert_equal "kept", page.evaluate_script("window.timelineMarker")
+  end
+
+  test "searchable combobox picks contact and company on forms and inline edits" do
+    visit new_deal_path
+    fill_in "Name", with: "Combobox scale deal"
+
+    # Search by email in the contact combobox and choose via keyboard.
+    contact_input = find_field("Contact")
+    contact_input.click
+    contact_input.fill_in with: "maya@harbor"
+    assert_selector ".combobox__option", text: "Maya Patel"
+    contact_input.send_keys(:enter)
+
+    # Search for a different company and click the result.
+    pick_option "Northstar Supply", from: "Company", search: "North"
+    fill_in "Value", with: "9500"
+    click_button "Create Deal"
+
+    assert_selector "h1", text: "Combobox scale deal"
+    assert_link "Maya Patel"
+    assert_link "Northstar Supply"
+
+    # Inline-edit Company on a contact: switch it, then clear it.
+    visit contact_path(contacts(:maya))
+    find("a[aria-label='Edit Company']").click
+    within ".inline-edit" do
+      pick_option "Northstar Supply", from: "Company", search: "Northstar"
+      click_button "Save"
+    end
+    assert_link "Northstar Supply"
+
+    find("a[aria-label='Edit Company']").click
+    within ".inline-edit" do
+      find(".combobox__clear").click
+      click_button "Save"
+    end
+    assert_no_link "Northstar Supply"
+    assert_nil contacts(:maya).reload.company_id
+  end
+end

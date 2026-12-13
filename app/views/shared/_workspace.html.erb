@@ -6,5 +6,5 @@
 <%= render "shared/notes", record: subject %>
 <%= render "deals/linked", subject: subject, deals: subject.deals.active.includes(:stage, :owner).order(updated_at: :desc, id: :desc) %>
 <%= yield %>
-<%= render "activities/timeline", subject: subject, activities: local_assigns[:activities] || subject.timeline, scope: local_assigns[:activity_scope] %>
+<%= render "activities/timeline", subject: subject, timeline_page: local_assigns[:timeline_page], activities: local_assigns[:activities] || (local_assigns[:timeline_page] ? nil : subject.timeline), scope: local_assigns[:activity_scope] %>
 <%= render "shared/files", record: subject %>

@@ -119,6 +119,6 @@
   <%= render "stage_bar", deal: @deal, stages: @stages %>
   <%= render "activities/compose", subject: @deal %>
   <%= render "tasks/linked", subject: @deal, tasks: @tasks %>
-  <%= render "activities/timeline", subject: @deal, activities: @activities %>
+  <%= render "activities/timeline", subject: @deal, timeline_page: @timeline_page %>
   <%= render "shared/files", record: @deal %>
 <% end %>

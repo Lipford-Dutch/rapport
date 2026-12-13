@@ -26,11 +26,11 @@ class ContactsController < ApplicationController
   end
 
   def show
+    @timeline_page = Activity.timeline_page(@contact.timeline, before: params[:before])
   end
 
   def new
     @contact = Contact.new(company_id: params[:company_id])
-    @companies = available_companies(@contact)
   end
 
   def create
@@ -39,7 +39,6 @@ class ContactsController < ApplicationController
       warn_of_duplicates(@contact)
       redirect_to @contact, notice: "Contact created."
     else
-      @companies = available_companies(@contact)
       render :new, status: :unprocessable_entity
     end
   end
@@ -50,16 +49,14 @@ class ContactsController < ApplicationController
   end
 
   def edit
-    @companies = available_companies(@contact)
-    render_inline_edit_if_requested(@contact, allowed_fields: INLINE_FIELDS, companies: @companies)
+    render_inline_edit_if_requested(@contact, allowed_fields: INLINE_FIELDS)
   end
 
   def update
     if @contact.update(contact_params)
       redirect_to @contact, notice: "Contact updated."
     else
-      @companies = available_companies(@contact)
-      return if render_inline_error_if_requested(@contact, allowed_fields: INLINE_FIELDS, companies: @companies)
+      return if render_inline_error_if_requested(@contact, allowed_fields: INLINE_FIELDS)
 
       render :edit, status: :unprocessable_entity
     end
@@ -78,12 +75,6 @@ class ContactsController < ApplicationController
   private
     def set_contact
       @contact = Contact.includes(:company, :tags).find(params[:id])
-    end
-
-    def available_companies(contact)
-      scope = Company.active
-      scope = scope.or(Company.where(id: contact.company_id)) if contact.company_id.present?
-      scope.order(:name, :id)
     end
 
     def contact_params

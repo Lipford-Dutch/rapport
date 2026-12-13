@@ -10,12 +10,25 @@
 
       <div class="field">
         <%= form.label :contact_id, "Contact" %>
-        <%= form.collection_select :contact_id, contacts, :id, :full_name, { include_blank: "Choose a contact" }, { class: "input", required: true } %>
+        <%= render "shared/record_picker",
+          form: form,
+          attribute: :contact_id,
+          kind: "contacts",
+          selected: deal.contact,
+          required: true,
+          placeholder: "Search contacts..." %>
       </div>
 
       <div class="field">
         <%= form.label :company_id, "Company" %>
-        <%= form.collection_select :company_id, companies, :id, :name, { include_blank: "None" }, { class: "input" } %>
+        <%= render "shared/record_picker",
+          form: form,
+          attribute: :company_id,
+          kind: "companies",
+          selected: deal.company,
+          allow_blank: true,
+          blank_label: "None",
+          placeholder: "Search companies..." %>
         <p class="hint">Left empty, a new deal takes the contact's company.</p>
       </div>
 

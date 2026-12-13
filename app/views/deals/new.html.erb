@@ -8,4 +8,4 @@
   path: ->(key) { new_deal_path(pipeline: key, contact_id: params[:contact_id], company_id: params[:company_id]) },
   form_url: new_deal_path, hidden: { contact_id: params[:contact_id], company_id: params[:company_id] }.compact_blank %>
 
-<%= render "form", deal: @deal, contacts: @contacts, companies: @companies, owners: @owners, stages: @stages %>
+<%= render "form", deal: @deal, owners: @owners, stages: @stages %>

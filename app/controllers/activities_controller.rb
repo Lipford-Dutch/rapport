@@ -9,13 +9,24 @@ class ActivitiesController < ApplicationController
   before_action :set_activity, only: %i[ edit update destroy pin unpin ]
   before_action :require_editable, only: %i[ edit update ]
 
+  def index
+    @subject = find_subject
+    @scope = params[:scope].presence_in(%w[all direct]) if @subject.is_a?(Company)
+    @timeline_page = Activity.timeline_page(shown_timeline, before: params[:before])
+
+    respond_to do |format|
+      format.turbo_stream
+      format.html
+    end
+  end
+
   def create
     @subject = find_subject
     @scope = params[:scope].presence_in(%w[all direct]) if @subject.is_a?(Company)
     @activity = @subject.activities.build(activity_params.merge(user: Current.user))
 
     if assign_occurred_at && @activity.save
-      @timeline = shown_timeline unless shown_timeline.first == @activity
+      @timeline_page = Activity.timeline_page(shown_timeline) unless shown_timeline.first == @activity
       respond_to do |format|
         format.turbo_stream
         format.html { redirect_to @subject, notice: "Activity logged.", status: :see_other }

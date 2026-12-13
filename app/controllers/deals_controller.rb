@@ -42,7 +42,7 @@ class DealsController < ApplicationController
 
   def show
     @stages = @deal.pipeline.visible_stages(including: @deal.stage)
-    @activities = @deal.timeline
+    @timeline_page = Activity.timeline_page(@deal.timeline, before: params[:before])
     @tasks = @deal.open_tasks
   end
 
@@ -72,8 +72,6 @@ class DealsController < ApplicationController
     render_inline_edit_if_requested(
       @deal,
       allowed_fields: INLINE_FIELDS,
-      contacts: @contacts,
-      companies: @companies,
       owners: @owners
     )
   end
@@ -86,8 +84,6 @@ class DealsController < ApplicationController
       return if render_inline_error_if_requested(
         @deal,
         allowed_fields: INLINE_FIELDS,
-        contacts: @contacts,
-        companies: @companies,
         owners: @owners
       )
 
@@ -112,8 +108,6 @@ class DealsController < ApplicationController
 
     def set_form_options
       deal = @deal
-      @contacts = Contact.active.or(Contact.where(id: deal&.contact_id)).sorted_by("name")
-      @companies = Company.active.or(Company.where(id: deal&.company_id)).order(:name, :id)
       @owners = User.active.or(User.where(id: deal&.owner_id)).order(:name, :id)
       @pipelines ||= Pipeline.active.ordered.to_a
       @pipeline = deal&.pipeline || deal&.stage&.pipeline || @pipeline || Pipeline.current

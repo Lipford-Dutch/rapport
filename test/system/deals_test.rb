@@ -15,7 +15,7 @@ class DealsTest < ApplicationSystemTestCase
     click_link "Deals"
     click_link "Add a deal"
     fill_in "Name", with: "Harbor annual order"
-    select "Maya Patel", from: "Contact"
+    pick_option "Maya Patel", from: "Contact"
     fill_in "Value", with: "4200"
     click_button "Create Deal"
 
