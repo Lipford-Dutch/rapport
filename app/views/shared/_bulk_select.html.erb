@@ -1,0 +1,67 @@
+<%# The bar for changing every row picked on a list at once, around the list's table.
+    Rows carry bulk_checkbox; the header, bulk_select_all. Shown once a row is picked.
+    Locals: record_type ("contacts", "companies" or "deals"), archived (an archived list
+    offers Restore, others Archive), owners and stages (deals only). %>
+<% owners = local_assigns[:owners] %>
+<% stages = local_assigns[:stages] %>
+<% noun = record_type.singularize %>
+<div class="bulk" data-controller="bulk-select"
+     data-bulk-select-singular-value="<%= noun %>" data-bulk-select-plural-value="<%= record_type %>">
+  <%= form_with url: bulk_edit_path(record_type: record_type), id: bulk_form_id(record_type), class: "bulk-bar",
+        aria: { label: "Change the selected #{record_type}" },
+        data: { bulk_select_target: "bar", action: "submit->bulk-select#confirm" },
+        html: { hidden: true } do %>
+    <%= hidden_field_tag :return_to, request.fullpath, id: nil %>
+    <span class="bulk-bar__count" data-bulk-select-target="count" aria-live="polite">No <%= record_type %> selected</span>
+
+    <label class="sr-only" for="bulk_action_<%= record_type %>">Action</label>
+    <select name="bulk_action" id="bulk_action_<%= record_type %>" class="input bulk-bar__input" required
+            data-bulk-select-target="action" data-action="bulk-select#choose">
+      <option value="">Choose an action…</option>
+      <option value="add_tag">Add a tag</option>
+      <option value="remove_tag">Remove a tag</option>
+      <% if owners %>
+        <option value="change_owner">Change owner</option>
+      <% end %>
+      <% if stages&.any? %>
+        <option value="move_stage">Move to stage</option>
+      <% end %>
+      <% if archived %>
+        <option value="restore">Restore</option>
+      <% else %>
+        <option value="archive">Archive</option>
+      <% end %>
+    </select>
+
+    <label class="sr-only" for="bulk_tag_<%= record_type %>">Tag</label>
+    <input type="text" name="tag" id="bulk_tag_<%= record_type %>" class="input bulk-bar__input" placeholder="Tag"
+           maxlength="<%= Tag::MAX_NAME_LENGTH %>" list="bulk_tags_<%= record_type %>" autocomplete="off"
+           data-bulk-select-target="option" data-for="add_tag remove_tag" hidden disabled>
+    <datalist id="bulk_tags_<%= record_type %>">
+      <% Array(@available_tags).each do |tag| %>
+        <option value="<%= tag.name %>"></option>
+      <% end %>
+    </datalist>
+
+    <% if owners %>
+      <label class="sr-only" for="bulk_owner_<%= record_type %>">New owner</label>
+      <select name="owner_id" id="bulk_owner_<%= record_type %>" class="input bulk-bar__input"
+              data-bulk-select-target="option" data-for="change_owner" hidden disabled>
+        <%= options_from_collection_for_select(owners, :id, :name, Current.user&.id) %>
+      </select>
+    <% end %>
+
+    <% if stages&.any? %>
+      <label class="sr-only" for="bulk_stage_<%= record_type %>">Stage</label>
+      <select name="stage_id" id="bulk_stage_<%= record_type %>" class="input bulk-bar__input"
+              data-bulk-select-target="option" data-for="move_stage" hidden disabled>
+        <%= options_from_collection_for_select(stages, :id, :name) %>
+      </select>
+    <% end %>
+
+    <button type="submit" class="button button--primary">Apply</button>
+    <button type="button" class="button button--quiet" data-action="bulk-select#clear">Clear selection</button>
+  <% end %>
+
+  <%= yield %>
+</div>

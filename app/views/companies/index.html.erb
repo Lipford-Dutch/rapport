@@ -25,12 +25,13 @@
 <% if @companies.any? %>
   <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { companies_path(p) },
         options: [ %w[Name name], %w[Website website], %w[Phone phone], %w[Updated updated_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
+  <%= render layout: "shared/bulk_select", locals: { record_type: "companies", archived: @show_archived } do %>
   <div class="table-wrap">
     <table class="table table--responsive table--compact" data-controller="row-link">
       <thead>
         <tr>
           <th scope="col" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Name", "name", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+            <span class="table__pick"><%= bulk_select_all("companies") %><%= sort_link "Name", "name", current_sort: @sort, current_dir: @direction, base_params: base_params %></span>
           </th>
           <th scope="col" aria-sort="<%= aria_sort_for("website", current_sort: @sort, current_dir: @direction) %>">
             <%= sort_link "Website", "website", current_sort: @sort, current_dir: @direction, base_params: base_params %>
@@ -63,10 +64,13 @@
         <% section.records.each do |company| %>
           <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(company) %>">
             <td data-label="Name">
+              <span class="table__pick">
+              <%= bulk_checkbox("companies", company, label: company.name) %>
               <%= link_to company, class: "table__name" do %>
                 <%= avatar(company) %>
                 <span><%= company.name %></span>
               <% end %>
+              </span>
             </td>
             <td data-label="Website"><%= external_link(company.website) %></td>
             <td data-label="Phone" class="table__sub"><%= display_value(company.phone) %></td>
@@ -84,6 +88,7 @@
       <% end %>
     </table>
   </div>
+  <% end %>
 
   <%= render "shared/pagination", page: @page, base_params: base_params %>
 <% else %>

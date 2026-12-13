@@ -38,6 +38,8 @@ class DealsController < ApplicationController
 
     @page = paginate_list(scope)
     @deals = @page.records
+    @bulk_owners = User.active.order(:name, :id)
+    @bulk_stages = @pipeline.offered_stages
   end
 
   def show

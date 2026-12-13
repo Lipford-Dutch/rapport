@@ -41,6 +41,16 @@ deals, then any [saved views](saved-views.md). It has the same Import,
 Export, Filter, Tag, Columns and Save view buttons as the
 [contact list](contacts-and-companies.md#the-lists).
 
+Pick deals with the boxes beside their names to
+[change many at once](contacts-and-companies.md#changing-many-at-once). As
+well as tags and archiving, the bar offers:
+
+- **Change owner**: hand the picked deals to another active member.
+- **Move to stage**: one of the stages of the pipeline you are looking at.
+  Each move is recorded on the deal's timeline and in its stage history, as
+  a move on the deal's page is. A won, lost or archived deal keeps its stage;
+  the note after **Apply** names each deal skipped and why.
+
 ## Adding a deal
 
 Press **Add a deal** on the board or the list, on a contact's or company's

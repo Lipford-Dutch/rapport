@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Bulk actions on lists (v0.3 slice 2, #88): tick rows on the Contacts,
+Companies or Deals list, or every row on the page, and a bar above the table
+adds or removes a tag, archives (after asking) or restores them, and for
+deals changes the owner or moves them to a stage of the pipeline shown. Each
+record goes through the same model rules as a single edit (`BulkEdit`), so a
+closed or archived deal keeps its stage and is named in the note as skipped;
+stage moves land on the timeline and in stage history. Up to 200 records at
+once.
+
 AI-forward connectivity P0 (M19–M21, #84):
 
 1. **API & Agent tokens (M19):** `ApiToken` (`rap_` prefix + 256-bit random token shown once, SHA-256 digest at rest, `read_only`/`read_write` access levels, optional `agent_label` and expiration, 1-minute debounced `last_used_at`, automatic revocation on `User#deactivate!`), `TokenAuthentication` with configurable per-minute rate limiting, `bin/rapport token create|list|revoke`, **Settings → API & Agents** UI with copy-paste Claude Code, Codex, `.mcp.json`, CLI, and `curl` snippets, and zero-PII public discovery at `GET /llms.txt` and `GET /.well-known/rapport.json` (disableable via `RAPPORT_PUBLIC_DISCOVERY=false`).
