@@ -96,6 +96,7 @@ fn configure_rails_cmd(
 
     cmd.current_dir(app_dir)
         .env("RAILS_ENV", "production")
+        .env("RACK_ENV", "production")
         .env("RAPPORT_DATA", data_dir)
         .env("SECRET_KEY_BASE", secret_key_base)
         .env("RAPPORT_ASSUME_SSL", "false")
@@ -256,12 +257,18 @@ fn main() {
 
                 show_ui_status(&handle, "Starting Rapport server…");
                 let mut srv = Command::new(&ruby_bin);
-                srv.arg("bin/rails")
-                    .arg("server")
+                srv.arg("-rbundler/setup")
+                    .arg("-e")
+                    .arg("load Gem.bin_path('puma', 'puma')")
+                    .arg("--")
+                    .arg("-C")
+                    .arg("config/puma.rb")
                     .arg("-b")
-                    .arg("127.0.0.1")
-                    .arg("-p")
-                    .arg(port.to_string());
+                    .arg(format!("tcp://127.0.0.1:{port}"))
+                    .arg("-e")
+                    .arg("production")
+                    .arg("--pidfile")
+                    .arg(tmp_dir.join("server.pid"));
                 configure_rails_cmd(&mut srv, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
                 if let Some(f) = open_log() {
                     if let Ok(f2) = f.try_clone() {
