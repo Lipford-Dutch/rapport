@@ -32,7 +32,14 @@
 
       <div class="field">
         <%= form.label :company_id, "Company" %>
-        <%= form.collection_select :company_id, companies, :id, :name, { include_blank: "None" }, { class: "input" } %>
+        <%= render "shared/record_picker",
+          form: form,
+          attribute: :company_id,
+          kind: "companies",
+          selected: contact.company,
+          allow_blank: true,
+          blank_label: "None",
+          placeholder: "Search companies..." %>
       </div>
 
       <div class="field">

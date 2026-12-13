@@ -86,7 +86,7 @@
 <% end %>
 
 <%= render "shared/detail_layout", rail: rail_content, rail_summary: [ @company.phone, (external_link_label(@company.website) if @company.website.present?) ].compact_blank.join(" · ") do %>
-  <%= render layout: "shared/workspace", locals: { subject: @company, activities: @activities, activity_scope: @activity_scope } do %>
+  <%= render layout: "shared/workspace", locals: { subject: @company, timeline_page: @timeline_page, activity_scope: @activity_scope } do %>
     <section class="fact-group" aria-labelledby="company-contacts-heading">
       <div class="fact-group__head">
         <h2 id="company-contacts-heading" class="fact-group__title">Contacts</h2>

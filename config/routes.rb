@@ -79,6 +79,7 @@ Rails.application.routes.draw do
   get "attention/deals" => "needs_attention#deals", as: :deals_without_next_task
   get "reports" => "reports#show", as: :reports
   get "search" => "search#show", as: :search
+  get "pickers/:kind" => "pickers#show", as: :record_picker
 
   # The CSV import stepper: upload, map columns, dry run and confirm.
   resource :import, only: %i[ new create destroy ] do
@@ -90,7 +91,7 @@ Rails.application.routes.draw do
 
   # Activities and tasks logged from a contact, company or deal page.
   concern :trackable do
-    resources :activities, only: :create
+    resources :activities, only: %i[ index create ]
     resources :tasks, only: :create
     # A message template filled in for this record, for the composer.
     resources :templates, only: :show, controller: "template_renders", as: :message_templates

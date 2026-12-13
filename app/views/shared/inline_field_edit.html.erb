@@ -17,9 +17,24 @@
       <% if spec[:kind] == :custom %>
         <%= custom_field_input(record, spec[:custom_field], autofocus: true) %>
       <% elsif spec[:kind] == :select_company %>
-        <%= form.collection_select :company_id, spec[:companies], :id, :name, { include_blank: "None" }, { autofocus: true, class: "input" } %>
+        <%= render "shared/record_picker",
+          form: form,
+          attribute: :company_id,
+          kind: "companies",
+          selected: record.company,
+          allow_blank: true,
+          blank_label: "None",
+          autofocus: true,
+          placeholder: "Search companies..." %>
       <% elsif spec[:kind] == :select_contact %>
-        <%= form.collection_select :contact_id, spec[:contacts], :id, :full_name, {}, { autofocus: true, class: "input", required: true } %>
+        <%= render "shared/record_picker",
+          form: form,
+          attribute: :contact_id,
+          kind: "contacts",
+          selected: record.contact,
+          required: true,
+          autofocus: true,
+          placeholder: "Search contacts..." %>
       <% elsif spec[:kind] == :select_owner %>
         <%= form.collection_select :owner_id, spec[:owners], :id, :name, {}, { autofocus: true, class: "input", required: true } %>
       <% elsif spec[:kind] == :currency %>

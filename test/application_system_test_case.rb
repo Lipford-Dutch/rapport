@@ -42,4 +42,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     find(".view-switcher__menu > summary").click
     within(".view-switcher__menu") { click_link name }
   end
+
+  # Picks an option from a searchable combobox field by label.
+  def pick_option(text, from:, search: text)
+    input = find_field(from)
+    input.click
+    input.fill_in with: search
+    combobox = input.ancestor(".combobox")
+    combobox.find(".combobox__option", text: text).click
+  end
 end

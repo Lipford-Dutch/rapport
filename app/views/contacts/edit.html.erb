@@ -4,4 +4,4 @@
   title: "Edit #{@contact.full_name}",
   breadcrumb: safe_join([ link_to("Contacts", contacts_path), " / ", link_to(@contact.full_name, @contact), " / Edit" ]) %>
 
-<%= render "form", contact: @contact, companies: @companies %>
+<%= render "form", contact: @contact %>

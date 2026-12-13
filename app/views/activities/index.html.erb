@@ -1,0 +1,26 @@
+<% content_for :title, "Activity · #{subject_name(@subject)}" %>
+
+<%= render "shared/page_heading",
+  title: "Activity",
+  subtitle: subject_name(@subject),
+  breadcrumb: safe_join([ link_to(subject_name(@subject), @subject), " / Activity" ]) do %>
+  <%= link_to "Back to #{subject_name(@subject)}", @subject, class: "button" %>
+<% end %>
+
+<section class="activity-section" aria-label="Activity">
+  <% if @timeline_page.records.any? %>
+    <ol id="<%= dom_id(@subject, :timeline) %>" class="timeline" aria-label="Timeline">
+      <%= render partial: "activities/activity", collection: @timeline_page.records, locals: { context: @subject } %>
+    </ol>
+  <% else %>
+    <p class="muted">No older activity.</p>
+  <% end %>
+
+  <% if @timeline_page.next_cursor.present? %>
+    <div class="timeline-more">
+      <%= link_to "Load older activity",
+        polymorphic_path([ @subject, :activities ], before: @timeline_page.next_cursor, scope: @scope),
+        class: "button" %>
+    </div>
+  <% end %>
+</section>

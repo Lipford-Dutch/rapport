@@ -24,6 +24,10 @@ fieldset.segmented { margin: 0; min-inline-size: 0; }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .timeline { display: grid; margin: 0; padding: 0; list-style: none; }
+.timeline-notice:empty { display: none; }
+.timeline-notice .flash { margin-bottom: 0; }
+.timeline-more { display: flex; justify-content: center; padding-top: var(--space-2); }
+.timeline-more:empty { display: none; }
 .activity { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--space-3); padding-bottom: var(--space-4); }
 .activity::before { content: ""; position: absolute; left: 14.5px; top: 30px; bottom: 0; width: 1px; background: var(--line); }
 .activity:last-child { padding-bottom: 0; }

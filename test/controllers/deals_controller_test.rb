@@ -108,7 +108,8 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
   test "new, create, edit, update" do
     get new_deal_path(contact_id: contacts(:maya).id)
     assert_response :success
-    assert_select "select[name='deal[contact_id]'] option[selected][value='202']"
+    assert_select "input[type='hidden'][name='deal[contact_id]'][value='202']"
+    assert_select "input[role='combobox'][id='deal_contact_id'][value='Maya Patel']"
 
     assert_difference -> { Deal.count }, 1 do
       post deals_path, params: { deal: { name: "Harbor reprint", contact_id: 202, value: "2500.75", owner_id: 2, stage_id: stages(:proposal).id } }

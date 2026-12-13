@@ -1,0 +1,59 @@
+<%# Searchable combobox picker for contacts or companies.
+    Keeps the visible input bound to the field's <label> id so clicking the
+    label, screen readers, and tests address it naturally, while submitting
+    the chosen record ID in a hidden input. %>
+<%
+  allow_blank = local_assigns.fetch(:allow_blank, false)
+  blank_label = local_assigns.fetch(:blank_label, "None")
+  required = local_assigns.fetch(:required, false)
+  autofocus = local_assigns.fetch(:autofocus, false)
+  placeholder = local_assigns.fetch(:placeholder, kind == "contacts" ? "Search contacts..." : "Search companies...")
+  selected_label =
+    if selected.respond_to?(:full_name)
+      selected.full_name
+    elsif selected.respond_to?(:name)
+      selected.name
+    end
+  field_id = form.field_id(attribute)
+  listbox_id = "#{field_id}_listbox"
+%>
+<div class="combobox"
+     data-controller="combobox"
+     data-combobox-url-value="<%= record_picker_path(kind: kind) %>"
+     data-combobox-allow-blank-value="<%= allow_blank %>"
+     data-combobox-blank-label-value="<%= blank_label %>"
+     data-combobox-required-message-value="Choose a <%= kind.singularize %> from the list."
+     data-action="focusout->combobox#onFocusout">
+  <%= form.hidden_field attribute, id: "#{field_id}_value", data: { combobox_target: "hidden" } %>
+  <div class="combobox__control">
+    <input type="text"
+           id="<%= field_id %>"
+           value="<%= selected_label %>"
+           placeholder="<%= placeholder %>"
+           autocomplete="off"
+           role="combobox"
+           aria-autocomplete="list"
+           aria-expanded="false"
+           aria-controls="<%= listbox_id %>"
+           class="input combobox__input<%= ' combobox__input--clearable' if allow_blank %>"
+           <%= "required" if required %>
+           <%= "autofocus" if autofocus %>
+           data-combobox-target="input"
+           data-action="focus->combobox#open click->combobox#open input->combobox#onInput keydown->combobox#onKeydown">
+    <% if allow_blank %>
+      <button type="button"
+              class="combobox__clear"
+              aria-label="Clear <%= kind.singularize %>"
+              data-combobox-target="clear"
+              data-action="click->combobox#clear"
+              <%= "hidden" if selected_label.blank? %>>
+        <%= icon("x", size: :sm) %>
+      </button>
+    <% end %>
+  </div>
+  <ul id="<%= listbox_id %>"
+      class="combobox__list"
+      role="listbox"
+      hidden
+      data-combobox-target="listbox"></ul>
+</div>

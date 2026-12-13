@@ -63,7 +63,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     fill_in "Email", with: "avery@beacon.example"
     fill_in "Phone", with: "555-0170"
     fill_in "Title", with: "Manager"
-    select "Beacon Works", from: "Company"
+    pick_option "Beacon Works", from: "Company"
     fill_in "Notes", with: "Intro call scheduled."
     click_button "Create Contact"
 

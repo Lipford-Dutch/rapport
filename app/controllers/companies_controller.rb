@@ -27,7 +27,8 @@ class CompaniesController < ApplicationController
   def show
     @contacts = @company.contacts.active.with_attached_avatar.sorted_by("name", "asc")
     @activity_scope = params[:scope] == "direct" ? "direct" : "all"
-    @activities = @activity_scope == "all" ? @company.rolled_up_timeline : @company.timeline
+    timeline_scope = @activity_scope == "all" ? @company.rolled_up_timeline : @company.timeline
+    @timeline_page = Activity.timeline_page(timeline_scope, before: params[:before])
   end
 
   def new

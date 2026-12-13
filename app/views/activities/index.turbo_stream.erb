@@ -1,0 +1,6 @@
+<%= turbo_stream.append dom_id(@subject, :timeline) do %>
+  <%= render partial: "activities/activity", collection: @timeline_page.records, formats: :html, locals: { context: @subject } %>
+<% end %>
+<%= turbo_stream.replace dom_id(@subject, :timeline_more) do %>
+  <%= render "activities/timeline_more", subject: @subject, next_cursor: @timeline_page.next_cursor, scope: @scope, formats: :html %>
+<% end %>

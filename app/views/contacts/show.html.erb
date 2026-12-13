@@ -95,5 +95,5 @@
 <% end %>
 
 <%= render "shared/detail_layout", rail: rail_content, rail_summary: [ @contact.phone, @contact.email ].compact_blank.join(" · ") do %>
-  <%= render "shared/workspace", subject: @contact %>
+  <%= render "shared/workspace", subject: @contact, timeline_page: @timeline_page %>
 <% end %>
