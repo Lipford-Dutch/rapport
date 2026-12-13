@@ -27,7 +27,8 @@ heading picks every record on the page. Once one is picked, a bar above the
 table says how many, and offers:
 
 - **Add a tag** or **Remove a tag**: type the tag (the ones already in use
-  are suggested). Records that already have it, or lack it, are left alone.
+  are suggested), or several separated by commas as in a record's **Tags**
+  field. Records that already have it, or lack it, are left alone.
 - **Archive** (it asks first), or **Restore** on the **Archived** tab.
 
 **Apply** changes every picked record and returns to the same list, with a

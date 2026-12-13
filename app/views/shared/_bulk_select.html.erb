@@ -34,8 +34,8 @@
     </select>
 
     <label class="sr-only" for="bulk_tag_<%= record_type %>">Tag</label>
-    <input type="text" name="tag" id="bulk_tag_<%= record_type %>" class="input bulk-bar__input" placeholder="Tag"
-           maxlength="<%= Tag::MAX_NAME_LENGTH %>" list="bulk_tags_<%= record_type %>" autocomplete="off"
+    <input type="text" name="tag" id="bulk_tag_<%= record_type %>" class="input bulk-bar__input" placeholder="vip, wholesale"
+           list="bulk_tags_<%= record_type %>" autocomplete="off"
            data-bulk-select-target="option" data-for="add_tag remove_tag" hidden disabled>
     <datalist id="bulk_tags_<%= record_type %>">
       <% Array(@available_tags).each do |tag| %>

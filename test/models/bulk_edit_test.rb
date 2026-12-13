@@ -130,4 +130,50 @@ class BulkEditTest < ActiveSupport::TestCase
     result = perform("contacts", [ "", contacts(:maya).id.to_s, contacts(:maya).id ], "add_tag", tag: "vip")
     assert_equal [ contacts(:maya) ], result.updated
   end
+
+  test "a tag field with commas adds and removes each tag, never one tag holding a comma" do
+    maya = contacts(:maya)
+
+    perform("contacts", [ maya.id ], "add_tag", tag: "Spring, #Fair ,, spring")
+    assert_equal [ "fair", "spring" ], maya.reload.tag_names
+    assert_not Tag.where("name LIKE ?", "%,%").exists?
+
+    perform("contacts", [ maya.id ], "remove_tag", tag: "fair,spring")
+    assert_empty maya.reload.tag_names
+
+    error = assert_raises(BulkEdit::Invalid) { perform("contacts", [ maya.id ], "add_tag", tag: " , ,") }
+    assert_match "Enter a tag", error.message
+    error = assert_raises(BulkEdit::Invalid) { perform("contacts", [ maya.id ], "add_tag", tag: "ok, #{"x" * (Tag::MAX_NAME_LENGTH + 1)}") }
+    assert_match "at most", error.message
+    assert_empty maya.reload.tag_names
+  end
+
+  test "writes the search entries of changed records together, once each" do
+    ids = [ deals(:renewal).id, deals(:long_deal).id ]
+    statements = []
+    callback = ->(*, payload) { statements << [ payload[:name], payload[:sql] ] }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      perform("deals", ids, "add_tag", tag: "quarterly")
+    end
+
+    search_writes = statements.each_index.select { |i| statements[i][0] == "Search Index" }
+    tagging_writes = statements.each_index.select { |i| statements[i][1].start_with?('INSERT INTO "taggings"') }
+    assert_equal 2, search_writes.size
+    assert_equal 2, tagging_writes.size
+    assert_operator search_writes.min, :>, tagging_writes.max, "search entries are written after every record is saved"
+    assert_equal [ deals(:renewal).id, deals(:long_deal).id ].sort,
+      Rapport::Search.query("quarterly").map(&:record_id).sort
+  end
+
+  test "loads what each record needs once, not once a record" do
+    contacts = 6.times.map { |i| Contact.create!(first_name: "Bulk#{i}", company: companies(:harbor), tag_list: "old") }
+    queries = []
+    callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" || payload[:sql].start_with?("BEGIN", "COMMIT", "SAVEPOINT", "RELEASE") }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      perform("contacts", contacts.map(&:id), "archive")
+    end
+    selects = queries.grep(/\ASELECT/)
+    assert_operator selects.count { |sql| sql.include?('FROM "tags"') }, :<=, 1, selects.join("\n")
+    assert_operator selects.count { |sql| sql.include?('FROM "companies"') }, :<=, 1, selects.join("\n")
+  end
 end

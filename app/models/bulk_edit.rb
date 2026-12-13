@@ -11,6 +11,13 @@ class BulkEdit
 
   MODELS = { "contacts" => Contact, "companies" => Company, "deals" => Deal }.freeze
 
+  # What each record's save and search entry read, loaded once for them all.
+  PRELOADS = {
+    "contacts" => %i[tags company],
+    "companies" => %i[tags],
+    "deals" => %i[tags contact company pipeline stage]
+  }.freeze
+
   COMMON_ACTIONS = %w[add_tag remove_tag archive restore].freeze
   ACTIONS = {
     "contacts" => COMMON_ACTIONS,
@@ -78,13 +85,17 @@ class BulkEdit
     unchanged = []
     skipped = []
 
-    records.each do |record|
-      outcome = apply(record)
-      (outcome == :unchanged ? unchanged : updated) << record
-    rescue ActiveRecord::RecordInvalid => e
-      record.restore_attributes if record.respond_to?(:restore_attributes)
-      skipped << [ record, e.record.errors.full_messages.to_sentence.presence || "could not be saved" ]
+    # Each save would write its own search entry; they are written together after.
+    Rapport::Search.deferring do
+      records.each do |record|
+        outcome = apply(record)
+        (outcome == :unchanged ? unchanged : updated) << record
+      rescue ActiveRecord::RecordInvalid => e
+        record.restore_attributes if record.respond_to?(:restore_attributes)
+        skipped << [ record, e.record.errors.full_messages.to_sentence.presence || "could not be saved" ]
+      end
     end
+    Rapport::Search.index_all(updated) if updated.any?
 
     Result.new(noun: record_type, action: action, updated: updated, unchanged: unchanged, skipped: skipped)
   end
@@ -102,8 +113,10 @@ class BulkEdit
 
       case action
       when "add_tag", "remove_tag"
-        raise Invalid, "Enter a tag." if tag_name.blank?
-        raise Invalid, "Tags are at most #{Tag::MAX_NAME_LENGTH} characters." if tag_name.length > Tag::MAX_NAME_LENGTH
+        raise Invalid, "Enter a tag." if tag_names.empty?
+        if tag_names.any? { |name| name.length > Tag::MAX_NAME_LENGTH }
+          raise Invalid, "Tags are at most #{Tag::MAX_NAME_LENGTH} characters."
+        end
       when "change_owner"
         raise Invalid, "Choose an active member as the owner." unless new_owner
       when "move_stage"
@@ -112,14 +125,16 @@ class BulkEdit
     end
 
     def records
-      found = model.where(id: @ids).order(:id).to_a
+      found = model.where(id: @ids).includes(*PRELOADS.fetch(record_type)).order(:id).to_a
       raise Invalid, "None of the selected #{record_type} were found." if found.empty?
 
       found
     end
 
-    def tag_name
-      @tag_name ||= Tag.normalize_name(@tag)
+    # Comma-separated, as in a record's Tags field, so "a, b" is two tags and
+    # no tag ever holds a comma.
+    def tag_names
+      @tag_names ||= @tag.to_s.split(",").map { |name| Tag.normalize_name(name) }.reject(&:blank?).uniq
     end
 
     def new_owner
@@ -136,8 +151,8 @@ class BulkEdit
 
     def apply(record)
       case action
-      when "add_tag" then change_tags(record) { |names| names | [ tag_name ] }
-      when "remove_tag" then change_tags(record) { |names| names - [ tag_name ] }
+      when "add_tag" then change_tags(record) { |names| names | tag_names }
+      when "remove_tag" then change_tags(record) { |names| names - tag_names }
       when "archive" then change_archive(record, archive: true)
       when "restore" then change_archive(record, archive: false)
       when "change_owner" then change_owner(record)
