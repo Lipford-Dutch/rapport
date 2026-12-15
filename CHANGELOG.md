@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 (2026-12-15)
+
+Desktop app, AI-forward API/MCP/webhooks, pipeline foundations, and UX hardening:
+
+1. **Desktop app (macOS, Windows & Linux):** Tauri v2 desktop wrapper bundling
+   portable Ruby 3.4 and the Rails app, launching Puma directly on localhost,
+   with automated signed/notarized macOS `.dmg`, Azure-signed Windows NSIS
+   `.exe`, and Linux `.deb`/`.AppImage` release builds.
+2. **DomainEvent outbox, webhooks & remote CLI (#85, #93):** Transactional
+   `DomainEvent` outbox, HMAC-signed outbound webhooks with delivery retries,
+   inbound webhook ingestion, and remote CLI support over HTTP API tokens.
+3. **Timeline pagination & searchable pickers (#94):** Paginated record
+   timelines and searchable contact/company combobox pickers.
+4. **Pre-release P0 hardening & bug sweep (#81, #82, #89, #90):** Team account
+   management polish, My Work default landing, mobile UX improvements, and
+   edge-case fixes.
 
 AI-forward connectivity P0 (M19–M21, #84):
 
