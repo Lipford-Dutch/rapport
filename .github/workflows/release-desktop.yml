@@ -93,7 +93,7 @@ jobs:
         working-directory: desktop
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
-          rm -rf src-tauri/target/release/bundle
+          rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
           cargo tauri build --bundles app
 
       - name: Sign, Apple-notarize, staple DMG & upload
@@ -233,7 +233,8 @@ jobs:
             if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
             else
-              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Rapport $TAG" --generate-notes
+              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Rapport $TAG" --generate-notes \
+                || gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
             fi
           fi
 
@@ -321,7 +322,27 @@ jobs:
       - name: Build Rapport Windows NSIS installer (Tauri v2)
         working-directory: desktop
         shell: pwsh
-        run: tauri build --bundles nsis
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Clear-ReadOnly($path) {
+            if (-not (Test-Path $path)) { return }
+            $resolved = (Resolve-Path $path).Path
+            foreach ($entry in [System.IO.Directory]::EnumerateFileSystemEntries($resolved, "*", [System.IO.SearchOption]::AllDirectories)) {
+              $attrs = [System.IO.File]::GetAttributes($entry)
+              if ($attrs -band [System.IO.FileAttributes]::ReadOnly) {
+                [System.IO.File]::SetAttributes($entry, $attrs -band (-bnot [System.IO.FileAttributes]::ReadOnly))
+              }
+            }
+          }
+          foreach ($dir in @("src-tauri\target\release\resources", "src-tauri\target\release\bundle")) {
+            if (Test-Path $dir) {
+              Clear-ReadOnly $dir
+              Remove-Item -Recurse -Force $dir
+            }
+          }
+          Clear-ReadOnly "src-tauri\resources"
+          Clear-ReadOnly "src-tauri\target\release"
+          tauri build --bundles nsis
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
@@ -375,6 +396,9 @@ jobs:
               gh release upload $tag dist\* -R $env:GITHUB_REPOSITORY --clobber
             } else {
               gh release create $tag dist\* -R $env:GITHUB_REPOSITORY --title "Rapport $tag" --generate-notes
+              if ($LASTEXITCODE -ne 0) {
+                gh release upload $tag dist\* -R $env:GITHUB_REPOSITORY --clobber
+              }
             }
           }
 
@@ -463,7 +487,7 @@ jobs:
         working-directory: desktop
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
-          rm -rf src-tauri/target/release/bundle
+          rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
           cargo tauri build --bundles deb,appimage
 
       - name: Package & upload Linux builds
@@ -484,7 +508,8 @@ jobs:
             if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
             else
-              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Rapport $TAG" --generate-notes
+              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Rapport $TAG" --generate-notes \
+                || gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
             fi
           fi
 
