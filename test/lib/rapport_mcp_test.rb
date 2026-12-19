@@ -328,6 +328,10 @@ class RapportMcpTest < ActiveSupport::TestCase
       custom_hits = JSON.parse(custom_res.dig("result", "content", 0, "text"))
       assert custom_hits.any? { |h| h["record_type"] == "Contact" && h["record_id"] == 201 }
 
+      task_res = rpc.call("tools/call", { name: "search", arguments: { query: "kickoff" } })
+      task = JSON.parse(task_res.dig("result", "content", 0, "text")).sole
+      assert_equal [ "Task", "/deals/302", true ], task.values_at("record_type", "path", "done")
+
       activity_res = rpc.call("tools/call", { name: "search", arguments: { query: "Summarised" } })
       assert_not activity_res.dig("result", "isError")
       activity_hits = JSON.parse(activity_res.dig("result", "content", 0, "text"))
@@ -469,5 +473,16 @@ class RapportMcpTest < ActiveSupport::TestCase
     tier = schema.dig(:properties, "account_tier")
     assert_equal "string", tier[:type]
     assert_equal %w[Standard Preferred Enterprise], tier[:enum]
+  end
+
+  test "schema and list_records share the acting member's view scope" do
+    view = SavedView.create!(record_type: "Contact", name: "My shortlist", created_by: users(:member))
+    [ nil, users(:owner), users(:member) ].each do |actor|
+      tools = Rapport::Mcp::Server.build(actor: actor).tools
+      schema = JSON.parse(tools["describe_schema"].call.content.first[:text])
+      visible = actor == users(:member)
+      assert_equal visible, schema["saved_views"].any? { |v| v["key"] == view.key }
+      assert_equal !visible, tools["list_records"].call(type: "contact", view: view.key).error?
+    end
   end
 end

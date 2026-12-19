@@ -7,6 +7,9 @@ class SavedViewsController < ApplicationController
     if params[:tag].present?
       filters << { "field" => "tag", "op" => "eq", "value" => Tag.normalize_name(params[:tag]) }
     end
+    if record_type == "Deal" && %w[open won lost].include?(params[:status])
+      filters.unshift({ "field" => "status", "op" => "eq", "value" => params[:status] })
+    end
     # A deal view remembers the pipeline it was saved from.
     if record_type == "Deal" && (pipeline = Pipeline.find_by(key: params[:pipeline].to_s))
       filters.unshift({ "field" => "pipeline", "op" => "eq", "value" => pipeline.key })
@@ -48,11 +51,6 @@ class SavedViewsController < ApplicationController
   end
 
   def destroy
-    unless @saved_view.deletable_by?(Current.user)
-      return redirect_back_or_to list_path_for(@saved_view), status: :see_other,
-        alert: "Only the member who made this view, or an owner, can delete it."
-    end
-
     @saved_view.destroy!
     redirect_to list_root_for(@saved_view), notice: "Deleted the view #{@saved_view.name}."
   end
@@ -69,12 +67,13 @@ class SavedViewsController < ApplicationController
 
   private
     def set_saved_view
-      @saved_view = SavedView.find(params[:id])
+      @saved_view = SavedView.visible_to(Current.user).find(params[:id])
+      head :forbidden unless action_name == "duplicate" || @saved_view.manageable_by?(Current.user)
     end
 
     def saved_view_params
       params.require(:saved_view).permit(
-        :record_type, :name, :sort_field, :sort_direction, :group_by,
+        :record_type, :name, :shared, :sort_field, :sort_direction, :group_by,
         columns: [],
         filters: %i[ field op value ]
       )
@@ -89,6 +88,8 @@ class SavedViewsController < ApplicationController
         columns: Array(permitted[:columns]).reject(&:blank?),
         group_by: permitted[:group_by].presence
       }
+      # Sharing is opt-in. An owner editing a team view cannot make it private.
+      attrs[:shared] = true if %w[1 true].include?(permitted[:shared].to_s)
       if permitted[:sort_field].present?
         attrs[:sort] = {
           "field" => permitted[:sort_field],

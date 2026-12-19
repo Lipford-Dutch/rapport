@@ -61,15 +61,17 @@
                       <%= icon("ellipsis", size: :sm) %>
                     </summary>
                     <div class="menu__list">
-                      <%= link_to edit_saved_view_path(sv), class: "menu__item" do %>
-                        <%= icon("pencil", size: :sm) %>
-                        <span>Edit</span>
+                      <% if sv.manageable_by?(current_user) %>
+                        <%= link_to edit_saved_view_path(sv), class: "menu__item" do %>
+                          <%= icon("pencil", size: :sm) %>
+                          <span>Edit</span>
+                        <% end %>
                       <% end %>
                       <%= button_to duplicate_saved_view_path(sv), class: "menu__item" do %>
                         <%= icon("copy", size: :sm) %>
                         <span>Duplicate</span>
                       <% end %>
-                      <% if sv.deletable_by?(current_user) %>
+                      <% if sv.manageable_by?(current_user) %>
                         <%= button_to saved_view_path(sv), method: :delete, class: "menu__item menu__item--danger",
                               form: { data: { turbo_confirm: "Delete the view #{sv.name}? No records are deleted." } } do %>
                           <%= icon("trash-2", size: :sm) %>

@@ -64,4 +64,11 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.sidebar__search[href=?]", search_path
     assert_select "dialog.search-dialog input#global-search"
   end
+
+  test "task links work in the palette and full results" do
+    get search_path(q: "kickoff"), headers: { "Turbo-Frame" => "search_results" }
+    assert_select "turbo-frame a.search-result[href=?]", deal_path(302), text: /Harbor spring order · Due 2026-01-20 · Done/
+    get search_path(q: "price list")
+    assert_select "a.search-result[href=?]", today_path, text: /Update the price list/
+  end
 end

@@ -59,20 +59,24 @@ The **+** beside **Saved views** in the sidebar (or **New view** at the
 bottom of a Views menu) starts an empty view. Choose whether it shows
 Contacts, Companies or Deals at the top of the form.
 
-Saved views are shared: every member sees the same ones, and `@me` makes one
-view work for each of them. On the deals list, a view saved while you are on
-a pipeline's tab keeps to that pipeline.
+New views appear under **My views**. Only you can see, change or delete
+them. Check **Save for everyone** when creating or editing a private view to
+move it to **Team views**. Everyone can use a team view, and `@me` refers to
+whoever opens it. The creator and workspace owners can edit or delete it.
+Existing views and views from packs stay on the team list.
+
+A deal view keeps the pipeline and the Open, Won or Lost status you saved.
 
 To change a view, open it and press **Edit view**, or use **Edit** in the
 **⋯** menu beside it in the sidebar. The form lists its filters (**Add
 filter** adds a row), the **Sort by** field and **Direction**, **Group by**,
 and the columns (Last activity, the outcome columns on deals, and custom
 fields). **Update view** saves it. A view a pack added says so ("From general
-pack"); you can still edit it.
+pack"). Owners can edit pack views.
 
-**Duplicate** (on the edit page and in the sidebar's **⋯** menu) makes a copy
-named "... (copy)" and opens it for editing. **Delete view** removes a view
-for everyone after you confirm; no records are touched. A view a pack added
+**Duplicate** (on the edit page and in the sidebar's **⋯** menu) makes a private copy
+named "... (copy)" and opens it for editing. **Delete view** removes the
+view after you confirm. Your records stay in place. A view a pack added
 comes back if the pack is installed again.
 
 ## Grouping a view

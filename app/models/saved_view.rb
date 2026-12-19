@@ -17,6 +17,7 @@ class SavedView < ApplicationRecord
   before_create :assign_default_position
   before_update :bump_version_if_changed
 
+  validates :created_by, presence: true, unless: :shared?
   validates :record_type, inclusion: { in: RECORD_TYPES }
   validates :key, presence: true, format: { with: KEY_FORMAT }, uniqueness: { scope: :record_type }
   validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
@@ -30,15 +31,18 @@ class SavedView < ApplicationRecord
   validate :group_by_is_valid, if: -> { group_by.present? && (new_record? || will_save_change_to_group_by?) }
 
   scope :for_record_type, ->(type) { where(record_type: type.to_s) }
+  scope :visible_to, ->(member) {
+    team = where(shared: true)
+    member&.id ? team.or(where(created_by_id: member.id)) : team
+  }
   scope :ordered, -> { order(:position, :id) }
 
   def from_pack?
     pack_name.present?
   end
 
-  # Views are shared: the member who made one, or an owner, may delete it.
-  def deletable_by?(member)
-    member.present? && (member.owner? || (created_by_id.present? && created_by_id == member.id))
+  def manageable_by?(member)
+    member.present? && ((created_by_id.present? && created_by_id == member.id) || (shared? && member.owner?))
   end
 
   def sort_field
@@ -128,7 +132,7 @@ class SavedView < ApplicationRecord
     end
 
     def bump_version_if_changed
-      watched = %w[name filters sort columns group_by position]
+      watched = %w[shared name filters sort columns group_by position]
       self.version = version.to_i + 1 if (changed & watched).any?
     end
 

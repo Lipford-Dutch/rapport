@@ -1,5 +1,5 @@
 module SearchHelper
-  GROUPS = [ %w[Contact Contacts], %w[Company Companies], %w[Deal Deals], %w[Activity Activities] ].freeze
+  GROUPS = [ %w[Contact Contacts], %w[Company Companies], %w[Deal Deals], %w[Activity Activities], %w[Task Tasks] ].freeze
 
   # Results grouped by record type in a fixed order: [[label, results], ...].
   def self.group_results(results, per_group: nil)
@@ -14,6 +14,8 @@ module SearchHelper
 
   def search_result_path(result)
     record = result.record
+    return result.task_path if record.is_a?(Task)
+
     record.is_a?(Activity) ? polymorphic_path(record.subject, anchor: dom_id(record)) : polymorphic_path(record)
   end
 

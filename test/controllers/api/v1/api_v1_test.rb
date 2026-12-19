@@ -303,4 +303,22 @@ class ApiV1Test < ActionDispatch::IntegrationTest
     ENV["RAPPORT_API_RATE_LIMIT"] = prev_limit
     ActionController::API.cache_store = prev_cache
   end
+
+  test "task search links and saved views respect the token user" do
+    Rapport::Search.rebuild!
+    get "/api/v1/search", params: { q: "price list" }, headers: auth_headers
+    assert_equal "/today", response.parsed_body["data"].sole["path"]
+    view = SavedView.create!(record_type: "Contact", name: "Silent prospects", created_by: users(:member))
+    %w[saved_views schema skill.md].each do |endpoint|
+      get "/api/v1/#{endpoint}", headers: auth_headers
+      assert_response :success
+      assert_no_match view.name, response.body
+    end
+    get "/api/v1/saved_views/#{view.key}", headers: auth_headers
+    assert_response :not_found
+    get "/api/v1/contacts", params: { view: view.key }, headers: auth_headers
+    assert_response :not_found
+    get "/api/v1/saved_views/#{view.id}", headers: auth_headers(@ro_token.plaintext_token)
+    assert_equal view.name, response.parsed_body["data"]["name"]
+  end
 end

@@ -130,4 +130,22 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
   ensure
     page.execute_script("window.localStorage.clear()") rescue nil
   end
+
+  test "a private view can be promoted to the team menu" do
+    click_link "Save view"
+    assert_unchecked_field "Save for everyone"
+    fill_in "View name", with: "Follow up"
+    click_button "Save view"
+    assert_text "Saved view created."
+    find(".view-switcher__menu > summary").click
+    assert_selector ".view-switcher__menu", text: /My views.*Follow up.*Team views/m
+    find(".view-switcher__menu > summary").click
+    click_link "Edit view"
+    check "Save for everyone"
+    click_button "Update view"
+    assert_text "Saved view updated."
+    find(".view-switcher__menu > summary").click
+    assert_selector ".view-switcher__menu", text: /Team views.*Follow up/m
+    assert_no_text "My views"
+  end
 end

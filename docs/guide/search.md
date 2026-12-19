@@ -1,6 +1,6 @@
 # Search
 
-Search finds contacts, companies, deals and activities from any page.
+Search finds contacts, companies, deals, activities and tasks from any page.
 
 ## Opening it
 
@@ -30,8 +30,10 @@ more.
 - Archived records are found too, and marked **Archived**.
 - An activity opens the contact, company or deal it was logged on, at that
   entry of the timeline.
-
-Tasks are not searched; find them on the [Tasks](tasks.md) page.
+- Search matches [task](tasks.md) titles, including completed tasks. Each
+  result shows the due date, **Done** when complete and the linked record’s
+  name when present. Open a result to go to that record or, for a standalone
+  task, to **Today**.
 
 The command line has the same search: `bin/rapport search <words>`. See
 [Command line](../reference/command-line.md#search).

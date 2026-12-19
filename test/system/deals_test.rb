@@ -113,7 +113,7 @@ class DealsTest < ApplicationSystemTestCase
   # one shows as a tab, so the tab row never sprawls.
   test "a list with many saved views never makes the page scroll sideways" do
     16.times do |n|
-      SavedView.create!(record_type: "Deal", key: "wide_view_#{n}", name: "A long view name number #{n}", position: 50 + n)
+      SavedView.create!(shared: true, record_type: "Deal", key: "wide_view_#{n}", name: "A long view name number #{n}", position: 50 + n)
     end
     overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
 

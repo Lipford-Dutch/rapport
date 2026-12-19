@@ -114,6 +114,8 @@ Field types:
 
 A YAML mapping keyed by record type: `contact`, `company`, or `deal`. Each
 record type holds a list of saved views matched by `(record_type, key)`.
+Pack views are team views. Installation skips a matching private view, and
+pack exports include only team views.
 
 | Key | Required | Rules |
 |---|---|---|

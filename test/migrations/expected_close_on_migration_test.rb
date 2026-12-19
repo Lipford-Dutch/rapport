@@ -25,7 +25,7 @@ class ExpectedCloseOnMigrationTest < ActiveSupport::TestCase
   end
 
   def legacy_view
-    SavedView.insert!({ record_type: "Deal", key: "closing", name: "Closing", created_at: Time.current, updated_at: Time.current,
+    SavedView.insert!({ shared: true, record_type: "Deal", key: "closing", name: "Closing", created_at: Time.current, updated_at: Time.current,
       columns: %w[name custom.expected_close_on value], group_by: "custom.expected_close_on",
       sort: { "field" => "custom:expected_close_on", "direction" => "asc" },
       filters: [ { "field" => "custom.expected_close_on", "op" => "lt", "value" => "@today+7" }, { "field" => "status", "op" => "eq", "value" => "open" } ] })

@@ -10,6 +10,11 @@ browser links in record and search results. For example, `https://crm.example.co
 adds a `url` like `https://crm.example.com/contacts/201`. Omit the setting to
 keep results unchanged.
 
+Task search results include the due date, completion status and a path to
+the parent record or `/today`. The schema and record lists expose team views
+and the acting member’s private views. Without an acting member, only team
+views are available.
+
 ## Connecting over Streamable HTTP (`/mcp`)
 
 Create a personal API token under **Settings → API & Agents** (`/settings/api`) or via `bin/rapport token create --user <email> --name "<label>"`.
@@ -63,7 +68,7 @@ bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]
 
 ### Read-only tools (always registered)
 
-- `search`: full-text FTS5 search across contacts, companies, deals, and activities (including custom field values and tags), bounded by `limit` (default 20, max 50).
+- `search`: full-text FTS5 search across contacts, companies, deals, activities, and task titles (including completed tasks), bounded by `limit` (default 20, max 50).
 - `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) returning a consistent `{ data, pagination, notes }` envelope, bounded by `limit` (default 50, max 200) and `offset`, with optional `view`, `pipeline` (deals only), `subject_type`/`subject_id` (activities), and `include_all`.
 - `get_record`: fetch a single record by `type` and `id` (for deals, also includes `stage_changes` history).
 - `describe_fields`: inspect the active custom field definitions and configured pipeline stages.

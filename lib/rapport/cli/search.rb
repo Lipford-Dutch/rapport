@@ -6,7 +6,7 @@ module Rapport
           bin/rapport search <query> [--json] [--limit N]
           bin/rapport search --rebuild
 
-        Searches contacts, companies, deals and activities, best match first.
+        Searches contacts, companies, deals, activities and tasks, best match first.
         Archived records are included and marked. --rebuild refills the index
         from the records.
       TEXT
@@ -43,7 +43,7 @@ module Rapport
             rows.each do |r|
               title = r["archived"] ? "#{r['title']} (archived)" : r["title"]
               snippet = r["snippet"].to_s.tr("\n\t", "  ")
-              cli.out.puts [ r["record_type"], r["record_id"], title, snippet ].join("\t")
+              cli.out.puts [ r["record_type"], r["record_id"], title, snippet, r["path"] ].compact.join("\t")
             end
           end
           return OK
@@ -66,7 +66,7 @@ module Rapport
       def print_text(results, cli)
         results.each do |r|
           title = r.archived ? "#{r.title} (archived)" : r.title
-          cli.out.puts [ r.record_type, r.record_id, title, r.plain_snippet.tr("\n\t", "  ") ].join("\t")
+          cli.out.puts [ r.record_type, r.record_id, title, r.plain_snippet.tr("\n\t", "  "), (r.task_path if r.record.is_a?(Task)) ].compact.join("\t")
         end
       end
     end

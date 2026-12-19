@@ -64,7 +64,7 @@ class ViewsGroupingTest < ActiveSupport::TestCase
   end
 
   test "a saved view validates and normalizes group_by" do
-    view = SavedView.new(record_type: "Deal", name: "By priority", group_by: "custom:deal_priority")
+    view = SavedView.new(shared: true, record_type: "Deal", name: "By priority", group_by: "custom:deal_priority")
     assert view.valid?, view.errors.full_messages.to_sentence
     assert_equal "custom.deal_priority", view.group_by
 
@@ -78,10 +78,10 @@ class ViewsGroupingTest < ActiveSupport::TestCase
   end
 
   test "duplicating a view copies its filters, sort, columns and grouping under a new key" do
-    view = SavedView.create!(record_type: "Deal", name: "Open by stage", group_by: "stage",
+    view = SavedView.create!(shared: true, record_type: "Deal", name: "Open by stage", group_by: "stage",
       filters: [ { "field" => "status", "op" => "eq", "value" => "open" } ], sort: { "field" => "value", "direction" => "desc" }, columns: %w[status])
     copy = view.duplicate
-    copy.save!
+    copy.update!(created_by: users(:member))
 
     assert_equal "Open by stage (copy)", copy.name
     assert_not_equal view.key, copy.key

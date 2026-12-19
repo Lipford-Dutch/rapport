@@ -233,4 +233,22 @@ class RapportSearchTest < ActiveSupport::TestCase
     assert_empty Rapport::Search.query("")
     assert_empty Rapport::Search.query("  -- ")
   end
+
+  test "task callbacks match a rebuild and use current parent visibility" do
+    task = Task.create!(title: "Check skylight", owner: users(:member), due_on: Date.current)
+    assert_equal "/today", Rapport::Search.query("skylight").sole.task_path
+    task.update!(title: "Check transom", subject: contacts(:maya))
+    assert_empty hits("skylight")
+    task.complete!
+    result = Rapport::Search.query("transom").sole
+    assert_equal [ true, "Maya Patel", "/contacts/202" ], result.to_cli_hash.values_at(:done, :subject_name, :path)
+    assert_not result.archived
+    contacts(:maya).archive!
+    assert Rapport::Search.query("transom").sole.archived
+    live = index_rows
+    Rapport::Search.rebuild!
+    assert_equal live, index_rows
+    task.destroy!
+    assert_empty hits("transom")
+  end
 end

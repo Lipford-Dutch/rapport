@@ -2,7 +2,7 @@ module Api
   module V1
     class SavedViewsController < BaseController
       def index
-        scope = SavedView.ordered
+        scope = SavedView.visible_to(Current.user).ordered
         if params[:record_type].present?
           normalized = Rapport::Records::Attributes.normalize_subject_type(params[:record_type])
           scope = scope.for_record_type(normalized)
@@ -18,8 +18,8 @@ module Api
       private
         def find_saved_view!(id_or_key)
           parsed = Rapport::Records::Attributes.parse_id(id_or_key)
-          found = parsed ? SavedView.find_by(id: parsed) : nil
-          found ||= SavedView.find_by(key: id_or_key.to_s.strip.downcase)
+          found = parsed ? SavedView.visible_to(Current.user).find_by(id: parsed) : nil
+          found ||= SavedView.visible_to(Current.user).find_by(key: id_or_key.to_s.strip.downcase)
           raise Rapport::Records::NotFound.new("Saved view '#{id_or_key}' not found") unless found
 
           found
@@ -28,6 +28,7 @@ module Api
         def serialize_view(view)
           {
             id: view.id,
+            shared: view.shared?,
             key: view.key,
             name: view.name,
             record_type: view.record_type,

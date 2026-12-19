@@ -124,6 +124,7 @@ class ViewsQueryTest < ActiveSupport::TestCase
 
   test "saved view bumps version on change and Query.from_view runs it" do
     view = SavedView.create!(
+      shared: true,
       record_type: "Contact",
       name: "VIP contacts",
       filters: [ { "field" => "tag", "op" => "eq", "value" => "vip" } ],
