@@ -13,12 +13,13 @@ module Rapport
         new(location, archive, **options).restore
       end
 
-      def initialize(location, archive, app_schema_version:, force: false, database: Database, archive_label: nil)
+      def initialize(location, archive, app_schema_version:, force: false, keep_connections: false, database: Database, archive_label: nil)
         @location = location
         @archive = File.expand_path(archive)
         @archive_label = archive_label
         @app_schema_version = app_schema_version
         @force = force
+        @keep_connections = keep_connections
         @database = database
       end
 
@@ -41,12 +42,25 @@ module Rapport
             manifest = Reader.extract(@archive, staging, label: @archive_label)
             check_schema!(manifest, File.join(staging, DATABASE))
             refuse_overwrite! if @location.database? && !@force
+            pause_webhooks(File.join(staging, DATABASE)) unless @keep_connections
             safety = safety_copy if @location.database?
             @database.disconnect
             swap(staging)
             @database.prepare
             Result.new(manifest: manifest, safety_copy: safety)
           end
+        end
+
+        # Pause before swapping files so even a failed migration leaves no live hooks.
+        def pause_webhooks(path)
+          SQLite3::Database.new(path) do |db|
+            # Archives from before outbound webhooks have no such table.
+            next unless db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'webhooks'")
+
+            db.execute("UPDATE webhooks SET active = 0 WHERE active = 1")
+          end
+        rescue SQLite3::Exception => e
+          raise Invalid, "cannot pause outbound webhooks: #{e.message}"
         end
 
         def refuse_overwrite!

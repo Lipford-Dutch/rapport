@@ -90,6 +90,7 @@ class Company < ApplicationRecord
 
   def to_cli_hash
     {
+      **Rapport::RecordLink.fields(self.class.name, id),
       id: id,
       external_id: external_id,
       name: name,

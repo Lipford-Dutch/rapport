@@ -148,6 +148,7 @@ class Activity < ApplicationRecord
 
   def to_cli_hash
     {
+      **Rapport::RecordLink.fields(self.class.name, id, self),
       id: id,
       subject_type: subject_type,
       subject_id: subject_id,

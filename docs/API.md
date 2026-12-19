@@ -2,6 +2,14 @@
 
 rapport ships a JSON HTTP API under `/api/v1`, authenticated with personal `ApiToken` bearer credentials and backed by the same `Rapport::Records` and ActiveRecord model rules as the web UI, CLI, and MCP server.
 
+## Record links
+
+When the server sets `RAPPORT_URL`, records and search results include an
+absolute `url` for the browser. Tasks link to their edit page and activities
+to their parent timeline. Event feed rows and outbound event webhooks carry
+the subject link at the top level. Without this setting, the field is absent.
+Links require the usual browser sign-in.
+
 ## Authentication & tokens
 
 Create a personal token in the web UI under **Settings → API & Agents** (`/settings/api`) or from the CLI:

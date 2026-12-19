@@ -1,3 +1,4 @@
+require "uri"
 require "active_support"
 require "active_support/core_ext/object/blank"
 require "active_support/values/time_zone"
@@ -13,6 +14,24 @@ module Rapport
     FALSE_WORDS = %w[false 0 no off].freeze
 
     module_function
+
+    def url(env = ENV)
+      value = env["RAPPORT_URL"]
+      return if value.blank?
+
+      raise Error, URL_ERROR if value.include?("@") || value.include?("%") || value.end_with?(":")
+
+      origin = URI.parse(value)
+      return value if origin.is_a?(URI::HTTP) && origin.host.present? &&
+        origin.path.empty? && !origin.query && !origin.fragment &&
+        origin.port.between?(1, 65535)
+
+      raise Error, URL_ERROR
+    rescue URI::Error
+      raise Error, URL_ERROR
+    end
+
+    URL_ERROR = "RAPPORT_URL must be an HTTP or HTTPS origin such as https://crm.example.com without a trailing slash."
 
     # Required in production; how to make one is in the message.
     def secret_key_base(env = ENV)

@@ -5,6 +5,11 @@ rapport exposes a [Model Context Protocol](https://modelcontextprotocol.io) serv
 - **Remote Streamable HTTP (`POST /mcp`)**: stateless HTTP MCP authenticated with a personal `Authorization: Bearer rap_<token>` header, ready for deployed servers, Claude Code, Codex, and custom agents. Each request builds a fresh server so custom field schemas, pipelines, templates, and schedules are never stale.
 - **Local stdio (`bin/rapport mcp`)**: runs locally over stdin/stdout for users with shell access to the install.
 
+Set `RAPPORT_URL` in the server or local stdio process to include absolute
+browser links in record and search results. For example, `https://crm.example.com`
+adds a `url` like `https://crm.example.com/contacts/201`. Omit the setting to
+keep results unchanged.
+
 ## Connecting over Streamable HTTP (`/mcp`)
 
 Create a personal API token under **Settings → API & Agents** (`/settings/api`) or via `bin/rapport token create --user <email> --name "<label>"`.

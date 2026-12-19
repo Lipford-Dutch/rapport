@@ -42,6 +42,7 @@ Then edit `.env` with any text editor:
 | Variable | What it does |
 |---|---|
 | `SECRET_KEY_BASE` | Required. The app refuses to start without it and says how to make one. |
+| `RAPPORT_URL` | Optional origin for absolute record links, such as `https://crm.example.com` or `http://localhost:3000`. Use HTTP or HTTPS with no credentials, path, trailing slash, query or fragment. Invalid values stop startup. This also selects a remote target for CLI record commands. Set `RAPPORT_LOCAL=1` for local database access in that environment. |
 | `RAPPORT_HOSTS` | The host names the app answers to, comma-separated, such as `crm.example.com`. A request for any other host is refused (403); a leading dot (`.example.com`) allows subdomains. Empty allows any host. |
 | `RAPPORT_TIME_ZONE` | The zone for "today" (due dates, Overdue), such as `America/Chicago`. Empty uses `TZ`, else the machine's zone, else UTC. The Docker image runs in UTC, so set this in `.env` (UTC is already tomorrow on a US evening). Database timestamps stay UTC. |
 | `RAPPORT_PORT` | The port on `127.0.0.1` where the app listens on this machine (default `3000`). |
@@ -248,6 +249,11 @@ docker compose stop rapport
 docker compose run --rm -T rapport bin/rapport restore - --force < rapport-backup.tar.gz
 docker compose start rapport
 ```
+
+Restore pauses outbound webhooks by default, including with `--force`.
+Review destinations at `/webhooks` before reactivating them. Only pass
+`--keep-connections` when the restored instance should send live deliveries
+to the original destinations. Previously paused hooks stay paused.
 
 The restore checks the whole archive (manifest, checksums, member names,
 database integrity) before it touches anything, and refuses a damaged or

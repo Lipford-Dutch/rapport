@@ -105,6 +105,7 @@ module Authentication
       Current.session&.destroy
       Current.session = nil
       cookies.delete(Session::COOKIE)
+      cookies.delete(Session::LEGACY_COOKIE) if cookies.signed[Session::LEGACY_COOKIE]
       discard_import_in_progress
       reset_session
     end

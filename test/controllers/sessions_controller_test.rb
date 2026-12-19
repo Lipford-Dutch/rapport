@@ -223,6 +223,16 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     cookies["session_id"] = jar[:session_id]
   end
 
+  test "logout clears both cookies when Rapport signed both" do
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+    sign_in_with_legacy_cookie(users(:member).sessions.create!)
+    delete session_path
+    assert cookies["session_id"].blank?
+    assert cookies["rapport_session_id"].blank?
+    get contacts_path
+    assert_redirected_to new_session_path
+  end
+
   test "a browser signed in before the cookie was renamed stays signed in, under the new name" do
     session = users(:owner).sessions.create!(updated_at: 90.days.ago)
     sign_in_with_legacy_cookie(session)

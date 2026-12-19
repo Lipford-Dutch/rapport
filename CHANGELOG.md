@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Set `RAPPORT_URL` to add absolute record links to API and MCP results, the
+event feed and outgoing webhooks (#86). Restoring a backup now pauses outbound
+webhooks unless you pass `--keep-connections`. Signing out also clears any
+legacy session cookie signed by this install.
+
 Bulk actions on lists (v0.3 slice 2, #88): tick rows on the Contacts,
 Companies or Deals list, or every row on the page, and a bar above the table
 adds or removes a tag, archives (after asking) or restores them, and for

@@ -101,6 +101,7 @@ class DomainEvent < ApplicationRecord
 
   def webhook_payload
     {
+      **Rapport::RecordLink.fields(subject_type, subject_id, payload),
       id: "evt_#{id}",
       event_id: id,
       event_type: event_type,
@@ -115,6 +116,7 @@ class DomainEvent < ApplicationRecord
 
   def to_cli_hash
     {
+      **Rapport::RecordLink.fields(subject_type, subject_id, payload),
       id: id,
       event_type: event_type,
       subject_type: subject_type,

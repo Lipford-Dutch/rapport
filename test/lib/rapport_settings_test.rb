@@ -3,6 +3,18 @@ require "test_helper"
 class RapportSettingsTest < ActiveSupport::TestCase
   Settings = Rapport::Settings
 
+  test "RAPPORT_URL accepts only an optional HTTP origin" do
+    assert_nil Settings.url({})
+    assert_nil Settings.url("RAPPORT_URL" => "")
+    %w[https://crm.example.org http://localhost:3000 http://[::1]:8080].each do |url|
+      assert_equal url, Settings.url("RAPPORT_URL" => url)
+    end
+    %w[bad https:// ftp://host https://user:pass@host https://@host https://host%20 https://host/ https://host/path
+       https://host?query https://host#fragment http://host:65536 http://host:].each do |url|
+      assert_raises(Settings::Error, url) { Settings.url("RAPPORT_URL" => url) }
+    end
+  end
+
   test "SECRET_KEY_BASE is required and the message says how to make one" do
     assert_equal "a" * 64, Settings.secret_key_base("SECRET_KEY_BASE" => "a" * 64)
     [ {}, { "SECRET_KEY_BASE" => "  " }, { "SECRET_KEY_BASE" => "short" } ].each do |env|

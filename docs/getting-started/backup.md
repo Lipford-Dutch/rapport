@@ -77,6 +77,11 @@ What a restore does:
 4. It puts the backup's database and files in place, runs any migrations, and
    rebuilds the search index.
 
+Restore pauses outbound webhooks by default, including with `--force`.
+Review destinations at `/webhooks` before reactivating them. Only pass
+`--keep-connections` when the restored instance should send live deliveries
+to the original destinations. Previously paused hooks stay paused.
+
 The restore also refuses while a server is running against that data folder
 (each running server holds a lock on `server.lock` in its data folder, released
 automatically when it stops or exits), with or without `--force`. Stop the

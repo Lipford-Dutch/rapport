@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     environment:
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:-}
+      RAPPORT_URL: ${RAPPORT_URL:-}
       RAPPORT_HOSTS: ${RAPPORT_HOSTS:-}
       RAPPORT_TIME_ZONE: ${RAPPORT_TIME_ZONE:-}
       RAPPORT_ASSUME_SSL: ${RAPPORT_ASSUME_SSL:-true}

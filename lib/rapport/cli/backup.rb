@@ -15,14 +15,15 @@ module Rapport
       TEXT
       RESTORE_USAGE = <<~TEXT.chomp
         Usage:
-          bin/rapport restore <file.tar.gz> [--force]
-          bin/rapport restore - [--force]     (read the archive from standard input)
+          bin/rapport restore <file.tar.gz> [--force] [--keep-connections]
+          bin/rapport restore - [--force] [--keep-connections]     (read the archive from standard input)
 
         Checks the archive completely, then replaces the database and uploads
         with its contents, runs pending migrations and rebuilds search. Stop the
         app first: a running server is always refused. Refuses to replace
         existing data unless --force, which first writes a safety copy
         (pre-restore-<time>.tar.gz) next to the database.
+        Pauses outbound webhooks unless you pass --keep-connections.
         Exits 3 if the file is missing, 4 if it is damaged or was changed.
       TEXT
 
@@ -41,7 +42,7 @@ module Rapport
       end
 
       def restore(args, cli)
-        path, force = parse(args, cli, RESTORE_USAGE)
+        path, force, keep_connections = parse(args, cli, RESTORE_USAGE)
         return path if path.is_a?(Integer)
         return not_found(cli, path) unless path == "-" || File.file?(path)
 
@@ -51,12 +52,13 @@ module Rapport
           result = with_archive(path, location, cli) do |archive|
             Rapport::Backup::Restorer.restore(
               location, archive,
-              force: force,
+              force: force, keep_connections: keep_connections,
               app_schema_version: Rapport::Backup::Database.app_schema_version,
               archive_label: (path == "-" ? "standard input" : nil)
             )
           end
           cli.out.puts "Safety copy of the earlier data: #{result.safety_copy}" if result.safety_copy
+          cli.out.puts "Outbound webhooks paused. Review them under /webhooks before enabling." unless keep_connections
           manifest = result.manifest
           cli.out.puts "Restored the backup made #{manifest.created_at.utc.iso8601} " \
             "(rapport #{manifest.app_version}, #{manifest.files.size - 1} uploads)."
@@ -78,14 +80,16 @@ module Rapport
 
       def parse(args, cli, usage)
         force = false
+        keep_connections = false
         parser = OptionParser.new do |o|
+          o.on("--keep-connections") { keep_connections = true } if usage == RESTORE_USAGE
           o.on("--force") { force = true }
           o.on("-h", "--help") { return [ cli.show_help(usage), nil ] }
         end
         parser.parse!(args)
         return [ cli.usage_error("give one file", text: usage), nil ] unless args.size == 1
 
-        [ args.first, force ]
+        [ args.first, force, keep_connections ]
       rescue OptionParser::ParseError => e
         [ cli.usage_error(e.message, text: usage), nil ]
       end

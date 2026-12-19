@@ -35,6 +35,7 @@ module Rapport
       def to_cli_hash
         subject = record.is_a?(Activity) ? record.subject : nil
         {
+          **Rapport::RecordLink.fields(record_type, record_id, record),
           record_type: record_type,
           record_id: record_id,
           title: title,
