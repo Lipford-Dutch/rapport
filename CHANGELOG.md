@@ -11,6 +11,23 @@ closed or archived deal keeps its stage and is named in the note as skipped;
 stage moves land on the timeline and in stage history. Up to 200 records at
 once.
 
+## 0.2.3 (2026-12-15)
+
+Desktop app, AI-forward API/MCP/webhooks, pipeline foundations, and UX hardening:
+
+1. **Desktop app (macOS, Windows & Linux):** Tauri v2 desktop wrapper bundling
+   portable Ruby 3.4 and the Rails app, launching Puma directly on localhost,
+   with automated signed/notarized macOS `.dmg`, Azure-signed Windows NSIS
+   `.exe`, and Linux `.deb`/`.AppImage` release builds.
+2. **DomainEvent outbox, webhooks & remote CLI (#85, #93):** Transactional
+   `DomainEvent` outbox, HMAC-signed outbound webhooks with delivery retries,
+   inbound webhook ingestion, and remote CLI support over HTTP API tokens.
+3. **Timeline pagination & searchable pickers (#94):** Paginated record
+   timelines and searchable contact/company combobox pickers.
+4. **Pre-release P0 hardening & bug sweep (#81, #82, #89, #90):** Team account
+   management polish, My Work default landing, mobile UX improvements, and
+   edge-case fixes.
+
 AI-forward connectivity P0 (M19–M21, #84):
 
 1. **API & Agent tokens (M19):** `ApiToken` (`rap_` prefix + 256-bit random token shown once, SHA-256 digest at rest, `read_only`/`read_write` access levels, optional `agent_label` and expiration, 1-minute debounced `last_used_at`, automatic revocation on `User#deactivate!`), `TokenAuthentication` with configurable per-minute rate limiting, `bin/rapport token create|list|revoke`, **Settings → API & Agents** UI with copy-paste Claude Code, Codex, `.mcp.json`, CLI, and `curl` snippets, and zero-PII public discovery at `GET /llms.txt` and `GET /.well-known/rapport.json` (disableable via `RAPPORT_PUBLIC_DISCOVERY=false`).
