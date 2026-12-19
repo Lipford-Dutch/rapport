@@ -7,6 +7,11 @@ module Rapport
           bin/rapport contacts show <id> [--json]
           bin/rapport contacts create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport contacts update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
+          bin/rapport contacts merge <duplicate-id> --into <id> [--dry-run] [--as EMAIL] [--json]
+
+        merge moves everything on the duplicate to the record given by --into,
+        fills its blank fields, keeps the duplicate's other values in its notes,
+        then deletes the duplicate. --dry-run shows the plan and changes nothing.
       TEXT
 
       module_function
@@ -18,6 +23,7 @@ module Rapport
         when "show" then RecordHelpers.run_show("contacts", rest, cli, usage_text: USAGE_TEXT)
         when "create" then RecordHelpers.run_create("contacts", rest, cli, usage_text: USAGE_TEXT)
         when "update" then RecordHelpers.run_update("contacts", rest, cli, usage_text: USAGE_TEXT)
+        when "merge" then RecordHelpers.run_merge("contacts", rest, cli, usage_text: USAGE_TEXT)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -43,6 +49,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "contacts", "Manage contacts (list, show, create, update)", usage: Rapport::CLI::ContactsCommand::USAGE_TEXT do |args, cli|
+Rapport::CLI.command "contacts", "Manage contacts (list, show, create, update, merge)", usage: Rapport::CLI::ContactsCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::ContactsCommand.call(args, cli)
 end

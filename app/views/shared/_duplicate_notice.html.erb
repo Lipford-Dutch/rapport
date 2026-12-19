@@ -3,5 +3,10 @@
   <div class="duplicate-note" role="status">
     <%= icon("circle-alert", size: :sm) %>
     <span>There was already <%= duplicate_phrase(record) %>: <%= duplicate_links(duplicates) %>.</span>
+    <span class="duplicate-note__actions">
+      <% duplicates.each do |other| %>
+        <%= link_to "Merge into #{other.search_title}", polymorphic_path([ :merge, record ], into: other.id), data: { turbo_frame: "_top" } %>
+      <% end %>
+    </span>
   </div>
 <% end %>

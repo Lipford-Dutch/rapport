@@ -75,7 +75,7 @@ class Contact < ApplicationRecord
   end
 
   def search_phone_numbers
-    [ phone, *super ]
+    [ phone, *merged_phone_numbers, *super ]
   end
 
   def to_cli_hash

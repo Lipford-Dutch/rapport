@@ -106,6 +106,20 @@ bin/rapport contacts create --set first_name=Ana --set last_name=Ruiz --set cust
 echo '{"name":"Kitchen refit","contact_id":5,"value":"4200"}' | bin/rapport deals create --json-input
 ```
 
+### Merging contacts or companies
+
+```sh
+bin/rapport contacts merge <duplicate-id> --into <id> [--dry-run] [--as EMAIL] [--agent NAME] [--json]
+bin/rapport companies merge <duplicate-id> --into <id> [--dry-run] [--as EMAIL] [--agent NAME] [--json]
+```
+
+Moves everything on the duplicate (deals, timeline, tasks, follow-up
+schedules, files, tags and, for a company, its contacts) to the record given
+by `--into`, fills that record's blank fields, writes the duplicate's other
+values and notes into its notes, then deletes the duplicate, as the web page
+does. `--dry-run` prints the plan and changes nothing. It runs on the local
+data folder only, not against a remote `RAPPORT_URL`.
+
 A new deal without a stage starts in the main pipeline's first stage.
 `--set expected_close_on=2026-06-30` sets the day it should close.
 

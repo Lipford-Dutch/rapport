@@ -120,9 +120,19 @@ Rails.application.routes.draw do
     resources :schedule_runs, only: :create
   end
 
+  # Merging a duplicate (the record in the path) into another of its kind:
+  # a preview with ?into=, then a confirmed POST (RecordMerge does the work).
+  concern :mergeable do |options|
+    member do
+      get :merge, to: "record_merges#new", defaults: { record_type: options[:record_type] }
+      post :merge, to: "record_merges#create", defaults: { record_type: options[:record_type] }
+    end
+  end
+
   resources :contacts, except: :destroy, concerns: %i[ trackable attachable schedulable ] do
     get :duplicates, on: :collection
     resource :avatar, only: %i[ show update destroy ], controller: "record_pictures"
+    concerns :mergeable, record_type: "contacts"
     member do
       patch :archive
       patch :restore
@@ -132,6 +142,7 @@ Rails.application.routes.draw do
   resources :companies, except: :destroy, concerns: %i[ trackable attachable ] do
     get :duplicates, on: :collection
     resource :logo, only: %i[ show update destroy ], controller: "record_pictures"
+    concerns :mergeable, record_type: "companies"
     member do
       patch :archive
       patch :restore

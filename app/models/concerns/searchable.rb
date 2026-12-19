@@ -4,6 +4,8 @@
 module Searchable
   extend ActiveSupport::Concern
 
+  MERGED_PHONE_LINE = /^Phone: (.+)$/
+
   included do
     after_commit :refresh_search_entry, on: %i[ create update ]
     after_destroy_commit :remove_search_entry
@@ -21,6 +23,14 @@ module Searchable
   # Phone numbers to index as digits; phone-type custom fields by default.
   def search_phone_numbers
     custom_phone_search_values
+  end
+
+  # "Phone: ..." lines a merge wrote into the notes (see RecordMerge), so a
+  # merged-away number is still found by its digits.
+  def merged_phone_numbers
+    return [] unless respond_to?(:notes)
+
+    notes.to_s.scan(MERGED_PHONE_LINE).flatten
   end
 
   def refresh_search_entry

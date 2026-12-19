@@ -1,0 +1,116 @@
+<% duplicate_label = RecordMerge.label_for(@duplicate) %>
+<% content_for :title, "Merge #{duplicate_label}" %>
+<% breadcrumb = safe_join([ link_to(noun.pluralize.capitalize, polymorphic_path(@model)), " / ", link_to(duplicate_label, @duplicate), " / Merge" ]) %>
+
+<%= render "shared/page_heading",
+  title: "Merge #{duplicate_label} into another #{noun}",
+  subtitle: "Everything on #{duplicate_label} moves to the #{noun} you keep, then #{duplicate_label} is deleted.",
+  breadcrumb: breadcrumb %>
+
+<section class="form-section" aria-labelledby="merge_pick_heading">
+  <div class="form-section__head">
+    <h2 class="form-section__title" id="merge_pick_heading">Keep which <%= noun %>?</h2>
+  </div>
+  <% if @candidates.any? %>
+    <p class="hint">Looks the same as <%= duplicate_label %>:</p>
+    <ul class="merge-candidates">
+      <% @candidates.each do |candidate| %>
+        <li>
+          <%= link_to merge_path(@duplicate, into: candidate.id), class: "button#{" button--primary" if candidate == @survivor}", data: { merge_candidate: candidate.id } do %>
+            <span>Keep <%= RecordMerge.label_for(candidate) %><%= " (archived)" if candidate.archived? %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= form_with url: merge_path(@duplicate), method: :get, class: "form form--narrow", data: { turbo_frame: "_top" } do |form| %>
+    <div class="field">
+      <%= form.label :into, "Or find the #{noun} to keep" %>
+      <%= render "shared/record_picker", form: form, attribute: :into, kind: @model.model_name.plural,
+        selected: @survivor, required: true %>
+    </div>
+    <div class="actions">
+      <%= form.button class: "button" do %>
+        <%= icon("search") %>
+        <span>Preview merge</span>
+      <% end %>
+    </div>
+  <% end %>
+</section>
+
+<% if @preview %>
+  <% survivor_label = RecordMerge.label_for(@survivor) %>
+  <section class="form-section" aria-labelledby="merge_preview_heading" data-merge-preview>
+    <div class="form-section__head">
+      <h2 class="form-section__title" id="merge_preview_heading">
+        <%= link_to survivor_label, @survivor %> keeps its values
+      </h2>
+      <%= link_to "Keep #{duplicate_label} instead", merge_path(@survivor, into: @duplicate.id), class: "button button--quiet" %>
+    </div>
+    <% if @survivor.archived? %>
+      <p class="duplicate-note"><%= icon("circle-alert", size: :sm) %><span><%= survivor_label %> is archived and stays archived.</span></p>
+    <% end %>
+
+    <div class="table-wrap">
+      <table class="table table--compact merge-fields">
+        <thead>
+          <tr>
+            <th scope="col">Field</th>
+            <th scope="col"><%= survivor_label %> (kept)</th>
+            <th scope="col"><%= duplicate_label %> (merged)</th>
+            <th scope="col">After the merge</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @preview.fields.each do |field| %>
+            <% next if field.survivor_value.blank? && field.duplicate_value.blank? %>
+            <tr data-merge-field="<%= field.key %>">
+              <th scope="row"><%= field.label %></th>
+              <td><%= field.survivor_value.presence || "—" %></td>
+              <td><%= field.duplicate_value.presence || "—" %></td>
+              <td><%= merge_outcome_label(field, duplicate_label) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="form-section__title">Moves to <%= survivor_label %></h3>
+    <% moves = merge_move_lines(@preview.counts) %>
+    <ul class="merge-moves" data-merge-moves>
+      <% if moves.any? %>
+        <% moves.each do |line| %><li><%= line %></li><% end %>
+      <% else %>
+        <li>No deals, entries, tasks or files</li>
+      <% end %>
+      <% if @preview.tags_added.any? %>
+        <li>Tags: <%= @preview.tags_added.join(", ") %></li>
+      <% end %>
+    </ul>
+
+    <% if @preview.merged_notes %>
+      <h3 class="form-section__title">Added to the notes</h3>
+      <pre class="merge-notes" data-merge-notes><%= @preview.merged_notes %></pre>
+    <% end %>
+  </section>
+
+  <section class="form-section form-section--danger" aria-labelledby="merge_confirm_heading">
+    <div class="form-section__head">
+      <h2 class="form-section__title" id="merge_confirm_heading">Merge</h2>
+    </div>
+    <%= form_with url: merge_path(@duplicate), method: :post, class: "form", data: { turbo: false } do |form| %>
+      <%= form.hidden_field :into, value: @survivor.id %>
+      <label class="merge-confirm">
+        <%= form.check_box :confirm, { required: true }, "1", nil %>
+        <span>Move everything to <%= survivor_label %> and delete <%= duplicate_label %>. This cannot be undone.</span>
+      </label>
+      <div class="actions">
+        <%= form.button class: "button button--danger-solid", data: { disable_with: "Merging..." } do %>
+          <%= icon("check") %>
+          <span>Merge into <%= survivor_label %></span>
+        <% end %>
+        <%= link_to "Cancel", @duplicate, class: "button button--quiet" %>
+      </div>
+    <% end %>
+  </section>
+<% end %>

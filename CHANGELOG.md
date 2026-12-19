@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Merging duplicate contacts and companies (#88): from a contact's or company's
+**...** menu, or from the note a new record shows when it looks like one
+already here, merge it into the record to keep. A preview shows each field
+side by side and what will move; nothing changes until the box is ticked.
+In one transaction (`RecordMerge`) the kept record keeps its values, fills its
+blanks from the duplicate and keeps the duplicate's differing values and notes
+under a dated "Merged from" heading in its notes; deals, timeline entries,
+tasks, follow-up schedules, files, tags, the picture and, for a company, its
+contacts move to it; the duplicate is deleted; the timeline gets a system
+entry; and one `contact.merged` or `company.merged` event is emitted. Search
+drops the duplicate and finds the kept record by every merged email, phone
+(by digits too) and tag, as a rebuild would. Also
+`bin/rapport contacts|companies merge <id> --into <id> [--dry-run]`.
+
 Set `RAPPORT_URL` to add absolute record links to API and MCP results, the
 event feed and outgoing webhooks (#86). Restoring a backup now pauses outbound
 webhooks unless you pass `--keep-connections`. Signing out also clears any

@@ -1,0 +1,101 @@
+require "test_helper"
+
+class RecordMergesControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    sign_in_as(users(:member))
+    @survivor = contacts(:jordan)
+    @duplicate = Contact.create!(first_name: "Jordan", last_name: "Ellis", email: "Jordan@northstar.example",
+      phone: "555-0999", notes: "Second card from the fair.", tag_list: "fair")
+    @deal = Deal.create!(name: "Fair order", contact: @duplicate, owner: users(:member), pipeline: pipelines(:default), stage: stages(:lead))
+  end
+
+  test "the duplicate note on a new record links to the merge preview" do
+    post contacts_path, params: { contact: { first_name: "Jordan", email: "jordan@northstar.example" } }
+    created = Contact.last
+    follow_redirect!
+    assert_select ".duplicate-note a[href=?]", merge_contact_path(created, into: @survivor.id), text: "Merge into Jordan Ellis"
+  end
+
+  test "the show pages offer a merge" do
+    get contact_path(@duplicate)
+    assert_select "a.menu__item[href='#{merge_contact_path(@duplicate)}']", /Merge into another contact/
+    get company_path(companies(:harbor))
+    assert_select "a.menu__item[href='#{merge_company_path(companies(:harbor))}']", /Merge into another company/
+  end
+
+  test "without a survivor the page offers likely duplicates and a picker, and changes nothing" do
+    get merge_contact_path(@duplicate)
+    assert_response :success
+    assert_select "a[data-merge-candidate='#{@survivor.id}'][href=?]", merge_contact_path(@duplicate, into: @survivor.id)
+    assert_select "input#into[role='combobox']"
+    assert_select "[data-merge-preview]", 0
+    assert_select "form[action='#{merge_contact_path(@duplicate)}'][method='post']", 0
+  end
+
+  test "the preview shows each field side by side, what moves and the notes it adds" do
+    get merge_contact_path(@duplicate, into: @survivor.id)
+    assert_response :success
+    assert_select "[data-merge-field='phone'] td", text: "555-0141"
+    assert_select "[data-merge-field='phone'] td", text: "555-0999"
+    assert_select "[data-merge-field='phone'] td", text: /goes into the notes/
+    assert_select "[data-merge-moves] li", text: "1 deal"
+    assert_select "[data-merge-moves] li", text: "Tags: fair"
+    assert_select "[data-merge-notes]", text: /Phone: 555-0999\nSecond card from the fair\./
+    assert_select "a[href=?]", merge_contact_path(@survivor, into: @duplicate.id), text: "Keep Jordan Ellis instead"
+    assert_select "input[type=checkbox][name=confirm][required]"
+    assert Contact.exists?(@duplicate.id)
+  end
+
+  test "merging needs the confirmation box" do
+    assert_no_difference -> { Contact.count } do
+      post merge_contact_path(@duplicate), params: { into: @survivor.id }
+    end
+    assert_redirected_to merge_contact_path(@duplicate, into: @survivor.id)
+    assert_equal "Tick the box to confirm the merge.", flash[:alert]
+  end
+
+  test "a confirmed merge moves everything and lands on the survivor" do
+    assert_difference -> { Contact.count }, -1 do
+      post merge_contact_path(@duplicate), params: { into: @survivor.id, confirm: "1" }
+    end
+    assert_redirected_to contact_path(@survivor)
+    assert_equal "Merged Jordan Ellis into Jordan Ellis.", flash[:notice]
+    assert_equal @survivor, @deal.reload.contact
+    follow_redirect!
+    assert_select ".timeline, body", text: /Merged Jordan Ellis \(contact ##{@duplicate.id}\) into this contact/
+    assert_equal users(:member), DomainEvent.where(event_type: "contact.merged").last.actor
+  end
+
+  test "a self-merge is refused" do
+    get merge_contact_path(@survivor, into: @survivor.id)
+    assert_select "[data-merge-preview]", 0
+    assert_match "cannot be merged into itself", response.body
+
+    assert_no_difference -> { Contact.count } do
+      post merge_contact_path(@survivor), params: { into: @survivor.id, confirm: "1" }
+    end
+    assert_equal "A contact cannot be merged into itself", flash[:alert]
+  end
+
+  test "a company cannot be named as a contact's survivor" do
+    post merge_contact_path(@duplicate), params: { into: companies(:northstar).id, confirm: "1" }
+    assert Contact.exists?(@duplicate.id)
+    assert_redirected_to merge_contact_path(@duplicate)
+  end
+
+  test "companies merge too, moving their contacts" do
+    duplicate = Company.create!(name: "harbor books", phone: "555-0103")
+    person = Contact.create!(first_name: "Quinn", company: duplicate)
+    post merge_company_path(duplicate), params: { into: companies(:harbor).id, confirm: "1" }
+    assert_redirected_to company_path(companies(:harbor))
+    assert_not Company.exists?(duplicate.id)
+    assert_equal companies(:harbor), person.reload.company
+  end
+
+  test "signed out, nothing merges" do
+    sign_out
+    post merge_contact_path(@duplicate), params: { into: @survivor.id, confirm: "1" }
+    assert_redirected_to new_session_path
+    assert Contact.exists?(@duplicate.id)
+  end
+end

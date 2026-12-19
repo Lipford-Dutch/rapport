@@ -51,7 +51,7 @@ Press **Add a contact** (or **Add a company**), or press ++c++ on the list.
 
 If a contact with the same email, or a company with the same website or name,
 is already here, the form says so with a link to it. It is only a note: you can
-save the second one.
+save the second one, and [merge](#merging-duplicates) the two later.
 
 A company has a **Name**, **Website**, **Phone**, **Address**, **External
 ID**, **Notes** and **Tags**. Any [custom fields](custom-fields-and-tags.md)
@@ -76,8 +76,45 @@ The right column holds the work:
 
 A company's page is the same, with its **Contacts** listed above its deals.
 
-**Edit** opens the whole form. The **...** menu beside it holds **Archive**,
-or **Restore** on an archived record.
+**Edit** opens the whole form. The **...** menu beside it holds **Merge into
+another contact…** (or company), and **Archive**, or **Restore** on an
+archived record.
+
+## Merging duplicates
+
+When the same person or business is here twice, merge the duplicate into the
+one to keep. Open the duplicate and choose **Merge into another contact…** (or
+**Merge into another company…**) from its **...** menu, or follow **Merge into
+…** on the note a new record shows when it looks like one already here. Pick
+the record to keep from the likely matches or by searching, and **Preview
+merge** shows, before anything changes:
+
+- each field side by side, and what the kept record will hold;
+- how many deals, timeline entries, tasks, follow-up schedules and files move
+  (and, for a company, its contacts), and the tags it gains;
+- the text added to the kept record's notes.
+
+**Keep … instead** swaps the two. Nothing changes until you tick the box and
+press **Merge into …**. Then, in one step that is undone whole if anything
+fails:
+
+- The kept record keeps every value it has. A blank field is filled from the
+  duplicate. A value it already has a different one for (another email, phone,
+  name or custom value) and the duplicate's notes are written at the end of its
+  notes under "--- Merged from contact #12, Jordan Ellis (date) ---", so
+  search still finds it, phone numbers by their digits too.
+- Everything on the duplicate moves to the kept record: deals, timeline
+  entries, tasks, follow-up schedules, files and, for a company, its contacts.
+  Tags are combined. Its photo or logo moves if the kept record has none, and
+  is kept as a file if it has one. Pinned entries stay within three, the kept
+  record's own first.
+- The duplicate is deleted, and the kept record's timeline says what was
+  merged into it. Outgoing webhooks and the event feed get one
+  `contact.merged` or `company.merged` event naming both.
+
+Any member can merge. From the command line:
+`bin/rapport contacts merge <duplicate-id> --into <id> [--dry-run]` (see
+[the command line](../reference/command-line.md)).
 
 ## Archiving
 
