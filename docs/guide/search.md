@@ -23,6 +23,10 @@ more.
   start of a word, so `ald` finds "Alder & Pine" while you are still typing.
 - It looks in names, emails, phone numbers, titles, notes, custom field
   values and tags, and in the text of activities.
+- A phone number is found by its digits alone, whatever its punctuation:
+  `5551234567`, `555123` or `1234567` finds "(555) 123-4567" and
+  "+1 555-123-4567", and so does `+1 555 123 4567`. This covers phone fields
+  on contacts and companies and custom fields of the Phone type.
 - Archived records are found too, and marked **Archived**.
 - An activity opens the contact, company or deal it was logged on, at that
   entry of the timeline.

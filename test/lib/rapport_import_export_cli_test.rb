@@ -123,6 +123,20 @@ class RapportImportExportCliTest < ActiveSupport::TestCase
     assert_equal 2, run_cli("search").last
   end
 
+  test "search finds a formatted phone number by its digits and --rebuild keeps it" do
+    contact = Contact.create!(first_name: "Dial", last_name: "Tone", phone: "+1 (555) 123-4567")
+    [ "5551234567", "1234567", "555123" ].each do |query|
+      out, err, code = run_cli("search", query, "--json")
+      assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
+      assert_equal [ [ "Contact", contact.id ] ], JSON.parse(out).map { |r| r.values_at("record_type", "record_id") }, query
+    end
+
+    assert_equal Rapport::CLI::OK, run_cli("search", "--rebuild").last
+    out, _err, _code = run_cli("search", "5551234567")
+    assert_equal 1, out.lines.size
+    assert_match(/\AContact\t#{contact.id}\tDial Tone\t/, out)
+  end
+
   test "export --view follows --as or RAPPORT_USER for @me, and says so when there is nobody" do
     SavedView.create!(record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
     mine = Deal.active.where(owner: users(:owner)).order(:id).pluck(:id)

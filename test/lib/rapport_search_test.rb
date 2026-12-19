@@ -77,8 +77,106 @@ class RapportSearchTest < ActiveSupport::TestCase
     assert_not Rapport::Search.query("Maya").first.archived
   end
 
+  def index_rows
+    ActiveRecord::Base.connection.select_rows(
+      "SELECT rowid, record_type, record_id, title, body, keys FROM search_entries ORDER BY rowid"
+    )
+  end
+
+  test "phone keys are each number's digits plus its national and local tails" do
+    assert_equal "5551234567 1234567", Rapport::Search.phone_keys("(555) 123-4567")
+    assert_equal "15551234567 5551234567 1234567", Rapport::Search.phone_keys("+1 555-123-4567")
+    assert_equal "5550141", Rapport::Search.phone_keys("555-0141")
+    assert_equal "5551234567 1234567", Rapport::Search.phone_keys("555.123.4567", "555 123 4567", nil, "")
+    assert_equal "5551234567 1234567", Rapport::Search.phone_keys("５５５-１２３-４５６７")
+    assert_equal "", Rapport::Search.phone_keys("x12", "ext", nil)
+  end
+
+  test "digit-only queries find formatted phone numbers once each" do
+    formats = [ "(555) 123-4567", "+1 555-123-4567", "555.123.4567", "+1 (555) 123 4567" ]
+    contacts = formats.map.with_index { |phone, i| Contact.create!(first_name: "Phone#{i}", phone: phone) }
+    company = Company.create!(name: "Dialtone Works", phone: "555/123/4567")
+    expected = (contacts.map { |c| [ "Contact", c.id ] } + [ [ "Company", company.id ] ]).sort
+
+    [ "5551234567", "555123", "1234567", "15551234567", "+1 555 123 4567", "+15551234567",
+      "555-123-4567", "(555) 123-4567", "555 123 4567", "555.123.4567" ].each do |query|
+      found = hits(query)
+      assert_equal found.uniq, found, "duplicate hits for #{query.inspect}"
+      assert_equal expected, found.sort, "query #{query.inspect}"
+    end
+
+    assert_empty hits("5559999999")
+    assert_empty hits("1234568")
+  end
+
+  test "digit queries still find short fixture numbers and text queries are unchanged" do
+    assert_equal [ [ "Contact", 201 ] ], hits("5550141")
+    assert_equal [ [ "Contact", 201 ] ], hits("555-0141")
+    assert_equal [ [ "Contact", 201 ] ], hits("0141")
+    assert_equal hits("555"), hits("555")
+    assert_includes hits("555"), [ "Contact", 201 ]
+    assert_includes hits("Jordan"), [ "Contact", 201 ]
+  end
+
+  test "a digit-only match marks the digits in the snippet" do
+    Contact.create!(first_name: "Snippet", last_name: "Phone", phone: "(555) 123-4567")
+    result = Rapport::Search.query("5551234567").first
+    assert_equal "Snippet Phone", result.title
+    assert result.snippet_parts.any?(&:last), "expected a highlighted part in #{result.snippet.inspect}"
+  end
+
+  test "phone-type custom field values are indexed as digits" do
+    CustomField.create!(record_type: "Deal", key: "site_phone", label: "Site phone", field_type: "phone")
+    deal = deals(:renewal)
+    deal.update!(custom_fields: { site_phone: "(555) 246-8100" })
+
+    assert_includes hits("5552468100"), [ "Deal", deal.id ]
+    assert_includes hits("2468100"), [ "Deal", deal.id ]
+  end
+
+  test "phone lifecycle updates keep the index in step and match a rebuild" do
+    contact = Contact.create!(first_name: "Lifecycle", phone: "(555) 300-1000")
+    company = Company.create!(name: "Lifecycle Co", phone: "+1 555-300-2000")
+    assert_equal [ [ "Contact", contact.id ] ], hits("5553001000")
+    assert_equal [ [ "Company", company.id ] ], hits("5553002000")
+
+    contact.update!(phone: "555.300.1111")
+    assert_empty hits("5553001000")
+    assert_equal [ [ "Contact", contact.id ] ], hits("5553001111")
+
+    company.update!(phone: nil)
+    assert_empty hits("5553002000")
+    assert_includes hits("Lifecycle"), [ "Company", company.id ]
+
+    contact.archive!
+    assert Rapport::Search.query("5553001111").sole.archived
+    contact.restore!
+    assert_not Rapport::Search.query("5553001111").sole.archived
+
+    after_lifecycle = index_rows
+    Rapport::Search.rebuild!
+    assert_equal after_lifecycle, index_rows
+
+    contact.destroy!
+    assert_empty hits("5553001111")
+    after_destroy = index_rows
+    Rapport::Search.rebuild!
+    assert_equal after_destroy, index_rows
+  end
+
+  test "bulk and import indexing write the same rows as a rebuild" do
+    contact = Contact.create!(first_name: "Bulk", phone: "(555) 400-1000")
+    Rapport::Search.deferring { contact.update!(phone: "(555) 400-2000") }
+    Rapport::Search.index_all([ contact ])
+    indexed = index_rows
+
+    Rapport::Search.rebuild!
+    assert_equal indexed, index_rows
+    assert_equal [ [ "Contact", contact.id ] ], hits("5554002000")
+  end
+
   test "deleting the index and rebuilding gives the same results" do
-    queries = [ "Jordan", "Northstar", "pricing", "West", "wholesale", "Harbor", "renewal", "555" ]
+    queries = [ "Jordan", "Northstar", "pricing", "West", "wholesale", "Harbor", "renewal", "555", "5550141", "555-0100" ]
     before = queries.map { |q| hits(q) }
 
     ActiveRecord::Base.connection.execute("DELETE FROM search_entries")
@@ -95,7 +193,8 @@ class RapportSearchTest < ActiveSupport::TestCase
       '"', '""', '"unterminated', "*", "**", "NEAR", "NEAR(", "a NEAR b", "-x", "- -", ":", "title:Jordan",
       "AND", "OR", "NOT", "Jordan OR Maya", "Jordan NOT Ellis", "^Jordan", "(", ")", "{}", "[]",
       "a \"quoted* NEAR -x", "'; DROP TABLE contacts; --", "\u0000", "\u0002\u0003", "%", "_", "\\",
-      "Jordan*", "body:pricing", "x" * 5000, "🙂", "   "
+      "Jordan*", "body:pricing", "x" * 5000, "🙂", "   ", "(((", "+", "1" * 5000, "+1 (555) OR 0141",
+      "keys:5550141", "555 NEAR 0141", "-5550141"
     ]
     hostile.each do |text|
       assert_kind_of Array, Rapport::Search.query(text), "query #{text.inspect}"

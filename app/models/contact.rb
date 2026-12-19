@@ -74,6 +74,10 @@ class Contact < ApplicationRecord
     [ email, phone, title, company&.name, notes, external_id, custom_and_tag_search_text ].compact_blank.join(" ")
   end
 
+  def search_phone_numbers
+    [ phone, *super ]
+  end
+
   def to_cli_hash
     {
       id: id,

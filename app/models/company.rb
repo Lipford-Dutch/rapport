@@ -84,6 +84,10 @@ class Company < ApplicationRecord
     [ website, phone, address, notes, external_id, custom_and_tag_search_text ].compact_blank.join(" ")
   end
 
+  def search_phone_numbers
+    [ phone, *super ]
+  end
+
   def to_cli_hash
     {
       id: id,
