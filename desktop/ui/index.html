@@ -1,110 +1,663 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Rapport — Starting…</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Rapport</title>
   <style>
+    /* Architectural Mineral surfaces & Prussian Ink accents from docs/DESIGN.md. */
     :root {
-      --bg: #14171c;
-      --surface: #1c2128;
-      --accent: #7cb4e8;
-      --text: #eeede8;
-      --muted: #9aa3b0;
+      --surface-canvas: #f5f6f8;
+      --surface-100: #ffffff;
+      --surface-200: #f1f3f6;
+      --surface-hover: #eef1f5;
+      --line: #e2e6ed;
+      --line-control: #c8cfd9;
+      --line-strong: #7c8696;
+      --ink: #14181f;
+      --ink-secondary: #434c5c;
+      --ink-muted: #5c6678;
+      --brand: #164e7d;
+      --brand-hover: #103c61;
+      --on-brand: #ffffff;
+      --brand-tint: #e7f0f9;
+      --danger: #b8231a;
+      --danger-tint: #fde9e7;
+      --shadow-xs: 0 1px 2px rgba(20, 24, 31, 0.05);
+      --shadow-md: 0 8px 24px -4px rgba(20, 24, 31, 0.10), 0 2px 6px -1px rgba(20, 24, 31, 0.06);
+      --focus-ring: 0 0 0 3px rgba(22, 78, 125, 0.22);
+      --duration-fast: 150ms;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-canvas: #0f1115;
+        --surface-100: #15181e;
+        --surface-200: #1c2028;
+        --surface-hover: #212630;
+        --line: #282e3a;
+        --line-control: #3a4252;
+        --line-strong: #6f798c;
+        --ink: #eef1f6;
+        --ink-secondary: #c3cbd8;
+        --ink-muted: #929cad;
+        --brand: #73b5f4;
+        --brand-hover: #92c7f8;
+        --on-brand: #0a1929;
+        --brand-tint: #17293d;
+        --danger: #f67870;
+        --danger-tint: #381b1a;
+        --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+        --shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.05);
+        --focus-ring: 0 0 0 3px rgba(115, 181, 244, 0.28);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :root { --duration-fast: 0ms; }
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     html, body {
       height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--surface-canvas);
+      color: var(--ink);
+      font-family: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 32px;
       user-select: none;
+      overflow: auto;
     }
-    .card {
-      text-align: center;
-      padding: 40px 48px;
-      background: var(--surface);
-      border: 1px solid rgba(124, 180, 232, 0.18);
+
+    .panel {
+      width: 100%;
+      max-width: 440px;
+      padding: 32px;
+      background: var(--surface-100);
+      border: 1px solid var(--line);
       border-radius: 14px;
-      width: 420px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      box-shadow: var(--shadow-md);
     }
-    .logo {
+    .panel.wide { max-width: 560px; }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       margin-bottom: 24px;
     }
-    .logo svg {
-      width: 180px;
-      height: auto;
+    .head svg { display: block; height: 28px; width: auto; }
+    .hidden { display: none !important; }
+
+    h1 {
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin-bottom: 4px;
     }
-    .status {
-      font-size: 14px;
-      color: var(--muted);
-      margin-bottom: 18px;
-    }
-    .bar {
-      width: 100%;
-      height: 4px;
-      background: rgba(124, 180, 232, 0.15);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bar-fill {
-      width: 42%;
-      height: 100%;
-      background: var(--accent);
-      border-radius: 999px;
-      animation: slide 1.3s ease-in-out infinite;
-    }
-    @keyframes slide {
-      0% { transform: translateX(-110%); }
-      100% { transform: translateX(260%); }
-    }
-    .error {
-      display: none;
-      margin-top: 18px;
-      padding: 12px 14px;
-      background: rgba(235, 87, 87, 0.12);
-      border: 1px solid rgba(235, 87, 87, 0.4);
-      border-radius: 8px;
-      color: #ffb4b4;
+    .meta {
       font-size: 13px;
-      text-align: left;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+    .lede {
+      color: var(--ink-secondary);
+      margin-bottom: 20px;
+    }
+
+    .target {
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      user-select: text;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+      border: 2px solid var(--brand-tint);
+      border-top-color: var(--brand);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+    .error-box {
+      margin: 12px 0 24px;
+      padding: 12px 14px;
+      border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+      border-radius: 8px;
+      background: var(--danger-tint);
+      color: var(--ink);
       word-break: break-word;
       user-select: text;
     }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      font: inherit;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--line-control);
+      background: var(--surface-100);
+      color: var(--ink);
+      box-shadow: var(--shadow-xs);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-out),
+                  border-color var(--duration-fast) var(--ease-out),
+                  color var(--duration-fast) var(--ease-out);
+    }
+    button:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--line-strong);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.55; cursor: default; }
+    button.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--on-brand);
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+    button.quiet {
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+      color: var(--ink-muted);
+    }
+    button.quiet:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: transparent;
+      color: var(--ink);
+    }
+    button.danger {
+      color: var(--danger);
+      border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+    }
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-tint);
+      border-color: var(--danger);
+    }
+    button.small {
+      font-size: 13px;
+      line-height: 18px;
+      padding: 5px 10px;
+    }
+
+    .hint { margin-top: 20px; }
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      padding: 1px 5px;
+      border: 1px solid var(--line-control);
+      border-radius: 4px;
+      background: var(--surface-200);
+      color: var(--ink);
+    }
+
+    .profiles {
+      list-style: none;
+      border-top: 1px solid var(--line);
+      margin-bottom: 16px;
+    }
+    .profile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .profile-meta { min-width: 0; flex: 1; }
+    .profile-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .profile-name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .profile-origin {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      user-select: text;
+    }
+    .tag {
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--surface-200);
+      color: var(--ink-muted);
+    }
+    .tag.active {
+      background: var(--brand-tint);
+      color: var(--brand);
+    }
+    .profile-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+
+    form {
+      padding: 16px;
+      margin-bottom: 16px;
+      background: var(--surface-200);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    .form-title { font-weight: 600; margin-bottom: 12px; }
+    .field { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      font: inherit;
+      padding: 7px 10px;
+      border: 1px solid var(--line-control);
+      border-radius: 6px;
+      background: var(--surface-100);
+      color: var(--ink);
+      box-shadow: var(--shadow-xs);
+      user-select: text;
+      transition: border-color var(--duration-fast) var(--ease-out),
+                  box-shadow var(--duration-fast) var(--ease-out);
+    }
+    input:hover { border-color: var(--line-strong); }
+    input:focus {
+      outline: 2px solid transparent;
+      border-color: var(--brand);
+      box-shadow: var(--shadow-xs), var(--focus-ring);
+    }
+    .form-error {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--danger);
+      margin-bottom: 12px;
+    }
+    .footnote { margin-top: 8px; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="logo">
+  <main id="panel" class="panel">
+    <div class="head">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 32" role="img" aria-label="rapport">
-        <path fill="#7cb4e8" fill-rule="evenodd" d="M2.0 16a9.5 9.5 0 1 0 19.0 0a9.5 9.5 0 1 0 -19.0 0ZM11.0 16a9.5 9.5 0 1 0 19.0 0a9.5 9.5 0 1 0 -19.0 0ZM15.0 16a5.5 5.5 0 1 0 11.0 0a5.5 5.5 0 1 0 -11.0 0Z"/>
-        <path fill="#eeede8" d="M41.88 25.2V10.9H45.12V14.77L44.53 14.85Q44.66 13.6 45.36 12.65Q46.06 11.7 47.06 11.17Q48.05 10.64 49.05 10.64Q49.75 10.64 50.39 10.81Q51.03 10.98 51.71 11.39L50.14 14.29Q49.82 14.1 49.32 13.97Q48.83 13.84 48.36 13.84Q47.74 13.84 47.15 14.06Q46.57 14.29 46.1 14.77Q45.64 15.24 45.38 16.02Q45.25 16.42 45.18 17.07Q45.11 17.71 45.11 18.87V25.2Z M63 25.2 62.76 22.8V16.19Q62.76 14.79 61.92 14.08Q61.08 13.37 59.58 13.37Q58.43 13.37 57.31 13.82Q56.19 14.28 55.27 15.2L53.46 13.07Q54.86 11.78 56.43 11.21Q57.99 10.64 59.83 10.64Q62.74 10.64 64.35 12.1Q65.96 13.57 65.96 16.19V25.2ZM58.55 25.47Q56.96 25.47 55.74 24.89Q54.51 24.31 53.82 23.26Q53.14 22.21 53.14 20.83Q53.14 19.62 53.64 18.75Q54.14 17.89 54.95 17.41Q55.67 16.96 56.59 16.78Q57.51 16.6 58.54 16.6H63.04V19H59Q58.48 19 57.95 19.09Q57.42 19.19 57.03 19.47Q56.72 19.7 56.54 20.05Q56.37 20.4 56.37 20.85Q56.37 21.77 57.08 22.32Q57.78 22.86 58.97 22.86Q60.01 22.86 60.87 22.4Q61.72 21.93 62.24 21.12Q62.76 20.3 62.76 19.27L63.74 20.88Q63.41 22.4 62.65 23.43Q61.89 24.45 60.85 24.96Q59.8 25.47 58.55 25.47Z M69.26 31.12V10.9H72.46V14.88L71.63 14.89Q72 13.33 72.76 12.4Q73.51 11.47 74.53 11.05Q75.55 10.64 76.71 10.64Q78.62 10.64 80.02 11.61Q81.42 12.58 82.18 14.26Q82.94 15.94 82.94 18.07Q82.94 20.36 82.11 22.02Q81.27 23.69 79.86 24.58Q78.44 25.47 76.71 25.47Q75.5 25.47 74.47 25Q73.44 24.53 72.72 23.61Q72.01 22.68 71.73 21.35L72.46 21.2V31.12ZM75.93 22.53Q77.07 22.53 77.92 21.97Q78.77 21.42 79.24 20.41Q79.71 19.4 79.71 18.07Q79.71 16.72 79.24 15.71Q78.77 14.7 77.92 14.15Q77.07 13.59 75.93 13.59Q74.79 13.59 73.95 14.15Q73.1 14.71 72.64 15.72Q72.17 16.72 72.17 18.07Q72.17 19.4 72.64 20.4Q73.1 21.41 73.95 21.97Q74.79 22.53 75.93 22.53Z M85.76 31.12V10.9H88.96V14.88L88.13 14.89Q88.51 13.33 89.26 12.4Q90.01 11.47 91.03 11.05Q92.05 10.64 93.22 10.64Q95.12 10.64 96.52 11.61Q97.92 12.58 98.68 14.26Q99.44 15.94 99.44 18.07Q99.44 20.36 98.61 22.02Q97.77 23.69 96.36 24.58Q94.94 25.47 93.22 25.47Q92 25.47 90.97 25Q89.94 24.53 89.22 23.61Q88.51 22.68 88.23 21.35L88.96 21.2V31.12ZM92.43 22.53Q93.57 22.53 94.42 21.97Q95.27 21.42 95.74 20.41Q96.21 19.4 96.21 18.07Q96.21 16.72 95.74 15.71Q95.27 14.7 94.42 14.15Q93.57 13.59 92.43 13.59Q91.3 13.59 90.45 14.15Q89.6 14.71 89.14 15.72Q88.67 16.72 88.67 18.07Q88.67 19.4 89.14 20.4Q89.6 21.41 90.45 21.97Q91.3 22.53 92.43 22.53Z M108.71 25.47Q106.67 25.47 105.05 24.51Q103.43 23.56 102.51 21.87Q101.59 20.18 101.59 18.03Q101.59 15.88 102.5 14.21Q103.42 12.53 105.03 11.58Q106.65 10.64 108.71 10.64Q110.78 10.64 112.37 11.58Q113.96 12.53 114.88 14.21Q115.81 15.88 115.81 18.04Q115.81 20.18 114.89 21.86Q113.97 23.54 112.36 24.5Q110.76 25.47 108.71 25.47ZM108.72 22.63Q109.91 22.63 110.78 22.07Q111.65 21.51 112.11 20.48Q112.58 19.44 112.58 18.04Q112.58 16.6 112.11 15.58Q111.65 14.56 110.78 14.01Q109.91 13.46 108.72 13.46Q107.49 13.46 106.62 14.01Q105.74 14.57 105.27 15.59Q104.8 16.6 104.8 18.04Q104.8 19.44 105.27 20.48Q105.74 21.51 106.62 22.07Q107.49 22.63 108.72 22.63Z M118.61 25.2V10.9H121.86V14.77L121.26 14.85Q121.4 13.6 122.1 12.65Q122.8 11.7 123.79 11.17Q124.78 10.64 125.78 10.64Q126.48 10.64 127.12 10.81Q127.76 10.98 128.44 11.39L126.88 14.29Q126.55 14.1 126.06 13.97Q125.56 13.84 125.09 13.84Q124.48 13.84 123.89 14.06Q123.3 14.29 122.84 14.77Q122.37 15.24 122.12 16.02Q121.99 16.42 121.92 17.07Q121.84 17.71 121.84 18.87V25.2Z M135.71 25.47Q134.62 25.47 133.68 25.05Q132.74 24.63 132.19 23.68Q131.64 22.73 131.64 21.19V7.41L134.9 5.64V20.3Q134.9 21.53 135.25 22.18Q135.61 22.82 136.58 22.82Q136.87 22.82 137.25 22.76Q137.64 22.69 138.08 22.57V25.05Q137.49 25.27 136.9 25.37Q136.3 25.47 135.71 25.47ZM128.91 13.41V10.9H138.08V13.41Z"/>
+        <path fill="var(--brand)" fill-rule="evenodd" d="M2.0 16a9.5 9.5 0 1 0 19.0 0a9.5 9.5 0 1 0 -19.0 0ZM11.0 16a9.5 9.5 0 1 0 19.0 0a9.5 9.5 0 1 0 -19.0 0ZM15.0 16a5.5 5.5 0 1 0 11.0 0a5.5 5.5 0 1 0 -11.0 0Z"/>
+        <path fill="var(--ink)" d="M41.88 25.2V10.9H45.12V14.77L44.53 14.85Q44.66 13.6 45.36 12.65Q46.06 11.7 47.06 11.17Q48.05 10.64 49.05 10.64Q49.75 10.64 50.39 10.81Q51.03 10.98 51.71 11.39L50.14 14.29Q49.82 14.1 49.32 13.97Q48.83 13.84 48.36 13.84Q47.74 13.84 47.15 14.06Q46.57 14.29 46.1 14.77Q45.64 15.24 45.38 16.02Q45.25 16.42 45.18 17.07Q45.11 17.71 45.11 18.87V25.2Z M63 25.2 62.76 22.8V16.19Q62.76 14.79 61.92 14.08Q61.08 13.37 59.58 13.37Q58.43 13.37 57.31 13.82Q56.19 14.28 55.27 15.2L53.46 13.07Q54.86 11.78 56.43 11.21Q57.99 10.64 59.83 10.64Q62.74 10.64 64.35 12.1Q65.96 13.57 65.96 16.19V25.2ZM58.55 25.47Q56.96 25.47 55.74 24.89Q54.51 24.31 53.82 23.26Q53.14 22.21 53.14 20.83Q53.14 19.62 53.64 18.75Q54.14 17.89 54.95 17.41Q55.67 16.96 56.59 16.78Q57.51 16.6 58.54 16.6H63.04V19H59Q58.48 19 57.95 19.09Q57.42 19.19 57.03 19.47Q56.72 19.7 56.54 20.05Q56.37 20.4 56.37 20.85Q56.37 21.77 57.08 22.32Q57.78 22.86 58.97 22.86Q60.01 22.86 60.87 22.4Q61.72 21.93 62.24 21.12Q62.76 20.3 62.76 19.27L63.74 20.88Q63.41 22.4 62.65 23.43Q61.89 24.45 60.85 24.96Q59.8 25.47 58.55 25.47Z M69.26 31.12V10.9H72.46V14.88L71.63 14.89Q72 13.33 72.76 12.4Q73.51 11.47 74.53 11.05Q75.55 10.64 76.71 10.64Q78.62 10.64 80.02 11.61Q81.42 12.58 82.18 14.26Q82.94 15.94 82.94 18.07Q82.94 20.36 82.11 22.02Q81.27 23.69 79.86 24.58Q78.44 25.47 76.71 25.47Q75.5 25.47 74.47 25Q73.44 24.53 72.72 23.61Q72.01 22.68 71.73 21.35L72.46 21.2V31.12ZM75.93 22.53Q77.07 22.53 77.92 21.97Q78.77 21.42 79.24 20.41Q79.71 19.4 79.71 18.07Q79.71 16.72 79.24 15.71Q78.77 14.7 77.92 14.15Q77.07 13.59 75.93 13.59Q74.79 13.59 73.95 14.15Q73.1 14.71 72.64 15.72Q72.17 16.72 72.17 18.07Q72.17 19.4 72.64 20.4Q73.1 21.41 73.95 21.97Q74.79 22.53 75.93 22.53Z M85.76 31.12V10.9H88.96V14.88L88.13 14.89Q88.51 13.33 89.26 12.4Q90.01 11.47 91.03 11.05Q92.05 10.64 93.22 10.64Q95.12 10.64 96.52 11.61Q97.92 12.58 98.68 14.26Q99.44 15.94 99.44 18.07Q99.44 20.36 98.61 22.02Q97.77 23.69 96.36 24.58Q94.94 25.47 93.22 25.47Q92 25.47 90.97 25Q89.94 24.53 89.22 23.61Q88.51 22.68 88.23 21.35L88.96 21.2V31.12ZM92.43 22.53Q93.57 22.53 94.42 21.97Q95.27 21.42 95.74 20.41Q96.21 19.4 96.21 18.07Q96.21 16.72 95.74 15.71Q95.27 14.7 94.42 14.15Q93.57 13.59 92.43 13.59Q91.3 13.59 90.45 14.15Q89.6 14.71 89.14 15.72Q88.67 16.72 88.67 18.07Q88.67 19.4 89.14 20.4Q89.6 21.41 90.45 21.97Q91.3 22.53 92.43 22.53Z M108.71 25.47Q106.67 25.47 105.05 24.51Q103.43 23.56 102.51 21.87Q101.59 20.18 101.59 18.03Q101.59 15.88 102.5 14.21Q103.42 12.53 105.03 11.58Q106.65 10.64 108.71 10.64Q110.78 10.64 112.37 11.58Q113.96 12.53 114.88 14.21Q115.81 15.88 115.81 18.04Q115.81 20.18 114.89 21.86Q113.97 23.54 112.36 24.5Q110.76 25.47 108.71 25.47ZM108.72 22.63Q109.91 22.63 110.78 22.07Q111.65 21.51 112.11 20.48Q112.58 19.44 112.58 18.04Q112.58 16.6 112.11 15.58Q111.65 14.56 110.78 14.01Q109.91 13.46 108.72 13.46Q107.49 13.46 106.62 14.01Q105.74 14.57 105.27 15.59Q104.8 16.6 104.8 18.04Q104.8 19.44 105.27 20.48Q105.74 21.51 106.62 22.07Q107.49 22.63 108.72 22.63Z M118.61 25.2V10.9H121.86V14.77L121.26 14.85Q121.4 13.6 122.1 12.65Q122.8 11.7 123.79 11.17Q124.78 10.64 125.78 10.64Q126.48 10.64 127.12 10.81Q127.76 10.98 128.44 11.39L126.88 14.29Q126.55 14.1 126.06 13.97Q125.56 13.84 125.09 13.84Q124.48 13.84 123.89 14.06Q123.3 14.29 122.84 14.77Q122.37 15.24 122.12 16.02Q121.99 16.42 121.92 17.07Q121.84 17.71 121.84 18.87V25.2Z M135.71 25.47Q134.62 25.47 133.68 25.05Q132.74 24.63 132.19 23.68Q131.64 22.73 131.64 21.19V7.41L134.9 5.64V20.3Q134.9 21.53 135.25 22.18Q135.61 22.82 136.58 22.82Q136.87 22.82 137.25 22.76Q137.64 22.69 138.08 22.57V25.05Q137.49 25.27 136.9 25.37Q136.3 25.47 135.71 25.47ZM128.91 13.41V10.9H138.08V13.41Z"/>
       </svg>
+      <button id="btn-return" class="quiet small hidden" type="button">Back to workspace</button>
     </div>
-    <p id="status" class="status">Starting local CRM database &amp; server…</p>
-    <div id="bar" class="bar"><div class="bar-fill"></div></div>
-    <div id="error" class="error"></div>
-  </div>
+
+    <!-- Starting or connecting -->
+    <section id="view-connecting" aria-live="polite">
+      <p id="connecting-target" class="target">Local Workspace</p>
+      <div class="status-row">
+        <div class="spinner" aria-hidden="true"></div>
+        <span id="status">Starting Rapport…</span>
+      </div>
+      <div class="actions">
+        <button id="btn-switcher-from-connecting" class="quiet" type="button">Switch Server…</button>
+      </div>
+      <p class="hint meta">Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd> (<kbd>Cmd</kbd> on a Mac) to switch servers at any time.</p>
+    </section>
+
+    <!-- Could not start or reach the server -->
+    <section id="view-error" class="hidden">
+      <p id="error-target" class="target">Local Workspace</p>
+      <h1 id="error-heading">Could not start Rapport</h1>
+      <div id="error" class="error-box" role="alert"></div>
+      <div class="actions">
+        <button id="btn-retry" class="primary" type="button">Retry</button>
+        <button id="btn-switcher-from-error" type="button">Switch Server…</button>
+        <button id="btn-use-local" class="hidden" type="button">Use Local Workspace</button>
+      </div>
+    </section>
+
+    <!-- Switcher -->
+    <section id="view-switcher" class="hidden">
+      <h1>Servers</h1>
+      <p class="lede">Use the local workspace on this computer, or connect to a self-hosted Rapport server.</p>
+
+      <ul id="profiles" class="profiles"></ul>
+
+      <div id="add-row" class="actions">
+        <button id="btn-add" type="button">Add Remote Server</button>
+      </div>
+
+      <form id="remote-form" class="hidden" novalidate>
+        <p id="form-title" class="form-title">Add Remote Server</p>
+        <div class="field">
+          <label for="input-url">Server address</label>
+          <input id="input-url" type="url" placeholder="https://rapport.example.org" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+        </div>
+        <div class="field">
+          <label for="input-name">Name (optional)</label>
+          <input id="input-name" type="text" placeholder="Team CRM" autocomplete="off" />
+        </div>
+        <p id="form-error" class="form-error hidden" role="alert"></p>
+        <div class="actions">
+          <button id="btn-form-submit" class="primary" type="submit">Save and connect</button>
+          <button id="btn-form-save" type="button">Save</button>
+          <button id="btn-form-cancel" class="quiet" type="button">Cancel</button>
+        </div>
+      </form>
+
+      <p class="footnote meta">
+        Enter the address only, starting with https:// (http:// works for localhost and 127.0.0.1). Sign in on the server’s own page. Rapport never saves your password.
+      </p>
+    </section>
+  </main>
+
   <script>
-    window.__setStatus = function (msg) {
-      var el = document.getElementById("status");
-      if (el) el.textContent = msg;
-    };
-    window.__showError = function (msg) {
-      var bar = document.getElementById("bar");
-      var err = document.getElementById("error");
-      var st = document.getElementById("status");
-      if (bar) bar.style.display = "none";
-      if (st) st.textContent = "Rapport could not start.";
-      if (err) {
-        err.style.display = "block";
-        err.textContent = msg;
+    (function () {
+      var tauri = window.__TAURI__;
+      var invoke = tauri && tauri.core && typeof tauri.core.invoke === "function" ? tauri.core.invoke : null;
+
+      var state = null;
+      var currentView = "connecting";
+      var editingId = null;
+
+      function $(id) { return document.getElementById(id); }
+      var panel = $("panel");
+      var views = { connecting: $("view-connecting"), error: $("view-error"), switcher: $("view-switcher") };
+      var statusEl = $("status");
+      var btnReturn = $("btn-return");
+      var btnUseLocal = $("btn-use-local");
+      var profilesEl = $("profiles");
+      var addRow = $("add-row");
+      var form = $("remote-form");
+      var formTitle = $("form-title");
+      var inputName = $("input-name");
+      var inputUrl = $("input-url");
+      var formError = $("form-error");
+      var btnSubmit = $("btn-form-submit");
+      var btnSave = $("btn-form-save");
+
+      function describe(profile) {
+        if (!profile) return "Local Workspace";
+        return profile.mode === "remote" && profile.url ? profile.name + " · " + profile.url : profile.name;
       }
-    };
+
+      function setView(view) {
+        currentView = view;
+        Object.keys(views).forEach(function (key) {
+          views[key].classList.toggle("hidden", key !== view);
+        });
+        panel.classList.toggle("wide", view === "switcher");
+        var canReturn = Boolean(view === "switcher" && state && state.active_origin);
+        btnReturn.classList.toggle("hidden", !canReturn);
+        if (canReturn) btnReturn.textContent = "Back to " + state.active_profile.name;
+      }
+
+      function renderConnecting() {
+        if (!state) return;
+        $("connecting-target").textContent = describe(state.active_profile);
+        if (state.status_message) statusEl.textContent = state.status_message;
+      }
+
+      function renderError(msg) {
+        var profile = state && state.active_profile;
+        var remote = Boolean(profile && profile.mode === "remote");
+        $("error-target").textContent = describe(profile);
+        $("error-heading").textContent = remote ? "Could not reach the server" : "Could not start Rapport";
+        $("error").textContent = msg || "Something went wrong. Retry, or switch servers.";
+        btnUseLocal.classList.toggle("hidden", !remote);
+        setView("error");
+      }
+
+      function button(label, className, onClick) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = className;
+        b.textContent = label;
+        b.addEventListener("click", onClick);
+        return b;
+      }
+
+      function renderProfiles() {
+        profilesEl.textContent = "";
+        if (!state || !Array.isArray(state.profiles)) return;
+        state.profiles.forEach(function (profile) {
+          var active = profile.id === state.active_profile_id;
+          var li = document.createElement("li");
+          li.className = "profile";
+
+          var meta = document.createElement("div");
+          meta.className = "profile-meta";
+          var row = document.createElement("div");
+          row.className = "profile-name-row";
+          var name = document.createElement("span");
+          name.className = "profile-name";
+          name.textContent = profile.name;
+          row.appendChild(name);
+          if (active) {
+            var tag = document.createElement("span");
+            tag.className = "tag active";
+            tag.textContent = state.active_origin ? "In use" : "Selected";
+            row.appendChild(tag);
+          }
+          meta.appendChild(row);
+          var origin = document.createElement("div");
+          origin.className = "profile-origin";
+          origin.textContent = profile.mode === "local"
+            ? (state.local_running ? "On this computer · running" : "On this computer")
+            : profile.url || "";
+          meta.appendChild(origin);
+
+          var actions = document.createElement("div");
+          actions.className = "profile-actions";
+          actions.appendChild(button(active ? "Open" : "Connect", active ? "small" : "primary small", function () {
+            connect(profile.id);
+          }));
+          if (profile.mode === "remote") {
+            actions.appendChild(button("Edit", "small", function () { openForm(profile); }));
+            actions.appendChild(button("Remove", "danger small", function () { remove(profile.id); }));
+          }
+
+          li.appendChild(meta);
+          li.appendChild(actions);
+          profilesEl.appendChild(li);
+        });
+      }
+
+      function showFormError(msg) {
+        formError.textContent = msg ? String(msg) : "";
+        formError.classList.toggle("hidden", !msg);
+      }
+
+      function openForm(profile) {
+        editingId = profile ? profile.id : null;
+        formTitle.textContent = profile ? "Edit server" : "Add Remote Server";
+        btnSubmit.textContent = profile ? "Save changes" : "Save and connect";
+        btnSave.classList.toggle("hidden", Boolean(profile));
+        inputUrl.value = profile ? profile.url || "" : "";
+        inputName.value = profile ? profile.name || "" : "";
+        showFormError("");
+        addRow.classList.add("hidden");
+        form.classList.remove("hidden");
+        inputUrl.focus();
+      }
+
+      function closeForm() {
+        editingId = null;
+        showFormError("");
+        form.classList.add("hidden");
+        addRow.classList.remove("hidden");
+      }
+
+      async function openSwitcher() {
+        state = await invoke("open_switcher");
+        renderProfiles();
+        setView("switcher");
+      }
+
+      async function refresh() {
+        if (!invoke) return;
+        state = await invoke("get_desktop_state");
+        renderConnecting();
+        renderProfiles();
+      }
+
+      async function connect(id) {
+        if (!invoke) return;
+        closeForm();
+        setView("connecting");
+        try {
+          state = await invoke("connect_profile", { id: id });
+          if (state.last_error) return renderError(state.last_error);
+          renderConnecting();
+          renderProfiles();
+        } catch (err) {
+          renderError(String(err));
+        }
+      }
+
+      async function retry() {
+        if (!invoke) return;
+        setView("connecting");
+        try {
+          state = await invoke("retry_active");
+          if (state.last_error) return renderError(state.last_error);
+          renderConnecting();
+        } catch (err) {
+          renderError(String(err));
+        }
+      }
+
+      async function save(andConnect) {
+        if (!invoke) return;
+        showFormError("");
+        var name = inputName.value.trim();
+        var url = inputUrl.value.trim();
+        try {
+          if (editingId) {
+            state = await invoke("update_remote_profile", { id: editingId, name: name, url: url });
+            closeForm();
+            renderProfiles();
+            setView("switcher");
+            return;
+          }
+          var before = new Set((state ? state.profiles : []).map(function (p) { return p.id; }));
+          state = await invoke("add_remote_profile", { name: name, url: url });
+          closeForm();
+          renderProfiles();
+          if (andConnect) {
+            var created = state.profiles.find(function (p) { return !before.has(p.id); });
+            if (created) await connect(created.id);
+          }
+        } catch (err) {
+          showFormError(err);
+        }
+      }
+
+      async function remove(id) {
+        if (!invoke) return;
+        try {
+          state = await invoke("remove_remote_profile", { id: id });
+          if (editingId === id) closeForm();
+          renderProfiles();
+          setView("switcher");
+        } catch (err) {
+          renderError(String(err));
+        }
+      }
+
+      // Called from Rust while starting or switching.
+      window.__setStatus = function (msg) {
+        if (state) { state.status_message = msg; state.last_error = null; }
+        statusEl.textContent = msg;
+        if (state) $("connecting-target").textContent = describe(state.active_profile);
+        if (currentView !== "switcher") setView("connecting");
+      };
+      window.__showError = function (msg) {
+        if (state) state.last_error = msg;
+        if (currentView !== "switcher") renderError(msg);
+      };
+
+      $("btn-switcher-from-connecting").addEventListener("click", openSwitcher);
+      $("btn-switcher-from-error").addEventListener("click", openSwitcher);
+      $("btn-retry").addEventListener("click", retry);
+      btnUseLocal.addEventListener("click", function () { connect("local"); });
+      btnReturn.addEventListener("click", retry);
+      $("btn-add").addEventListener("click", function () { openForm(null); });
+      $("btn-form-cancel").addEventListener("click", closeForm);
+      btnSave.addEventListener("click", function () { save(false); });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        save(!editingId);
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        if (!form.classList.contains("hidden")) {
+          closeForm();
+        } else if (currentView === "switcher" && state && state.active_origin) {
+          retry();
+        }
+      });
+
+      (async function init() {
+        if (!invoke) {
+          renderError("This page needs the Rapport desktop app.");
+          return;
+        }
+        var view = new URLSearchParams(window.location.search).get("view");
+        try {
+          await refresh();
+        } catch (err) {
+          renderError(String(err));
+          return;
+        }
+        if (view === "switcher" || state.active_origin) {
+          await openSwitcher();
+        } else if (state && state.last_error) {
+          renderError(state.last_error);
+        } else {
+          setView("connecting");
+        }
+      })();
+    })();
   </script>
 </body>
 </html>
