@@ -111,6 +111,7 @@
     </dl>
   </section>
 
+  <%= render "linked_records/panel", record: @deal %>
   <%= render "shared/tags_rail", record: @deal, tag_path: ->(name) { deals_path(tag: name) } %>
   <%= render "shared/custom_fields_rail", record: @deal %>
 <% end %>

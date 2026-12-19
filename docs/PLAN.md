@@ -128,6 +128,7 @@ The lock lists both `x86_64-linux` and `arm64-darwin`.
 | `bcrypt` | M1 | Arrives with the authentication generator |
 | `csv` | 3.3.7 | CSV import and export; a bundled gem since Ruby 3.4, so it must be in the `Gemfile` |
 | `mcp` | 1.13.0 | The official Ruby SDK for the Model Context Protocol, for `bin/rapport mcp` |
+| `json_schemer` | 2.5.0 | Checks every Link v1 document Rapport receives or sends against the pinned link-protocol JSON Schemas (draft 2020-12); already in the lock through `mcp` |
 
 Pack files are YAML, which Ruby reads without a gem. CSV handling uses the `csv`
 gem. Search is an SQLite FTS5 virtual table (`search_entries`), which

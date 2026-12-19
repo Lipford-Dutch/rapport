@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_150000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -51,6 +51,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "pinned_at"
+    t.string "link_event_id"
+    t.string "link_url"
+    t.index ["link_event_id", "subject_type", "subject_id"], name: "index_activities_on_link_event_and_subject", unique: true, where: "link_event_id IS NOT NULL"
     t.index ["subject_type", "subject_id", "occurred_at"], name: "idx_on_subject_type_subject_id_occurred_at_b88bf398ae"
     t.index ["subject_type", "subject_id", "pinned_at"], name: "index_activities_on_subject_type_and_subject_id_and_pinned_at"
     t.index ["user_id"], name: "index_activities_on_user_id"
@@ -234,6 +237,136 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_installed_packs_on_name", unique: true
+  end
+
+  create_table "link_connections", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.string "role", null: false
+    t.string "peer_app", null: false
+    t.string "peer_version", null: false
+    t.string "peer_instance_id", null: false
+    t.string "peer_origin", null: false
+    t.string "peer_server_origin"
+    t.boolean "peer_receives_push", default: true, null: false
+    t.string "local_origin", null: false
+    t.string "local_server_origin"
+    t.boolean "local_receives_push", default: true, null: false
+    t.string "status", default: "active", null: false
+    t.string "status_reason"
+    t.datetime "paused_at"
+    t.datetime "revoked_at"
+    t.string "inbound_token_digest"
+    t.text "inbound_signing_secret_ciphertext"
+    t.text "outbound_token_ciphertext"
+    t.text "outbound_signing_secret_ciphertext"
+    t.json "scopes_granted_to_peer", default: [], null: false
+    t.json "scopes_granted_by_peer", default: [], null: false
+    t.boolean "allow_private", default: false, null: false
+    t.boolean "share_deal_value", default: false, null: false
+    t.string "pull_cursor"
+    t.datetime "last_pulled_at"
+    t.text "last_error"
+    t.datetime "last_error_at"
+    t.integer "consecutive_dead_deliveries", default: 0, null: false
+    t.boolean "peer_revoke_pending", default: false, null: false
+    t.integer "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_link_connections_on_created_by_id"
+    t.index ["inbound_token_digest"], name: "index_link_connections_on_inbound_token_digest", unique: true
+    t.index ["peer_instance_id"], name: "index_link_connections_on_peer_instance_id"
+    t.index ["public_id"], name: "index_link_connections_on_public_id", unique: true
+    t.index ["status"], name: "index_link_connections_on_status"
+  end
+
+  create_table "link_identities", force: :cascade do |t|
+    t.integer "singleton", default: 1, null: false
+    t.string "instance_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["singleton"], name: "index_link_identities_on_singleton", unique: true
+  end
+
+  create_table "link_outbox_events", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.string "subject_type"
+    t.integer "subject_id"
+    t.text "body", null: false
+    t.datetime "occurred_at", null: false
+    t.string "delivery_state", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "next_attempt_at"
+    t.datetime "delivered_at"
+    t.integer "last_status"
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivery_state"], name: "index_link_outbox_events_on_delivery_state"
+    t.index ["event_id"], name: "index_link_outbox_events_on_event_id", unique: true
+    t.index ["link_connection_id", "id"], name: "index_link_outbox_events_on_link_connection_id_and_id"
+    t.index ["link_connection_id"], name: "index_link_outbox_events_on_link_connection_id"
+  end
+
+  create_table "link_pairing_codes", force: :cascade do |t|
+    t.string "lookup", null: false
+    t.string "code_digest", null: false
+    t.json "scopes", default: [], null: false
+    t.boolean "allow_private", default: false, null: false
+    t.boolean "receives_push", default: true, null: false
+    t.string "local_origin", null: false
+    t.string "local_server_origin"
+    t.datetime "expires_at", null: false
+    t.datetime "used_at"
+    t.datetime "voided_at"
+    t.integer "failed_attempts", default: 0, null: false
+    t.integer "link_connection_id"
+    t.integer "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_link_pairing_codes_on_created_by_id"
+    t.index ["link_connection_id"], name: "index_link_pairing_codes_on_link_connection_id"
+    t.index ["lookup"], name: "index_link_pairing_codes_on_lookup", unique: true
+  end
+
+  create_table "link_received_events", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.string "received_via", null: false
+    t.text "body", null: false
+    t.datetime "processed_at"
+    t.string "outcome"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["link_connection_id", "event_id"], name: "index_link_received_events_on_link_connection_id_and_event_id", unique: true
+    t.index ["link_connection_id"], name: "index_link_received_events_on_link_connection_id"
+  end
+
+  create_table "linked_records", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.string "subject_type", null: false
+    t.integer "subject_id", null: false
+    t.string "remote_app", null: false
+    t.string "remote_type", null: false
+    t.string "remote_id", null: false
+    t.string "remote_url", null: false
+    t.string "remote_title"
+    t.string "created_from", default: "local", null: false
+    t.integer "created_by_id"
+    t.json "preview"
+    t.string "preview_state"
+    t.datetime "preview_fetched_at"
+    t.integer "preview_cache_seconds", default: 300, null: false
+    t.datetime "preview_attempted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_linked_records_on_created_by_id"
+    t.index ["link_connection_id", "remote_type", "remote_id"], name: "index_linked_records_on_remote"
+    t.index ["link_connection_id", "subject_type", "subject_id", "remote_type", "remote_id"], name: "index_linked_records_uniqueness", unique: true
+    t.index ["link_connection_id"], name: "index_linked_records_on_link_connection_id"
+    t.index ["subject_type", "subject_id"], name: "index_linked_records_on_subject_type_and_subject_id"
   end
 
   create_table "message_templates", force: :cascade do |t|
@@ -434,6 +567,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
   add_foreign_key "inbound_webhooks", "pipelines", column: "default_pipeline_id", on_delete: :nullify
   add_foreign_key "inbound_webhooks", "stages", column: "default_stage_id", on_delete: :nullify
   add_foreign_key "inbound_webhooks", "users", column: "default_owner_id", on_delete: :nullify
+  add_foreign_key "link_connections", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "link_outbox_events", "link_connections", on_delete: :cascade
+  add_foreign_key "link_pairing_codes", "link_connections", on_delete: :nullify
+  add_foreign_key "link_pairing_codes", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "link_received_events", "link_connections", on_delete: :cascade
+  add_foreign_key "linked_records", "link_connections", on_delete: :cascade
+  add_foreign_key "linked_records", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "saved_views", "users", column: "created_by_id"
   add_foreign_key "schedule_runs", "task_schedules"
   add_foreign_key "schedule_runs", "users", column: "started_by_id"

@@ -1,0 +1,125 @@
+<% content_for :title, "Connected apps" %>
+
+<%= render "shared/page_heading", title: "Connected apps", subtitle: "Pair this install with another app so each can show previews of the other's records and send it updates. Nothing is shared until you pair." %>
+
+<% if @origin_problem %>
+  <div class="flash flash--alert" role="alert"><%= icon("circle-alert") %><span><%= @origin_problem %></span></div>
+<% end %>
+
+<% if @minted_code %>
+  <section class="token-reveal" aria-labelledby="pairing-code-heading" data-controller="copy">
+    <div class="token-reveal__head">
+      <h2 id="pairing-code-heading" class="token-reveal__title">Pairing code</h2>
+      <button type="button" class="button button--primary" data-action="click->copy#copy">
+        <%= icon("copy", size: :sm) %>
+        <span data-copy-target="label">Copy code</span>
+      </button>
+    </div>
+    <p class="hint">In the other app, choose to connect an app, paste this install's address <code><%= @minted_code.local_origin %></code> and this code. It works once and expires in 10 minutes.</p>
+    <pre class="token-reveal__code" data-copy-target="source"><%= @minted_code.code %></pre>
+  </section>
+<% end %>
+
+<section class="fact-group" aria-labelledby="connections-heading">
+  <div class="fact-group__head">
+    <h2 id="connections-heading" class="fact-group__title">Connections</h2>
+    <% if @connections.any? %>
+      <span class="view-bar__count"><%= pluralize(@connections.size, "connection") %></span>
+    <% end %>
+  </div>
+
+  <% if @connections.empty? %>
+    <p class="hint">Connect another app by its address.</p>
+  <% else %>
+    <ul class="link-connections">
+      <% @connections.each do |connection| %>
+        <li id="<%= dom_id(connection) %>" class="link-connection">
+          <div class="link-connection__head">
+            <strong><%= connection.label %></strong>
+            <%= link_connection_status(connection) %>
+          </div>
+          <dl class="facts">
+            <dt>Address</dt>
+            <dd><code><%= connection.peer_origin %></code><% if connection.peer_server_origin.present? %> (server <code><%= connection.peer_server_origin %></code>)<% end %></dd>
+            <dt>It may</dt>
+            <dd><%= link_scopes_text(connection.scopes_granted_to_peer) %></dd>
+            <dt>This install may</dt>
+            <dd><%= link_scopes_text(connection.scopes_granted_by_peer) %></dd>
+            <dt>Updates</dt>
+            <dd><%= connection.peer_receives_push? ? "Sent as they happen" : "Read by the other app from this install's feed" %></dd>
+            <dt>Connected</dt>
+            <dd><%= format_date(connection.created_at, with_time: true) %> · <span class="mono"><%= connection.public_id %></span></dd>
+            <% if connection.last_error.present? && !connection.revoked? %>
+              <dt>Last problem</dt>
+              <dd><%= connection.last_error %> <span class="hint">(<%= format_date(connection.last_error_at, with_time: true) if connection.last_error_at %>)</span></dd>
+            <% end %>
+          </dl>
+
+          <% unless connection.revoked? %>
+            <%= form_with model: connection, url: connected_app_path(connection), method: :patch, class: "form form--inline" do |form| %>
+              <label>
+                <%= check_box_tag "link_connection[share_deal_value]", "1", connection.share_deal_value?, id: dom_id(connection, :share_deal_value) %>
+                Include the deal value when a linked deal is won
+              </label>
+              <%= form.submit "Save", class: "button button--quiet" %>
+            <% end %>
+          <% end %>
+
+          <div class="actions">
+            <% if connection.active? %>
+              <%= button_to "Pause", pause_connected_app_path(connection), method: :patch, class: "button button--quiet" %>
+            <% elsif connection.paused? %>
+              <%= button_to "Resume", resume_connected_app_path(connection), method: :patch, class: "button button--primary" %>
+            <% end %>
+            <% unless connection.revoked? %>
+              <%= button_to "Disconnect", disconnect_connected_app_path(connection), method: :patch, class: "button button--danger",
+                    form: { data: { turbo_confirm: "Disconnect #{connection.label}? Both apps stop sharing, and links become plain addresses." } } %>
+              <%= button_to "Forget on this install only", forget_connected_app_path(connection), method: :patch, class: "button button--quiet",
+                    form: { data: { turbo_confirm: "Forget #{connection.label} here without telling it? Use this on a restored copy, never on the live install." } } %>
+            <% else %>
+              <%= button_to "Delete", connected_app_path(connection), method: :delete, class: "button button--quiet",
+                    form: { data: { turbo_confirm: "Delete #{connection.label} and its links from this install?" } } %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<% if @local_origin %>
+  <section class="fact-group" aria-labelledby="connect-heading">
+    <h2 id="connect-heading" class="fact-group__title">Connect an app</h2>
+    <p class="hint">Paste the other app's address and the pairing code its owner made for you.</p>
+    <%= form_with url: connect_connected_apps_path, class: "form" do %>
+      <div class="form-grid">
+        <div class="field">
+          <%= label_tag :origin, "App address" %>
+          <%= url_field_tag :origin, nil, required: true, placeholder: "https://app.example.com", class: "input" %>
+        </div>
+        <div class="field">
+          <%= label_tag :code, "Pairing code" %>
+          <%= text_field_tag :code, nil, required: true, placeholder: "ldpair_…", autocomplete: "off", class: "input mono" %>
+        </div>
+      </div>
+      <%= render "connected_apps/pairing_options", prefix: "connect" %>
+      <div class="actions">
+        <%= submit_tag "Connect", class: "button button--primary" %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="fact-group" aria-labelledby="pair-heading">
+    <h2 id="pair-heading" class="fact-group__title">Pair an app</h2>
+    <p class="hint">Make a one-use code for another app's owner to paste there with this install's address, <code><%= @local_origin %></code>.</p>
+    <% if @open_codes.any? %>
+      <p class="hint"><%= pluralize(@open_codes.size, "code") %> waiting to be used; each expires 10 minutes after it was made.</p>
+    <% end %>
+    <%= form_with url: pairing_codes_connected_apps_path, class: "form" do %>
+      <%= render "connected_apps/pairing_options", prefix: "pair" %>
+      <div class="actions">
+        <%= submit_tag "Make a pairing code", class: "button button--primary" %>
+      </div>
+    <% end %>
+  </section>
+<% end %>

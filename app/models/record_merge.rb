@@ -203,6 +203,20 @@ class RecordMerge
       ScheduleRun.where(subject: duplicate).update_all(subject_id: to)
       move_taggings!
       move_files!
+      move_links!
+    end
+
+    # A company's links to records in connected apps move with it; one the
+    # survivor already has is dropped rather than doubled.
+    def move_links!
+      LinkedRecord.where(subject: duplicate).find_each do |link|
+        if LinkedRecord.exists?(link_connection_id: link.link_connection_id, subject: survivor,
+            remote_type: link.remote_type, remote_id: link.remote_id)
+          link.delete
+        else
+          link.update_columns(subject_id: survivor.id)
+        end
+      end
     end
 
     # A record shows at most Activity::MAX_PINNED pinned entries: the

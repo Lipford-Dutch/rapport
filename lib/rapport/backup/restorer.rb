@@ -51,16 +51,28 @@ module Rapport
           end
         end
 
-        # Pause before swapping files so even a failed migration leaves no live hooks.
+        # Pause before swapping files so even a failed migration leaves no live
+        # hooks: outbound webhooks, and every Link v1 connection not revoked
+        # (paused for "restore"), so a restored copy can never post as the live
+        # install (Link v1 SPEC §6.3).
         def pause_webhooks(path)
           SQLite3::Database.new(path) do |db|
-            # Archives from before outbound webhooks have no such table.
-            next unless db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'webhooks'")
-
-            db.execute("UPDATE webhooks SET active = 0 WHERE active = 1")
+            # Archives from before outbound webhooks or Link have no such tables.
+            if table?(db, "webhooks")
+              db.execute("UPDATE webhooks SET active = 0 WHERE active = 1")
+            end
+            if table?(db, "link_connections")
+              now = Time.now.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
+              db.execute("UPDATE link_connections SET status = 'paused', status_reason = 'restore', paused_at = ?, " \
+                "updated_at = ? WHERE status != 'revoked'", [ now, now ])
+            end
           end
         rescue SQLite3::Exception => e
-          raise Invalid, "cannot pause outbound webhooks: #{e.message}"
+          raise Invalid, "cannot pause outbound webhooks and connections: #{e.message}"
+        end
+
+        def table?(db, name)
+          db.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [ name ])
         end
 
         def refuse_overwrite!

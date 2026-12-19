@@ -129,6 +129,11 @@ Rails.application.routes.draw do
     end
   end
 
+  # Links to records in connected apps (Link v1), on a deal's or company's rail.
+  concern :linkable do
+    resources :links, only: %i[ index create destroy ], controller: "linked_records"
+  end
+
   resources :contacts, except: :destroy, concerns: %i[ trackable attachable schedulable ] do
     get :duplicates, on: :collection
     resource :avatar, only: %i[ show update destroy ], controller: "record_pictures"
@@ -139,7 +144,7 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :companies, except: :destroy, concerns: %i[ trackable attachable ] do
+  resources :companies, except: :destroy, concerns: %i[ trackable attachable linkable ] do
     get :duplicates, on: :collection
     resource :logo, only: %i[ show update destroy ], controller: "record_pictures"
     concerns :mergeable, record_type: "companies"
@@ -152,7 +157,8 @@ Rails.application.routes.draw do
   get "deals/board" => "deal_board#show", as: :deal_board
   patch "deals/board/:id" => "deal_board#update", as: :deal_board_move
 
-  resources :deals, except: :destroy, concerns: %i[ trackable attachable schedulable ] do
+  resources :deals, except: :destroy, concerns: %i[ trackable attachable schedulable linkable ] do
+    resources :cairn_projects, only: %i[ new create ]
     member do
       patch :archive
       patch :restore
@@ -176,6 +182,18 @@ Rails.application.routes.draw do
   get "llms.txt" => "discovery#llms_txt", as: :llms_txt, format: false
   get ".well-known/rapport.json" => "discovery#well_known", as: :well_known_rapport, format: false
 
+  # Link v1: app-to-app pairing, previews and signed events (docs/guide/connected-apps.md).
+  get ".well-known/lipford-dutch.json" => "link_api/discovery#show", as: :link_discovery, format: false
+  scope "api/link/v1", module: "link_api", as: "link_api", format: false do
+    post "pair" => "pairings#create", as: :pair
+    get "connection" => "connections#show", as: :connection
+    delete "connection" => "connections#destroy"
+    post "previews" => "previews#create", as: :previews
+    get "events" => "events#index", as: :events
+    post "events" => "events#create"
+    match "*path" => "base#not_found", via: :all
+  end
+
   # Remote Streamable HTTP MCP endpoint (stateless, Bearer ApiToken auth).
   match "mcp" => "mcp#handle", via: %i[ get post delete ]
 
@@ -183,6 +201,20 @@ Rails.application.routes.draw do
   resources :api_tokens, path: "settings/api", only: %i[ index create ] do
     member do
       patch :revoke
+    end
+  end
+
+  # Connected apps (owner-only Link v1 settings): pairing, pause, resume, disconnect.
+  resources :connected_apps, path: "settings/connected_apps", only: %i[ index update destroy ] do
+    collection do
+      post :pairing_codes
+      post :connect
+    end
+    member do
+      patch :pause
+      patch :resume
+      patch :disconnect
+      patch :forget
     end
   end
 

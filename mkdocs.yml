@@ -108,6 +108,7 @@ nav:
       - CSV reference: IMPORT.md
       - Keyboard shortcuts: guide/keyboard.md
       - Members and roles: guide/members.md
+      - Connected apps: guide/connected-apps.md
   - Packs:
       - packs/index.md
       - Installing a pack: packs/installing.md
@@ -117,6 +118,7 @@ nav:
       - Command line: reference/command-line.md
       - MCP: MCP.md
       - REST API v1: API.md
+      - Link v1: reference/link-v1.md
   - Reference:
       - Settings: reference/settings.md
       - Changelog: reference/changelog.md

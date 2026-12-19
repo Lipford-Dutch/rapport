@@ -12,7 +12,10 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
     "calendar_feeds#show", # authenticated by the private token in its path
     "inbound_hooks#create", # authenticated by the private token in its path + optional HMAC
     "discovery#llms_txt",  # public zero-PII agent discovery
-    "discovery#well_known" # public zero-PII agent discovery
+    "discovery#well_known", # public zero-PII agent discovery
+    "link_api/discovery#show", # Link v1 discovery: public, zero PII
+    "link_api/pairings#create", # Link v1 pairing: authenticated by the one-use code, rate-limited
+    "link_api/base#not_found" # unknown /api/link/v1 routes: a 404 error document
   ].freeze
 
   SAMPLE_IDS = {
@@ -43,7 +46,7 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
         .gsub(/:[a-z_]+/, (SAMPLE_IDS[controller] || 1).to_s)
 
       process(verb.downcase.to_sym, path)
-      if controller == "mcp" || controller.start_with?("api/")
+      if controller == "mcp" || controller.start_with?("api/", "link_api/")
         assert_response :unauthorized, "Expected #{verb} #{path} (#{endpoint}) to return 401 without a Bearer token"
       else
         assert_redirected_to new_session_path, "Expected #{verb} #{path} (#{endpoint}) to require authentication"

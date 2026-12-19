@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+Connected apps (Link v1, #86): an owner pairs rapport with another
+self-hosted app that speaks Link v1, under **Workspace**, **Connected apps**,
+with a one-use code; nothing about another app shows until then. With Cairn,
+a deal or company links to Cairn projects and cards and shows a delivery card
+(status, *12 of 18 done · as of 3 min ago*) loaded after the page and cached
+5 minutes; a won deal can **Start Cairn project**; and Cairn's milestones
+land on the deal's timeline as system entries written by Cairn. Linked deals
+send `deal.won` (value only when the owner opts in), `deal.lost`,
+`deal.reopened` and `deal.stage_changed` back. Pushes are Standard Webhooks
+signed and checked (timestamp window, constant-time signature over the raw
+body, dedupe by `webhook-id`); outbound calls are origin-only, SSRF-checked
+after DNS, pinned, proxy-free and never follow redirects; credentials are
+digests or encrypted at rest. Restoring a backup now pauses every connection
+too. The Link v1 schemas, fixtures and signing vectors are pinned in the
+repository and checked by the tests. See docs/guide/connected-apps.md and
+docs/reference/link-v1.md.
+
 Merging duplicate contacts and companies (#88): from a contact's or company's
 **...** menu, or from the note a new record shows when it looks like one
 already here, merge it into the record to keep. A preview shows each field

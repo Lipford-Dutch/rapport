@@ -19,6 +19,7 @@ does not know.
 |---|---|---|
 | `RAPPORT_DATA` | `storage/` in the rapport folder | The folder for every database and uploaded file. In the Docker image it is `/data`, the `rapport-data` volume. Point it somewhere else to keep data apart from the code, or to try things on a scratch copy. |
 | `RAPPORT_TIME_ZONE` | `TZ`, else machine zone, else UTC | The zone for "today": due dates, Overdue, Today, rotting deals and `@today` in views. An IANA name such as `America/Chicago`, or a Rails name such as `Central Time (US & Canada)`. Unset, rapport reads `TZ`, then the machine's `/etc/localtime` zone, then falls back to UTC. The Docker image runs in UTC, so set this in `.env` when using Docker. Times are stored in UTC either way. |
+| `RAPPORT_URL` | unset | The `https://` address people use to open rapport, such as `https://crm.example.com`, with no path or trailing slash. Adds absolute record links to the API, MCP, the event feed and webhooks, and is the address rapport gives an app it pairs with under [Connected apps](../guide/connected-apps.md). |
 | `RAPPORT_USER` | unset | For `bin/rapport` and the MCP server: the email of the member to act as, the same as `--as`. |
 
 ## Production only
@@ -27,7 +28,7 @@ These are read when rapport runs in production, as it does in Docker.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `SECRET_KEY_BASE` | none: required | Signs sessions and cookies. At least 32 characters; make one with `openssl rand -hex 64`. Keep it private. |
+| `SECRET_KEY_BASE` | none: required | Signs sessions and cookies and encrypts the credentials of [connected apps](../guide/connected-apps.md). At least 32 characters; make one with `openssl rand -hex 64`. Keep it private. |
 | `RAPPORT_HOSTS` | any host | The host names the app answers to, comma-separated, such as `crm.example.com`. A leading dot (`.example.com`) allows subdomains. A request for any other host is refused with error 403. The health check at `/up` answers to any host. |
 | `RAPPORT_ASSUME_SSL` | `true` | `true` behind a tunnel or proxy that serves HTTPS: plain HTTP is sent to HTTPS, cookies are marked secure. `false` (or `0`, `no`, `off`) only for a plain-HTTP trial on localhost. |
 

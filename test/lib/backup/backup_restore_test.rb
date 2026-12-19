@@ -259,4 +259,29 @@ class BackupRestoreTest < ActiveSupport::TestCase
     assert_match(/\Arapport: no server lock in /, warnings.string)
     assert_equal [ :ran ], Rapport::ServerLock.exclusively(File.join(not_a_folder, "data")) { :ran }
   end
+
+  # Link v1 SPEC §6.3: a restore pauses every connection not revoked (and
+  # outbound webhooks) before the app serves a request, unless the owner
+  # passed --keep-connections for a genuine disaster recovery.
+  test "restore pauses every connection not revoked, and --keep-connections leaves them" do
+    with_db do |db|
+      db.execute_batch(<<~SQL)
+        CREATE TABLE webhooks (id INTEGER PRIMARY KEY, active BOOLEAN);
+        INSERT INTO webhooks (active) VALUES (1);
+        CREATE TABLE link_connections (id INTEGER PRIMARY KEY, status TEXT, status_reason TEXT, paused_at DATETIME, updated_at DATETIME);
+        INSERT INTO link_connections (status, status_reason) VALUES ('active', NULL), ('paused', 'owner'), ('revoked', 'owner');
+      SQL
+    end
+    archive = backup
+
+    restore(archive, force: true)
+    rows = with_db { |db| db.execute("SELECT status, status_reason, paused_at IS NOT NULL FROM link_connections ORDER BY id") }
+    assert_equal [ [ "paused", "restore", 1 ], [ "paused", "restore", 1 ], [ "revoked", "owner", 0 ] ], rows
+    assert_equal [ [ 0 ] ], with_db { |db| db.execute("SELECT active FROM webhooks") }
+
+    Rapport::Backup::Restorer.restore(@location, archive, force: true, keep_connections: true,
+      database: FakeDatabase.new, app_schema_version: SCHEMA_VERSION)
+    rows = with_db { |db| db.execute("SELECT status FROM link_connections ORDER BY id") }
+    assert_equal [ [ "active" ], [ "paused" ], [ "revoked" ] ], rows
+  end
 end

@@ -1,0 +1,30 @@
+<fieldset class="field">
+  <legend>The other app may</legend>
+  <% { "previews:read" => "See previews of records linked to it", "events:read" => "Read updates about linked records", "events:write" => "Send updates about its records" }.each do |scope, text| %>
+    <label>
+      <%= check_box_tag "scopes[]", scope, true, id: "#{prefix}_scope_#{scope.parameterize(separator: '_')}" %>
+      <%= text %> <span class="hint mono"><%= scope %></span>
+    </label>
+  <% end %>
+</fieldset>
+<div class="form-grid">
+  <div class="field">
+    <label>
+      <%= check_box_tag :receives_push, "1", true, id: "#{prefix}_receives_push" %>
+      The other app can reach this install to send updates
+    </label>
+    <p class="hint">Untick for an install on localhost or behind a firewall; the other app's updates are then read from its feed every few minutes.</p>
+  </div>
+  <div class="field">
+    <label>
+      <%= check_box_tag :allow_private, "1", false, id: "#{prefix}_allow_private" %>
+      Allow private addresses
+    </label>
+    <p class="hint">Only for apps on the same machine, a LAN, Docker network or Tailscale.</p>
+  </div>
+  <div class="field">
+    <%= label_tag "#{prefix}_server_origin", "This install's server address (optional)" %>
+    <%= url_field_tag :server_origin, nil, id: "#{prefix}_server_origin", placeholder: "http://rapport:3000", class: "input" %>
+    <p class="hint">Where the other app's server should call this one, when that differs from the address people use.</p>
+  </div>
+</div>

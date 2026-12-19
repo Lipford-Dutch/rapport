@@ -412,6 +412,7 @@ DEPENDENCIES
   image_processing (~> 1.2)
   importmap-rails
   jbuilder
+  json_schemer (~> 2.5)
   mcp (~> 1.13.0)
   propshaft
   puma (>= 5.0)

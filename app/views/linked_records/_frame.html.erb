@@ -1,0 +1,40 @@
+<%= turbo_frame_tag dom_id(subject, :links) do %>
+  <% if links.any? %>
+    <ul class="linked-records">
+      <% links.each do |link| %>
+        <%= render "linked_records/link", link: link, subject: subject %>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% if subject.is_a?(Deal) && subject.won? %>
+    <% connections.select(&:can_start_cairn_projects?).each do |connection| %>
+      <% next if links.any? { |l| l.link_connection_id == connection.id && l.remote_type == "project" } %>
+      <div class="linked-record__actions">
+        <%= link_to new_deal_cairn_project_path(subject, connection_id: connection.id), class: "button button--primary", data: { turbo_frame: "_top" } do %>
+          <%= icon("plus", size: :sm) %>
+          <span>Start <%= connection.peer_name %> project</span>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <% connections.each do |connection| %>
+    <details class="linked-record__add">
+      <summary>Link a <%= connection.peer_name %> record</summary>
+      <%= form_with url: polymorphic_path([ subject, :links ]), class: "form", data: { turbo_frame: "_top" } do %>
+        <%= hidden_field_tag :connection_id, connection.id, id: nil %>
+        <div class="field">
+          <%= label_tag dom_id(connection, :url), "Address in #{connection.peer_name}" %>
+          <%= url_field_tag :url, nil, id: dom_id(connection, :url), required: true, placeholder: "#{connection.peer_origin}/projects/…", class: "input" %>
+          <p class="hint">Everyone who can see this <%= subject.class.name.downcase %> will see the linked record's title and progress, even without an account in <%= connection.peer_name %>.</p>
+        </div>
+        <%= submit_tag "Link", class: "button" %>
+      <% end %>
+    </details>
+  <% end %>
+
+  <% if links.empty? && connections.empty? %>
+    <p class="hint">No linked records.</p>
+  <% end %>
+<% end %>
