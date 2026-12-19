@@ -7,6 +7,38 @@ class Api::V1::EventsControllerTest < ActionDispatch::IntegrationTest
     @headers = { "Authorization" => "Bearer #{@token.plaintext_token}" }
   end
 
+  test "records, event feed and webhook envelopes use only the configured origin" do
+    original = Rails.configuration.x.rapport_url
+    event = DomainEvent.emit!(event_type: "contact.created", subject_type: "Contact", subject_id: 201)
+    [ nil, "https://crm.example.org:8443" ].each do |origin|
+      Rails.configuration.x.rapport_url = origin
+      get "/api/v1/contacts/201", headers: @headers
+      record = response.parsed_body.fetch("data")
+      get "/api/v1/events", params: { since_id: event.id - 1 }, headers: @headers
+      row = response.parsed_body.fetch("data").first
+      expected = origin ? { "url" => "#{origin}/contacts/201" } : {}
+      assert_equal expected, record.slice("url")
+      assert_equal expected, row.slice("url")
+      assert_equal expected, event.webhook_payload.stringify_keys.slice("url")
+    end
+  ensure
+    Rails.configuration.x.rapport_url = original
+  end
+
+  test "task and activity links use the edit page and parent timeline" do
+    original = Rails.configuration.x.rapport_url
+    Rails.configuration.x.rapport_url = "https://crm.example.org"
+    assert_equal "https://crm.example.org/tasks/401/edit", tasks(:call_jordan).to_cli_hash[:url]
+    activity = activities(:intro_call)
+    assert_equal "https://crm.example.org/contacts/201#activity_501", activity.to_cli_hash[:url]
+    activity.update!(body: "Revised call notes")
+    event = DomainEvent.find_by!(event_type: "activity.updated", subject_id: activity.id)
+    refute event.payload.key?("url")
+    assert_equal activity.to_cli_hash[:url], event.webhook_payload[:url]
+  ensure
+    Rails.configuration.x.rapport_url = original
+  end
+
   test "requires valid bearer token" do
     get "/api/v1/events"
     assert_response :unauthorized

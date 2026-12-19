@@ -124,7 +124,7 @@ module EmitsDomainEvents
     end
 
     def domain_event_snapshot
-      to_cli_hash.deep_stringify_keys
+      to_cli_hash.except(:url).deep_stringify_keys
     end
 
     def domain_event_actor

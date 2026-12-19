@@ -34,6 +34,7 @@ module Rapport
     # "Today" for due dates and Overdue follows RAPPORT_TIME_ZONE (or TZ);
     # database timestamps stay UTC.
     begin
+      config.x.rapport_url = Rapport::Settings.url
       config.time_zone = Rapport::Settings.time_zone
     rescue Rapport::Settings::Error => e
       abort "rapport: #{e.message}"

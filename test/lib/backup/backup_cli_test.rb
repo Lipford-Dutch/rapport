@@ -41,7 +41,7 @@ class BackupCliTest < ActiveSupport::TestCase
 
   def state
     JSON.parse(rails_runner(<<~RUBY).lines.last)
-      puts({ contacts: Contact.order(:id).pluck(:first_name), deals: Deal.order(:id).pluck(:name),
+      puts({ hooks: Webhook.order(:id).pluck(:active), contacts: Contact.order(:id).pluck(:first_name), deals: Deal.order(:id).pluck(:name),
              pipelines: Pipeline.order(:key).map { |p| [ p.key, p.pack_name, p.archived_at.present?, p.position ] },
              search: Rapport::Search.query("Quillfeather").map { |r| [ r.record_type, r.title ] } }.to_json)
     RUBY
@@ -57,6 +57,9 @@ class BackupCliTest < ActiveSupport::TestCase
       Deal.create!(name: "Quillfeather renewal", contact: contact, owner: owner, pipeline: stage.pipeline, stage: stage)
       spare = Pipeline.create!(key: "spare", name: "Spare", pack_name: "general", position: 5)
       spare.make_primary!
+      [ true, false ].each do |active|
+        Webhook.create!(name: "Example", url: "https://example.org/hook", active: active)
+      end
       Pipeline.find_by!(key: "spare").update!(archived_at: Time.utc(2026, 12, 1))
     RUBY
     archive = File.join(@dir, "backup.tar.gz")
@@ -85,11 +88,12 @@ class BackupCliTest < ActiveSupport::TestCase
     safety = out[/Safety copy of the earlier data: (\S+)/, 1]
     assert safety && File.file?(safety), out
     restored = state
-    assert_equal before, restored
+    assert_equal [ true, false ], before["hooks"]
+    assert_equal before.merge("hooks" => [ false, false ]), restored
     assert_includes restored["search"], [ "Contact", "Avery Quillfeather" ]
     refute_includes restored["deals"], "Second deal"
 
-    _out, err, code = run_child("bin/rapport", "restore", "-", "--force", stdin: safety)
+    _out, err, code = run_child("bin/rapport", "restore", "-", "--force", "--keep-connections", stdin: safety)
     assert_equal 0, code, err
     assert_equal changed, state, "the safety copy, read from standard input, brings back the data it saved"
     assert_empty Dir.glob(".restore-*", base: @env["RAPPORT_DATA"])

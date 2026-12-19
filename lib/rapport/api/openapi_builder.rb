@@ -176,7 +176,7 @@ module Rapport
       end
 
       def build_schemas
-        {
+        schemas = {
           "Problem" => {
             type: "object",
             properties: {
@@ -216,6 +216,10 @@ module Rapport
             }
           }
         }
+        %w[Contact Company Deal Task Activity DomainEvent].each do |name|
+          schemas.fetch(name).fetch(:properties)["url"] = { type: "string", format: "uri", readOnly: true }
+        end
+        schemas
       end
 
       def record_schema(record_type, keys)

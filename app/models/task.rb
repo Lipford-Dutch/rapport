@@ -78,6 +78,7 @@ class Task < ApplicationRecord
 
   def to_cli_hash
     {
+      **Rapport::RecordLink.fields(self.class.name, id),
       id: id,
       title: title,
       due_on: due_on.iso8601,

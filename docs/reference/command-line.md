@@ -181,8 +181,8 @@ See [Installing a pack](../packs/installing.md) and the
 
 ```sh
 bin/rapport backup <file.tar.gz> [--force]
-bin/rapport restore <file.tar.gz> [--force]
-bin/rapport restore - [--force]
+bin/rapport restore <file.tar.gz> [--force] [--keep-connections]
+bin/rapport restore - [--force] [--keep-connections]
 ```
 
 See [Backup and restore](../getting-started/backup.md).

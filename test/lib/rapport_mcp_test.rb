@@ -40,10 +40,10 @@ class RapportMcpTest < ActiveSupport::TestCase
     nil
   end
 
-  def with_mcp_session(*args, client_name: "TestAgent")
+  def with_mcp_session(*args, client_name: "TestAgent", url: nil)
     Dir.mktmpdir do |dir|
       snapshot_test_db(dir)
-      env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => dir, "RAPPORT_USER" => nil }
+      env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => dir, "RAPPORT_USER" => nil, "RAPPORT_URL" => url }
       stdin, stdout, stderr, wait_thr = Open3.popen3(env, BIN, "mcp", *args)
       begin
         stdin.sync = true
@@ -82,6 +82,14 @@ class RapportMcpTest < ActiveSupport::TestCase
     end
   end
 
+  test "stdio record links use the configured origin" do
+    with_mcp_session(url: "https://crm.example.org") do |rpc, _|
+      result = rpc.call("tools/call", { name: "get_record", arguments: { type: "contact", id: 201 } })
+      record = JSON.parse(result.dig("result", "content", 0, "text"))
+      assert_equal "https://crm.example.org/contacts/201", record["url"]
+    end
+  end
+
   test "stdio server lists tools with custom field schemas, reads, writes, attributes agent, and handles errors cleanly" do
     with_mcp_session("--as", "member@example.com", client_name: "CodexAgent") do |rpc, init_res|
       assert_equal "rapport", init_res.dig("result", "serverInfo", "name")
@@ -100,6 +108,7 @@ class RapportMcpTest < ActiveSupport::TestCase
       read_res = rpc.call("tools/call", { name: "get_record", arguments: { type: "contact", id: 201 } })
       assert_not read_res.dig("result", "isError")
       contact = JSON.parse(read_res.dig("result", "content", 0, "text"))
+      refute contact.key?("url")
       assert_equal "Jordan", contact["first_name"]
 
       create_res = rpc.call("tools/call", {
