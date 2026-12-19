@@ -6,12 +6,13 @@ class ImportTest < ApplicationSystemTestCase
     fill_in "Email address", with: users(:owner).email_address
     fill_in "Password", with: "password123"
     click_button "Sign in"
+    assert_current_path root_path
     assert_selector "h1", text: "Today"
-    visit contacts_path
-    assert_selector "h1", text: "Contacts"
   end
 
   test "imports contacts through the three steps" do
+    visit contacts_path
+    assert_selector "h1", text: "Contacts"
     find("summary[aria-label='More actions']").click
     within("details.menu[open]") { click_link "Import CSV" }
     assert_selector "h1", text: "Import CSV"
@@ -64,13 +65,13 @@ class ImportTest < ApplicationSystemTestCase
     visit new_import_path(record_type: "Contact")
     attach_file "CSV file", file_fixture("contacts_bad.csv")
     click_button "Upload and map columns"
+    assert_current_path mapping_import_path
     click_button "Check rows"
-
-    # Wait for the preview page itself before scoping into it, so the scope is
-    # never a node from the page being replaced.
+    assert_current_path preview_import_path
     assert_selector ".import-errors", text: "5 rows with errors"
     assert_selector ".import-errors tr", text: "4 Renewal date must be a valid date (YYYY-MM-DD)"
     click_button "Import 1 contact"
+    assert_current_path run_import_path
     assert_text "1 created, 0 updated, 0 unchanged, 5 skipped with errors."
   end
 end
