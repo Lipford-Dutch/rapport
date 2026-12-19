@@ -21,6 +21,10 @@
       <%= icon("ellipsis") %>
     </summary>
     <div class="menu__list">
+      <%= link_to merge_contact_path(@contact), class: "menu__item" do %>
+        <%= icon("copy") %>
+        <span>Merge into another contact…</span>
+      <% end %>
       <% if @contact.archived? %>
         <%= button_to restore_contact_path(@contact), method: :patch, class: "menu__item" do %>
           <%= icon("history") %>

@@ -34,6 +34,38 @@ module Rapport
         raise ValidationError.new(e.record.errors.full_messages)
       end
 
+      # Folds the duplicate contact or company into `into` (see RecordMerge).
+      # With dry_run, returns the plan and changes nothing.
+      def merge(type, id, into:, actor:, agent_name: nil, dry_run: false)
+        user = resolve_user(actor)
+        kind = canonical_type(type)
+        raise ValidationError.new("Only contacts and companies can be merged") unless %w[contact company].include?(kind)
+
+        duplicate = find_record!(kind, id)
+        survivor = find_record!(kind, into)
+        merger = RecordMerge.new(survivor: survivor, duplicate: duplicate, by: user, agent_name: agent_name)
+        result = dry_run ? merger.preview : merger.perform!
+        merge_hash(result, dry_run: dry_run)
+      rescue RecordMerge::Invalid => e
+        raise ValidationError.new(e.message)
+      end
+
+      def merge_hash(result, dry_run:)
+        {
+          dry_run: dry_run,
+          survivor_id: result.survivor.id,
+          merged_id: result.duplicate_id,
+          merged_name: result.duplicate_label,
+          fields: result.fields.reject { |f| f.outcome == :same }.map do |f|
+            { field: f.key, kept: f.survivor_value, merged: f.duplicate_value, outcome: f.outcome.to_s }
+          end,
+          moved: result.counts,
+          tags_added: result.tags_added,
+          notes_added: result.merged_notes,
+          survivor: (dry_run ? result.survivor : result.survivor.reload).to_cli_hash
+        }
+      end
+
       def reopen_task(id, actor:)
         resolve_user(actor)
         task = find_record!("task", id)

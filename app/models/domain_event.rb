@@ -3,8 +3,8 @@
 # deal and due task checks. Consumed by outbound webhooks and GET /api/v1/events.
 class DomainEvent < ApplicationRecord
   EVENT_TYPES = %w[
-    contact.created contact.updated contact.archived contact.restored
-    company.created company.updated company.archived company.restored
+    contact.created contact.updated contact.archived contact.restored contact.merged
+    company.created company.updated company.archived company.restored company.merged
     deal.created deal.updated deal.archived deal.restored
     deal.stage_changed deal.won deal.lost deal.reopened deal.rotting
     task.created task.updated task.completed task.reopened task.due

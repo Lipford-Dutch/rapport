@@ -135,6 +135,51 @@ module Rapport
         end
       end
 
+      # bin/rapport contacts|companies merge <duplicate-id> --into <survivor-id>
+      def run_merge(type, args, cli, usage_text:)
+        opts = { into: nil, dry_run: false, json: false, as: cli.env["RAPPORT_USER"], agent: nil }
+        parser = OptionParser.new do |o|
+          o.on("--into ID") { |v| opts[:into] = v }
+          o.on("--dry-run") { opts[:dry_run] = true }
+          o.on("--json") { opts[:json] = true }
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--agent NAME") { |v| opts[:agent] = v }
+        end
+
+        parsed = parse_args(parser, args, cli, usage_text)
+        return parsed if parsed.is_a?(Integer)
+        return cli.usage_error("record id is required", text: usage_text) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
+        return cli.usage_error("--into is required", text: usage_text) if opts[:into].to_s.strip.empty?
+        if cli.remote?
+          cli.err.puts "rapport: merge runs only against the local data folder; unset RAPPORT_URL"
+          return USAGE
+        end
+
+        with_records(cli) do
+          result = Rapport::Records.merge(type, args.first, into: opts[:into], actor: opts[:as],
+            agent_name: opts[:agent], dry_run: opts[:dry_run])
+          if opts[:json]
+            cli.out.puts JSON.pretty_generate(result)
+          else
+            render_merge(result, cli)
+          end
+          OK
+        end
+      end
+
+      def render_merge(result, cli)
+        verb = result[:dry_run] ? "Would merge" : "Merged"
+        cli.out.puts "#{verb} ##{result[:merged_id]} #{result[:merged_name]} into ##{result[:survivor_id]}"
+        result[:fields].each do |f|
+          cli.out.puts "  #{f[:field]}: #{f[:outcome]} (kept: #{f[:kept].presence || '-'}, merged: #{f[:merged].presence || '-'})"
+        end
+        moved = result[:moved].select { |_k, v| v.positive? }.map { |k, v| "#{k}=#{v}" }
+        cli.out.puts "  moved: #{moved.any? ? moved.join(' ') : 'nothing'}"
+        cli.out.puts "  tags added: #{result[:tags_added].join(', ')}" if result[:tags_added].any?
+        cli.out.puts "  (dry run: nothing was changed)" if result[:dry_run]
+      end
+
       def symbolize_keys(hash)
         return hash unless hash.is_a?(Hash)
 
