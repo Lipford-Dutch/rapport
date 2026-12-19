@@ -23,6 +23,11 @@ module Rapport
         end
       end
 
+      def visible_views(cli)
+        email = cli.env["RAPPORT_USER"].presence
+        SavedView.visible_to(email && Rapport::Records.resolve_user(email))
+      end
+
       def list(args, cli)
         opts = { record_type: nil, json: false }
         parser = OptionParser.new do |o|
@@ -39,7 +44,7 @@ module Rapport
         else
           res = nil
           code = RecordHelpers.with_records(cli) do
-            scope = SavedView.ordered
+            scope = visible_views(cli).ordered
             if opts[:record_type]
               normalized = Rapport::Records::Attributes.normalize_subject_type(opts[:record_type])
               scope = scope.for_record_type(normalized)
@@ -81,9 +86,10 @@ module Rapport
         end
 
         RecordHelpers.with_records(cli) do
+          views = visible_views(cli)
           parsed_id = Rapport::Records::Attributes.parse_id(args.first)
-          found = parsed_id ? SavedView.find_by(id: parsed_id) : nil
-          found ||= SavedView.find_by(key: args.first.to_s.strip.downcase)
+          found = parsed_id ? views.find_by(id: parsed_id) : nil
+          found ||= views.find_by(key: args.first.to_s.strip.downcase)
           raise Rapport::Records::NotFound.new("Saved view '#{args.first}' not found") unless found
 
           record = {

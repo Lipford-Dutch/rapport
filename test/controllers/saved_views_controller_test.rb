@@ -65,7 +65,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "editing a two-filter pack view and changing only its name keeps both filters" do
-    sign_in_as(users(:member))
+    sign_in_as(users(:owner))
 
     pack_view = saved_views(:high_value_deals)
     assert_equal 2, pack_view.filters.size
@@ -173,7 +173,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
 
   test "a grouped deal view shows a header per group with a count and a total, and last activity when asked" do
     sign_in_as(users(:member))
-    view = SavedView.create!(record_type: "Deal", name: "Grouped", group_by: "stage", columns: %w[last_activity_at])
+    view = SavedView.create!(shared: true, record_type: "Deal", name: "Grouped", group_by: "stage", columns: %w[last_activity_at])
 
     get deals_path(saved_view: view.key)
     assert_response :success
@@ -199,7 +199,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
 
   test "with more than five views the sidebar section starts folded unless one is open" do
     sign_in_as(users(:member))
-    5.times { |n| SavedView.create!(record_type: "Company", name: "Extra #{n}") }
+    5.times { |n| SavedView.create!(shared: true, record_type: "Company", name: "Extra #{n}") }
 
     get companies_path
     assert_select "details.sidebar-disclosure:not([open])"
@@ -212,11 +212,9 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:member))
     pack_view = saved_views(:high_value_deals)
     get edit_saved_view_path(pack_view)
-    assert_select "#delete_view_heading", 0
-    assert_select ".sidebar-view button", text: /Delete/, count: 0
+    assert_response :forbidden
     assert_no_difference("SavedView.count") { delete saved_view_path(pack_view) }
-    assert_redirected_to deals_path(saved_view: pack_view.key)
-    assert_match "or an owner", flash[:alert]
+    assert_response :forbidden
 
     post saved_views_path, params: { saved_view: { record_type: "Contact", name: "Mine", filters: [] } }
     mine = SavedView.find_by!(name: "Mine")
@@ -227,5 +225,50 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
 
     others = SavedView.create!(record_type: "Contact", name: "Owner's", created_by: users(:owner))
     assert_no_difference("SavedView.count") { delete saved_view_path(others) }
+  end
+
+  test "only the creator can see or change a private view, even with a known key or id" do
+    sign_in_as(users(:member))
+    post saved_views_path, params: { saved_view: { name: "Private prospects", record_type: "Company", sort_field: "name", sort_direction: "desc" } }
+    view = SavedView.find_by!(name: "Private prospects")
+    assert_not view.shared?
+    follow_redirect!
+    assert_select ".view-switcher__menu", text: /My views/
+    assert_select "th[aria-sort=descending]", text: /Name/
+
+    sign_in_as(users(:owner))
+    get companies_path(saved_view: view.key)
+    assert_select ".view-switcher__menu", count: 0
+    assert_no_match view.name, response.body
+    get edit_saved_view_path(view)
+    assert_response :not_found
+    post duplicate_saved_view_path(view)
+    assert_response :not_found
+    patch saved_view_path(view), params: { saved_view: { name: "Stolen", shared: "1" } }
+    assert_response :not_found
+    delete saved_view_path(view)
+    assert_response :not_found
+    assert_not view.reload.shared?
+
+    sign_in_as(users(:member))
+    patch saved_view_path(view), params: { saved_view: { name: view.name, shared: "1" } }
+    assert view.reload.shared?
+    sign_in_as(users(:owner))
+    get companies_path
+    assert_select ".view-switcher__menu", text: /Team views.*Private prospects/m
+    delete saved_view_path(view)
+    assert_not SavedView.exists?(view.id)
+  end
+
+  test "members can publish directly but cannot rename another member's team view" do
+    sign_in_as(users(:owner))
+    post saved_views_path, params: { saved_view: { record_type: "Contact", name: "Published", shared: "1" } }
+    view = SavedView.find_by!(name: "Published")
+    sign_in_as(users(:member))
+    get contacts_path(saved_view: view.key)
+    assert_select ".view-tabs__saved", text: "Published"
+    patch saved_view_path(view), params: { saved_view: { name: "Renamed" } }
+    assert_response :forbidden
+    assert_equal "Published", view.reload.name
   end
 end

@@ -174,7 +174,8 @@ module Rapport
         ListResult.new(rows: rows, notes: [], has_more: has_more)
       end
 
-      def describe_schema(record_type: nil)
+      def describe_schema(record_type: nil, actor: nil)
+        user = Rapport::Records.resolve_user(actor) if actor
         {
           custom_fields: describe_fields(record_type),
           pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
@@ -197,7 +198,7 @@ module Rapport
               end
             }
           end,
-          saved_views: SavedView.ordered.map do |v|
+          saved_views: SavedView.visible_to(user).ordered.map do |v|
             {
               id: v.id,
               key: v.key,

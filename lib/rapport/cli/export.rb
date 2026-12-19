@@ -50,10 +50,10 @@ module Rapport
         begin
           export =
             if view_key
-              view = SavedView.find_by(record_type: record_type, key: view_key)
+              user = as.present? ? Rapport::Records.resolve_user(as) : nil
+              view = SavedView.visible_to(user).find_by(record_type: record_type, key: view_key)
               return not_found(cli, type, view_key) unless view
 
-              user = as.present? ? Rapport::Records.resolve_user(as) : nil
               Rapport::Importer::Export.for_saved_view(view, user: user)
             else
               custom = record_type == "Task" ? [] : CustomField.active_for(record_type)

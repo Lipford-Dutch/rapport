@@ -1,5 +1,18 @@
 [
   {
+    "path": "/deals/301",
+    "due_on": "2026-02-01",
+    "done": false,
+    "subject_name": "Northstar renewal",
+    "record_type": "Task",
+    "record_id": 401,
+    "title": "Call Jordan about the renewal",
+    "snippet": "Northstar renewal · Due 2026-02-01",
+    "archived": false,
+    "subject_type": "Deal",
+    "subject_id": 301
+  },
+  {
     "record_type": "Deal",
     "record_id": 301,
     "title": "Northstar renewal",

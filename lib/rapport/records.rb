@@ -311,7 +311,7 @@ module Rapport
       end
 
       key = view_key.to_s.strip.downcase
-      saved_view = SavedView.for_record_type(model_name).find_by(key: key)
+      saved_view = SavedView.visible_to(user).for_record_type(model_name).find_by(key: key)
       raise NotFound.new("Saved view '#{view_key}' not found for #{kind}") unless saved_view
 
       query = Rapport::Views::Query.from_view(saved_view, base_scope: scope, user: user)

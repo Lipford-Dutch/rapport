@@ -36,6 +36,9 @@ class RecordMergeTest < ActiveSupport::TestCase
     @duplicate.avatar.attach(upload("logo.png"))
 
     result = merge
+    hit = Rapport::Search.query("Send fair photos").sole
+    assert_equal @survivor.id, hit.to_cli_hash[:subject_id]
+    assert_equal "/contacts/#{@survivor.id}", hit.task_path
 
     assert_not Contact.exists?(@duplicate.id)
     assert_equal @survivor, deal.reload.contact

@@ -75,6 +75,7 @@ Rails.application.routes.draw do
     end
   end
 
+  get "today" => "needs_attention#show", as: :today
   get "attention" => "needs_attention#show", as: :needs_attention
   get "attention/deals" => "needs_attention#deals", as: :deals_without_next_task
   get "reports" => "reports#show", as: :reports

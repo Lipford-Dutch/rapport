@@ -156,6 +156,9 @@ module Rapport
 
             Array(list).each_with_index do |vdata, idx|
               view = SavedView.find_or_initialize_by(record_type: record_type, key: vdata["key"])
+              next if view.persisted? && !view.shared?
+
+              view.shared = true
               view.name = vdata["name"]
               view.position = idx
               view.pack_name = pack.name

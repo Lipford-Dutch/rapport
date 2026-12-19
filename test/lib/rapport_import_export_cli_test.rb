@@ -116,7 +116,10 @@ class RapportImportExportCliTest < ActiveSupport::TestCase
     Rapport::Search.rebuild!
     out, err, code = run_cli("search", "Jordan", "--json")
     assert_equal [ Rapport::CLI::OK, "" ], [ code, err ]
-    assert_equal [ "Contact", 201 ], JSON.parse(out).first.values_at("record_type", "record_id")
+    hits = JSON.parse(out)
+    assert_includes hits.map { |row| row.values_at("record_type", "record_id") }, [ "Contact", 201 ]
+    assert_equal "/deals/301", hits.find { |row| row["record_type"] == "Task" }["path"]
+    assert_match %r{Due 2026-02-15\s+/today}, run_cli("search", "price list").first
 
     out, _err, code = run_cli("search", 'a "quoted* NEAR -x')
     assert_equal [ Rapport::CLI::OK, "" ], [ code, out ]
@@ -138,7 +141,7 @@ class RapportImportExportCliTest < ActiveSupport::TestCase
   end
 
   test "export --view follows --as or RAPPORT_USER for @me, and says so when there is nobody" do
-    SavedView.create!(record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
+    SavedView.create!(shared: true, record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
     mine = Deal.active.where(owner: users(:owner)).order(:id).pluck(:id)
     assert mine.any?
 

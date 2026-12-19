@@ -28,7 +28,7 @@ module Api
       end
 
       def schema
-        render json: Rapport::Records.describe_schema(record_type: params[:record_type].presence)
+        render json: Rapport::Records.describe_schema(actor: Current.user, record_type: params[:record_type].presence)
       end
 
       def openapi

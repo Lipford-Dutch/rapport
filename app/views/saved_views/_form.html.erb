@@ -25,6 +25,11 @@
     <% end %>
   </div>
 
+  <% unless saved_view.shared_in_database %>
+    <label><%= form.check_box :shared %> Save for everyone</label>
+    <p class="hint">Leave unchecked to keep this view private.</p>
+  <% end %>
+
   <div class="form-section" data-controller="filters">
     <div class="form-section__head">
       <h2 class="form-section__title">Filters</h2>

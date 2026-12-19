@@ -171,7 +171,7 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_equal 3, code
     assert_match "Pipeline 'nope' not found", err
 
-    SavedView.create!(record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
+    SavedView.create!(shared: true, record_type: "Deal", key: "mine", name: "Mine", filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
     out, _err, = run_cli([ "deals", "list", "--view", "mine", "--as", users(:member).email_address, "--json" ])
     assert_equal Deal.active.where(owner: users(:member)).order(:id).pluck(:id), JSON.parse(out).map { |d| d["id"] }
 
@@ -286,5 +286,13 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
       assert_match(/\Arapport: the database at .*test\.sqlite3 cannot be opened \(.+\); check the folder's permissions/, lines.first)
       assert_equal "NOT A SQLITE DB", File.read(File.join(dir, "test.sqlite3"))
     end
+  end
+
+  test "private views require their creator as the acting member" do
+    view = SavedView.create!(record_type: "Contact", name: "Personal leads", created_by: users(:member))
+    assert_no_match view.name, run_cli(%w[views list]).first
+    assert_equal Rapport::CLI::NOT_FOUND, run_cli([ "views", "show", view.key ]).last
+    assert_equal Rapport::CLI::NOT_FOUND, run_cli(%W[contacts list --view #{view.key} --as owner@example.com]).last
+    assert_equal Rapport::CLI::OK, run_cli(%W[contacts list --view #{view.key} --as member@example.com]).last
   end
 end

@@ -199,6 +199,7 @@ class RecordMerge
 
       unpin_over_cap!
       Activity.where(subject: duplicate).update_all(subject_id: to)
+      # Search indexes only task titles and reads the current subject at query time.
       Task.where(subject: duplicate).update_all(subject_id: to)
       ScheduleRun.where(subject: duplicate).update_all(subject_id: to)
       move_taggings!

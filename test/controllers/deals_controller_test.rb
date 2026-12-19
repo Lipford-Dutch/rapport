@@ -224,7 +224,7 @@ class DealsPipelinesTest < ActionDispatch::IntegrationTest
 
   test "a view's lost reason, status and closing date columns show on the list" do
     deals(:renewal).lose!(reason: "Budget cut", by: users(:owner))
-    SavedView.create!(record_type: "Deal", key: "lost_why", name: "Lost why",
+    SavedView.create!(shared: true, record_type: "Deal", key: "lost_why", name: "Lost why",
       filters: [ { "field" => "status", "op" => "eq", "value" => "lost" } ], columns: %w[status lost_reason closed_at])
     get deals_path(saved_view: "lost_why")
     assert_select "th", text: "Lost reason"

@@ -21,10 +21,15 @@
       <%= icon("chevron-down", size: :sm) %>
     </summary>
     <div class="menu__list">
-      <% saved_views.each do |sv| %>
-        <%= link_to saved_path.call(sv), class: "menu__item", "aria-current": (sv == active_saved_view ? "page" : nil) do %>
-          <%= icon("bookmark", size: :sm) %>
-          <span><%= sv.name %></span>
+      <% personal, team = saved_views.partition { |view| !view.shared? } %>
+      <% { "My views" => personal, "Team views" => team }.each do |label, views| %>
+        <% next if views.empty? %>
+        <div class="menu__item meta"><%= label %></div>
+        <% views.each do |sv| %>
+          <%= link_to saved_path.call(sv), class: "menu__item", "aria-current": (sv == active_saved_view ? "page" : nil) do %>
+            <%= icon("bookmark", size: :sm) %>
+            <span><%= sv.name %></span>
+          <% end %>
         <% end %>
       <% end %>
       <div class="menu__separator" role="separator"></div>

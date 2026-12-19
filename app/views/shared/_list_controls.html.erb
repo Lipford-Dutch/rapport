@@ -119,7 +119,7 @@
     </details>
   <% end %>
 
-  <% if @active_saved_view %>
+  <% if @active_saved_view&.manageable_by?(current_user) %>
     <%= link_to edit_saved_view_path(@active_saved_view), class: "button button--quiet" do %>
       <%= icon("pencil", size: :sm) %>
       <span>Edit view</span>
@@ -128,6 +128,7 @@
     <%= link_to new_saved_view_path(
           record_type: @record_type,
           f: encoded_filters(@active_filters),
+          status: (@view unless @active_saved_view),
           tag: @tag_filter,
           sort: @sort,
           dir: @direction,

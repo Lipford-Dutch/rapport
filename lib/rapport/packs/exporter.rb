@@ -110,7 +110,7 @@ module Rapport
           result = {}
           Schema::RECORD_TYPE_MAP.each do |type_key, record_type|
             exported = exported_field_names(record_type)
-            views = SavedView.for_record_type(record_type).ordered.filter_map do |v|
+            views = SavedView.where(shared: true).for_record_type(record_type).ordered.filter_map do |v|
               retired = v.filter_list.map { |f| f["field"] }.select { |name| retired_field?(name, exported) }
               if retired.any?
                 @notes << "left out the #{type_key} view #{v.key.inspect}: it filters on #{retired.uniq.join(', ')}, which is retired"

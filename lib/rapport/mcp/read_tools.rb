@@ -25,7 +25,7 @@ module Rapport
       def search_tool(actor = nil)
         MCP::Tool.define(
           name: "search",
-          description: "Full-text search across contacts, companies, deals, and activities (including custom field values and tags).",
+          description: "Full-text search across contacts, companies, deals, activities, and tasks (including custom field values and tags).",
           annotations: READ_ANNOTATIONS,
           input_schema: {
             properties: {
@@ -176,7 +176,7 @@ module Rapport
         ) do |record_type: nil, server_context: nil, **extra|
           Server.safely(actor) do
             Server.reject_extra!("describe_schema", extra)
-            Server.json_response(Rapport::Records.describe_schema(record_type: record_type))
+            Server.json_response(Rapport::Records.describe_schema(actor: actor, record_type: record_type))
           end
         end
       end

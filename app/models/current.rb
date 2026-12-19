@@ -15,7 +15,8 @@ class Current < ActiveSupport::CurrentAttributes
   end
 
   def self.saved_views
-    self.saved_views_cache ||= SavedView.ordered.to_a
+    self.saved_views_cache ||= {}
+    self.saved_views_cache[user&.id] ||= SavedView.visible_to(user).ordered.to_a
   end
 
   def self.saved_views_for(record_type)

@@ -1,5 +1,5 @@
 module Rapport
-  # Full-text search over contacts, companies, deals and activities in one SQLite
+  # Full-text search over contacts, companies, deals, activities and tasks in one SQLite
   # FTS5 table (search_entries) of a title, a body and keys (normalized match
   # keys such as phone digits, see phone_keys). The index is a cache: rebuild!
   # refills it from the records, which stay the truth. User text never reaches
@@ -7,7 +7,7 @@ module Rapport
   module Search
     # Each record's row has a fixed rowid (id * 8 + type code), so keeping it in
     # step is a rowid lookup rather than a scan of the unindexed columns.
-    TYPE_CODES = { "Contact" => 1, "Company" => 2, "Deal" => 3, "Activity" => 4 }.freeze
+    TYPE_CODES = { "Contact" => 1, "Company" => 2, "Deal" => 3, "Activity" => 4, "Task" => 5 }.freeze
     MAX_TOKENS = 12
     MAX_TOKEN_LENGTH = 64
     MARK_START = "\u0002"
@@ -32,10 +32,21 @@ module Rapport
         end
       end
 
+      def task_path
+        routes = Rails.application.routes.url_helpers
+        record.subject ? routes.polymorphic_path(record.subject) : routes.today_path
+      end
+
+      def task_fields
+        origin = Rails.configuration.x.rapport_url
+        { path: task_path, url: ("#{origin}#{task_path}" if origin), due_on: record.due_on.iso8601,
+          done: record.done?, subject_name: record.subject&.search_title }.compact
+      end
+
       def to_cli_hash
-        subject = record.is_a?(Activity) ? record.subject : nil
+        subject = record.respond_to?(:subject) ? record.subject : nil
         {
-          **Rapport::RecordLink.fields(record_type, record_id, record),
+          **(record.is_a?(Task) ? task_fields : Rapport::RecordLink.fields(record_type, record_id, record)),
           record_type: record_type,
           record_id: record_id,
           title: title,
@@ -113,6 +124,7 @@ module Rapport
         Contact.includes(:company, :tags).find_in_batches { |batch| index_all(batch) }
         Company.includes(:tags).find_in_batches { |batch| index_all(batch) }
         Deal.includes(:contact, :company, :stage, :tags).find_in_batches { |batch| index_all(batch) }
+        Task.find_in_batches { |batch| index_all(batch) }
         Activity.where(system_entry: false).find_in_batches { |batch| index_all(batch) }
       end
       connection.clear_query_cache
@@ -121,7 +133,7 @@ module Rapport
 
     # Fills an empty index when records exist, such as after a restore.
     def ensure_built!
-      rebuild! if count.zero? && (Contact.exists? || Company.exists?)
+      rebuild! if count.zero? && (Contact.exists? || Company.exists? || Task.exists?)
     end
 
     def count
@@ -204,6 +216,13 @@ module Rapport
         record = records.dig(type, id.to_i)
         next unless record
 
+        # Only the title is indexed. Resolve context live after merges and renames.
+        if record.is_a?(Task)
+          next if record.subject_id && !record.subject
+
+          snippet = [ record.subject&.search_title, "Due #{record.due_on.iso8601}", ("Done" if record.done?) ].compact.join(" · ")
+        end
+
         Result.new(
           record_type: type, record_id: id.to_i, title: title, snippet: snippet.to_s,
           archived: archived?(record), record: record
@@ -218,17 +237,17 @@ module Rapport
 
         ids = group.map { |row| row[1].to_i }
         scope = model.where(id: ids)
-        scope = scope.includes(:subject) if type == "Activity"
+        scope = scope.includes(:subject) if %w[Activity Task].include?(type)
         found[type] = scope.index_by(&:id)
       end
     end
 
     def model_for(type)
-      { "Contact" => Contact, "Company" => Company, "Deal" => Deal, "Activity" => Activity }[type]
+      { "Contact" => Contact, "Company" => Company, "Deal" => Deal, "Activity" => Activity, "Task" => Task }[type]
     end
 
     def archived?(record)
-      target = record.is_a?(Activity) ? record.subject : record
+      target = record.respond_to?(:subject) ? record.subject : record
       target.respond_to?(:archived?) && target.archived?
     end
   end

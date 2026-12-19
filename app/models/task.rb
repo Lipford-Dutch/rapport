@@ -1,6 +1,7 @@
 # Something a member has to do by a date, optionally about a contact, company or deal.
 class Task < ApplicationRecord
   include EmitsDomainEvents
+  include Searchable
 
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
   RESCHEDULE_PRESETS = %w[tomorrow next_week].freeze
@@ -27,6 +28,14 @@ class Task < ApplicationRecord
   scope :due_on_day, ->(today) { open.where(due_on: today) }
   # Open tasks that are overdue or due today.
   scope :needs_attention, ->(today) { open.where(due_on: ..today) }
+
+  def search_title
+    title
+  end
+
+  def search_body
+    ""
+  end
 
   def done?
     completed_at.present?

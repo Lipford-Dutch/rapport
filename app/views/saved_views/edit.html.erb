@@ -8,13 +8,13 @@
 <% end %>
 <%= render "form", saved_view: @saved_view %>
 
-<% if @saved_view.deletable_by?(current_user) %>
+<% if @saved_view.manageable_by?(current_user) %>
 <section class="form-section form-section--danger" aria-labelledby="delete_view_heading">
   <div class="form-section__head">
     <h2 class="form-section__title" id="delete_view_heading">Delete this view</h2>
   </div>
   <p class="hint">
-    Deleting a view removes it from the sidebar and the list for everyone. No records are deleted.
+    Deleting a view removes it from the sidebar and the list. No records are deleted.
     <% if @saved_view.from_pack? %>
       Reinstalling the <%= @saved_view.pack_name %> pack brings it back.
     <% end %>

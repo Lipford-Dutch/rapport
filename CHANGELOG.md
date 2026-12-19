@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Search now finds open and completed tasks by title in the app, CLI, REST API
+and MCP. Results open the linked record or Today for standalone tasks.
+
+New saved views are private by default. Choose **Save for everyone** to share
+a view with the team. Existing views and pack views stay shared. Creators and
+owners can manage team views. Only the creator can access a private view.
+
 Connected apps (Link v1, #86): an owner pairs rapport with another
 self-hosted app that speaks Link v1, under **Workspace**, **Connected apps**,
 with a one-use code; nothing about another app shows until then. With Cairn,

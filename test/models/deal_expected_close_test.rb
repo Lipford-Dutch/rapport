@@ -45,7 +45,7 @@ class DealExpectedCloseTest < ActiveSupport::TestCase
   end
 
   test "a saved view can show it, sort by it, filter on it and group by it" do
-    view = SavedView.new(record_type: "Deal", name: "Closing", columns: %w[name expected_close_on], group_by: "expected_close_on",
+    view = SavedView.new(shared: true, record_type: "Deal", name: "Closing", columns: %w[name expected_close_on], group_by: "expected_close_on",
       sort: { "field" => "expected_close_on", "direction" => "asc" }, filters: [ { "field" => "expected_close_on", "op" => "lt", "value" => "@today+7" } ])
     assert view.valid?, view.errors.full_messages.to_sentence
 
@@ -117,7 +117,7 @@ class DealExpectedCloseWebTest < ActionDispatch::IntegrationTest
 
   test "a grouped view labels its groups with the date" do
     deals(:renewal).update!(expected_close_on: "2026-06-30")
-    view = SavedView.create!(record_type: "Deal", name: "By close", group_by: "expected_close_on", columns: %w[expected_close_on])
+    view = SavedView.create!(shared: true, record_type: "Deal", name: "By close", group_by: "expected_close_on", columns: %w[expected_close_on])
     get deals_path(saved_view: view.key)
     assert_select ".table__group-value", text: "Jun 30, 2026"
     assert_select "th", text: /Expected close/

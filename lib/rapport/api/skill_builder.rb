@@ -7,7 +7,7 @@ module Rapport
       module_function
 
       def build(base_url:, user:)
-        schema = Rapport::Records.describe_schema
+        schema = Rapport::Records.describe_schema(actor: user)
         packs = schema[:installed_packs]
         pack_line = if packs.any?
           packs.map { |p| "`#{p[:name]}` v#{p[:version]}" }.join(", ")

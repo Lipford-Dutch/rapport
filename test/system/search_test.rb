@@ -51,4 +51,12 @@ class SearchTest < ApplicationSystemTestCase
     find("#global-search").send_keys(:escape)
     assert_no_selector "dialog.search-dialog[open]"
   end
+
+  test "standalone tasks open Today from the palette" do
+    find("body").send_keys("/")
+    fill_in "global-search", with: "price list"
+    find("dialog a.search-result", text: "Update the price list").click
+    assert_current_path today_path
+    assert_selector "h1", text: "Today"
+  end
 end

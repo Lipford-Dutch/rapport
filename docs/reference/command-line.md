@@ -67,6 +67,10 @@ bin/rapport tasks reopen <id> [--json]
 bin/rapport tasks reschedule <id> --due-on <YYYY-MM-DD|tomorrow|next_week> [--json]
 ```
 
+Local `views list` and `views show` include team views and the private views
+of the member named by `RAPPORT_USER`. For list and export commands with
+`--view`, you can also specify the member with `--as`.
+
 ## Acting as a member
 
 Commands that change records take `--as <email>`, or read the
@@ -153,7 +157,7 @@ bin/rapport search <words> [--json] [--limit N]
 bin/rapport search --rebuild
 ```
 
-Searches contacts, companies, deals and activities, best match first, as the
+Searches contacts, companies, deals, activities and tasks, best match first, as the
 [search box](../guide/search.md) does. Archived records are included and
 marked. `--rebuild` fills the search index again from the records.
 

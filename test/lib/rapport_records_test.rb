@@ -283,7 +283,7 @@ end
 
 class RapportRecordsPipelinesTest < ActiveSupport::TestCase
   setup do
-    SavedView.create!(record_type: "Deal", key: "mine", name: "Mine",
+    SavedView.create!(shared: true, record_type: "Deal", key: "mine", name: "Mine",
       filters: [ { "field" => "owner", "op" => "eq", "value" => "@me" } ])
   end
 

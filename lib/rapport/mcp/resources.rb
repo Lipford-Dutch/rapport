@@ -33,7 +33,7 @@ module Rapport
           {
             uri: "rapport://schema",
             mimeType: "application/json",
-            text: JSON.pretty_generate(Rapport::Records.describe_schema)
+            text: JSON.pretty_generate(Rapport::Records.describe_schema(actor: actor))
           }
         end
       end

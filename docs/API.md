@@ -5,10 +5,15 @@ rapport ships a JSON HTTP API under `/api/v1`, authenticated with personal `ApiT
 ## Record links
 
 When the server sets `RAPPORT_URL`, records and search results include an
-absolute `url` for the browser. Tasks link to their edit page and activities
+absolute `url` for the browser. Task records link to their edit page. Task search
+hits include `due_on`, `done`, and a `path` to the parent record or `/today`
+for a standalone task. Attached tasks include `subject_name`. Activities link
 to their parent timeline. Event feed rows and outbound event webhooks carry
 the subject link at the top level. Without this setting, the field is absent.
 Links require the usual browser sign-in.
+
+The token user can list, inspect and apply team views and their own private
+views. The same scope applies to schema and skill responses.
 
 ## Authentication & tokens
 
