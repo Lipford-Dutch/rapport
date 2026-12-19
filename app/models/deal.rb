@@ -14,7 +14,7 @@ class Deal < ApplicationRecord
   # decimal(14, 2) holds up to 12 digits before the decimal point.
   MAX_VALUE = BigDecimal("999999999999.99")
 
-  belongs_to :contact
+  belongs_to :contact, optional: true
   belongs_to :company, optional: true
   belongs_to :owner, class_name: "User"
   belongs_to :pipeline
@@ -41,7 +41,9 @@ class Deal < ApplicationRecord
   validates :value, numericality: { less_than_or_equal_to: MAX_VALUE, message: "is too large (the most is 999,999,999,999.99)" },
     if: -> { new_record? || will_save_change_to_value? }
   validates :external_id, uniqueness: true, allow_nil: true
+  validates :contact, presence: true, on: :create
   validates :lost_reason, presence: true, if: :lost?
+  validate :contact_must_exist, if: -> { contact_id.present? }
   validate :company_must_exist, if: -> { company_id.present? }
   validate :stage_in_pipeline
   validate :expected_close_on_is_a_date
@@ -250,6 +252,10 @@ class Deal < ApplicationRecord
       return if expected_close_on.present? && ISO_DATE_FORMAT.match?(raw.strip)
 
       errors.add(:expected_close_on, "must be a valid date (YYYY-MM-DD)")
+    end
+
+    def contact_must_exist
+      errors.add(:contact, :required) if contact.nil?
     end
 
     def company_must_exist

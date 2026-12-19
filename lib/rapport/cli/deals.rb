@@ -12,6 +12,7 @@ module Rapport
           bin/rapport deals win <id> [--as EMAIL] [--agent NAME] [--json]
           bin/rapport deals lose <id> --reason <text> [--as EMAIL] [--agent NAME] [--json]
           bin/rapport deals reopen <id> [--as EMAIL] [--agent NAME] [--json]
+          bin/rapport deals erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
 
         Lists active deals (open, won and lost); --all adds archived ones.
         --pipeline lists one pipeline's deals; --as names who @me means in a view.
@@ -31,6 +32,7 @@ module Rapport
         when "win" then simple_action(:win, rest, cli)
         when "lose" then lose(rest, cli)
         when "reopen" then simple_action(:reopen, rest, cli)
+        when "erase" then RecordHelpers.run_erase("deals", rest, cli, usage_text: USAGE_TEXT)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -141,6 +143,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "deals", "Manage deals (list, show, create, update, move, advance, win, lose, reopen)", usage: Rapport::CLI::DealsCommand::USAGE_TEXT do |args, cli|
+Rapport::CLI.command "deals", "Manage deals (list, show, create, update, move, advance, win, lose, reopen, erase)", usage: Rapport::CLI::DealsCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::DealsCommand.call(args, cli)
 end

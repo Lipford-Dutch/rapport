@@ -15,7 +15,9 @@
           attribute: :contact_id,
           kind: "contacts",
           selected: deal.contact,
-          required: true,
+          required: deal.new_record?,
+          allow_blank: deal.persisted? && deal.contact_id.nil?,
+          blank_label: "None",
           placeholder: "Search contacts..." %>
       </div>
 

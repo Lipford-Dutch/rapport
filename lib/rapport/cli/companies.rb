@@ -8,6 +8,7 @@ module Rapport
           bin/rapport companies create [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport companies update <id> [--as EMAIL] [--set k=v ...] [--json-input] [--json]
           bin/rapport companies merge <duplicate-id> --into <id> [--dry-run] [--as EMAIL] [--json]
+          bin/rapport companies erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
 
         merge moves everything on the duplicate to the record given by --into,
         fills its blank fields, keeps the duplicate's other values in its notes,
@@ -24,6 +25,7 @@ module Rapport
         when "create" then RecordHelpers.run_create("companies", rest, cli, usage_text: USAGE_TEXT)
         when "update" then RecordHelpers.run_update("companies", rest, cli, usage_text: USAGE_TEXT)
         when "merge" then RecordHelpers.run_merge("companies", rest, cli, usage_text: USAGE_TEXT)
+        when "erase" then RecordHelpers.run_erase("companies", rest, cli, usage_text: USAGE_TEXT)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -40,6 +42,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "companies", "Manage companies (list, show, create, update, merge)", usage: Rapport::CLI::CompaniesCommand::USAGE_TEXT do |args, cli|
+Rapport::CLI.command "companies", "Manage companies (list, show, create, update, merge, erase)", usage: Rapport::CLI::CompaniesCommand::USAGE_TEXT do |args, cli|
   Rapport::CLI::CompaniesCommand.call(args, cli)
 end

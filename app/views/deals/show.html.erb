@@ -3,7 +3,7 @@
 
 <%= render "shared/page_heading",
   title: @deal.name,
-  subtitle: [ @deal.contact.full_name, @deal.company&.name ].compact.join(" · "),
+  subtitle: [ @deal.contact&.full_name, @deal.company&.name ].compact.join(" · ").presence,
   breadcrumb: safe_join([ link_to("Deals", deals_path), " / ", @deal.name ]) do %>
   <% if @deal.archived? %>
     <span class="chip chip--attention">Archived</span>
@@ -27,6 +27,13 @@
         <%= button_to archive_deal_path(@deal), method: :patch, class: "menu__item menu__item--danger" do %>
           <%= icon("archive") %>
           <span>Archive</span>
+        <% end %>
+      <% end %>
+      <% if current_user&.owner? %>
+        <div class="menu__separator" role="separator"></div>
+        <%= link_to erase_deal_path(@deal), class: "menu__item menu__item--danger" do %>
+          <%= icon("trash-2") %>
+          <span>Erase permanently…</span>
         <% end %>
       <% end %>
     </div>
@@ -71,7 +78,7 @@
 
       <dt>Contact</dt>
       <dd>
-        <%= render "shared/inline_field", record: @deal, field_key: "contact_id", label: "Contact", linked: true, empty: false do %>
+        <%= render "shared/inline_field", record: @deal, field_key: "contact_id", label: "Contact", linked: true, empty: @deal.contact.nil? do %>
           <%= link_to @deal.contact.full_name, @deal.contact, data: { turbo_frame: "_top" } %>
         <% end %>
       </dd>
@@ -116,7 +123,7 @@
   <%= render "shared/custom_fields_rail", record: @deal %>
 <% end %>
 
-<%= render "shared/detail_layout", rail: rail_content, rail_summary: safe_join([ money(@deal.value), @deal.contact.full_name, @deal.owner.name ], " · ") do %>
+<%= render "shared/detail_layout", rail: rail_content, rail_summary: safe_join([ money(@deal.value), @deal.contact&.full_name, @deal.owner.name ].compact, " · ") do %>
   <%= render "stage_bar", deal: @deal, stages: @stages %>
   <%= render "activities/compose", subject: @deal %>
   <%= render "tasks/linked", subject: @deal, tasks: @tasks %>

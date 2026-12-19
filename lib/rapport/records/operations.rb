@@ -66,6 +66,27 @@ module Rapport
         }
       end
 
+      # Permanently erases a contact, company or deal (owner-only, typed
+      # confirmation required; see RecordErase). Local CLI only — never exposed
+      # over the REST API or MCP.
+      def erase(type, id, confirm:, actor:, agent_name: nil)
+        user = resolve_user(actor)
+        kind = canonical_type(type)
+        raise ValidationError.new("Only contacts, companies, and deals can be erased") unless %w[contact company deal].include?(kind)
+
+        record = find_record!(kind, id)
+        result = RecordErase.new(record: record, by: user, agent_name: agent_name).perform!(confirmation: confirm)
+        {
+          erased: true,
+          record_type: result.record_type,
+          id: result.record_id,
+          unlinked: result.unlinked,
+          deleted: result.deleted
+        }
+      rescue RecordErase::Forbidden, RecordErase::Invalid => e
+        raise ValidationError.new(e.message)
+      end
+
       def reopen_task(id, actor:)
         resolve_user(actor)
         task = find_record!("task", id)

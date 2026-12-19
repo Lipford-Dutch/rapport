@@ -5,7 +5,7 @@ Each account has one of two roles.
 
 | Role | Can |
 |---|---|
-| **Owner** | Everything a member can, plus manage all team views and **Users**, **Custom fields**, **Pipelines**, **Packs**, **Webhooks** and **Connected apps** under **Workspace** in the sidebar. |
+| **Owner** | Everything a member can, plus permanently erasing contacts, companies or deals (with typed `DELETE <name>` confirmation), managing all team views, and managing **Users**, **Custom fields**, **Pipelines**, **Packs**, **Webhooks** and **Connected apps** under **Workspace** in the sidebar. |
 | **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; create private or team views and manage their own views; use templates and search. |
 
 The first account, made at [first run](../getting-started/first-run.md), is

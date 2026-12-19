@@ -36,6 +36,13 @@
           <span>Archive</span>
         <% end %>
       <% end %>
+      <% if current_user&.owner? %>
+        <div class="menu__separator" role="separator"></div>
+        <%= link_to erase_contact_path(@contact), class: "menu__item menu__item--danger" do %>
+          <%= icon("trash-2") %>
+          <span>Erase permanently…</span>
+        <% end %>
+      <% end %>
     </div>
   </details>
 <% end %>

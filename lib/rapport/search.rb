@@ -92,6 +92,17 @@ module Rapport
       connection.clear_query_cache
     end
 
+    def remove_all(record_type, ids)
+      list = Array(ids).compact.map(&:to_i).uniq
+      return if list.empty?
+
+      code = TYPE_CODES.fetch(record_type.to_s)
+      connection.transaction do
+        list.each { |id| remove_rowid((id * 8) + code) }
+      end
+      connection.clear_query_cache
+    end
+
     def remove_rowid(rowid)
       connection.exec_query("DELETE FROM search_entries WHERE rowid = ?", "Search Remove", [ rowid ])
     end

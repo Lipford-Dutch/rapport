@@ -124,6 +124,21 @@ values and notes into its notes, then deletes the duplicate, as the web page
 does. `--dry-run` prints the plan and changes nothing. It runs on the local
 data folder only, not against a remote `RAPPORT_URL`.
 
+### Erasing a record permanently (owners only)
+
+```sh
+bin/rapport contacts erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
+bin/rapport companies erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
+bin/rapport deals erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
+```
+
+Permanently erases a contact, company or deal, unlinking child contacts or
+deals rather than deleting them, removing the record's own timeline entries,
+tasks, follow-up schedules, tags, connected-app links and files, and emitting a
+minimal non-PII `*.erased` event. Requires an active workspace owner (`--as` or
+`RAPPORT_USER`) and an exact case-insensitive match for `DELETE <name>`. Runs
+only against the local data folder, never against a remote `RAPPORT_URL`.
+
 A new deal without a stage starts in the main pipeline's first stage.
 `--set expected_close_on=2026-06-30` sets the day it should close.
 
