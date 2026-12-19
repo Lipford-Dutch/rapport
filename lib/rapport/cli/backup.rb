@@ -23,7 +23,7 @@ module Rapport
         app first: a running server is always refused. Refuses to replace
         existing data unless --force, which first writes a safety copy
         (pre-restore-<time>.tar.gz) next to the database.
-        Pauses outbound webhooks unless you pass --keep-connections.
+        Pauses outbound webhooks and connected apps unless you pass --keep-connections.
         Exits 3 if the file is missing, 4 if it is damaged or was changed.
       TEXT
 
@@ -58,7 +58,7 @@ module Rapport
             )
           end
           cli.out.puts "Safety copy of the earlier data: #{result.safety_copy}" if result.safety_copy
-          cli.out.puts "Outbound webhooks paused. Review them under /webhooks before enabling." unless keep_connections
+          cli.out.puts "Outbound webhooks and connected apps paused. Review them under /webhooks and /settings/connected_apps before enabling." unless keep_connections
           manifest = result.manifest
           cli.out.puts "Restored the backup made #{manifest.created_at.utc.iso8601} " \
             "(rapport #{manifest.app_version}, #{manifest.files.size - 1} uploads)."

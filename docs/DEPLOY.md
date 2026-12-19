@@ -250,10 +250,14 @@ docker compose run --rm -T rapport bin/rapport restore - --force < rapport-backu
 docker compose start rapport
 ```
 
-Restore pauses outbound webhooks by default, including with `--force`.
-Review destinations at `/webhooks` before reactivating them. Only pass
-`--keep-connections` when the restored instance should send live deliveries
-to the original destinations. Previously paused hooks stay paused.
+Restore pauses outbound webhooks and every [connected app](guide/connected-apps.md)
+by default, including with `--force`, before rapport serves a request, so a
+restored copy can never post as the live install. Review destinations at
+`/webhooks` before reactivating them, and resume each connection under
+**Connected apps** (on a restored copy, such as staging, use **Forget on this
+install only** instead). Only pass `--keep-connections` when the restored
+instance is the live install and should send live deliveries to the original
+destinations. Previously paused hooks stay paused.
 
 The restore checks the whole archive (manifest, checksums, member names,
 database integrity) before it touches anything, and refuses a damaged or

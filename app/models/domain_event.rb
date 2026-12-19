@@ -81,6 +81,7 @@ class DomainEvent < ApplicationRecord
     )
 
     event.dispatch_webhooks!
+    Rapport::Link::Outbox.record_domain_event(event)
     event
   rescue ActiveRecord::RecordNotUnique
     nil

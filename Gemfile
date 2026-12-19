@@ -43,6 +43,10 @@ gem "csv", "~> 3.3"
 # Official Ruby SDK for the Model Context Protocol [https://github.com/modelcontextprotocol/ruby-sdk]
 gem "mcp", "~> 1.13.0"
 
+# JSON Schema (draft 2020-12) checks of Link v1 documents against the pinned
+# link-protocol schemas; already locked as a dependency of mcp
+gem "json_schemer", "~> 2.5"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"

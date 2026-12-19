@@ -152,6 +152,12 @@
               <span>Webhooks</span>
             <% end %>
           </li>
+          <li>
+            <%= link_to connected_apps_path, "aria-current": (controller_name == "connected_apps" ? "page" : nil) do %>
+              <%= icon("handshake") %>
+              <span>Connected apps</span>
+            <% end %>
+          </li>
         </ul>
       </nav>
     <% end %>

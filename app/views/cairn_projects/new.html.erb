@@ -1,0 +1,40 @@
+<% content_for :title, "Start a #{@connection.peer_name} project" %>
+
+<%= render "shared/page_heading",
+  title: "Start a #{@connection.peer_name} project",
+  subtitle: "From the won deal #{@deal.name}",
+  breadcrumb: safe_join([ link_to("Deals", deals_path), " / ", link_to(@deal.name, @deal), " / ", "Start project" ]) %>
+
+<section class="fact-group" aria-labelledby="start-project-heading">
+  <h2 id="start-project-heading" class="fact-group__title">Project</h2>
+  <p class="hint"><%= @connection.peer_name %> at <code><%= @connection.peer_origin %></code> receives the project name, this deal's title and address, the template and the members' email addresses. Never its value, notes or contacts.</p>
+
+  <%= form_with url: deal_cairn_projects_path(@deal), class: "form" do %>
+    <%= hidden_field_tag :connection_id, @connection.id %>
+    <div class="form-grid">
+      <div class="field">
+        <%= label_tag :name, "Project name" %>
+        <%= text_field_tag :name, @deal.name, required: true, maxlength: 200, class: "input" %>
+      </div>
+      <div class="field">
+        <%= label_tag :template_id, "Template ID (optional)" %>
+        <%= text_field_tag :template_id, nil, pattern: "[A-Za-z0-9_-]{1,64}", placeholder: "Leave empty for a blank project", class: "input" %>
+        <p class="hint">One of the templates <%= @connection.peer_name %>'s owner allowed this install to use.</p>
+      </div>
+    </div>
+    <fieldset class="field">
+      <legend>Members</legend>
+      <p class="hint"><%= @connection.peer_name %> adds only people with an active account there that has the same email address.</p>
+      <% @members.each do |member| %>
+        <label>
+          <%= check_box_tag "member_emails[]", member.email_address, member == current_user, id: dom_id(member, :member) %>
+          <%= member.name %> <span class="hint"><%= member.email_address %></span>
+        </label>
+      <% end %>
+    </fieldset>
+    <div class="actions">
+      <%= submit_tag "Start project", class: "button button--primary", data: { disable_with: "Starting…" } %>
+      <%= link_to "Cancel", @deal, class: "button button--quiet" %>
+    </div>
+  <% end %>
+</section>

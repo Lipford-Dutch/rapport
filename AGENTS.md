@@ -106,6 +106,7 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 - `docs/RAILS.md` — where things live in this Rails app, for newcomers.
 - `docs/IMPORT.md` — CSV shape, the map file, `external_id`, limits, export escaping.
 - `docs/MCP.md` — the stdio MCP server, its tools, and connecting agents.
+- `docs/reference/link-v1.md`, `docs/guide/connected-apps.md` — Link v1 (app-to-app pairing, previews, signed events; the rapport <-> cairn profile). Code in `lib/rapport/link/`, `app/controllers/link_api/`; the link-protocol schemas, fixtures and vectors are pinned in `lib/rapport/link/schemas/` and `test/fixtures/files/link_v1/`.
 - `docs/DEPLOY.md` — Docker, Cloudflare Tunnel, reverse proxies, updating, backup and restore.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 

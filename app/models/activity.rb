@@ -24,6 +24,7 @@ class Activity < ApplicationRecord
   validates :body, presence: true
   validates_length_when_changed :body, maximum: LONG_TEXT_MAX
   validates_length_when_changed :agent_name, maximum: SHORT_TEXT_MAX
+  validates :link_url, format: { with: %r{\Ahttps?://[^\s]+\z} }, length: { maximum: 2048 }, allow_nil: true
   validate :system_entry_unchanged, on: :update
   validate :pinned_limit, if: -> { pinned_at.present? && will_save_change_to_pinned_at? }
 

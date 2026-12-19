@@ -1,0 +1,14 @@
+<%# The connected-apps panel on a deal or company rail. Invisible until the
+    owner has connected an app (Link v1 SPEC §2.1), unless the record still
+    carries links from an earlier connection. Its content loads after the
+    page, so a slow app never holds the page up. %>
+<% if LinkConnection.any_usable? || LinkedRecord.for_subject(record).exists? %>
+  <section class="fact-group" aria-labelledby="<%= dom_id(record, :links_heading) %>">
+    <div class="fact-group__head">
+      <h2 id="<%= dom_id(record, :links_heading) %>" class="fact-group__title">Connected apps</h2>
+    </div>
+    <%= turbo_frame_tag dom_id(record, :links), src: polymorphic_path([ record, :links ]), loading: :lazy do %>
+      <p class="hint">Loading…</p>
+    <% end %>
+  </section>
+<% end %>

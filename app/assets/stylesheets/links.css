@@ -1,0 +1,22 @@
+/* Connected apps (Link v1): the owner's connection list and the calm
+   linked-record cards on a deal or company rail. */
+.link-connections { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.link-connection { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-100); }
+.link-connection__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.form--inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.linked-records { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.linked-record { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-100); }
+.linked-record__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.linked-record__title { font-weight: 600; overflow-wrap: anywhere; }
+.linked-record__meta { color: var(--ink-muted); font: var(--type-meta); }
+.linked-record__progress { width: 100%; height: 4px; border: 0; border-radius: var(--radius-full); background: var(--surface-300); overflow: hidden; appearance: none; }
+.linked-record__progress::-webkit-progress-bar { background: var(--surface-300); }
+.linked-record__progress::-webkit-progress-value { background: var(--won); }
+.linked-record__progress::-moz-progress-bar { background: var(--won); }
+.linked-record--stale .linked-record__meta { color: var(--attention); }
+.linked-record__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.linked-record__add > summary { cursor: pointer; color: var(--brand); font: var(--type-meta); padding: var(--space-1) 0; }
+.linked-record__add[open] > summary { margin-bottom: var(--space-2); }
+.activity__link { margin: var(--space-1) 0 0; font: var(--type-meta); }
+.activity__link a { display: inline-flex; align-items: center; gap: var(--space-1); }

@@ -25,6 +25,9 @@
     </div>
     <%= turbo_frame_tag dom_id(activity, :body) do %>
       <p class="activity__body"><%= activity.body %></p>
+      <% if (record_url = external_record_url(activity.link_url)) %>
+        <p class="activity__link"><%= link_to record_url, target: "_blank", rel: "noopener noreferrer", data: { turbo_frame: "_top" } do %><%= icon("external-link", size: :sm) %><span>Open in <%= activity.agent_name.presence || "the other app" %></span><% end %></p>
+      <% end %>
     <% end %>
   </div>
 </li>

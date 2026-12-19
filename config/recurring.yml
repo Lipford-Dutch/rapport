@@ -17,3 +17,7 @@ production:
     class: DailyDomainEventsJob
     queue: default
     schedule: at 6am every day
+  link_pull:
+    class: LinkPullJob
+    queue: default
+    schedule: every 5 minutes
