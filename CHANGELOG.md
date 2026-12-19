@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Bulk actions on lists (v0.3 slice 2, #88): tick rows on the Contacts,
+Companies or Deals list, or every row on the page, and a bar above the table
+adds or removes a tag, archives (after asking) or restores them, and for
+deals changes the owner or moves them to a stage of the pipeline shown. Each
+record goes through the same model rules as a single edit (`BulkEdit`), so a
+closed or archived deal keeps its stage and is named in the note as skipped;
+stage moves land on the timeline and in stage history. Up to 200 records at
+once.
+
 ## 0.2.3 (2026-12-15)
 
 Desktop app, AI-forward API/MCP/webhooks, pipeline foundations, and UX hardening:

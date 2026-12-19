@@ -120,8 +120,9 @@ class ContactsListPerformanceTest < ActionDispatch::IntegrationTest
       get deals_path(cols: [ "deal_priority" ])
       assert_response :success
     end
-    # 22: the fixed queries plus one for the pipeline tabs; none per row.
-    assert_operator list_queries, :<=, 22, "Expected bounded query count on deals list, got #{list_queries}"
+    # 24: the fixed queries plus one for the pipeline tabs and two for the
+    # bulk bar's owners and stages; none per row.
+    assert_operator list_queries, :<=, 24, "Expected bounded query count on deals list, got #{list_queries}"
 
     sort_queries = count_queries do
       get deals_path(cols: [ "deal_priority" ], sort: "custom:deal_priority", dir: "desc")

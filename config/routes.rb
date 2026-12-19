@@ -81,6 +81,11 @@ Rails.application.routes.draw do
   get "search" => "search#show", as: :search
   get "pickers/:kind" => "pickers#show", as: :record_picker
 
+  # One change (a tag, archive or restore, a deal's owner or stage) to every
+  # row picked on a contacts, companies or deals list.
+  post "bulk/:record_type" => "bulk_edits#create", as: :bulk_edit,
+    constraints: { record_type: /contacts|companies|deals/ }
+
   # The CSV import stepper: upload, map columns, dry run and confirm.
   resource :import, only: %i[ new create destroy ] do
     get :mapping

@@ -20,6 +20,22 @@ top:
 Click a column heading to sort by it; click again to reverse. A tag in the
 **Tags** column shows only the records with that tag.
 
+## Changing many at once
+
+Tick the box beside a name to pick that record; the box in the **Name**
+heading picks every record on the page. Once one is picked, a bar above the
+table says how many, and offers:
+
+- **Add a tag** or **Remove a tag**: type the tag (the ones already in use
+  are suggested), or several separated by commas as in a record's **Tags**
+  field. Records that already have it, or lack it, are left alone.
+- **Archive** (it asks first), or **Restore** on the **Archived** tab.
+
+**Apply** changes every picked record and returns to the same list, with a
+note such as "3 contacts tagged; 1 contact already tagged." **Clear
+selection** unticks them all. Up to 200 records can be changed at once. The
+boxes are not shown on a phone.
+
 ## Adding one
 
 Press **Add a contact** (or **Add a company**), or press ++c++ on the list.
