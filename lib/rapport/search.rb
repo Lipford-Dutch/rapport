@@ -1,7 +1,9 @@
 module Rapport
   # Full-text search over contacts, companies, deals and activities in one SQLite
-  # FTS5 table (search_entries). The index is a cache: rebuild! refills it from
-  # the records, which stay the truth. User text never reaches MATCH raw.
+  # FTS5 table (search_entries) of a title, a body and keys (normalized match
+  # keys such as phone digits, see phone_keys). The index is a cache: rebuild!
+  # refills it from the records, which stay the truth. User text never reaches
+  # MATCH raw.
   module Search
     # Each record's row has a fixed rowid (id * 8 + type code), so keeping it in
     # step is a rowid lookup rather than a scan of the unindexed columns.
@@ -10,6 +12,13 @@ module Rapport
     MAX_TOKEN_LENGTH = 64
     MARK_START = "\u0002"
     MARK_END = "\u0003"
+    # Phone numbers are also indexed as digit runs in the keys column, so a query
+    # typed without punctuation finds a formatted number. Shorter runs are left
+    # to the ordinary word tokens.
+    MIN_PHONE_DIGITS = 4
+    NATIONAL_DIGITS = 10
+    LOCAL_DIGITS = 7
+    PHONE_QUERY = %r{\A[\d\s().+\-/]+\z}
 
     Result = Data.define(:record_type, :record_id, :title, :snippet, :archived, :record) do
       def plain_snippet
@@ -57,9 +66,9 @@ module Rapport
           next unless indexable?(record)
 
           connection.exec_query(
-            "INSERT INTO search_entries (rowid, record_type, record_id, title, body) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO search_entries (rowid, record_type, record_id, title, body, keys) VALUES (?, ?, ?, ?, ?, ?)",
             "Search Index",
-            [ rowid_for(record), record.class.name, record.id, record.search_title.to_s, record.search_body.to_s ]
+            [ rowid_for(record), record.class.name, record.id, record.search_title.to_s, record.search_body.to_s, record.search_keys.to_s ]
           )
         end
       end
@@ -118,17 +127,58 @@ module Rapport
       connection.uncached { connection.select_value("SELECT count(*) FROM search_entries").to_i }
     end
 
+    # The keys column text for phone numbers: each number's digits, plus its
+    # last ten and last seven digits when longer, so "5551234567" and "1234567"
+    # both find "+1 (555) 123-4567". Separators and a country code never matter.
+    def phone_keys(*numbers)
+      numbers.flatten.filter_map { |n| n.to_s.unicode_normalize(:nfkc).gsub(/[^0-9]/, "").presence }
+        .flat_map { |digits| digit_forms(digits) }
+        .uniq
+        .join(" ")
+    end
+
+    def digit_forms(digits)
+      return [] if digits.length < MIN_PHONE_DIGITS
+
+      forms = [ digits ]
+      forms << digits[-NATIONAL_DIGITS..] if digits.length > NATIONAL_DIGITS
+      forms << digits[-LOCAL_DIGITS..] if digits.length > LOCAL_DIGITS
+      forms.map { |d| d[0, MAX_TOKEN_LENGTH] }
+    end
+
     # FTS5 query text built from words only: each token is quoted, so FTS5
     # syntax in user input is matched as text; the last token matches as a prefix.
+    # A query that looks like a phone number (digits and phone punctuation
+    # only) may also match its run of digits as a prefix, which the keys column
+    # holds for every phone number.
     def match_expression(text)
-      tokens = text.to_s.unicode_normalize(:nfkc).scan(/[\p{L}\p{N}]+/)
+      normalized = text.to_s.unicode_normalize(:nfkc)
+      tokens = normalized.scan(/[\p{L}\p{N}]+/)
         .map { |t| t[0, MAX_TOKEN_LENGTH] }
         .first(MAX_TOKENS)
       return nil if tokens.empty?
 
       quoted = tokens.map { |t| %("#{t}") }
       quoted[-1] = "#{quoted[-1]}*"
-      quoted.join(" ")
+      words = quoted.join(" ")
+
+      alternatives = phone_query_digits(normalized).map { |d| %("#{d}"*) } - [ words ]
+      return words if alternatives.empty?
+
+      ([ "(#{words})" ] + alternatives).join(" OR ")
+    end
+
+    # The digit runs a phone-shaped query should also match: all its digits and,
+    # past ten, its last ten (so a typed country code still finds the number).
+    def phone_query_digits(normalized)
+      return [] unless normalized.strip.match?(PHONE_QUERY)
+
+      digits = normalized.gsub(/[^0-9]/, "")
+      return [] if digits.length < MIN_PHONE_DIGITS
+
+      forms = [ digits[0, MAX_TOKEN_LENGTH] ]
+      forms << digits[-NATIONAL_DIGITS..] if digits.length > NATIONAL_DIGITS
+      forms.uniq
     end
 
     # Ranked results (title weighted over body) with a highlighted snippet.
@@ -141,7 +191,7 @@ module Rapport
           snippet(search_entries, -1, char(2), char(3), '…', 16)
         FROM search_entries
         WHERE search_entries MATCH ?
-        ORDER BY bm25(search_entries, 0.0, 0.0, 10.0, 1.0), record_type, CAST(record_id AS INTEGER)
+        ORDER BY bm25(search_entries, 0.0, 0.0, 10.0, 1.0, 1.0), record_type, CAST(record_id AS INTEGER)
         LIMIT ?
       SQL
       build_results(rows)

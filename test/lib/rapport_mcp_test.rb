@@ -283,6 +283,35 @@ class RapportMcpTest < ActiveSupport::TestCase
     end
   end
 
+  test "stdio search finds formatted phone numbers by their digits, including same-session writes" do
+    with_mcp_session("--as", "owner@example.com") do |rpc, _init_res|
+      search = ->(query) do
+        res = rpc.call("tools/call", { name: "search", arguments: { query: query } })
+        assert_not res.dig("result", "isError"), res.inspect
+        JSON.parse(res.dig("result", "content", 0, "text")).map { |h| [ h["record_type"], h["record_id"] ] }
+      end
+
+      assert_equal [ [ "Contact", 201 ] ], search.("5550141")
+
+      created = JSON.parse(
+        rpc.call("tools/call", {
+          name: "create_record",
+          arguments: { type: "contact", fields: { first_name: "Dial", last_name: "Tone", phone: "+1 (555) 867-5309" } }
+        }).dig("result", "content", 0, "text")
+      )
+      assert_equal [ [ "Contact", created["id"] ] ], search.("5558675309")
+      assert_equal [ [ "Contact", created["id"] ] ], search.("8675309")
+
+      update_res = rpc.call("tools/call", {
+        name: "update_record",
+        arguments: { type: "contact", id: created["id"], fields: { phone: "555.867.0000" } }
+      })
+      assert_not update_res.dig("result", "isError")
+      assert_empty search.("5558675309")
+      assert_equal [ [ "Contact", created["id"] ] ], search.("5558670000")
+    end
+  end
+
   test "stdio search uses FTS5 for custom fields, activities with subject, FTS5 syntax, and same-session writes" do
     with_mcp_session("--as", "owner@example.com") do |rpc, _init_res|
       custom_res = rpc.call("tools/call", { name: "search", arguments: { query: "Preferred" } })

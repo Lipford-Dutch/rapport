@@ -11,6 +11,15 @@ closed or archived deal keeps its stage and is named in the note as skipped;
 stage moves land on the timeline and in stage history. Up to 200 records at
 once.
 
+Phone numbers by their digits (#88): search on the web, `bin/rapport search`
+and the MCP `search` tool finds a formatted number from its digits alone, so
+`5551234567`, `555123` or `1234567` finds "(555) 123-4567" or
+"+1 555-123-4567". Contact and company phones and Phone-type custom fields are
+indexed in a new `keys` column of the search index; the migration recreates the
+index empty and the first search (or `bin/rapport search --rebuild`) refills
+it. Creating, editing, clearing, archiving, restoring and deleting a record
+leave the index exactly as a rebuild would.
+
 ## 0.2.3 (2026-12-15)
 
 Desktop app, AI-forward API/MCP/webhooks, pipeline foundations, and UX hardening:

@@ -1,5 +1,6 @@
 # A record with a row in the full-text search index (Rapport::Search). The model
-# defines search_title and search_body; this keeps the row in step after commit.
+# defines search_title and search_body, and search_phone_numbers when it has
+# phone numbers; this keeps the row in step after commit.
 module Searchable
   extend ActiveSupport::Concern
 
@@ -10,6 +11,16 @@ module Searchable
 
   def searchable?
     true
+  end
+
+  # Normalized match keys: the digits of every phone number the record holds.
+  def search_keys
+    Rapport::Search.phone_keys(search_phone_numbers)
+  end
+
+  # Phone numbers to index as digits; phone-type custom fields by default.
+  def search_phone_numbers
+    custom_phone_search_values
   end
 
   def refresh_search_entry
@@ -25,5 +36,16 @@ module Searchable
     def custom_and_tag_search_text
       values = custom_values_hash.values.map(&:to_s)
       [ *values, *tag_names ].join(" ")
+    end
+
+    # Values of the record's phone-type custom fields, retired ones included
+    # (as custom_and_tag_search_text includes them).
+    def custom_phone_search_values
+      return [] unless respond_to?(:custom_values_hash)
+
+      custom_values_hash.filter_map do |key, value|
+        field = CustomField.find_cached(self.class.name, key)
+        value if field&.field_type == "phone"
+      end
     end
 end

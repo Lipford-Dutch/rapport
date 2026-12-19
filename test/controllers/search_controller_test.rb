@@ -45,6 +45,20 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     assert_select ".search-results__empty", /No results/
   end
 
+  test "a digit-only query finds a formatted phone number on the page and in the frame" do
+    contact = Contact.create!(first_name: "Dial", last_name: "Tone", phone: "+1 (555) 123-4567")
+
+    get search_path(q: "5551234567")
+    assert_response :success
+    assert_select "a.search-result[href=?]", contact_path(contact), count: 1
+
+    get search_path(q: "1234567"), headers: { "Turbo-Frame" => "search_results" }
+    assert_select "turbo-frame#search_results a.search-result[href=?]", contact_path(contact), count: 1
+
+    get search_path(q: "5550141")
+    assert_select "a.search-result[href=?]", contact_path(201), count: 1
+  end
+
   test "every page has the search trigger" do
     get contacts_path
     assert_select "a.sidebar__search[href=?]", search_path
