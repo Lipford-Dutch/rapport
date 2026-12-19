@@ -130,6 +130,15 @@ Rails.application.routes.draw do
     end
   end
 
+  # Owner-only permanent erasure of a contact, company or deal:
+  # an impact preview page, then a typed-confirmation POST (RecordErase does the work).
+  concern :erasable do |options|
+    member do
+      get :erase, to: "record_erases#new", defaults: { record_type: options[:record_type] }
+      post :erase, to: "record_erases#create", defaults: { record_type: options[:record_type] }
+    end
+  end
+
   # Links to records in connected apps (Link v1), on a deal's or company's rail.
   concern :linkable do
     resources :links, only: %i[ index create destroy ], controller: "linked_records"
@@ -139,6 +148,7 @@ Rails.application.routes.draw do
     get :duplicates, on: :collection
     resource :avatar, only: %i[ show update destroy ], controller: "record_pictures"
     concerns :mergeable, record_type: "contacts"
+    concerns :erasable, record_type: "contacts"
     member do
       patch :archive
       patch :restore
@@ -149,6 +159,7 @@ Rails.application.routes.draw do
     get :duplicates, on: :collection
     resource :logo, only: %i[ show update destroy ], controller: "record_pictures"
     concerns :mergeable, record_type: "companies"
+    concerns :erasable, record_type: "companies"
     member do
       patch :archive
       patch :restore
@@ -160,6 +171,7 @@ Rails.application.routes.draw do
 
   resources :deals, except: :destroy, concerns: %i[ trackable attachable schedulable linkable ] do
     resources :cairn_projects, only: %i[ new create ]
+    concerns :erasable, record_type: "deals"
     member do
       patch :archive
       patch :restore

@@ -6,7 +6,7 @@
     data-action="dragstart->board#dragstart dragend->board#dragend">
   <%= link_to deal.name, deal, class: "deal__name" %>
   <div class="deal__row">
-    <span class="deal__contact muted"><%= deal.contact.full_name %></span>
+    <span class="deal__contact muted"><%= deal.contact&.full_name || "No contact" %></span>
     <span class="deal__amount"><%= number_to_currency(deal.value) %></span>
   </div>
   <div class="deal__row deal__foot">

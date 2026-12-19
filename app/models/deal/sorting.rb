@@ -14,7 +14,7 @@ module Deal::Sorting
       else
         case col
         when "contact"
-          joins(:contact).order(Contact.arel_table[:last_name].send(dir), Contact.arel_table[:first_name].send(dir), arel_table[:id].asc)
+          left_outer_joins(:contact).order(Contact.arel_table[:last_name].send(dir), Contact.arel_table[:first_name].send(dir), arel_table[:id].asc)
         when "stage"
           joins(:stage).order(Stage.arel_table[:position].send(dir), arel_table[:id].asc)
         when "owner"

@@ -1,0 +1,47 @@
+# Owner-only permanent erasure of a contact, company or deal. GET shows the
+# exact impact (what will be unlinked vs permanently deleted); nothing changes
+# until the owner types "DELETE <record name>" and submits POST.
+class RecordErasesController < ApplicationController
+  before_action :require_owner
+  before_action :set_record
+
+  def new
+    @preview = eraser.preview
+  end
+
+  def create
+    label = RecordErase.label_for(@record)
+    eraser.perform!(confirmation: params[:confirmation])
+    redirect_to polymorphic_path(@model), notice: "Permanently erased #{label}.", status: :see_other
+  rescue RecordErase::Invalid => e
+    @preview = eraser.preview
+    flash.now[:alert] = e.message
+    render :new, status: :unprocessable_entity
+  rescue RecordErase::Forbidden
+    head :forbidden
+  end
+
+  private
+    def set_record
+      @model = RecordErase.model_for(params[:record_type])
+      @record = @model.find(params[:id])
+    end
+
+    def eraser
+      RecordErase.new(record: @record, by: Current.user)
+    end
+
+    def noun
+      @model.model_name.human.downcase
+    end
+    helper_method :noun
+
+    def erase_path(record)
+      case record
+      when Contact then erase_contact_path(record)
+      when Company then erase_company_path(record)
+      when Deal then erase_deal_path(record)
+      end
+    end
+    helper_method :erase_path
+end

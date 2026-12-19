@@ -78,7 +78,8 @@ A company's page is the same, with its **Contacts** listed above its deals.
 
 **Edit** opens the whole form. The **...** menu beside it holds **Merge into
 another contact…** (or company), and **Archive**, or **Restore** on an
-archived record.
+archived record. Owners also see **Erase permanently…** at the bottom of the
+menu.
 
 ## Merging duplicates
 
@@ -122,3 +123,29 @@ Archiving takes a record out of the lists, the counts and the pickers, but
 keeps it and its history. It shows on the **Archived** tab, marked
 "Archived", and search still finds it. **Restore** in its **...** menu brings
 it back.
+
+## Erasing permanently (owners only)
+
+Archiving is the default when you are done with a record. When a record must be
+removed for good—for example, a privacy request or test entry—a workspace
+**owner** can choose **Erase permanently…** from the record's **...** menu.
+
+Before anything changes, the confirmation page lists:
+
+- what will be **unlinked** (never silently deleted): erasing a contact leaves
+  its deals in place without a contact; erasing a company leaves its contacts
+  and deals in place without a company;
+- what will be **permanently deleted**: the record itself and its own timeline
+  entries, tasks, follow-up schedules, tags, connected-app links, photo or logo
+  and uploaded files.
+
+To proceed, the owner must type `DELETE <record name>` (matching the contact's
+full name or company name, case-insensitive). Nothing is removed until that
+phrase matches. Erasing removes the record from search, reindexes any unlinked
+contacts or deals, and emits a minimal `contact.erased` or `company.erased`
+event with only the record type, ID and acting owner (no erased personal data).
+
+Regular members do not see the option and cannot erase records. Permanent
+erasure is interactive-only and is not exposed over the REST API or MCP. From
+the local command line, owners can run
+`bin/rapport contacts|companies erase <id> --confirm "DELETE <name>" --as <owner-email>`.

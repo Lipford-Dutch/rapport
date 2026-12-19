@@ -88,7 +88,7 @@
             <td data-label="Name">
               <span class="table__pick"><%= bulk_checkbox("deals", deal, label: deal.name) %><%= link_to deal.name, deal, class: "table__name" %></span>
             </td>
-            <td data-label="Contact" class="table__sub"><%= link_to deal.contact.full_name, deal.contact, class: "table__link" %></td>
+            <td data-label="Contact" class="table__sub"><%= deal.contact ? link_to(deal.contact.full_name, deal.contact, class: "table__link") : display_value(nil) %></td>
             <td data-label="Stage" class="table__note"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
             <td data-label="Value" class="table__lead table__end"><%= money(deal.value) %></td>
             <td data-label="Owner"><%= deal.owner.name %></td>

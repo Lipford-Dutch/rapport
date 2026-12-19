@@ -180,6 +180,46 @@ module Rapport
         cli.out.puts "  (dry run: nothing was changed)" if result[:dry_run]
       end
 
+      # bin/rapport contacts|companies|deals erase <id> --confirm "DELETE <name>" --as <owner-email>
+      def run_erase(type, args, cli, usage_text:)
+        opts = { confirm: nil, json: false, as: cli.env["RAPPORT_USER"], agent: nil }
+        parser = OptionParser.new do |o|
+          o.on("--confirm PHRASE") { |v| opts[:confirm] = v }
+          o.on("--json") { opts[:json] = true }
+          o.on("--as EMAIL") { |v| opts[:as] = v }
+          o.on("--agent NAME") { |v| opts[:agent] = v }
+        end
+
+        parsed = parse_args(parser, args, cli, usage_text)
+        return parsed if parsed.is_a?(Integer)
+        return cli.usage_error("record id is required", text: usage_text) if args.empty?
+        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
+        return cli.usage_error("--confirm is required", text: usage_text) if opts[:confirm].to_s.strip.empty?
+        if cli.remote?
+          cli.err.puts "rapport: erase runs only against the local data folder; unset RAPPORT_URL"
+          return USAGE
+        end
+
+        with_records(cli) do
+          result = Rapport::Records.erase(type, args.first, confirm: opts[:confirm], actor: opts[:as],
+            agent_name: opts[:agent])
+          if opts[:json]
+            cli.out.puts JSON.pretty_generate(result)
+          else
+            render_erase(result, cli)
+          end
+          OK
+        end
+      end
+
+      def render_erase(result, cli)
+        cli.out.puts "Erased #{result[:record_type]} ##{result[:id]}"
+        unlinked = result[:unlinked].select { |_k, v| v.positive? }.map { |k, v| "#{k}=#{v}" }
+        deleted = result[:deleted].select { |_k, v| v.positive? }.map { |k, v| "#{k}=#{v}" }
+        cli.out.puts "  unlinked: #{unlinked.join(' ')}" if unlinked.any?
+        cli.out.puts "  deleted: #{deleted.any? ? deleted.join(' ') : 'nothing attached'}"
+      end
+
       def symbolize_keys(hash)
         return hash unless hash.is_a?(Hash)
 

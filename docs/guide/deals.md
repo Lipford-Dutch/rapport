@@ -86,6 +86,13 @@ The left column has the deal's **Details** (value, expected close, status,
 contact, company, owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
 click a value to change it in place.
 
+The **...** menu beside **Edit** lets any member **Archive** or **Restore** the
+deal. Workspace owners also see **Erase permanently…** at the bottom of the
+menu, which opens a confirmation page listing the deal's timeline entries,
+tasks, follow-up schedules, tags, connected-app links and files that will be
+removed, and requires typing `DELETE <deal name>` before erasing (see
+[Erasing permanently](contacts-and-companies.md#erasing-permanently-owners-only)).
+
 ## Deals that have gone quiet
 
 A stage can have a **rotting limit**: the number of days a deal may sit in it

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+Owner-only permanent typed erase (#88): workspace owners can permanently erase
+a contact, company or deal from **Erase permanently…** in the record's **...**
+menu (while **Archive** stays the default for all members). A dedicated
+confirmation page lists what will be unlinked (deals for a contact; contacts
+and deals for a company — never silently destroyed) and what will be
+permanently deleted (timeline entries, tasks, follow-up schedules, tags,
+connected-app links and files/pictures), and requires typing `DELETE <name>`
+before submitting (`RecordErase`). Search drops the erased record and its
+deleted activities and tasks, reindexes unlinked children, purges orphaned
+Active Storage blobs after commit, and emits a minimal non-PII `contact.erased`,
+`company.erased` or `deal.erased` event. Regular members never see the action
+and receive `403 Forbidden`; no REST API or MCP endpoint is exposed. Local CLI
+owners can also run
+`bin/rapport contacts|companies|deals erase <id> --confirm "DELETE <name>" --as <owner-email>`.
+
 Search now finds open and completed tasks by title in the app, CLI, REST API
 and MCP. Results open the linked record or Today for standalone tasks.
 

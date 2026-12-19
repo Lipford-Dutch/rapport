@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_170000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -162,7 +162,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_160000) do
 
   create_table "deals", force: :cascade do |t|
     t.string "name", null: false
-    t.integer "contact_id", null: false
+    t.integer "contact_id"
     t.integer "company_id"
     t.decimal "value", precision: 14, scale: 2, default: "0.0", null: false
     t.integer "owner_id", null: false
@@ -560,7 +560,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_160000) do
   add_foreign_key "deal_stage_changes", "stages", column: "to_stage_id"
   add_foreign_key "deal_stage_changes", "users", column: "changed_by_id"
   add_foreign_key "deals", "companies", on_delete: :nullify
-  add_foreign_key "deals", "contacts"
+  add_foreign_key "deals", "contacts", on_delete: :nullify
   add_foreign_key "deals", "pipelines"
   add_foreign_key "deals", "stages"
   add_foreign_key "deals", "users", column: "owner_id"

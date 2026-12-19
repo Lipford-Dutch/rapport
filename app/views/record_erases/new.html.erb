@@ -1,0 +1,71 @@
+<% label = @preview.label %>
+<% content_for :title, "Erase #{label}" %>
+<% breadcrumb = safe_join([ link_to(noun.pluralize.capitalize, polymorphic_path(@model)), " / ", link_to(label, @record), " / Erase" ]) %>
+
+<%= render "shared/page_heading",
+  title: "Erase #{label} permanently",
+  subtitle: "This permanently removes this #{noun} and its own history. This cannot be undone.",
+  breadcrumb: breadcrumb %>
+
+<section class="form-section" aria-labelledby="erase_impact_heading" data-erase-impact>
+  <div class="form-section__head">
+    <h2 class="form-section__title" id="erase_impact_heading">What will happen</h2>
+  </div>
+
+  <% unlinked = erase_unlink_lines(@preview.unlinked) %>
+  <% if unlinked.any? %>
+    <h3 class="form-section__title">Unlinked (kept without this <%= noun %>)</h3>
+    <ul class="merge-moves" data-erase-unlinked>
+      <% unlinked.each do |line| %>
+        <li><%= line %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <h3 class="form-section__title">Permanently deleted</h3>
+  <% deleted = erase_delete_lines(@preview.deleted) %>
+  <ul class="merge-moves" data-erase-deleted>
+    <li>This <%= noun %> (<%= label %>)</li>
+    <% deleted.each do |line| %>
+      <li><%= line %></li>
+    <% end %>
+  </ul>
+  <% if deleted.empty? %>
+    <p class="hint">No timeline entries, tasks, schedules, tags, connected-app links or files are attached.</p>
+  <% end %>
+</section>
+
+<section class="form-section form-section--danger" aria-labelledby="erase_confirm_heading">
+  <div class="form-section__head">
+    <h2 class="form-section__title" id="erase_confirm_heading">Confirm permanent erasure</h2>
+  </div>
+  <p class="hint">
+    This cannot be undone. If you only want to hide this <%= noun %> while keeping its history, go back and use <strong>Archive</strong> instead.
+  </p>
+
+  <%= form_with url: erase_path(@record), method: :post, class: "form",
+        data: { turbo: false, controller: "typed-confirm", typed_confirm_expected_value: @preview.expected_confirmation } do |form| %>
+    <div class="field">
+      <%= form.label :confirmation do %>
+        Type <code class="mono"><%= @preview.expected_confirmation %></code> to confirm
+      <% end %>
+      <%= form.text_field :confirmation,
+            value: params[:confirmation],
+            required: true,
+            autocomplete: "off",
+            spellcheck: false,
+            placeholder: @preview.expected_confirmation,
+            class: "input",
+            data: { typed_confirm_target: "input", action: "input->typed-confirm#check" } %>
+    </div>
+
+    <div class="actions">
+      <%= form.button class: "button button--danger-solid",
+            data: { typed_confirm_target: "submit", disable_with: "Erasing..." } do %>
+        <%= icon("trash-2") %>
+        <span>Erase permanently</span>
+      <% end %>
+      <%= link_to "Cancel", @record, class: "button button--quiet" %>
+    </div>
+  <% end %>
+</section>
