@@ -141,7 +141,9 @@ Rails.application.routes.draw do
 
   # Links to records in connected apps (Link v1), on a deal's or company's rail.
   concern :linkable do
-    resources :links, only: %i[ index create destroy ], controller: "linked_records"
+    resources :links, only: %i[ index create destroy ], controller: "linked_records" do
+      patch :approve, on: :member
+    end
   end
 
   resources :contacts, except: :destroy, concerns: %i[ trackable attachable schedulable ] do

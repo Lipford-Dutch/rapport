@@ -82,8 +82,10 @@ module LinkTestHelper
       remote_id: id, remote_url: "#{PEER_ORIGIN}/projects/#{id}", remote_title: title)
   end
 
-  def deal_ref(deal)
-    { "app" => "rapport", "type" => "deal", "id" => deal.id.to_s, "url" => "#{LOCAL_ORIGIN}/deals/#{deal.id}", "title" => deal.name }
+  def deal_ref(record)
+    type = record.class.name.downcase
+    path = type == "company" ? "/companies/#{record.id}" : "/deals/#{record.id}"
+    { "app" => "rapport", "type" => type, "id" => record.id.to_s, "url" => "#{LOCAL_ORIGIN}#{path}", "title" => record.name }
   end
 
   def cairn_project(id = "3", name = "Website rebuild")

@@ -14,15 +14,15 @@ module Rapport
 
       module_function
 
-      # Called for every DomainEvent; only linked deals produce Link events.
+      # Called for every DomainEvent; only accepted linked deals produce Link events.
       def record_domain_event(domain_event)
         return unless DEAL_EVENTS.include?(domain_event.event_type) && domain_event.subject_type == "Deal"
-        return unless LinkedRecord.exists?(subject_type: "Deal", subject_id: domain_event.subject_id)
+        return unless LinkedRecord.accepted.exists?(subject_type: "Deal", subject_id: domain_event.subject_id)
 
         deal = Deal.includes(:company, :stage).find_by(id: domain_event.subject_id)
         return unless deal
 
-        LinkedRecord.for_subject(deal).group_by(&:link_connection).each do |connection, links|
+        LinkedRecord.for_subject(deal).accepted.group_by(&:link_connection).each do |connection, links|
           next unless writes_for?(connection)
 
           targets = links.select { |link| %w[project card].include?(link.remote_type) || !connection.cairn? }

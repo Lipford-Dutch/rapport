@@ -1,0 +1,10 @@
+<%# Approval controls for a peer-initiated link waiting for a member's decision. %>
+<p class="linked-record__meta">
+  Requested by <%= link.link_connection.peer_name %> · approve before <%= link.link_connection.peer_name %> can see this <%= subject.class.name.downcase %>.
+</p>
+<div class="linked-record__actions">
+  <%= button_to "Approve", polymorphic_path([ :approve, subject, :link ], id: link.id), method: :patch, class: "button button--primary",
+        form: { data: { turbo_frame: "_top" } } %>
+  <%= button_to "Decline", polymorphic_path([ subject, :link ], id: link.id), method: :delete, class: "button button--quiet",
+        form: { data: { turbo_frame: "_top", turbo_confirm: "Decline link to #{link.title}?" } } %>
+</div>

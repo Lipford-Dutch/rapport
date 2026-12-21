@@ -193,7 +193,8 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
 
     body = JSON.parse(sent.first.body)
     assert_empty Rapport::Link::Contract.errors("rapport-cairn-project-create-request", body)
-    assert_equal "rapport:deal:#{won.id}:won", sent.first["Idempotency-Key"]
+    assert_equal Rapport::Link::Links.cairn_project_idempotency_key(won), sent.first["Idempotency-Key"]
+    assert_equal sent.first["Idempotency-Key"], sent.second["Idempotency-Key"], "a double click sends the same idempotency key"
     assert_equal "Bearer #{connection.outbound_token}", sent.first["Authorization"]
     assert_equal({ "protocol" => "link/v1", "name" => "Spring install", "template_id" => "7",
                    "member_emails" => [ users(:owner).email_address, users(:member).email_address ],
@@ -202,6 +203,44 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
                    "trigger" => "user_action" }, body)
     assert_no_match(/1250|value|notes|phone/, sent.first.body)
     assert_equal 1, LinkedRecord.where(subject: won, remote_type: "project").count, "a replay links the same project once"
+  end
+
+  test "reopening and winning a deal again allows starting a second project with a fresh idempotency key" do
+    connection = create_cairn_connection!
+    won = deals(:spring_order)
+    transport = fake_peer!
+    sent = []
+    transport.on(:post, "/api/projects") do |request|
+      sent << request
+      id = (sent.size + 10).to_s
+      reply = link_fixture("valid/rapport-cairn-project-create-response/created.json")
+      reply["project"] = reply["project"].merge("id" => id, "url" => "#{PEER_ORIGIN}/projects/#{id}")
+      reply["external_ref"] = reply["external_ref"].merge("id" => won.id.to_s, "url" => "#{LOCAL_ORIGIN}/deals/#{won.id}")
+      [ 201, reply ]
+    end
+
+    post deal_cairn_projects_path(won), params: { connection_id: connection.id, name: "First win project" }
+    assert_redirected_to deal_path(won)
+
+    # Same win: Start project button is hidden while a project for this win is already linked.
+    get deal_links_path(won)
+    assert_no_match(/Start Cairn project/, response.body)
+
+    # Reopen and win again at a later time.
+    travel 5.minutes do
+      won.reopen!(by: users(:owner))
+      won.win!(by: users(:owner))
+
+      get deal_links_path(won)
+      assert_includes response.body, "Start Cairn project"
+
+      post deal_cairn_projects_path(won), params: { connection_id: connection.id, name: "Second win project" }
+      assert_redirected_to deal_path(won)
+    end
+
+    assert_equal 2, sent.size
+    refute_equal sent.first["Idempotency-Key"], sent.second["Idempotency-Key"]
+    assert_equal 2, LinkedRecord.where(subject: won, remote_type: "project").count
   end
 
   test "an open deal, a refusal and an unreachable Cairn never link anything" do
@@ -229,6 +268,45 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     transport = fake_peer!
     perform_enqueued_jobs { @deal.win!(by: users(:owner)) }
     assert_empty transport.requests_to("/api/projects")
+  end
+
+  test "a member can approve or decline a pending peer-initiated link" do
+    connection = create_cairn_connection!
+    pending_link = LinkedRecord.create!(
+      link_connection: connection, subject: @deal, remote_app: "cairn",
+      remote_type: "project", remote_id: "77", remote_url: "#{PEER_ORIGIN}/projects/77",
+      remote_title: "Peer proposed", created_from: "peer", status: "pending"
+    )
+    transport = fake_peer!
+    answer_previews(transport)
+
+    get deal_links_path(@deal)
+    assert_response :success
+    assert_includes response.body, "Pending approval"
+    assert_includes response.body, "Approve"
+    assert_includes response.body, "Decline"
+    assert_empty transport.requests, "pending links do not fetch previews before approval"
+
+    patch approve_deal_link_path(@deal, pending_link)
+    assert_redirected_to deal_path(@deal)
+    assert pending_link.reload.accepted?
+
+    # Previews now answer for the approved link.
+    post "/api/link/v1/previews", params: JSON.generate({ protocol: "link/v1", refs: [ { type: "deal", id: @deal.id.to_s } ] }),
+      headers: bearer(connection)
+    assert_response :success
+    assert_equal @deal.name, JSON.parse(response.body).dig("previews", 0, "preview", "title")
+
+    # Declining a pending link removes it and informs the peer.
+    other = LinkedRecord.create!(
+      link_connection: connection, subject: companies(:harbor), remote_app: "cairn",
+      remote_type: "project", remote_id: "78", remote_url: "#{PEER_ORIGIN}/projects/78",
+      remote_title: "Declined project", created_from: "peer", status: "pending"
+    )
+    delete company_link_path(companies(:harbor), other)
+    assert_redirected_to company_path(companies(:harbor))
+    assert_not LinkedRecord.exists?(other.id)
+    assert_equal "link.deleted", connection.outbox_events.last.event_type
   end
 
   test "merging a company moves its links to the company kept" do

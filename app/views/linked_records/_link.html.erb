@@ -5,36 +5,42 @@
 <li id="<%= dom_id(link) %>" class="linked-record<%= " linked-record--stale" if stale %>">
   <div class="linked-record__head">
     <%= link_to link.title, external_record_url(link.remote_url), class: "linked-record__title", target: "_blank", rel: "noopener noreferrer", data: { turbo_frame: "_top" } %>
-    <% if !connection.revoked? && link.preview_state == "ok" && link.status_text %>
+    <% if link.pending? %>
+      <span class="chip">Pending approval</span>
+    <% elsif !connection.revoked? && link.preview_state == "ok" && link.status_text %>
       <span class="chip"><%= link.status_text %></span>
     <% end %>
   </div>
 
-  <% if connection.revoked? %>
-    <p class="linked-record__meta"><%= link.remote_label.capitalize %></p>
-  <% elsif link.preview_state == "missing" %>
-    <p class="linked-record__meta">No longer available</p>
-  <% elsif link.preview_state == "ok" %>
-    <% meta = [] %>
-    <% meta << link.subtitle if link.subtitle %>
-    <% if (progress = link.progress) %>
-      <% meta << "#{progress.first} of #{progress.last} done" %>
-    <% end %>
-    <% meta << linked_record_age(link) %>
-    <p class="linked-record__meta"><%= meta.compact.join(" · ") %></p>
-    <% if progress %>
-      <progress class="linked-record__progress" value="<%= progress.first %>" max="<%= progress.last %>"><%= progress.first %> of <%= progress.last %> done</progress>
-    <% end %>
+  <% if link.pending? %>
+    <%= render "linked_records/approval", link: link, subject: subject %>
   <% else %>
-    <p class="linked-record__meta"><%= link.remote_label.capitalize %> · preview unavailable right now</p>
-  <% end %>
+    <% if connection.revoked? %>
+      <p class="linked-record__meta"><%= link.remote_label.capitalize %></p>
+    <% elsif link.preview_state == "missing" %>
+      <p class="linked-record__meta">No longer available</p>
+    <% elsif link.preview_state == "ok" %>
+      <% meta = [] %>
+      <% meta << link.subtitle if link.subtitle %>
+      <% if (progress = link.progress) %>
+        <% meta << "#{progress.first} of #{progress.last} done" %>
+      <% end %>
+      <% meta << linked_record_age(link) %>
+      <p class="linked-record__meta"><%= meta.compact.join(" · ") %></p>
+      <% if progress %>
+        <progress class="linked-record__progress" value="<%= progress.first %>" max="<%= progress.last %>"><%= progress.first %> of <%= progress.last %> done</progress>
+      <% end %>
+    <% else %>
+      <p class="linked-record__meta"><%= link.remote_label.capitalize %> · preview unavailable right now</p>
+    <% end %>
 
-  <% if connection.paused? %>
-    <p class="linked-record__meta">Connection paused; showing the last preview.</p>
-  <% end %>
+    <% if connection.paused? %>
+      <p class="linked-record__meta">Connection paused; showing the last preview.</p>
+    <% end %>
 
-  <div class="linked-record__actions">
-    <%= button_to "Unlink", polymorphic_path([ subject, :link ], id: link.id), method: :delete, class: "button button--quiet",
-          form: { data: { turbo_frame: "_top", turbo_confirm: "Unlink #{link.title}?" } } %>
-  </div>
+    <div class="linked-record__actions">
+      <%= button_to "Unlink", polymorphic_path([ subject, :link ], id: link.id), method: :delete, class: "button button--quiet",
+            form: { data: { turbo_frame: "_top", turbo_confirm: "Unlink #{link.title}?" } } %>
+    </div>
+  <% end %>
 </li>

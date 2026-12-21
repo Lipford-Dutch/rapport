@@ -1,9 +1,46 @@
 # Desktop workspaces
 
 Rapport starts in **Local Workspace** on first launch. The bundled portable
-Ruby runtime runs Rapport's Rails server on a free port on `127.0.0.1`. Your
-SQLite databases, uploaded files, and `secret_key_base` stay in the platform
-app data directory on this computer.
+Ruby runtime runs Rapport's Rails server on a free port on `127.0.0.1` with
+background jobs enabled (`SOLID_QUEUE_IN_PUMA=1`), so outbound webhooks,
+Connected apps (Link) deliveries, and daily rotting and due-task events run
+while the desktop app is open.
+
+> **macOS platform note:** The macOS desktop build is **Apple silicon (arm64)
+> only**. Intel Macs are not supported by the desktop package.
+
+## Local Workspace data, backups, and moving
+
+Your SQLite databases, uploaded files, and `secret_key_base` stay in the
+platform app data directory on this computer (for app identifier
+`com.lipforddutch.rapport`):
+
+| Operating system | Data folder (`RAPPORT_DATA`) |
+|---|---|
+| **macOS** | `~/Library/Application Support/com.lipforddutch.rapport/data/` |
+| **Windows** | `%APPDATA%\com.lipforddutch.rapport\data\` |
+| **Linux** | `${XDG_DATA_HOME:-~/.local/share}/com.lipforddutch.rapport/data/` |
+
+Server profiles live in `server-profiles.json` inside the platform app config
+directory (with `0600` permissions on Unix).
+
+- **Open the data folder:** Choose **Workspace → Show data folder** to open
+  your Local Workspace's `data/` directory in Finder, Explorer, or your file
+  manager.
+- **Back up now:** Choose **Workspace → Back up now…** and pick where to save
+  the `.tar.gz` archive. It uses the same snapshot format as
+  `bin/rapport backup` (safe while the Local Workspace is running) and includes
+  the SQLite database, uploaded files, and a checksummed manifest.
+- **Move to another computer or server:** Create a backup archive with
+  **Workspace → Back up now…** and restore it on the target machine with
+  `bin/rapport restore <archive.tar.gz> --force` (see `docs/DEPLOY.md`). You
+  can also quit Rapport and copy the entire `data/` folder and the
+  `secret_key_base` file beside it to the new computer's app data directory.
+
+## Downloads and CSV exports
+
+CSV exports and attached file downloads from the webview open the system save
+dialog so you can choose where to save the file.
 
 ## Connect to a remote server
 
@@ -23,17 +60,19 @@ again when you return to **Local Workspace**.
 If the connection check fails, Rapport shows a recovery screen with **Retry**,
 **Switch Server…**, and **Use Local Workspace** instead of a blank browser
 error page. Rapport checks TCP reachability for HTTPS and leaves certificate
-validation to the webview; for plain HTTP (`localhost` / `127.0.0.1` only), it
-checks for an HTTP response.
+validation to the webview; for plain HTTP, it checks for an HTTP response.
 
 ## Security and storage
 
 - **Origin-only URL validation:** Enter only the `https://` origin, including a
   port if needed (for example, `https://rapport.example.org` or
   `https://rapport.example.org:8443`). Credentials, paths, query strings, and
-  fragments are rejected. Plain `http://` is permitted only for `localhost` and
-  `127.0.0.1` during local development. Non-HTTP schemes (`javascript:`,
-  `file:`, `data:`, `ftp:`) are rejected.
+  fragments are rejected. Plain `http://` is permitted only for `localhost`,
+  loopback (`127.0.0.1`, `[::1]`), private LAN ranges (RFC 1918
+  `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, and RFC 4193 `fc00::/7`),
+  and Tailscale (`100.64.0.0/10`, `*.ts.net`) after an explicit unencrypted
+  connection warning. Public addresses always require `https://`. Non-HTTP
+  schemes (`javascript:`, `file:`, `data:`, `ftp:`) are rejected.
 - **Strict webview navigation:** The main window allows only the bundled
   launcher/switcher UI and the active server's exact scheme, host, and port.
   Other `http(s)` links open in your default system browser. Links with

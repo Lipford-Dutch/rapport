@@ -100,8 +100,14 @@ module Rapport
 
         case document["type"]
         when "link.created"
-          targets.each { |record| link!(connection, record, document["subject"]) }
-          "linked"
+          statuses = targets.filter_map { |record| link!(connection, record, document["subject"])&.status }
+          if statuses.include?("accepted")
+            "linked"
+          elsif statuses.include?("pending")
+            "pending_approval"
+          else
+            "no_local_record"
+          end
         when "link.deleted"
           subject = document["subject"]
           targets.each do |record|
@@ -113,7 +119,7 @@ module Rapport
           if document["type"] == "project.created"
             targets.each { |record| link!(connection, record, document["subject"]) }
           end
-          linked = targets.select { |record| LinkedRecord.exists?(link_connection: connection, subject: record) }
+          linked = targets.select { |record| LinkedRecord.accepted.exists?(link_connection: connection, subject: record) }
           expire_previews(connection, document)
           written = linked.count { |record| note!(connection, record, document) }
           written.positive? ? "noted" : "nothing_linked"
@@ -136,18 +142,26 @@ module Rapport
         end.uniq
       end
 
+      # A link initiated by the peer is accepted automatically only when this
+      # install already has an accepted link on that record for this connection;
+      # otherwise it waits for a member's approval before previews or events open.
       def link!(connection, record, remote)
-        return unless connection.peer_url?(remote["url"])
+        return nil unless connection.peer_url?(remote["url"])
 
-        LinkedRecord.find_or_create_by!(link_connection: connection, subject: record,
-          remote_type: remote["type"], remote_id: remote["id"]) do |link|
-          link.remote_app = connection.peer_app
-          link.remote_url = remote["url"]
-          link.remote_title = remote["title"]
-          link.created_from = "peer"
-        end
+        existing = LinkedRecord.find_by(link_connection: connection, subject: record,
+          remote_type: remote["type"], remote_id: remote["id"])
+        return existing if existing
+
+        status = LinkedRecord.accepted.exists?(link_connection: connection, subject: record) ? "accepted" : "pending"
+        LinkedRecord.create!(
+          link_connection: connection, subject: record,
+          remote_type: remote["type"], remote_id: remote["id"],
+          remote_app: connection.peer_app, remote_url: remote["url"],
+          remote_title: remote["title"], created_from: "peer", status: status
+        )
       rescue ActiveRecord::RecordNotUnique
-        nil
+        LinkedRecord.find_by(link_connection: connection, subject: record,
+          remote_type: remote["type"], remote_id: remote["id"])
       end
 
       # A changed remote record is fetched again on the next look.

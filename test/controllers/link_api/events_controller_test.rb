@@ -144,20 +144,25 @@ class LinkApi::EventsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @connection.received_events.count
   end
 
-  test "project.created and link.created from Cairn link the deal; link.deleted unlinks it" do
+  test "project.created and link.created from Cairn wait for approval on an unlinked deal, and auto-accept when already linked" do
     deal = deals(:pilot)
     perform_enqueued_jobs do
       push(cairn_event(deal, type: "project.created"))
     end
-    assert LinkedRecord.exists?(link_connection: @connection, subject: deal, remote_type: "project", remote_id: "3")
-    assert_equal 1, deal.activities.where(agent_name: "Cairn").count
+    pending_link = LinkedRecord.find_by!(link_connection: @connection, subject: deal, remote_type: "project", remote_id: "3")
+    assert pending_link.pending?
+    assert_equal 0, deal.activities.where(agent_name: "Cairn").count, "unapproved peer links write no timeline entry"
 
+    # Approving the link opens it; subsequent peer links on the same deal auto-accept.
+    pending_link.approve!(by: users(:member))
     card = { "app" => "cairn", "type" => "card", "id" => "88", "url" => "#{PEER_ORIGIN}/projects/3/cards/88", "title" => "Kickoff" }
     perform_enqueued_jobs { push(cairn_event(deal, type: "link.created", subject: card)) }
-    assert LinkedRecord.exists?(subject: deal, remote_type: "card", remote_id: "88")
+    card_link = LinkedRecord.find_by!(subject: deal, remote_type: "card", remote_id: "88")
+    assert card_link.accepted?
+
     perform_enqueued_jobs { push(cairn_event(deal, type: "link.deleted", subject: card)) }
     assert_not LinkedRecord.exists?(subject: deal, remote_type: "card", remote_id: "88")
-    assert_equal 1, deal.activities.where(agent_name: "Cairn").count, "link events write no timeline entry"
+    assert_equal 0, deal.activities.where(agent_name: "Cairn").count, "link events write no timeline entry"
   end
 
   test "a Cairn event expires the cached preview of its project" do

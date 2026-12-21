@@ -50,8 +50,13 @@ on its rail:
   only people who have an active account there with the same email. Cairn
   receives the project name, the deal's title and address, the template and
   the members' emails, never the deal's value, notes or contacts. Pressing it
-  twice starts one project. Projects start only from this button: never from
-  an import, the API or the act of winning a deal.
+  twice starts one project; if the deal is later reopened and won again, you
+  can start a new project for that win. Projects start only from this button:
+  never from an import, the API or the act of winning a deal.
+- **Approve or decline peer links**: if the other app links itself to a deal
+  or company that rapport has not already linked to that connection, the link
+  appears as **Pending approval** on the record's panel. Previews and updates
+  stay closed until a member chooses **Approve** (or **Decline** to remove it).
 - **Unlink** removes a link here and tells Cairn.
 
 Each linked project shows a small card with its status and progress, for
