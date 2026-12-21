@@ -28,6 +28,11 @@ class RecordMergeSystemTest < ApplicationSystemTestCase
     end
     assert_selector "[data-merge-notes]", text: "Phone: (555) 777-0199"
 
+    # Clicking Preview merge again keeps the chosen survivor in the picker
+    click_button "Preview merge"
+    assert_selector "[data-merge-preview]"
+    assert_selector "[data-merge-notes]", text: "Phone: (555) 777-0199"
+
     click_button "Merge into Jordan Ellis"
     assert_equal merge_contact_path(duplicate, into: contacts(:jordan).id), URI(current_url).request_uri, "the box must be ticked"
     assert Contact.exists?(duplicate.id)
@@ -37,6 +42,11 @@ class RecordMergeSystemTest < ApplicationSystemTestCase
     assert_text "Merged Jordan Ellis into Jordan Ellis."
     assert_text "Merged Jordan Ellis (contact ##{duplicate.id}) into this contact."
     assert_not Contact.exists?(duplicate.id)
+
+    # Visiting the old URL redirects to the survivor with a notice
+    visit contact_path(duplicate.id)
+    assert_current_path contact_path(contacts(:jordan))
+    assert_text "This contact was merged into Jordan Ellis."
   end
 
   test "a company is merged into another found with the picker from its page" do
