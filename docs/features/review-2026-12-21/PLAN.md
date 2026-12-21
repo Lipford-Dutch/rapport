@@ -2,7 +2,7 @@
 
 **Status:** done. Ran on 2026-12-21 from `main` at `547c2f7`; every package
 below is merged (pull requests #106, #113, #121, #125 to #128 and #130 to
-#140). `CHANGELOG.md` "Unreleased" lists what changed. Still open: the list
+#140). `CHANGELOG.md` 0.3.0 lists what changed. Still open: the list
 under "Not in this run".
 
 A full review of the application on 2026-12-21 found 38 bugs, a list of
