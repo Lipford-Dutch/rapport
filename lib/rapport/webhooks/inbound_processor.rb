@@ -1,105 +1,81 @@
 module Rapport
   module Webhooks
     # Processes a generic JSON or form-encoded lead payload for an InboundWebhook:
-    # upserts an optional company, upserts the contact, optionally creates a deal
-    # and logs an activity note.
+    # finds or creates an optional company and the contact, optionally creates a
+    # deal and logs the message. The payload is untrusted: a match is by email
+    # (contact) and website host or name (company) only, never by external_id,
+    # and the webhook's on_existing_contact setting decides what a match may
+    # change (see LeadMerge). Anything not saved is kept on the timeline.
     class InboundProcessor
       Result = Data.define(:action, :contact_id, :company_id, :deal_id, :activity_id)
 
       def initialize(inbound_webhook, payload)
         @hook = inbound_webhook
-        @payload = normalize_payload(payload)
+        @payload = raw_hash(payload)
+        @differences = []
       end
 
       def call
         actor = @hook.resolved_owner
         raise Rapport::Records::ValidationError.new("No active user available to own inbound leads") unless actor
 
-        agent_name = "Inbound: #{@hook.name}"
-        company_id = upsert_company(actor: actor, agent_name: agent_name)
-        contact_result = upsert_contact(company_id: company_id, actor: actor, agent_name: agent_name)
-        contact_id = contact_result[:record][:id]
-        deal_id = create_deal_if_configured(contact_id: contact_id, company_id: company_id, actor: actor, agent_name: agent_name)
-        activity_id = log_activity_if_configured(contact_id: contact_id, deal_id: deal_id, actor: actor, agent_name: agent_name)
+        @actor = actor
+        @agent_name = "Inbound: #{@hook.name}"
+        company_id = find_or_create_company
+        action, contact_id = find_or_create_contact(company_id)
+        deal_id = create_deal_if_configured(contact_id: contact_id, company_id: company_id)
+        activity_id = log_entry(action: action, contact_id: contact_id, deal_id: deal_id)
 
         @hook.record_receipt!
-
-        Result.new(
-          action: contact_result[:action],
-          contact_id: contact_id,
-          company_id: company_id,
-          deal_id: deal_id,
-          activity_id: activity_id
-        )
+        Result.new(action: action, contact_id: contact_id, company_id: company_id, deal_id: deal_id, activity_id: activity_id)
       end
 
       private
-        def normalize_payload(raw)
-          return {} unless raw.is_a?(Hash)
-
-          raw.deep_stringify_keys
+        def raw_hash(raw)
+          raw.is_a?(Hash) ? raw.deep_stringify_keys : {}
         end
 
         def contact_source
           @payload["contact"].is_a?(Hash) ? @payload["contact"] : @payload
         end
 
-        def upsert_company(actor:, agent_name:)
-          company_hash = if @payload["company"].is_a?(Hash)
-            @payload["company"]
-          else
-            name = @payload["company"].is_a?(String) ? @payload["company"] : @payload["company_name"]
-            website = @payload["company_website"]
-            return nil if name.to_s.strip.empty?
+        def find_or_create_company
+          attrs = LeadPayload.company_attrs(@payload)
+          return nil unless attrs
 
-            { "name" => name, "website" => website }.compact
-          end
+          existing = Rapport::Records.find_upsert_by_field("company", attrs, "website") if attrs["website"].present?
+          existing ||= Rapport::Records.find_upsert_by_field("company", attrs, "name")
+          return Rapport::Records.create("company", attrs, actor: @actor, agent_name: @agent_name)[:id] unless existing
 
-          return nil if company_hash["name"].to_s.strip.empty?
-
-          attrs = company_hash.slice("name", "website", "phone", "address", "notes", "external_id", "custom", "tags")
-          result = Rapport::Records.upsert("company", attrs, actor: actor, agent_name: agent_name)
-          result[:record][:id]
+          merge_into(existing, attrs, prefix: "Company #{existing.name}: ")
+          existing.id
         end
 
-        def upsert_contact(company_id:, actor:, agent_name:)
-          src = contact_source
-          first_name = src["first_name"].to_s.strip
-          last_name = src["last_name"].to_s.strip
+        def find_or_create_contact(company_id)
+          attrs, derived_name = LeadPayload.contact_attrs(contact_source, company_id: company_id)
+          attrs["tags"] = merged_tags(contact_source["tags"] || @payload["tags"])
+          attrs.delete("tags") if attrs["tags"].empty?
 
-          if first_name.empty? && src["name"].to_s.strip != ""
-            parts = src["name"].to_s.strip.split(/\s+/, 2)
-            first_name = parts[0].to_s
-            last_name = parts[1].to_s if last_name.empty? && parts[1]
-          end
+          existing = Rapport::Records.find_upsert_by_field("contact", attrs, "email") if attrs["email"]
+          return [ "created", Rapport::Records.create("contact", attrs, actor: @actor, agent_name: @agent_name)[:id] ] unless existing
 
-          email = src["email"].to_s.strip.presence
-          if first_name.empty? && email
-            first_name = email.split("@", 2).first.to_s.tr("._+-", " ").strip
-          end
-
-          raise Rapport::Records::ValidationError.new("Lead payload must include first_name, name, or email") if first_name.empty?
-
-          attrs = {
-            "first_name" => first_name,
-            "last_name" => last_name.presence,
-            "email" => email,
-            "phone" => src["phone"].to_s.strip.presence,
-            "title" => src["title"].to_s.strip.presence,
-            "notes" => src["notes"].to_s.strip.presence,
-            "external_id" => src["external_id"].to_s.strip.presence,
-            "company_id" => company_id
-          }.compact
-
-          attrs["custom"] = src["custom"] if src["custom"].is_a?(Hash) && src["custom"].any?
-
-          tags = merged_tags(src["tags"] || @payload["tags"])
-          attrs["tags"] = tags if tags.any?
-
-          Rapport::Records.upsert("contact", attrs, actor: actor, agent_name: agent_name)
+          attrs.delete("first_name") if derived_name
+          [ merge_into(existing, attrs) ? "updated" : "unchanged", existing.id ]
         end
 
-        def create_deal_if_configured(contact_id:, company_id:, actor:, agent_name:)
+        # Applies what the setting allows; returns whether the record changed.
+        def merge_into(record, attrs, prefix: "")
+          merge = LeadMerge.new(record, attrs, policy: @hook.on_existing_contact)
+          @differences.concat(merge.differences.map { |d| d.with(label: "#{prefix}#{d.label}") })
+          @matched = true if record.is_a?(Contact)
+          return false unless merge.changed?
+
+          kind = record.is_a?(Contact) ? "contact" : "company"
+          Rapport::Records.update(kind, record.id, merge.changes, actor: @actor, agent_name: @agent_name)
+          true
+        end
+
+        def create_deal_if_configured(contact_id:, company_id:)
           deal_hash = @payload["deal"].is_a?(Hash) ? @payload["deal"] : {}
           wants_deal = @hook.create_deal? || deal_hash.any? || @payload["deal_name"].to_s.strip != ""
           return nil unless wants_deal
@@ -108,54 +84,36 @@ module Rapport
           stage = @hook.resolved_stage(pipeline)
           return nil unless pipeline && stage
 
-          deal_name = deal_hash["name"].presence || @payload["deal_name"].presence || default_deal_name
-          attrs = {
-            "name" => deal_name,
-            "contact_id" => contact_id,
-            "company_id" => company_id,
-            "owner_id" => actor.id,
-            "pipeline_id" => pipeline.id,
-            "stage_id" => stage.id,
-            "value" => deal_hash["value"] || @payload["deal_value"] || 0,
-            "expected_close_on" => deal_hash["expected_close_on"].presence || @payload["expected_close_on"].presence,
-            "external_id" => deal_hash["external_id"].presence
-          }.compact
-
-          attrs["custom"] = deal_hash["custom"] if deal_hash["custom"].is_a?(Hash) && deal_hash["custom"].any?
+          attrs = LeadPayload.deal_attrs(@payload, deal_hash, default_name: default_deal_name).merge(
+            "contact_id" => contact_id, "company_id" => company_id, "owner_id" => @actor.id,
+            "pipeline_id" => pipeline.id, "stage_id" => stage.id
+          ).compact
           tags = merged_tags(deal_hash["tags"])
           attrs["tags"] = tags if tags.any?
 
-          created = Rapport::Records.create("deal", attrs, actor: actor, agent_name: agent_name)
-          created[:id]
+          Rapport::Records.create("deal", attrs, actor: @actor, agent_name: @agent_name)[:id]
         end
 
-        def log_activity_if_configured(contact_id:, deal_id:, actor:, agent_name:)
-          return nil unless @hook.create_activity?
+        # A new lead's message goes on its deal or contact when the webhook logs
+        # messages. A lead that matched a record, or carried values that were not
+        # saved, always gets one entry on the contact so nothing sent is lost.
+        def log_entry(action:, contact_id:, deal_id:)
+          message = LeadPayload.message(@payload)
+          if @matched || @differences.any?
+            body = LeadPayload.entry_body(message, @differences)
+            subject_type, subject_id = "Contact", contact_id
+          else
+            return nil unless @hook.create_activity?
 
-          body = [
-            @payload["message"].to_s.strip.presence,
-            @payload["note"].to_s.strip.presence,
-            @payload["comments"].to_s.strip.presence,
-            @payload["body"].to_s.strip.presence
-          ].compact.first
-
-          if body.nil? && @payload["source"].to_s.strip != ""
-            body = "Inbound lead from #{@payload['source'].to_s.strip}"
+            body = message
+            subject_type, subject_id = deal_id ? [ "Deal", deal_id ] : [ "Contact", contact_id ]
           end
           return nil if body.blank?
 
-          subject_type = deal_id ? "Deal" : "Contact"
-          subject_id = deal_id || contact_id
-
-          activity = Rapport::Records.log_activity(
-            subject_type: subject_type,
-            subject_id: subject_id,
-            kind: "note",
-            body: body,
-            actor: actor,
-            agent_name: agent_name
-          )
-          activity[:id]
+          Rapport::Records.log_activity(
+            subject_type: subject_type, subject_id: subject_id, kind: "note",
+            body: body.truncate(ApplicationRecord::LONG_TEXT_MAX), actor: @actor, agent_name: @agent_name
+          )[:id]
         end
 
         def default_deal_name

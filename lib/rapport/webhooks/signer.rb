@@ -48,20 +48,29 @@ module Rapport
         "sha256=#{digest}"
       end
 
-      # Verifies an incoming HMAC signature (supports both timestamped
-      # "#{timestamp}.#{body}" and raw body "sha256=<hex>").
-      def verify_inbound(secret:, body:, signature:, timestamp: nil)
-        sig = signature.to_s.strip
-        return false if secret.to_s.empty? || sig.empty?
+      # How far X-Rapport-Timestamp may be from now on a strict inbound webhook.
+      INBOUND_TOLERANCE = 300
 
-        provided = sig.delete_prefix("sha256=")
+      # Verifies an incoming "sha256=<hex>" HMAC signature. Strict (the default
+      # for webhooks made since v0.3): a numeric timestamp within the tolerance,
+      # signed as "#{timestamp}.#{body}", so a captured request cannot be
+      # replayed later. Legacy: also a signature over the body alone, and any
+      # timestamp.
+      def verify_inbound(secret:, body:, signature:, timestamp: nil, legacy: false, now: Time.now.to_i)
+        provided = signature.to_s.strip.delete_prefix("sha256=")
+        return false if secret.to_s.empty? || provided.empty?
+
+        ts = timestamp.to_s.strip
         candidates = []
-        if timestamp.to_s.strip != ""
-          candidates << OpenSSL::HMAC.hexdigest("SHA256", secret.to_s, "#{timestamp.to_s.strip}.#{body}")
+        if legacy
+          candidates << "#{ts}.#{body}" unless ts.empty?
+          candidates << body.to_s
+        elsif ts.match?(/\A\d{1,12}\z/) && (now - ts.to_i).abs <= INBOUND_TOLERANCE
+          candidates << "#{ts}.#{body}"
         end
-        candidates << OpenSSL::HMAC.hexdigest("SHA256", secret.to_s, body.to_s)
 
-        candidates.any? do |expected|
+        candidates.any? do |content|
+          expected = OpenSSL::HMAC.hexdigest("SHA256", secret.to_s, content)
           expected.bytesize == provided.bytesize && ActiveSupport::SecurityUtils.secure_compare(expected, provided)
         end
       end

@@ -70,15 +70,44 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 
 Workspace owners can manage outbound webhooks under **Workspace → Webhooks** (`/webhooks`), with delivery history, **Test Ping**, and **Replay**.
 
-- Events are emitted in `after_commit` for core CRM mutations (`contact.*`, `company.*`, `deal.*`, `task.*`, `activity.*`; a merge emits one `contact.merged` or `company.merged` on the kept record, with the deleted record's snapshot under `merged`; an owner-only permanent erase emits one minimal non-PII `contact.erased`, `company.erased` or `deal.erased` event with only `id`, `record_type` and `erased_by_id`) plus a daily recurring job (`DailyDomainEventsJob`) that emits deduplicated `deal.rotting` and `task.due` events and prunes old events (default 30-day retention via `RAPPORT_EVENT_RETENTION_DAYS`).
-- Deliveries run on Solid Queue (`DeliverWebhookJob`) with exponential backoff retries (5 attempts) and a 4 KB response cap.
+- Events are emitted in `after_commit` for core CRM mutations (`contact.*`, `company.*`, `deal.*`, `task.*`, `activity.*`; a merge emits one `contact.merged` or `company.merged` on the kept record, with the deleted record's snapshot under `merged`; an owner-only permanent erase emits one minimal non-PII `contact.erased`, `company.erased` or `deal.erased` event with only `id`, `record_type` and `erased_by_id`) plus a daily recurring job (`DailyDomainEventsJob`) that emits deduplicated `deal.rotting` and `task.due` events and prunes old events and webhook delivery logs (default 30-day retention via `RAPPORT_EVENT_RETENTION_DAYS`).
+- Deliveries run on Solid Queue (`DeliverWebhookJob`) with exponential backoff retries (5 attempts) and a 4 KB response cap. A host that does not resolve is retried the same way; an invalid URL or a blocked address fails at once.
+- While a webhook is paused (by its owner, or by a restore) its deliveries are **held**, not dropped. Resuming it sends them one after another in the order the events happened; its page says how many are waiting. Held deliveries are kept for the event retention period and then pruned. On a restored copy, check the destination before you resume: the backlog goes to it.
 - Every outbound delivery is signed with both **Standard Webhooks** headers (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64-HMAC-SHA256>`) and `X-Rapport-Signature-256: sha256=<hex>` (`X-Rapport-Timestamp`, `X-Rapport-Event`, `X-Rapport-Delivery`).
-- Target URLs pass a strict SSRF + DNS-pinning guard rejecting loopback, private, link-local, and cloud metadata IP ranges with proxies and redirects disabled. Set `RAPPORT_ALLOW_LOCAL_WEBHOOKS=1` only for local testing.
+- Target URLs pass a strict SSRF + DNS-pinning guard rejecting loopback, private, link-local, and cloud metadata IP ranges, plus addresses that tunnel to IPv4 (NAT64 `64:ff9b::/96`, 6to4 `2002::/16` and its relay `192.88.99.0/24`, IPv4-compatible `::a.b.c.d`) and the discard prefix `100::/64`, with proxies and redirects disabled. Set `RAPPORT_ALLOW_LOCAL_WEBHOOKS=1` only for local testing.
 
 ## Inbound lead webhooks (`POST /hooks/in/:token`)
 
 Workspace owners can create inbound lead capture endpoints under **Workspace → Webhooks → Inbound webhooks** (`/inbound_webhooks`).
 
-- Accepts `application/json` or `application/x-www-form-urlencoded` payloads (up to 256 KB, rate-limited via `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`, default 60/min).
-- Upserts the contact (and optional company), applies configured default tags, and optionally creates a deal (in the configured default owner/pipeline/stage) and logs an activity note.
-- Optionally requires HMAC-SHA256 verification via `X-Rapport-Signature-256` or `X-Hub-Signature-256`.
+- Accepts `application/json` or `application/x-www-form-urlencoded` payloads (up to 256 KB, rate-limited via `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`, default 60/min). A larger `Content-Length`, a rate-limited caller and an unknown or paused token are refused before the body is read.
+- Finds the contact by `email` and the company by `website` host, then by `name`; creates them when there is no match. An `external_id` in the payload is ignored: a public form must not be able to name the record it lands on.
+- Each inbound webhook has a setting, **When the contact already exists** (`on_existing_contact`), that also applies to a matched company:
+  - `blanks` (the default): fill fields that are empty and add new tags; nothing already stored is replaced, including notes, the company and tags.
+  - `never`: leave the record as it is.
+  - `overwrite`: replace every submitted field, as before v0.3.
+- Whatever the setting, when a lead matches, one note on the contact's timeline keeps the submitted message and every submitted value that differs from the record (with the stored value beside it), written by `Inbound: <webhook name>`.
+- Applies configured default tags, optionally creates a deal (in the configured default owner/pipeline/stage), and logs the message of a new lead as an activity note.
+- The response says what happened to the contact: `"action": "created"` (201), `"updated"` or `"unchanged"` (200), with `contact_id`, `company_id`, `deal_id` and `activity_id`.
+- The page offers a copy-and-paste HTML form (name, email, phone, message) for a webhook without a signing secret. After sending, the visitor's browser shows the JSON reply; to keep them on your site, send the form with a script.
+
+### Signing inbound requests
+
+A webhook created with **Require HMAC-SHA256 signature verification** needs two headers on each request:
+
+- `X-Rapport-Timestamp`: the current time in Unix seconds, within 300 seconds of the server's clock.
+- `X-Rapport-Signature-256` (or `X-Hub-Signature-256`): `sha256=` and the hex HMAC-SHA256 of `"<timestamp>.<raw body>"` with the signing secret as the key.
+
+```bash
+SECRET='whsec_...'
+BODY='{"name":"Ada Lovelace","email":"ada@example.com","message":"Quote please"}'
+TS=$(date +%s)
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')
+curl -X POST "https://crm.example.com/hooks/in/inb_..." \
+  -H 'Content-Type: application/json' \
+  -H "X-Rapport-Timestamp: $TS" \
+  -H "X-Rapport-Signature-256: sha256=$SIG" \
+  --data "$BODY"
+```
+
+A request whose timestamp is missing or more than five minutes away is refused with 401, so a captured request cannot be sent again later. Signed webhooks that existed before v0.3 have **Accept legacy signatures** turned on: they also accept a signature over the body alone, or with any timestamp. Turn it off on the inbound webhooks page once the sender signs the new way; new webhooks start with it off.

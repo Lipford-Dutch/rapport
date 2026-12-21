@@ -87,6 +87,9 @@
                 <% else %>
                   <span class="chip chip--lost">Paused</span>
                 <% end %>
+                <% if (held = @held_counts[webhook.id].to_i).positive? %>
+                  <div class="hint"><%= held %> waiting</div>
+                <% end %>
               </td>
               <td data-label="Last delivery">
                 <% if webhook.last_delivered_at.present? %>

@@ -1,0 +1,16 @@
+<%# The "when the contact already exists" choice, with one line on each option
+    (once per page: the per-webhook forms pass explain_choices: false). %>
+<div class="field">
+  <%= form.label :on_existing_contact, "When the contact already exists", for: field_id %>
+  <%= form.select :on_existing_contact,
+        InboundWebhook::EXISTING_CONTACT_CHOICES.map { |value, (label, _)| [ label, value ] },
+        {}, class: "input", id: field_id, aria: { describedby: "#{field_id}-help" } %>
+  <ul class="hint" id="<%= field_id %>-help">
+    <% if local_assigns.fetch(:explain_choices, true) %>
+      <% InboundWebhook::EXISTING_CONTACT_CHOICES.each_value do |label, help| %>
+        <li><strong><%= label %>:</strong> <%= help %></li>
+      <% end %>
+    <% end %>
+    <li>A match is by email (and a company by website or name). Whatever you choose, the message and any value that was not saved go on the contact's timeline.</li>
+  </ul>
+</div>

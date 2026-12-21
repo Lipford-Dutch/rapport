@@ -222,6 +222,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
     t.datetime "last_received_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "on_existing_contact", default: "blanks", null: false
+    t.boolean "accept_legacy_signatures", default: false, null: false
     t.index ["active"], name: "index_inbound_webhooks_on_active"
     t.index ["default_owner_id"], name: "index_inbound_webhooks_on_default_owner_id"
     t.index ["default_pipeline_id"], name: "index_inbound_webhooks_on_default_pipeline_id"

@@ -4,12 +4,12 @@ require "json"
 # POST /hooks/in/:token
 # Supports application/json and application/x-www-form-urlencoded payloads,
 # optional HMAC-SHA256 signature verification, rate limiting, and size caps.
+# The endpoint is public: an oversized, rate-limited or unknown-token request
+# is refused before any of its body is read.
 class InboundHooksController < ActionController::API
   MAX_PAYLOAD_BYTES = 256 * 1024
+  EARLY_CHECKS = %i[ enforce_content_length! enforce_inbound_rate_limit! load_inbound_webhook! read_bounded_body! ].freeze
 
-  before_action :enforce_payload_size!
-  before_action :enforce_inbound_rate_limit!
-  before_action :load_inbound_webhook!
   before_action :verify_signature!
 
   rescue_from ActionDispatch::Http::Parameters::ParseError, JSON::ParserError do |e|
@@ -38,11 +38,38 @@ class InboundHooksController < ActionController::API
     render_problem(status: :unprocessable_content, title: "Unprocessable Entity", detail: messages.join("; "), errors: messages)
   end
 
-  private
-    def enforce_payload_size!
-      raw = request.raw_post.to_s
-      return if raw.bytesize <= MAX_PAYLOAD_BYTES
+  # Request instrumentation reads the parameters, and so the body, before any
+  # before_action runs; these checks come first so a refused request is never read.
+  def process_action(*)
+    # Until the bounded read, rendering a refusal must not parse the body to
+    # look for a format or parameters.
+    request.set_header("action_dispatch.request.formats", [ Mime[:json] ])
+    request.set_header("action_dispatch.request.request_parameters", {})
+    EARLY_CHECKS.each do |check|
+      send(check)
+      return if performed?
+    end
+    super
+  end
 
+  private
+    def enforce_content_length!
+      render_too_large if request.get_header("CONTENT_LENGTH").to_i > MAX_PAYLOAD_BYTES
+    end
+
+    # Reads at most the limit and one byte (a chunked body has no length), then
+    # hands the bytes read on as the body for parsing and signature checks.
+    def read_bounded_body!
+      data = request.body_stream.read(MAX_PAYLOAD_BYTES + 1).to_s.b
+      return render_too_large if data.bytesize > MAX_PAYLOAD_BYTES
+
+      request.set_header("rack.input", StringIO.new(data))
+      request.set_header("RAW_POST_DATA", data)
+      request.set_header("CONTENT_LENGTH", data.bytesize.to_s)
+      request.delete_header("action_dispatch.request.request_parameters")
+    end
+
+    def render_too_large
       render_problem(
         status: :content_too_large,
         title: "Payload Too Large",
@@ -50,11 +77,15 @@ class InboundHooksController < ActionController::API
       )
     end
 
+    def token_param
+      request.path_parameters[:token].to_s.strip
+    end
+
     def enforce_inbound_rate_limit!
       rate_limiting(
         to: Rapport::Settings.inbound_webhook_rate_limit,
         within: 1.minute,
-        by: -> { "inbound:#{params[:token]}:#{request.remote_ip}" },
+        by: -> { "inbound:#{token_param}:#{request.remote_ip}" },
         with: :render_rate_limited,
         store: cache_store,
         name: "inbound_webhook",
@@ -63,8 +94,7 @@ class InboundHooksController < ActionController::API
     end
 
     def load_inbound_webhook!
-      token = params[:token].to_s.strip
-      @inbound_webhook = InboundWebhook.active.find_by(token: token)
+      @inbound_webhook = InboundWebhook.active.find_by(token: token_param)
       return if @inbound_webhook
 
       render_problem(status: :not_found, title: "Not Found", detail: "Inbound webhook not found or inactive.")
@@ -79,7 +109,8 @@ class InboundHooksController < ActionController::API
         secret: @inbound_webhook.signing_secret,
         body: request.raw_post.to_s,
         signature: signature,
-        timestamp: timestamp
+        timestamp: timestamp,
+        legacy: @inbound_webhook.accept_legacy_signatures?
       )
       return if valid
 

@@ -1,0 +1,47 @@
+<%# One inbound webhook's settings and the website form that posts to it. %>
+<details class="fact-group fact-group--collapsible" id="<%= dom_id(hook, :settings) %>">
+  <summary>
+    <h3 class="fact-group__title">
+      <%= icon("chevron-right", size: :sm, class: "fact-group__chevron") %>
+      <span><%= hook.name %></span>
+    </h3>
+    <span class="hint"><%= InboundWebhook::EXISTING_CONTACT_CHOICES.dig(hook.on_existing_contact, 0) %></span>
+  </summary>
+
+  <%= form_with model: hook, url: inbound_webhook_path(hook), method: :patch, class: "form" do |form| %>
+    <div class="form-grid">
+      <%= render "existing_contact_field", form: form, field_id: dom_id(hook, :on_existing_contact), explain_choices: false %>
+
+      <% if hook.signing_secret.present? %>
+        <div class="field">
+          <label>
+            <%= form.check_box :accept_legacy_signatures, id: dom_id(hook, :accept_legacy_signatures) %>
+            Accept legacy signatures
+          </label>
+          <p class="hint">Off: each request needs <code>X-Rapport-Timestamp</code> within five minutes and a signature over <code>&lt;timestamp&gt;.&lt;body&gt;</code>, so a captured request cannot be sent again. On: a signature over the body alone, or with an old timestamp, is also accepted. Turn it off once your sender signs the new way.</p>
+        </div>
+      <% end %>
+    </div>
+    <div class="actions">
+      <%= form.submit "Save settings", class: "button button--primary" %>
+    </div>
+  <% end %>
+
+  <% if hook.signing_secret.present? %>
+    <p class="hint">A website form cannot sign its requests, so it needs an inbound webhook without a signing secret.</p>
+  <% else %>
+    <div class="snippet-grid">
+      <article class="snippet-card" data-controller="copy">
+        <div class="snippet-card__head">
+          <h4 class="snippet-card__title">A form for your website</h4>
+          <button type="button" class="button button--quiet" data-action="click->copy#copy">
+            <%= icon("copy", size: :sm) %>
+            <span data-copy-target="label">Copy</span>
+          </button>
+        </div>
+        <pre class="snippet-card__code" data-copy-target="source"><%= String.new(render("form_snippet", url: inbound_hook_url(token: hook.token))).strip %></pre>
+        <p class="hint">Paste it into a page of your site. After sending, the visitor's browser shows rapport's short reply (one line of JSON) instead of a page of your site; to keep them on your site, send the form from a script and show your own thank-you message.</p>
+      </article>
+    </div>
+  <% end %>
+</details>

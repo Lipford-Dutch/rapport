@@ -71,16 +71,18 @@ module Rapport
           duration_ms: duration_ms,
           error_message: error_msg
         )
+      rescue Address::UnresolvableHost => e
+        failed(e.message, started_at)
       rescue Address::InvalidUrl, Address::BlockedAddress
         raise
       rescue StandardError => e
-        Result.new(
-          success: false,
-          status_code: nil,
-          response_body: nil,
-          duration_ms: elapsed_ms(started_at),
-          error_message: "#{e.class}: #{e.message}".truncate(500)
-        )
+        failed("#{e.class}: #{e.message}", started_at)
+      end
+
+      # A failure the delivery job retries with its normal backoff.
+      def failed(message, started_at)
+        Result.new(success: false, status_code: nil, response_body: nil,
+          duration_ms: elapsed_ms(started_at), error_message: message.truncate(500))
       end
 
       def elapsed_ms(started_at)

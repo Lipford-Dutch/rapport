@@ -11,6 +11,9 @@ module Rapport
     module Address
       class InvalidUrl < StandardError; end
       class BlockedAddress < StandardError; end
+      # DNS gave no address: often passing, so a webhook delivery retries it.
+      # A subclass so callers that treat it as blocked (Link) keep doing so.
+      class UnresolvableHost < BlockedAddress; end
 
       BLOCKED_RANGES = [
         IPAddr.new("0.0.0.0/8"),          # "This network"
@@ -24,11 +27,14 @@ module Rapport
         IPAddr.new("192.168.0.0/16"),     # RFC 1918 private
         IPAddr.new("198.18.0.0/15"),      # Benchmarking
         IPAddr.new("198.51.100.0/24"),    # TEST-NET-2
+        IPAddr.new("192.88.99.0/24"),     # 6to4 relay anycast
         IPAddr.new("203.0.113.0/24"),     # TEST-NET-3
         IPAddr.new("224.0.0.0/4"),        # Multicast
         IPAddr.new("240.0.0.0/4"),        # Reserved / broadcast
-        IPAddr.new("::/128"),             # Unspecified IPv6
-        IPAddr.new("::1/128"),            # Loopback IPv6
+        IPAddr.new("::/96"),              # IPv4-compatible ::a.b.c.d (with :: and ::1)
+        IPAddr.new("64:ff9b::/96"),       # NAT64, reaches any IPv4 address
+        IPAddr.new("100::/64"),           # Discard-only
+        IPAddr.new("2002::/16"),          # 6to4, tunnels to any IPv4 address
         IPAddr.new("fc00::/7"),           # Unique local IPv6
         IPAddr.new("fe80::/10"),          # Link-local IPv6
         IPAddr.new("ff00::/8"),           # Multicast IPv6
@@ -67,7 +73,7 @@ module Rapport
         host = uri.host.delete_prefix("[").delete_suffix("]")
 
         ips = resolve_ips(host, resolver: resolver)
-        raise BlockedAddress, "Could not resolve host #{host}" if ips.empty?
+        raise UnresolvableHost, "Could not resolve host #{host}" if ips.empty?
 
         unless allow_local
           ips.each do |ip|
