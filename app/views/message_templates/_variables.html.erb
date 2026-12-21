@@ -1,0 +1,22 @@
+<%# The merge variables a template can use, by record, with the workspace's
+    custom fields; a click puts one in the subject or message at the cursor. %>
+<div class="hint merge-variables-hint" id="template_variables_hint">
+  <p>Merge variables fill in from the record you send from. Click one to add it where the cursor is.
+    A variable with no value is left blank and anything else in braces stays as written; the preview says which before you send.
+    Write <code>[lowercase words]</code> in square brackets for something to fill in by hand.</p>
+  <% Rapport::Templates::Catalog.groups.each do |group| %>
+    <div class="merge-variables__group" role="group" aria-label="<%= group.label %> variables">
+      <p class="merge-variables__label meta"><%= group.label %></p>
+      <ul class="merge-variables">
+        <% group.variables.each do |variable| %>
+          <li>
+            <button type="button" class="merge-variable" title="<%= variable.token %>"
+                    data-action="merge-variables#insert" data-merge-variables-token-param="<%= variable.token %>">
+              <span><%= variable.label %></span> <code><%= variable.token %></code>
+            </button>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+</div>
