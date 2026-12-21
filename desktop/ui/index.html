@@ -316,6 +316,30 @@
       color: var(--danger);
       margin-bottom: 12px;
     }
+    .http-warning {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+      border-radius: 8px;
+      background: var(--danger-tint);
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink);
+    }
+    .http-warning label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 8px;
+      margin-bottom: 0;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .http-warning input[type="checkbox"] {
+      width: auto;
+      margin-top: 2px;
+      box-shadow: none;
+    }
     .footnote { margin-top: 8px; }
   </style>
 </head>
@@ -375,6 +399,13 @@
           <label for="input-name">Name (optional)</label>
           <input id="input-name" type="text" placeholder="Team CRM" autocomplete="off" />
         </div>
+        <div id="http-warning" class="http-warning hidden" role="status">
+          <p>This address uses unencrypted <code>http://</code>. Credentials and data will not be protected by TLS — only use this on a trusted private LAN or Tailscale network.</p>
+          <label>
+            <input id="input-http-ack" type="checkbox" />
+            <span>I understand this connection is not encrypted with HTTPS.</span>
+          </label>
+        </div>
         <p id="form-error" class="form-error hidden" role="alert"></p>
         <div class="actions">
           <button id="btn-form-submit" class="primary" type="submit">Save and connect</button>
@@ -384,7 +415,7 @@
       </form>
 
       <p class="footnote meta">
-        Enter the address only, starting with https:// (http:// works for localhost and 127.0.0.1). Sign in on the server’s own page. Rapport never saves your password.
+        Enter the address only, starting with https:// (http:// is allowed for localhost, private LAN ranges, and Tailscale). Sign in on the server’s own page. Rapport never saves your password.
       </p>
     </section>
   </main>
@@ -410,9 +441,25 @@
       var formTitle = $("form-title");
       var inputName = $("input-name");
       var inputUrl = $("input-url");
+      var httpWarning = $("http-warning");
+      var inputHttpAck = $("input-http-ack");
       var formError = $("form-error");
       var btnSubmit = $("btn-form-submit");
       var btnSave = $("btn-form-save");
+
+      function needsPlainHttpWarning(rawUrl) {
+        var trimmed = (rawUrl || "").trim().toLowerCase();
+        if (!trimmed.startsWith("http://")) return false;
+        var rest = trimmed.slice(7).split("/")[0];
+        var host = rest.startsWith("[") ? rest.slice(0, rest.indexOf("]") + 1) : rest.split(":")[0];
+        return host !== "" && host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]";
+      }
+
+      function syncHttpWarning() {
+        var warn = needsPlainHttpWarning(inputUrl.value);
+        httpWarning.classList.toggle("hidden", !warn);
+        if (!warn) inputHttpAck.checked = false;
+      }
 
       function describe(profile) {
         if (!profile) return "Local Workspace";
@@ -513,6 +560,8 @@
         btnSave.classList.toggle("hidden", Boolean(profile));
         inputUrl.value = profile ? profile.url || "" : "";
         inputName.value = profile ? profile.name || "" : "";
+        inputHttpAck.checked = Boolean(profile && needsPlainHttpWarning(profile.url));
+        syncHttpWarning();
         showFormError("");
         addRow.classList.add("hidden");
         form.classList.remove("hidden");
@@ -521,6 +570,8 @@
 
       function closeForm() {
         editingId = null;
+        inputHttpAck.checked = false;
+        httpWarning.classList.add("hidden");
         showFormError("");
         form.classList.add("hidden");
         addRow.classList.remove("hidden");
@@ -570,6 +621,11 @@
         showFormError("");
         var name = inputName.value.trim();
         var url = inputUrl.value.trim();
+        if (needsPlainHttpWarning(url) && !inputHttpAck.checked) {
+          syncHttpWarning();
+          showFormError("Confirm that you understand this http:// connection is unencrypted before saving.");
+          return;
+        }
         try {
           if (editingId) {
             state = await invoke("update_remote_profile", { id: editingId, name: name, url: url });
@@ -622,6 +678,7 @@
       btnReturn.addEventListener("click", retry);
       $("btn-add").addEventListener("click", function () { openForm(null); });
       $("btn-form-cancel").addEventListener("click", closeForm);
+      inputUrl.addEventListener("input", syncHttpWarning);
       btnSave.addEventListener("click", function () { save(false); });
       form.addEventListener("submit", function (e) {
         e.preventDefault();

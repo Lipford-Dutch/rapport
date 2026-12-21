@@ -15,9 +15,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use url::Url;
 
 #[cfg(target_os = "windows")]
@@ -28,6 +30,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const MENU_SWITCH_SERVER: &str = "switch_server";
 const MENU_RELOAD_VIEW: &str = "reload_view";
+const MENU_SHOW_DATA_FOLDER: &str = "show_data_folder";
+const MENU_BACKUP_NOW: &str = "backup_now";
 const LOCAL_START_TIMEOUT: Duration = Duration::from_secs(60);
 
 struct RuntimeState {
@@ -238,6 +242,197 @@ fn configure_rails_cmd(
     cmd.creation_flags(CREATE_NO_WINDOW);
 }
 
+/// Builds the Puma command for the Local Workspace, with Solid Queue running
+/// inside Puma so webhook deliveries, Link deliveries, and daily events run.
+fn build_puma_command(
+    ruby_bin: &Path,
+    app_dir: &Path,
+    data_dir: &Path,
+    tmp_dir: &Path,
+    secret_key_base: &str,
+    port: u16,
+) -> Command {
+    let mut cmd = Command::new(ruby_bin);
+    // Invoke Puma directly instead of `bin/rails server` so
+    // Rails::Server#create_tmp_directories never attempts to mkdir
+    // inside the read-only .app bundle (Errno::EROFS on macOS).
+    cmd.arg("-rbundler/setup")
+        .arg("-e")
+        .arg("load Gem.bin_path('puma', 'puma')")
+        .arg("--")
+        .arg("-C")
+        .arg("config/puma.rb")
+        .arg("-b")
+        .arg(format!("tcp://127.0.0.1:{port}"))
+        .arg("-e")
+        .arg("production")
+        .arg("--pidfile")
+        .arg(tmp_dir.join("server.pid"));
+    configure_rails_cmd(
+        &mut cmd,
+        ruby_bin,
+        app_dir,
+        data_dir,
+        tmp_dir,
+        secret_key_base,
+        port,
+    );
+    cmd.env("SOLID_QUEUE_IN_PUMA", "1");
+    cmd
+}
+
+/// Builds the `bin/rapport backup` command against the Local Workspace's data
+/// folder. Safe while the local server is running (uses SQLite `VACUUM INTO`).
+fn build_backup_command(
+    ruby_bin: &Path,
+    app_dir: &Path,
+    data_dir: &Path,
+    tmp_dir: &Path,
+    secret_key_base: &str,
+    dest_path: &Path,
+) -> Command {
+    let mut cmd = Command::new(ruby_bin);
+    cmd.arg("bin/rapport")
+        .arg("backup")
+        .arg(dest_path)
+        .arg("--force");
+    configure_rails_cmd(
+        &mut cmd,
+        ruby_bin,
+        app_dir,
+        data_dir,
+        tmp_dir,
+        secret_key_base,
+        0,
+    );
+    cmd.env("RAPPORT_LOCAL", "1");
+    cmd
+}
+
+fn default_backup_filename() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format!("rapport-backup-{secs}.tar.gz")
+}
+
+fn suggested_download_name(destination: &Path) -> String {
+    destination
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("download")
+        .to_string()
+}
+
+fn build_open_folder_command(path: &Path) -> Command {
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = Command::new("open");
+        cmd.arg(path);
+        cmd
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let mut cmd = Command::new("xdg-open");
+        cmd.arg(path);
+        cmd
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("explorer");
+        cmd.arg(path).creation_flags(CREATE_NO_WINDOW);
+        cmd
+    }
+}
+
+fn open_folder(path: &Path) {
+    let _ = fs::create_dir_all(path);
+    let _ = build_open_folder_command(path).spawn();
+}
+
+fn run_local_backup(handle: AppHandle, state: AppState) {
+    thread::spawn(move || {
+        let Some(chosen) = handle
+            .dialog()
+            .file()
+            .set_title("Back up Local Workspace")
+            .set_file_name(&default_backup_filename())
+            .add_filter("Backup archive", &["tar.gz", "gz"])
+            .blocking_save_file()
+        else {
+            return;
+        };
+
+        let Ok(dest_path) = chosen.into_path() else {
+            handle
+                .dialog()
+                .message("Could not resolve the selected backup path.")
+                .title("Backup failed")
+                .kind(MessageDialogKind::Error)
+                .blocking_show();
+            return;
+        };
+
+        let result = (|| -> Result<(), String> {
+            let resource_dir = handle.path().resource_dir().map_err(|e| e.to_string())?;
+            let (ruby_bin, app_dir) = resolve_ruby_and_app(&resource_dir)?;
+            let data_dir = state.app_data_dir.join("data");
+            let tmp_dir = state.app_data_dir.join("tmp");
+            fs::create_dir_all(&data_dir).map_err(|e| format!("Could not prepare data folder: {e}"))?;
+            fs::create_dir_all(&tmp_dir).map_err(|e| format!("Could not prepare temp folder: {e}"))?;
+            let secret = load_or_create_secret(&state.app_data_dir)?;
+
+            let output = build_backup_command(
+                &ruby_bin,
+                &app_dir,
+                &data_dir,
+                &tmp_dir,
+                &secret,
+                &dest_path,
+            )
+            .output()
+            .map_err(|e| format!("Failed launching backup command: {e}"))?;
+
+            if output.status.success() {
+                Ok(())
+            } else {
+                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                let detail = if !stderr.is_empty() {
+                    stderr
+                } else if !stdout.is_empty() {
+                    stdout
+                } else {
+                    format!("exit status {}", output.status)
+                };
+                Err(detail)
+            }
+        })();
+
+        match result {
+            Ok(()) => {
+                handle
+                    .dialog()
+                    .message(format!("Backup saved to {}", dest_path.display()))
+                    .title("Backup complete")
+                    .kind(MessageDialogKind::Info)
+                    .blocking_show();
+            }
+            Err(err) => {
+                handle
+                    .dialog()
+                    .message(format!("Backup failed: {err}"))
+                    .title("Backup failed")
+                    .kind(MessageDialogKind::Error)
+                    .blocking_show();
+            }
+        }
+    });
+}
+
 fn check_health(port: u16) -> bool {
     let addr = format!("127.0.0.1:{port}");
     let Ok(mut stream) =
@@ -309,9 +504,9 @@ fn probe_remote_origin(origin: &str) -> Result<(), String> {
         return Err(format!("Could not reach {origin} ({detail})."));
     };
 
-    // Plain http (localhost and 127.0.0.1 only): confirm an HTTP server answers.
-    // For https the TLS handshake happens in the webview; a TCP connect is
-    // enough to tell "offline" from "online".
+    // Plain http (localhost, private LAN, or Tailscale): confirm an HTTP server
+    // answers. For https the TLS handshake happens in the webview; a TCP
+    // connect is enough to tell "offline" from "online".
     if parsed.scheme() == "http" {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -536,10 +731,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
         rt.stop_local();
         load_or_create_secret(app_data_dir)?
     };
-    let spawn = |mut cmd: Command| -> Result<(), String> {
-        configure_rails_cmd(
-            &mut cmd, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
-        );
+    let spawn_configured = |mut cmd: Command| -> Result<(), String> {
         if let Ok(f) = OpenOptions::new().create(true).append(true).open(&log_path) {
             if let Ok(f2) = f.try_clone() {
                 cmd.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
@@ -565,7 +757,10 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     push_status(handle, state, generation, "Preparing local SQLite database…");
     let mut prep = Command::new(&ruby_bin);
     prep.args(["bin/rails", "db:prepare"]);
-    spawn(prep)?;
+    configure_rails_cmd(
+        &mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
+    );
+    spawn_configured(prep)?;
     loop {
         if let Some(status) = poll()? {
             if !status.success() {
@@ -580,24 +775,8 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     }
 
     push_status(handle, state, generation, "Starting Rapport server…");
-    let mut srv = Command::new(&ruby_bin);
-    // Invoke Puma directly instead of `bin/rails server` so
-    // Rails::Server#create_tmp_directories never attempts to mkdir
-    // inside the read-only .app bundle (Errno::EROFS on macOS).
-    srv.arg("-rbundler/setup")
-        .arg("-e")
-        .arg("load Gem.bin_path('puma', 'puma')")
-        .arg("--")
-        .arg("-C")
-        .arg("config/puma.rb")
-        .arg("-b")
-        .arg(format!("tcp://127.0.0.1:{port}"))
-        .arg("-e")
-        .arg("production")
-        .arg("--pidfile")
-        .arg(tmp_dir.join("server.pid"));
-
-    spawn(srv)?;
+    let srv = build_puma_command(&ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
+    spawn_configured(srv)?;
     let deadline = Instant::now() + LOCAL_START_TIMEOUT;
     while Instant::now() < deadline {
         if let Some(status) = poll()? {
@@ -624,6 +803,9 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let reload_item = MenuItemBuilder::with_id(MENU_RELOAD_VIEW, "Reload")
         .accelerator("CmdOrCtrl+R")
         .build(handle)?;
+    let show_data_item =
+        MenuItemBuilder::with_id(MENU_SHOW_DATA_FOLDER, "Show data folder").build(handle)?;
+    let backup_item = MenuItemBuilder::with_id(MENU_BACKUP_NOW, "Back up now…").build(handle)?;
 
     let edit_menu = SubmenuBuilder::new(handle, "Edit")
         .undo()
@@ -653,6 +835,9 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             .item(&switch_item)
             .item(&reload_item)
             .separator()
+            .item(&show_data_item)
+            .item(&backup_item)
+            .separator()
             .close_window()
             .build()?;
 
@@ -674,6 +859,9 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         let workspace_menu = SubmenuBuilder::new(handle, "Workspace")
             .item(&switch_item)
             .item(&reload_item)
+            .separator()
+            .item(&show_data_item)
+            .item(&backup_item)
             .separator()
             .item(&tauri::menu::PredefinedMenuItem::quit(handle, None)?)
             .build()?;
@@ -778,6 +966,7 @@ fn remove_remote_profile(
 
 fn main() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             open_switcher,
             get_desktop_state,
@@ -850,6 +1039,30 @@ fn main() {
                         NavigationDecision::Block => false,
                     }
                 })
+                .on_download(|webview, event| match event {
+                    DownloadEvent::Requested {
+                        url: _,
+                        destination,
+                    } => {
+                        let name = suggested_download_name(destination);
+                        match webview
+                            .app_handle()
+                            .dialog()
+                            .file()
+                            .set_file_name(&name)
+                            .blocking_save_file()
+                            .and_then(|p| p.into_path().ok())
+                        {
+                            Some(chosen) => {
+                                *destination = chosen;
+                                true
+                            }
+                            None => false,
+                        }
+                    }
+                    DownloadEvent::Finished { .. } => true,
+                    _ => true,
+                })
                 .build()?;
 
             // Record the bundled UI origin Tauri uses on this platform.
@@ -884,6 +1097,12 @@ fn main() {
                         let _ = win.eval("window.location.reload();");
                     }
                 }
+                MENU_SHOW_DATA_FOLDER => {
+                    open_folder(&state_for_menu.app_data_dir.join("data"));
+                }
+                MENU_BACKUP_NOW => {
+                    run_local_backup(app_handle.clone(), state_for_menu.clone());
+                }
                 _ => {}
             });
 
@@ -906,6 +1125,101 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+    use std::ffi::OsString;
+
+    fn env_map(cmd: &Command) -> HashMap<OsString, Option<OsString>> {
+        cmd.get_envs()
+            .map(|(k, v)| (k.to_os_string(), v.map(|val| val.to_os_string())))
+            .collect()
+    }
+
+    #[test]
+    fn puma_command_enables_solid_queue_in_puma() {
+        let cmd = build_puma_command(
+            Path::new("/opt/ruby/bin/ruby"),
+            Path::new("/opt/app"),
+            Path::new("/tmp/rapport-data"),
+            Path::new("/tmp/rapport-tmp"),
+            "test-secret-key-base",
+            4567,
+        );
+        let envs = env_map(&cmd);
+        assert_eq!(
+            envs.get(&OsString::from("SOLID_QUEUE_IN_PUMA"))
+                .and_then(|v| v.as_deref()),
+            Some(std::ffi::OsStr::new("1"))
+        );
+        assert_eq!(
+            envs.get(&OsString::from("RAILS_ENV"))
+                .and_then(|v| v.as_deref()),
+            Some(std::ffi::OsStr::new("production"))
+        );
+        assert_eq!(
+            envs.get(&OsString::from("RAPPORT_DATA"))
+                .and_then(|v| v.as_deref()),
+            Some(std::ffi::OsStr::new("/tmp/rapport-data"))
+        );
+        assert_eq!(
+            envs.get(&OsString::from("PORT")).and_then(|v| v.as_deref()),
+            Some(std::ffi::OsStr::new("4567"))
+        );
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert!(args.iter().any(|a| a == "tcp://127.0.0.1:4567"));
+        assert!(args.iter().any(|a| a == "config/puma.rb"));
+    }
+
+    #[test]
+    fn backup_command_runs_rapport_backup_without_solid_queue() {
+        let cmd = build_backup_command(
+            Path::new("/opt/ruby/bin/ruby"),
+            Path::new("/opt/app"),
+            Path::new("/tmp/rapport-data"),
+            Path::new("/tmp/rapport-tmp"),
+            "test-secret-key-base",
+            Path::new("/tmp/out.tar.gz"),
+        );
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args, vec!["bin/rapport", "backup", "/tmp/out.tar.gz", "--force"]);
+        let envs = env_map(&cmd);
+        assert!(!envs.contains_key(&OsString::from("SOLID_QUEUE_IN_PUMA")));
+        assert_eq!(
+            envs.get(&OsString::from("RAPPORT_LOCAL"))
+                .and_then(|v| v.as_deref()),
+            Some(std::ffi::OsStr::new("1"))
+        );
+        assert_eq!(
+            envs.get(&OsString::from("RAPPORT_DATA"))
+                .and_then(|v| v.as_deref()),
+            Some(std::ffi::OsStr::new("/tmp/rapport-data"))
+        );
+    }
+
+    #[test]
+    fn open_folder_command_targets_platform_opener() {
+        let target = Path::new("/tmp/rapport-data");
+        let cmd = build_open_folder_command(target);
+        let expected_prog = if cfg!(target_os = "macos") {
+            "open"
+        } else if cfg!(target_os = "windows") {
+            "explorer"
+        } else {
+            "xdg-open"
+        };
+        assert_eq!(cmd.get_program(), expected_prog);
+        let args: Vec<_> = cmd.get_args().collect();
+        assert_eq!(args, vec![target.as_os_str()]);
+    }
+
+    #[test]
+    fn suggested_download_name_extracts_filename_or_falls_back() {
+        assert_eq!(
+            suggested_download_name(Path::new("/tmp/downloads/contacts-2026.csv")),
+            "contacts-2026.csv"
+        );
+        assert_eq!(suggested_download_name(Path::new("/")), "download");
+        assert_eq!(suggested_download_name(Path::new("")), "download");
+    }
 
     #[cfg(unix)]
     #[test]

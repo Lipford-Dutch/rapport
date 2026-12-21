@@ -69,10 +69,49 @@ impl Default for ProfileStore {
     }
 }
 
+/// Extracts the host portion from an authority string (`host[:port]` or `[ipv6][:port]`).
+fn authority_host(authority: &str) -> &str {
+    if authority.starts_with('[') {
+        if let Some(end) = authority.find(']') {
+            return &authority[..=end];
+        }
+    }
+    authority.split(':').next().unwrap_or_default()
+}
+
+/// Returns true when plain `http://` is permitted for `host`:
+/// localhost, loopback (`127.0.0.0/8`, `[::1]`), private LAN ranges
+/// (RFC 1918 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, RFC 4193 `fc00::/7`),
+/// and Tailscale (`100.64.0.0/10`, `*.ts.net`).
+pub fn is_plain_http_allowed_host(host: &str) -> bool {
+    let lower = host.to_ascii_lowercase();
+    if lower == "localhost" {
+        return true;
+    }
+    if let Some(prefix) = lower.strip_suffix(".ts.net") {
+        if !prefix.is_empty() && !prefix.starts_with('.') && !prefix.ends_with('.') {
+            return true;
+        }
+    }
+    if let Ok(ip) = lower.parse::<std::net::Ipv4Addr>() {
+        let octets = ip.octets();
+        let is_tailscale_cgnat = octets[0] == 100 && (octets[1] & 0b1100_0000) == 64;
+        return ip.is_loopback() || ip.is_private() || is_tailscale_cgnat;
+    }
+    if let Some(inner) = lower.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        if let Ok(ip) = inner.parse::<std::net::Ipv6Addr>() {
+            let is_ula = (ip.segments()[0] & 0xfe00) == 0xfc00;
+            return ip.is_loopback() || is_ula;
+        }
+    }
+    false
+}
+
 /// Validates and normalizes a remote Rapport server origin.
 ///
 /// Rules:
-/// - Must be an `https://` origin, OR `http://localhost` / `http://127.0.0.1` for local dev.
+/// - Must be an `https://` origin, OR `http://` for localhost, private LAN
+///   ranges, or Tailscale (`100.64.0.0/10`, `*.ts.net`).
 /// - Origin-only: no credentials (`user:pass@`), no non-root path, no query, no fragment.
 /// - Normalized to canonical `scheme://host[:port]` without a trailing slash.
 pub fn validate_and_normalize_origin(raw: &str) -> Result<String, String> {
@@ -102,7 +141,7 @@ pub fn validate_and_normalize_origin(raw: &str) -> Result<String, String> {
     let scheme = parsed.scheme();
     if scheme != "https" && scheme != "http" {
         return Err(
-            "Only https:// URLs (or http://localhost / http://127.0.0.1 for local dev) are allowed."
+            "Only https:// URLs (or http:// for localhost, private LAN, or Tailscale addresses) are allowed."
                 .to_string(),
         );
     }
@@ -123,14 +162,10 @@ pub fn validate_and_normalize_origin(raw: &str) -> Result<String, String> {
     }
 
     if scheme == "http" {
-        let lower_host = authority
-            .split(':')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        if lower_host != "localhost" && lower_host != "127.0.0.1" {
+        let raw_host = authority_host(authority);
+        if !is_plain_http_allowed_host(raw_host) || !is_plain_http_allowed_host(host) {
             return Err(
-                "Remote servers must use https:// (http:// is only allowed for localhost or 127.0.0.1)."
+                "Public servers must use https:// (http:// is only allowed for localhost, private LAN ranges, or Tailscale)."
                     .to_string(),
             );
         }
@@ -559,6 +594,42 @@ mod tests {
             validate_and_normalize_origin("http://localhost:80").unwrap(),
             "http://localhost"
         );
+        assert_eq!(
+            validate_and_normalize_origin("http://[::1]:3000/").unwrap(),
+            "http://[::1]:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://10.0.0.5:3000").unwrap(),
+            "http://10.0.0.5:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://172.16.0.10:3000").unwrap(),
+            "http://172.16.0.10:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://172.31.255.1").unwrap(),
+            "http://172.31.255.1"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://192.168.1.50:3000").unwrap(),
+            "http://192.168.1.50:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://100.64.0.1:3000").unwrap(),
+            "http://100.64.0.1:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://100.127.255.254:3000").unwrap(),
+            "http://100.127.255.254:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://crm.tail1234.ts.net:3000/").unwrap(),
+            "http://crm.tail1234.ts.net:3000"
+        );
+        assert_eq!(
+            validate_and_normalize_origin("http://[fd7a:115c:a1e0::1]:3000").unwrap(),
+            "http://[fd7a:115c:a1e0::1]:3000"
+        );
     }
 
     #[test]
@@ -568,7 +639,15 @@ mod tests {
             "   ",
             "rapport.example.org",
             "http://rapport.example.org",
-            "http://192.168.1.50:3000",
+            "http://8.8.8.8:3000",
+            "http://172.15.255.254:3000",
+            "http://172.32.0.1:3000",
+            "http://100.63.255.255:3000",
+            "http://100.128.0.1:3000",
+            "http://169.254.169.254",
+            "http://ts.net",
+            "http://.ts.net",
+            "http://evil-ts.net",
             "javascript:alert(1)",
             "file:///etc/passwd",
             "data:text/html,<script>alert(1)</script>",
