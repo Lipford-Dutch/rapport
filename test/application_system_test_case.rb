@@ -1,5 +1,6 @@
 require "test_helper"
 require_relative "support/chrome_storage_reset"
+require_relative "support/detached_node_retry"
 
 # Capybara waits 2 seconds by default, which a busy machine or CI runner exceeds.
 Capybara.default_max_wait_time = 10
@@ -26,6 +27,22 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 900 ] do |options|
     options.binary = chrome_bin if chrome_bin
     options.add_option("goog:loggingPrefs", { browser: "ALL" })
+    # No password manager. After a sign-in with a fixture password Chrome asks a
+    # breach service about it, and when the answer says "leaked" it opens a
+    # tab-modal "Change your password" dialog that drops every click and key
+    # sent to the page (issue #129). The answer arrives over the network at no
+    # fixed time, so whether a test's next click came before it was luck.
+    options.add_preference("credentials_enable_service", false)
+    options.add_preference("profile.password_manager_enabled", false)
+    options.add_preference("profile.password_manager_leak_detection", false)
+  end
+
+  # RAPPORT_SYSTEM_TEST_CPU_THROTTLE=6 runs the page N times slower, as on a
+  # starved CI runner, to bring out a test that acts before the page is ready.
+  CPU_THROTTLE = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_CPU_THROTTLE", 1))
+
+  setup do
+    page.driver.browser.execute_cdp("Emulation.setCPUThrottlingRate", rate: CPU_THROTTLE) if CPU_THROTTLE > 1
   end
 
   # No page a system test visits may trip the content security policy. Asked
@@ -48,10 +65,11 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     nil
   end
 
-  # A browser test that fails is run once more in a fresh browser session before
-  # it counts, and says so. Several of these tests fail about one run in ten on a
-  # busy runner, a different one each time (issue #129); a real break fails twice.
-  RETRIES = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_RETRIES", 1))
+  # RAPPORT_SYSTEM_TEST_RETRIES=1 runs a failing browser test once more in a
+  # fresh browser session before it counts, and says so. Off by default: the
+  # races behind issue #129 are fixed, so a failure is a failure. Kept for a
+  # maintainer chasing a new one.
+  RETRIES = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_RETRIES", 0))
 
   def run
     result = super
@@ -66,6 +84,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       break if result.passed?
     end
     result
+  end
+
+  # Runs the block (a click that loads a page), then waits until the page it
+  # left is gone. For an action that comes back to the same address showing the
+  # same things: an assertion alone would pass on the old page, and the next
+  # click would land on a node Turbo is about to replace.
+  def expecting_new_page
+    page.execute_script("document.body.dataset.leaving = ''")
+    yield
+    assert_no_selector "body[data-leaving]", visible: :all
   end
 
   # Opens a saved view from the list's Views menu.
