@@ -1,5 +1,6 @@
 require "test_helper"
 require_relative "support/chrome_storage_reset"
+require_relative "support/detached_node_retry"
 
 # Capybara waits 2 seconds by default, which a busy machine or CI runner exceeds.
 Capybara.default_max_wait_time = 10
