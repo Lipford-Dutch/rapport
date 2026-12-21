@@ -13,8 +13,8 @@ a company or a deal, or about nothing in particular.
   task**. The task is about that record.
 - **When logging an activity**: the composer's optional **Remind me** date
   creates a follow-up task for you about that record in the same submit.
-- **On the Tasks page**: the inline form sits at the top of the **Open** tab
-  and includes a searchable **About** picker so you can attach a task to a
+- **On the Tasks page**: the inline form sits at the top of the page, above
+  the **Open** and **Done** tabs, and includes a searchable **About** picker so you can attach a task to a
   contact, company or deal. Press ++c++ to open the full form with **Notes**.
 
 ## Doing a task

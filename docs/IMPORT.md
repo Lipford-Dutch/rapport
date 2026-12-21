@@ -122,9 +122,10 @@ start a map file from it. Exit codes: 0 every row imported, 4 a row failed
 
 ## Export
 
-Every list (contacts, companies, deals, tasks) has an Export button that
-downloads the list as it is shown: its saved view or tab, any filter chips
-added on top, its sort, and its custom columns. `bin/rapport export <type>
+**Export CSV** in the **...** menu of the contacts, companies and deals lists,
+and **Export** on the Tasks page, download the list as it is shown: its saved
+view or tab, any filter chips added on top and its sort, with every built-in
+field and the custom fields shown as columns. `bin/rapport export <type>
 [--csv|--json] [--all]` writes every record with every active custom field;
 `--view <key>` writes a saved view instead (exit 3 if no view has that key).
 Pack sample data (`packs/*/sample/*.csv`) is loaded by the same importer. Headers are the

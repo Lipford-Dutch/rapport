@@ -6,7 +6,7 @@ sits in the list's **Views** menu and in the sidebar.
 
 ## Filtering a list
 
-![The deals list with the Filter menu open: Field, Condition and Value, and an Add filter button; tabs along the top for Open, Won, Lost, Archived and three saved views](../assets/screens/deal-filter.png)
+![The deals list with the Filter menu open on Expected close: a Condition list, a date box and a list of relative dates for the Value, and an Add filter button; tabs along the top for Open, Won, Lost and Archived, then the Views menu](../assets/screens/deal-filter.png)
 
 1. Press **Filter** above the list.
 2. Pick a **Field**: a core field such as Stage or Owner, Tag, or a custom
@@ -51,8 +51,8 @@ and MCP accept the same filter grammar.
 
 **Last activity** is a date field on contacts, companies and deals: when a
 member last logged a call, note, meeting or message there. Editing a field or
-moving a deal to another stage does not change it, so "Last activity is less
-than @today-3" lists the records nobody has been in touch about for three
+moving a deal to another stage does not change it, so "Last activity is before
+3 days ago" (`@today-3`) lists the records nobody has been in touch about for three
 days. A record with no logged activity has no last activity, and a date filter
 leaves it out; sort by Last activity instead to see those first.
 
@@ -110,7 +110,7 @@ comes back if the pack is installed again.
 
 ## Grouping a view
 
-Pick a **Group by** field on the view's form, such as Stage, Owner or a
+Pick a **Group rows by** field on the view's form, such as Stage, Owner or a
 custom field, and the list shows a header row for each value, with how many
 records it holds and, on deals, their total value. Counts and totals are for
 the whole list, not only the page shown. Records with no value fall in a
@@ -118,6 +118,6 @@ the whole list, not only the page shown. Records with no value fall in a
 
 ## Exporting a view
 
-**Export** on a list downloads what the list shows: the view or tab, the
+**Export CSV** on a list downloads what the list shows: the view or tab, the
 filter chips on top of it, its sort and its custom columns. See
 [Import and export](import-export.md).

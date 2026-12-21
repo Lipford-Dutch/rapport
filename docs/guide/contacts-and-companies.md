@@ -9,13 +9,15 @@ have many contacts.
 **Contacts** and **Companies** in the sidebar open a table of each. Along the
 top:
 
-- **Tabs**: **Active**, then any [saved views](saved-views.md), then
-  **Archived**.
+- **Tabs**: **Active** and **Archived**, then a **Views** menu with your
+  [saved views](saved-views.md) and the team's. The view you have open shows
+  as a tab of its own.
 - **The count** of records the list shows.
-- **Import** and **Export**: see [Import and export](import-export.md).
-- **Filter**, **Tag** and **Columns**: narrow the list or add custom fields
-  as columns. See [Saved views and filters](saved-views.md).
-- **Save view**: keep the list as it is now, as a tab.
+- **Filter**, **Tag** and **Columns**: narrow the list, or choose which
+  columns it shows. See [Saved views and filters](saved-views.md).
+- **Save view**: keep the list as it is now, in the **Views** menu.
+- The **...** menu: **Find duplicates**, **Import CSV** and **Export CSV**.
+  See [Import and export](import-export.md).
 
 Click a column heading to sort by it; click again to reverse. A tag in the
 **Tags** column shows only the records with that tag.
@@ -78,22 +80,25 @@ appear in the form under their group headings.
 
 ## A contact's page
 
-![A contact's page: details, tags and custom fields on the left; on the right the deal, two open tasks with one overdue, the box to log an activity, and the timeline of a note from an agent, a meeting and a call](../assets/screens/contact-timeline.png)
+![A contact's page scrolled down: details, tags and custom fields on the left; on the right the open tasks form, the contact's two deals, the timeline with a note from an agent and a note from a member, and files](../assets/screens/contact-timeline.png)
 
 The left column holds the facts: **Details** (email, phone, title, company,
 owner, external ID, when it was created and updated), **Tags**, and each group of
 custom fields. Click a value, or the pencil beside it, to change just that
 field in place; **Save** keeps it and **Cancel** leaves it.
 
-The right column holds the work:
+The right column holds the work, from the top:
 
+- **The activity box**: log a note, call, meeting or message. See
+  [Activities and the timeline](activities.md).
+- **Open tasks**, with a short form to add one. See [Tasks](tasks.md).
 - **About this contact**: the contact's notes, or a link to add them.
 - **Deals**: the contact's deals, with **Add a deal**.
-- **Open tasks**, with a short form to add one. See [Tasks](tasks.md).
-- **Activity**: log a note, call, meeting or message, and read the timeline.
-  See [Activities and the timeline](activities.md).
+- **Activity**: the timeline.
+- **Files**: see [Photos, logos and files](photos-and-files.md).
 
-A company's page is the same, with its **Contacts** listed above its deals.
+A company's page is the same, with its **Contacts** listed below its deals,
+and a timeline that can also show what was logged on its contacts and deals.
 
 **Edit** opens the whole form. The **...** menu beside it holds **Merge into
 another contact…** (or company), and **Archive**, or **Restore** on an

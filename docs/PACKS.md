@@ -214,7 +214,7 @@ export holds the active templates only.
 A YAML list of follow-up task schedules (cadences). Starting a schedule on a
 deal or contact adds one ordinary task per step, due that many days after the
 start, owned by the deal's owner (or, on a contact, the member who started
-it). The tasks show up everywhere tasks do: the Tasks page, Needs attention,
+it). The tasks show up everywhere tasks do: the Tasks page, Today,
 the calendar feed, the CLI and the MCP server. Stopping a running schedule
 removes its open tasks and keeps the completed ones.
 

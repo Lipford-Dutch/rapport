@@ -1,11 +1,11 @@
 # rapport: Design
 
-How rapport looks and talks. Status: **v0.2.1 visual foundation (M9)**,
-updated 2026-12-08: Architectural Mineral surfaces, Prussian Ink accents, and
-a five-layer elevation scale. Once `app/assets/stylesheets/tokens.css` exists, that file
-is the source of truth for values; keep this doc for the names, rules, and
-patterns. Staged raw assets (font, Lucide icons, logos, app icons, starter
-component CSS) live in `docs/design/` until M0 installs them.
+How rapport looks and talks. Status: the v0.2.1 visual foundation (M9:
+Architectural Mineral surfaces, Prussian Ink accents, a five-layer elevation
+scale), with the patterns of the 2026-12-21 build run, updated 2026-12-21.
+`app/assets/stylesheets/tokens.css` is the source of truth for values; this
+doc keeps the names, rules and patterns. The raw assets the app copied from
+(font, Lucide icons, logos, app icons) stay in `docs/design/`.
 
 ## 1. Principles
 
@@ -235,8 +235,8 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
     out. The light / dark / system theme switch lives on the account page,
     the installed packs on Settings → Packs.
   - **Keyboard shortcuts** (inactive while typing in an input): `/` or `⌘K`
-    focus global search; `c` create on the current view; `g a` Needs
-    attention, `g c` Contacts, `g o` Companies, `g d` Deals, `g t` Tasks;
+    focus global search; `c` create on the current view; `g a` Today,
+    `g c` Contacts, `g o` Companies, `g d` Deals, `g t` Tasks;
     `?` opens a small dialog (the search dialog's look, `heading` title, a
     two-column list of `kbd` keys and what they do) listing the shortcuts the
     page has. The search dialog's footer (`meta`, `ink-muted`, a hairline
@@ -288,7 +288,9 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   over a `backdrop` with `backdrop-filter: blur(4px)`.
 - **Record table (M1, views in M4):** edge-to-edge hairline rows on
   `surface-100` separated by `1px solid var(--line)` horizontal dividers — no
-  outer rounded box. Above the table: saved views as tabs, active filters as
+  outer rounded box. Above the table: the built-in tabs, then a **Views**
+  menu holding the saved views (My views, Team views, New view; the open view
+  also shows as a tab with a `bookmark`), active filters as
   removable interactive chips that read as a phrase (`Tag is wholesale`), and
   quiet Filter, Tag, Columns, and `Save view` controls at the right (active
   ones in `brand-tint` / `brand`), with Import CSV and Export CSV behind a `⋯`
@@ -328,7 +330,38 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   - **A filter that cannot work** (text on a number, a date that is not a
     date) matches nothing, and a one-line note on `attention-tint` with
     `circle-alert` above the table says which filter and why.
-- **Pipeline select (deals list, board, new-deal form):** with more than one
+- **Typed filter controls:** the Filter menu (`280px`) and each row of the
+  saved-view form show Field, Condition and Value; Condition and Value follow
+  the field's kind: a date input with a select of relative days beside it
+  (`@today`, `@today-7`, `@today+7` …), a number input for numbers and money,
+  a select for stages, owners (Me first), pipelines, statuses, tags and select
+  options, Yes/No for a checkbox, text otherwise. Without JavaScript the
+  value is a plain text input. A value that cannot fit its field is refused
+  beside the field, as any form error. Chips read as a phrase in the field's
+  own terms ("Expected close is before Jan 5, 2027", "Owner is me").
+- **Column chooser:** the Columns menu (`240px`) lists every built-in and
+  custom column as checkboxes in a scrolling list (at most `320px` or 55% of
+  the window), Name ticked and `ink-muted` because it cannot be removed, then
+  Apply and a quiet Reset to default. The saved-view form shows the same
+  choice as a grid of checkboxes (`175px` columns, two on a phone) under
+  meta headings, beside a three-up row of Sort by, Direction and Group rows by.
+- **Duplicates page:** a hairline list of pairs, strongest first; each pair
+  has a header (what matched, in `meta` `ink-muted`; **Merge…** and a quiet
+  **Not duplicates**) above the two records side by side (avatar and name in
+  `brand`, 600, then their facts as `meta` term and value, cut with an
+  ellipsis). The records stack on a phone, where the buttons are 44px tall.
+- **Search results:** each result is the record's name and a one-line
+  summary of the fields a reader expects for its kind; when the match came
+  from elsewhere (a custom field, a tag, notes, an address) a second line in
+  `meta` `ink-secondary` names that field ("*Field*:", label `ink-muted`,
+  600) before the matching text, at most two lines. Raw index text and external
+  IDs never show. An empty search shows a short hint and the shortcuts.
+- **Reports:** the Pipeline select in the heading; Period as quiet tabs and a
+  **Deals of** owner select side by side above the tiles. Each section's
+  heading carries a quiet **CSV** download. Every table row is a link to the
+  deals behind it (inherits the cell colour, `brand` and underlined on hover
+  and focus; 44px tall on a phone).
+- **Pipeline select (deals list, board, new-deal form, Reports):** with more than one
   pipeline, a select at the right of the page heading, before the page's
   buttons; the same control on a phone. Choosing opens the pipeline. One row
   of tabs remains under the heading (Open, Won, Lost, Archived, Views).
@@ -374,17 +407,34 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   live region says "Moved *deal* to *stage*". An Owner select (Everyone, Mine,
   each member) sits beside the pipeline select and narrows cards, counts and
   totals.
-- **Tasks & Needs attention (M2):** edge-to-edge hairline rows on
+- **Tasks & Today (M2):** edge-to-edge hairline rows on
   `surface-100` (no outer box): checkbox, title, linked record, due date,
   owner. Overdue tasks carry a `danger` on `danger-tint` exception chip
   (`Overdue · 2d`); tasks due today carry `attention` on `attention-tint`
-  (`Today`). The Today page (`/attention`, M15; "Needs attention" before)
+  (`Today`). The Today page (`/today` and `/`, M15; "Needs attention" before)
   leads with four `report-metric` tiles (a tile with work waiting takes
-  `attention-tint`), then overdue and due-today tasks, rotting deals, open
-  deals that have no next task (ten, then a link), and the last ten
-  member-written activities. Today and Tasks open on `Mine`, with a
-  `Mine | Team` segmented filter; the sidebar badge counts only the member's
-  own due tasks and rotting deals.
+  `attention-tint`; on a phone the tiles become one summary line on
+  `surface-200`), then the Get started panel on a new install, overdue and
+  due-today tasks, Coming up (the next seven days under `meta` day headings),
+  rotting deals, open deals that have no next task (ten, then a link), and
+  the last ten member-written activities. Today and Tasks open on `Mine`,
+  with a `Mine | Team` segmented filter; the sidebar badge counts only the
+  member's own due tasks and rotting deals.
+  - A task row keeps the record it is about beside the title (`meta`,
+    `ink-muted`), then a quiet note icon that opens the task's notes in a
+    floating panel, then one date column (a chip for overdue and today, a
+    plain date otherwise, and the time in `ink-secondary` when set), the
+    owner, and the quiet Tomorrow, Next week and pencil buttons. On a phone
+    and on any coarse pointer the checkbox, snoozes, pencil and note icon are
+    44px targets.
+  - The Tasks page groups open tasks under Overdue, Today, This week and
+    Later, with one inline form (Task, About picker, Due, Time, Owner) above
+    the Open and Done tabs.
+  - **Get started panel:** a `surface-100` card (`line` edge, `radius-lg`,
+    `shadow-xs`) with a `heading` title, "*n* of 4 done" and a quiet Dismiss;
+    each step is a hairline row with a 20px round check (filled `won` when
+    done, the label then `ink-muted` and struck through) and its links at the
+    right.
 - **Stage editor (Pipelines page):** one hairline table per pipeline whose
   cells are inputs, saved by one button; Up, Down and Hide are quiet buttons of
   the same form, so nothing typed is lost. A hidden stage's inputs are

@@ -23,6 +23,8 @@ research rather than from people in the trade carries a note saying so. A link
 at the top goes to **Pipelines**, where the stages packs added are changed. See
 [Changing a pipeline's stages](../guide/deals.md#changing-a-pipelines-stages).
 
+![The Packs page in Settings: the general pack installed with Reinstall / update, and the auto-dealer pack with its counts, its note that it was built from published sources, Load sample data, Make this the main pipeline and Install pack](../assets/screens/packs.png)
+
 To install one:
 
 1. Open **Preview what this pack adds** to see its stages, fields, views and
@@ -30,7 +32,7 @@ To install one:
 2. Tick **Load sample data** if you want the invented records.
 3. Leave **Make this the main pipeline** ticked for the board and new deals to
    open on this pack's pipeline, or untick it to add the pipeline as a second
-   tab.
+   one, picked from the **Pipeline** select on the board and the deals list.
 4. Press **Install pack**.
 
 An installed pack shows **Installed**, and its own card carries **Reinstall /
@@ -45,6 +47,7 @@ bin/rapport pack list                                   # installed packs, and t
 bin/rapport pack validate packs/auto-dealer             # check it without installing
 bin/rapport pack install packs/auto-dealer              # pipeline, fields, views, templates
 bin/rapport pack install packs/auto-dealer --sample --primary
+bin/rapport pack install auto-dealer                    # a name from pack list works too
 ```
 
 `--sample` loads the sample data and `--primary` makes the pack's pipeline the

@@ -51,7 +51,8 @@ This works before anything is reachable from outside:
 bin/rapport user add --name "Your Name" --email you@example.com --role owner
 ```
 
-It asks for the password twice. Once any account exists, the first-run screen
+It asks for the password once, without showing it as you type (or reads it
+from standard input), and the first account is an owner. Once any account exists, the first-run screen
 is gone and every page asks for a sign-in. The general pack is already
 installed; to add its sample records, or another pack:
 

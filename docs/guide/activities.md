@@ -6,22 +6,25 @@ or a deal, and it joins that record's **timeline**.
 
 ## Logging one
 
-At the bottom of every contact, company and deal page is the **Activity**
-section:
+At the top of the right-hand column of every contact, company and deal page
+is the activity box:
 
 1. Pick the kind: **Note**, **Call**, **Meeting** or **Message**.
 2. Write what happened in the box ("What happened?").
-3. Press **Log activity**.
+3. Leave **When** blank for now, or set the date and time it happened.
+4. Optionally, set **Remind me** to a date: a follow-up task about the record
+   is added for you in the same step (see [Tasks](tasks.md)).
+5. Press **Log activity**.
 
-It appears at the top of the timeline straight away, with your name, the kind
-and the time.
+It appears at the top of the timeline, the **Activity** section further down
+the page, straight away, with your name, the kind and the time.
 
 ## Reading the timeline
 
 The timeline lists the record's activities, newest first. Each entry shows who
 logged it, its kind, when, and the text.
 
-![The Activity section of a contact: the kind picker and text box, then three entries: a note logged by an agent on behalf of a member, a meeting and a call](../assets/screens/contact-timeline.png)
+![A contact's page scrolled down: open tasks, deals, and the Activity timeline with a note an agent logged for a member (Claude Code · Sam Rivera) above a note the member logged](../assets/screens/contact-timeline.png)
 
 Some entries are written for you:
 
