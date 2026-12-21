@@ -21,6 +21,7 @@
   <span class="view-bar__count"><%= pluralize(@page.total_count, "company") %></span>
   <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { companies_path(p) }, import_type: "Company" %>
 </div>
+<%= render "shared/list_notes", notes: @list_notes %>
 
 <% if @companies.any? %>
   <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { companies_path(p) },

@@ -136,3 +136,4 @@
 @media (max-width: 640px) {
   .bulk-check, .bulk-bar { display: none; }
 }
+.list-note { margin: 0 0 var(--space-3); }

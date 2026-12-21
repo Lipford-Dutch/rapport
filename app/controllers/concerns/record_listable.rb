@@ -62,12 +62,13 @@ module RecordListable
       filters << { "field" => "tag", "op" => "eq", "value" => @tag_filter } if @tag_filter.present?
 
       sort_field = @sort.to_s.start_with?("custom:") ? "custom.#{@sort.delete_prefix('custom:')}" : @sort
-      Rapport::Views::Query.new(
+      query = Rapport::Views::Query.new(
         record_type: @record_type,
         base_scope: scope,
         filters: filters,
         sort: { "field" => sort_field, "direction" => @direction }
-      ).relation
+      )
+      query.relation.tap { @list_notes = query.notes }
     end
 
     def resolve_active_filters(record_type)
