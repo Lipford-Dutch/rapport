@@ -3,6 +3,13 @@ module DealsHelper
     tag.span(number_to_currency(amount || 0), class: "num")
   end
 
+  # Every view writes amounts in the workspace currency (Settings > General),
+  # including the views that call number_to_currency themselves. Options given
+  # here (precision: 0) still apply.
+  def number_to_currency(number, options = {})
+    super(number, Rapport::Money.options(precision: options[:precision]).merge(options.except(:precision)))
+  end
+
   # The deal's state as plain text (no dot) for an open stage, or an exception chip once won or lost.
   def deal_state(deal)
     case deal.status

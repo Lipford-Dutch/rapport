@@ -1,0 +1,22 @@
+<% content_for :title, "General settings" %>
+
+<%= render "shared/page_heading", title: "General",
+  subtitle: "Settings for the whole workspace. Only owners change them." %>
+
+<section class="fact-group" aria-labelledby="general-settings-heading">
+  <h2 id="general-settings-heading" class="fact-group__title">Workspace</h2>
+  <%= form_with url: general_settings_path, method: :patch, scope: :settings, class: "form form--narrow" do |form| %>
+    <div class="field">
+      <%= form.label :currency, "Currency" %>
+      <%= form.select :currency, Rapport::Money.codes.map { |code| [ Rapport::Money.label(code), code ] }, { selected: @currency },
+        class: "input", "aria-describedby": "currency-hint" %>
+      <p class="hint" id="currency-hint">
+        How every amount is written: <span class="num"><%= Rapport::Money.format(4200, code: Rapport::Money.code) %></span>.
+        Changing it does not convert any value. The API and MCP keep returning plain numbers.
+      </p>
+    </div>
+    <div class="actions">
+      <%= form.submit "Save settings", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
