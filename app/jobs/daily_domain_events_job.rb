@@ -1,7 +1,8 @@
 # Daily Solid Queue recurring job that:
 # 1. Emits deduplicated deal.rotting events for open active deals past their stage's rotting_days.
 # 2. Emits deduplicated task.due events for open tasks due today or overdue.
-# 3. Prunes DomainEvent records older than the configured retention window (default 30 days).
+# 3. Prunes DomainEvent records and webhook delivery logs older than the configured retention window (default 30 days).
+# 4. Releases deliveries still held by a webhook that is active again (a release cut short by a restart).
 class DailyDomainEventsJob < ApplicationJob
   queue_as :default
 
@@ -12,6 +13,7 @@ class DailyDomainEventsJob < ApplicationJob
     rotting_count = emit_rotting_deals!(date, date_key)
     due_task_count = emit_due_tasks!(date, date_key)
     pruned_count = DomainEvent.prune!(retention_days: retention_days)
+    Webhook.active.with_held_deliveries.find_each { |webhook| ReleaseHeldWebhookDeliveriesJob.perform_later(webhook.id) }
 
     {
       date: date_key,

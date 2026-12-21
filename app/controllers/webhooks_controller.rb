@@ -7,6 +7,7 @@ class WebhooksController < ApplicationController
   def index
     @new_webhook = Webhook.new(active: true, event_types: [ "*" ])
     @webhooks = Webhook.ordered.to_a
+    @held_counts = WebhookDelivery.held.group(:webhook_id).count
   end
 
   def show
@@ -20,9 +21,11 @@ class WebhooksController < ApplicationController
       @created_secret = @new_webhook.revealed_secret
       @new_webhook = Webhook.new(active: true, event_types: [ "*" ])
       @webhooks = Webhook.ordered.to_a
+      @held_counts = WebhookDelivery.held.group(:webhook_id).count
       render :index, status: :created
     else
       @webhooks = Webhook.ordered.to_a
+      @held_counts = WebhookDelivery.held.group(:webhook_id).count
       render :index, status: :unprocessable_content
     end
   end

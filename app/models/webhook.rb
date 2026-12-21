@@ -22,6 +22,16 @@ class Webhook < ApplicationRecord
 
   scope :active, -> { where(active: true) }
   scope :ordered, -> { order(created_at: :desc, id: :desc) }
+  scope :with_held_deliveries, -> { where(id: WebhookDelivery.held.select(:webhook_id)) }
+
+  after_update_commit :release_held_later, if: -> { saved_change_to_active?(to: true) }
+
+  # Every subscribed webhook gets a delivery; a paused one holds it until resumed.
+  def self.dispatch!(domain_event)
+    find_each do |webhook|
+      webhook.enqueue_delivery!(domain_event: domain_event) if webhook.subscribed_to?(domain_event.event_type)
+    end
+  end
 
   def subscribed_to?(event_type)
     types = Array(event_types).map(&:to_s).reject(&:empty?)
@@ -42,10 +52,24 @@ class Webhook < ApplicationRecord
       event_id: "evt_#{domain_event.id}_#{SecureRandom.hex(4)}",
       event_type: domain_event.event_type,
       payload: domain_event.webhook_payload,
-      status: "pending"
+      status: active? ? "pending" : "held"
     )
-    DeliverWebhookJob.perform_later(delivery.id)
+    DeliverWebhookJob.perform_later(delivery.id) if active?
     delivery
+  end
+
+  def held_count
+    deliveries.held.count
+  end
+
+  # Sends held deliveries one at a time in the order they were raised.
+  def release_held!
+    deliveries.held.find_each do |delivery| # find_each walks ids upward: event order
+      break unless self.class.where(id: id, active: true).exists?
+
+      delivery.update!(status: "pending")
+      DeliverWebhookJob.perform_now(delivery.id)
+    end
   end
 
   def enqueue_ping!(by: Current.user)
@@ -87,6 +111,10 @@ class Webhook < ApplicationRecord
   end
 
   private
+    def release_held_later
+      ReleaseHeldWebhookDeliveriesJob.perform_later(id) if deliveries.held.exists?
+    end
+
     def assign_secret
       return if secret.present?
 

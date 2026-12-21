@@ -29,7 +29,12 @@
 
       <div class="field">
         <%= form.label :active, "Active" %>
-        <%= form.select :active, [ [ "Active", true ], [ "Paused", false ] ], {}, class: "input" %>
+        <%= form.select :active, [ [ "Active", true ], [ "Paused", false ] ], {}, class: "input", aria: { describedby: "webhook-paused-help" } %>
+        <p class="hint" id="webhook-paused-help">
+          While paused, events wait here and are sent in order when you resume; any older than <%= pluralize(Rapport::Settings.event_retention_days, "day") %> are dropped.
+          <% held = @webhook.held_count %>
+          <% if held.positive? %><strong><%= held == 1 ? "1 delivery is waiting." : "#{held} deliveries are waiting." %></strong><% end %>
+        </p>
       </div>
     </div>
 
@@ -73,6 +78,8 @@
                   <span>Succeeded</span>
                 <% elsif delivery.status == "failed" %>
                   <span class="chip chip--lost">Failed</span>
+                <% elsif delivery.status == "held" %>
+                  <span class="chip">Waiting</span>
                 <% else %>
                   <span class="chip">Pending</span>
                 <% end %>

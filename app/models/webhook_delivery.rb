@@ -1,7 +1,8 @@
 # One outbound delivery attempt sequence for a Webhook + event payload.
 # Stores response metadata (4 KB cap) and supports manual Replay from /webhooks/:id.
+# "held" waits for a paused webhook to be resumed.
 class WebhookDelivery < ApplicationRecord
-  STATUSES = %w[pending succeeded failed].freeze
+  STATUSES = %w[pending held succeeded failed].freeze
 
   belongs_to :webhook
   belongs_to :domain_event, optional: true
@@ -11,6 +12,7 @@ class WebhookDelivery < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   scope :recent, -> { order(created_at: :desc, id: :desc) }
+  scope :held, -> { where(status: "held") }
 
   def replay!
     replayed = webhook.deliveries.create!(

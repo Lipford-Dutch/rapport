@@ -87,17 +87,16 @@ class DomainEvent < ApplicationRecord
     nil
   end
 
+  # Webhook delivery logs carry their own copy of the payload, so they go on
+  # the same retention; held deliveries older than that are dropped too.
   def self.prune!(retention_days: Rapport::Settings.event_retention_days)
     cutoff = retention_days.to_i.days.ago
+    WebhookDelivery.where(created_at: ...cutoff).delete_all
     older_than(cutoff).delete_all
   end
 
   def dispatch_webhooks!
-    Webhook.active.find_each do |webhook|
-      next unless webhook.subscribed_to?(event_type)
-
-      webhook.enqueue_delivery!(domain_event: self)
-    end
+    Webhook.dispatch!(self)
   end
 
   def webhook_payload

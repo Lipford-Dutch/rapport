@@ -1,6 +1,7 @@
 # Delivers a single WebhookDelivery over HTTP POST via Solid Queue with
 # exponential/polynomial backoff retries (5 attempts total).
-# Blocked SSRF addresses fail immediately without retrying.
+# Blocked SSRF addresses fail immediately without retrying; a host that does not
+# resolve is retried. A paused webhook holds the delivery until it is resumed.
 class DeliverWebhookJob < ApplicationJob
   queue_as :default
 
@@ -8,8 +9,8 @@ class DeliverWebhookJob < ApplicationJob
 
   def perform(delivery_id)
     delivery = WebhookDelivery.includes(:webhook).find_by(id: delivery_id)
-    return unless delivery
-    return unless delivery.webhook&.active?
+    return unless delivery&.webhook
+    return delivery.update!(status: "held") unless delivery.webhook.active?
 
     webhook = delivery.webhook
     attempt = delivery.attempt_count + 1
