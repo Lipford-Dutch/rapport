@@ -13,6 +13,44 @@ module Rapport
         "deal" => "Deal"
       }.freeze
 
+      CORE_COLUMNS = {
+        "Contact" => %w[
+          id first_name last_name email phone title notes company_id
+          external_id archived_at created_at updated_at custom_values last_activity_at
+        ].freeze,
+        "Company" => %w[
+          id name website phone address notes
+          external_id archived_at created_at updated_at custom_values last_activity_at
+        ].freeze,
+        "Deal" => %w[
+          id name contact_id company_id value owner_id pipeline_id stage_id
+          status closed_at lost_reason expected_close_on
+          external_id archived_at created_at updated_at custom_values last_activity_at
+        ].freeze
+      }.freeze
+
+      def self.core_columns_for(record_type)
+        base = CORE_COLUMNS.fetch(record_type, [])
+        model = case record_type
+        when "Contact" then Contact
+        when "Company" then Company
+        when "Deal" then Deal
+        end
+        return base unless model && table_available?(model)
+
+        base | model.column_names
+      end
+
+      def self.table_available?(model)
+        config = model.connection_db_config
+        db_path = config.database
+        return false if db_path != ":memory:" && !(File.file?(db_path) && File.size(db_path).positive?)
+
+        model.table_exists?
+      rescue ActiveRecord::ActiveRecordError
+        false
+      end
+
       SAMPLE_FILE_MAP = {
         "companies.csv" => "Company",
         "contacts.csv" => "Contact",

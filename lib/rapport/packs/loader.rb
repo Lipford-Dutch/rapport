@@ -3,8 +3,32 @@ require "yaml"
 module Rapport
   module Packs
     # Reads a pack folder into a Pack value object without touching the database.
-    # Rejects symlinks, path escapes, oversized files, and unsafe YAML constructs.
+    # Rejects symlinks, path escapes, oversized files, non-UTF-8 files, deeply
+    # nested YAML and unsafe YAML constructs; strips UTF-8 BOMs.
     class Loader
+      BOM = "\xEF\xBB\xBF".b
+      MAX_YAML_DEPTH = 12
+
+      class DepthGuard < Psych::Handler
+        class TooDeep < StandardError; end
+
+        def initialize(max_depth)
+          @max_depth = max_depth
+          @depth = 0
+        end
+
+        def start_mapping(*); enter; end
+        def start_sequence(*); enter; end
+        def end_mapping; @depth -= 1; end
+        def end_sequence; @depth -= 1; end
+
+        private
+          def enter
+            @depth += 1
+            raise TooDeep if @depth > @max_depth
+          end
+      end
+
       def self.load(dir)
         new(dir).load
       end
@@ -116,6 +140,33 @@ module Rapport
           resolved
         end
 
+        def read_utf8(rel, path)
+          bytes = File.binread(path)
+          bytes = bytes.byteslice(BOM.bytesize..) if bytes.start_with?(BOM)
+          text = bytes.force_encoding(Encoding::UTF_8)
+          unless text.valid_encoding?
+            @errors << "#{rel}: invalid UTF-8"
+            return nil
+          end
+          if text.include?("\u0000")
+            @errors << "#{rel}: contains null bytes"
+            return nil
+          end
+
+          text
+        end
+
+        def safe_load_yaml(rel, content, label: "YAML")
+          Psych::Parser.new(DepthGuard.new(MAX_YAML_DEPTH)).parse(content)
+          YAML.safe_load(content, permitted_classes: [], permitted_symbols: [], aliases: false)
+        rescue DepthGuard::TooDeep
+          @errors << "#{rel}: #{label} is nested deeper than #{MAX_YAML_DEPTH} levels"
+          nil
+        rescue Psych::DisallowedClass, Psych::AliasesNotEnabled, Psych::SyntaxError, SystemStackError => e
+          @errors << "#{rel}: invalid #{label} (#{e.message})"
+          nil
+        end
+
         def read_yaml(rel, required:)
           path = safe_file_path(rel)
           unless path
@@ -125,14 +176,10 @@ module Rapport
             return nil
           end
 
-          content = File.read(path, encoding: "UTF-8")
-          YAML.safe_load(content, permitted_classes: [], permitted_symbols: [], aliases: false)
-        rescue Psych::DisallowedClass, Psych::AliasesNotEnabled, Psych::SyntaxError => e
-          @errors << "#{rel}: invalid YAML (#{e.message})"
-          nil
-        rescue Encoding::InvalidByteSequenceError, ArgumentError => e
-          @errors << "#{rel}: invalid UTF-8 (#{e.message})"
-          nil
+          content = read_utf8(rel, path)
+          return nil unless content
+
+          safe_load_yaml(rel, content)
         end
 
         def read_templates
@@ -152,8 +199,11 @@ module Rapport
               next
             end
 
+            content = read_utf8(rel, path)
+            next unless content
+
             key = File.basename(filename, File.extname(filename))
-            entries << parse_template(rel, key, File.read(path, encoding: "UTF-8"))
+            entries << parse_template(rel, key, content)
           end
           entries.compact
         end
@@ -165,12 +215,11 @@ module Rapport
             return nil
           end
 
-          front = YAML.safe_load(match[1], permitted_classes: [], permitted_symbols: [], aliases: false)
+          front = safe_load_yaml(rel, match[1], label: "front matter YAML")
+          return nil if front.nil? && @errors.last&.start_with?("#{rel}:")
+
           body = match[2].to_s.strip
           { "file" => rel, "key" => key, "front" => front, "body" => body }
-        rescue Psych::DisallowedClass, Psych::AliasesNotEnabled, Psych::SyntaxError => e
-          @errors << "#{rel}: invalid front matter YAML (#{e.message})"
-          nil
         end
 
         def read_samples

@@ -138,7 +138,7 @@ module Rapport
           else
             check_length("pipelines.yml", "#{p_path}.key", pkey)
             seen_pipelines[pkey] = true
-            validate_pipeline_owner(p_path, pkey, pipeline) if @check_db
+            validate_pipeline_owner(p_path, pkey, pipeline) if @check_db || Schema.table_available?(Pipeline)
           end
 
           if !pipeline["name"].is_a?(String) || pipeline["name"].strip.empty?
@@ -230,6 +230,8 @@ module Rapport
           fkey = field["key"]
           if !fkey.is_a?(String) || !Schema::FIELD_KEY_FORMAT.match?(fkey)
             add_error("fields.yml", "#{path}.key", "must use lowercase letters, numbers, and underscores, starting with a letter")
+          elsif Schema.core_columns_for(record_type).include?(fkey)
+            add_error("fields.yml", "#{path}.key", "#{fkey.inspect} is a core #{record_type.downcase} field and cannot be used as a custom field key")
           elsif seen[fkey]
             add_error("fields.yml", "#{path}.key", "duplicate field key #{fkey.inspect}")
           else

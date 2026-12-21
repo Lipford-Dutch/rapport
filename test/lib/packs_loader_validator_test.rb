@@ -156,4 +156,91 @@ class PacksLoaderValidatorTest < ActiveSupport::TestCase
       end
     end
   end
+
+  test "loader refuses non-UTF-8 YAML or templates and deeply nested YAML with errors, and strips UTF-8 BOM" do
+    # Non-UTF-8 YAML
+    Dir.mktmpdir do |dir|
+      File.binwrite(File.join(dir, "pack.yml"), "---\nname: bad-utf8\nversion: 1.0.0\ndescription: Jos\xE9\nformat: 1\n".b)
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("pack.yml: invalid UTF-8") }, errors.inspect
+    end
+
+    # Non-UTF-8 template
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: bad-tpl\nversion: 1.0.0\ndescription: Test\nformat: 1\n")
+      FileUtils.mkdir_p(File.join(dir, "templates"))
+      File.binwrite(File.join(dir, "templates", "hello.md"), "---\nname: Hello\nkind: note\n---\n\nJos\xE9\n".b)
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("templates/hello.md: invalid UTF-8") }, errors.inspect
+    end
+
+    # Deeply nested YAML
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: deep-yaml\nversion: 1.0.0\ndescription: Test\nformat: 1\n")
+      deep = ("[" * 50) + "1" + ("]" * 50)
+      File.write(File.join(dir, "fields.yml"), deep)
+      pack = Rapport::Packs::Loader.load(dir)
+      errors = Rapport::Packs::Validator.validate(pack)
+      assert errors.any? { |e| e.include?("fields.yml:") && e.include?("nested deeper") }, errors.inspect
+    end
+
+    # UTF-8 BOM on YAML and template is stripped cleanly
+    Dir.mktmpdir do |dir|
+      bom = "\xEF\xBB\xBF".b
+      File.binwrite(File.join(dir, "pack.yml"), bom + "---\nname: bom-ok\nversion: 1.0.0\ndescription: BOM test\nformat: 1\n".b)
+      File.binwrite(File.join(dir, "fields.yml"), bom + "---\ncontact:\n- key: region\n  label: Region\n  type: text\n".b)
+      FileUtils.mkdir_p(File.join(dir, "templates"))
+      File.binwrite(File.join(dir, "templates", "hi.md"), bom + "---\nname: Hi\nkind: note\n---\n\nHello there\n".b)
+      pack = Rapport::Packs::Loader.load(dir)
+      assert_empty Rapport::Packs::Validator.validate(pack)
+    end
+  end
+
+  test "validator refuses custom field keys that collide with core columns" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: core-clash\nversion: 1.0.0\ndescription: Test\nformat: 1\n")
+      File.write(File.join(dir, "fields.yml"), <<~YAML)
+        ---
+        contact:
+        - key: email
+          label: Email
+          type: email
+        - key: first_name
+          label: First
+          type: text
+        company:
+        - key: name
+          label: Name
+          type: text
+        deal:
+        - key: value
+          label: Amount
+          type: currency
+        - key: id
+          label: ID
+          type: text
+      YAML
+
+      errors = Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(dir))
+      assert errors.any? { |e| e.include?("fields.yml: contact[0].key:") && e.include?("core") }, errors.inspect
+      assert errors.any? { |e| e.include?("fields.yml: contact[1].key:") && e.include?("core") }, errors.inspect
+      assert errors.any? { |e| e.include?("fields.yml: company[0].key:") && e.include?("core") }, errors.inspect
+      assert errors.any? { |e| e.include?("fields.yml: deal[0].key:") && e.include?("core") }, errors.inspect
+      assert errors.any? { |e| e.include?("fields.yml: deal[1].key:") && e.include?("core") }, errors.inspect
+    end
+  end
+
+  test "validator reports a pipeline key owned by an installed pack without check_db: true" do
+    Pipeline.find_by!(key: "default").update!(pack_name: "general")
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: rival\nversion: 1.0.0\ndescription: Rival\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), "---\n- key: default\n  name: Rival\n  stages:\n  - key: s1\n    name: Stage 1\n")
+
+      errors = Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(dir))
+      assert errors.any? { |e| e.include?("pipelines.yml: [0].key:") && e.include?("belongs to the general pack") }, errors.inspect
+    end
+  end
 end
