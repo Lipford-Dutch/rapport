@@ -43,9 +43,9 @@ class ContactsController < ApplicationController
     end
   end
 
-  # The form's check, as the email is typed.
+  # The form's check, as the email or phone is typed.
   def duplicates
-    render_duplicates(Contact.new(params.permit(:email)))
+    render_duplicates(Contact.new(params.permit(:email, :phone)))
   end
 
   def edit

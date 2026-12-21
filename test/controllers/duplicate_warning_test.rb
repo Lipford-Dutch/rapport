@@ -77,4 +77,24 @@ class DuplicateWarningTest < ActionDispatch::IntegrationTest
     get duplicates_contacts_path(email: "x@x.example")
     assert_no_match "<script>", response.body
   end
+
+  test "duplicate warning on new contact and company forms matches on phone digits" do
+    existing_contact = Contact.create!(first_name: "Phone", last_name: "Match", phone: "+1 (555) 234-5678")
+    existing_company = Company.create!(name: "Phone Co", phone: "(555) 876-5432")
+
+    get duplicates_contacts_path(phone: "5552345678")
+    assert_response :success
+    assert_select "turbo-frame#duplicates a[href='#{contact_path(existing_contact)}']", "Phone Match"
+
+    get duplicates_contacts_path(phone: "555-234") # fewer than 7 digits does not match
+    assert_select "turbo-frame#duplicates > *", 0
+
+    get duplicates_companies_path(phone: "+1 555.876.5432")
+    assert_response :success
+    assert_select "turbo-frame#duplicates a[href='#{company_path(existing_company)}']", "Phone Co"
+
+    post contacts_path, params: { contact: { first_name: "Another", phone: "555.234.5678" } }
+    follow_redirect!
+    assert_select ".duplicate-note a[href='#{contact_path(existing_contact)}']", "Phone Match"
+  end
 end

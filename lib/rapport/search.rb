@@ -20,14 +20,38 @@ module Rapport
     LOCAL_DIGITS = 7
     PHONE_QUERY = %r{\A[\d\s().+\-/]+\z}
 
-    Result = Data.define(:record_type, :record_id, :title, :snippet, :archived, :record) do
+    Result = Data.define(:record_type, :record_id, :title, :summary, :matched_field, :matched_value, :snippet, :archived, :record) do
+      def plain_summary
+        summary.delete(MARK_START + MARK_END)
+      end
+
+      def summary_parts
+        split_marked(summary)
+      end
+
+      def plain_matched_value
+        matched_value&.delete(MARK_START + MARK_END)
+      end
+
+      def matched_value_parts
+        matched_value ? split_marked(matched_value) : []
+      end
+
+      def matched_in
+        matched_field ? { field: matched_field, value: plain_matched_value } : nil
+      end
+
       def plain_snippet
         snippet.delete(MARK_START + MARK_END)
       end
 
       # Splits the snippet into [text, highlighted?] pairs for rendering.
       def snippet_parts
-        snippet.split(/(#{MARK_START}[^#{MARK_END}]*#{MARK_END})/o).reject(&:empty?).map do |part|
+        split_marked(snippet)
+      end
+
+      def split_marked(text)
+        text.to_s.split(/(#{MARK_START}[^#{MARK_END}]*#{MARK_END})/o).reject(&:empty?).map do |part|
           part.start_with?(MARK_START) ? [ part.delete(MARK_START + MARK_END), true ] : [ part, false ]
         end
       end
@@ -50,6 +74,8 @@ module Rapport
           record_type: record_type,
           record_id: record_id,
           title: title,
+          summary: plain_summary,
+          matched_in: matched_in,
           snippet: plain_snippet,
           archived: archived,
           subject_type: subject&.class&.name,
@@ -218,25 +244,28 @@ module Rapport
         ORDER BY bm25(search_entries, 0.0, 0.0, 10.0, 1.0, 1.0), record_type, CAST(record_id AS INTEGER)
         LIMIT ?
       SQL
-      build_results(rows)
+      build_results(rows, text)
     end
 
-    def build_results(rows)
+    def build_results(rows, query_text = "")
       records = load_records(rows)
-      rows.filter_map do |type, id, title, snippet|
+      rows.filter_map do |type, id, title, raw_snippet|
         record = records.dig(type, id.to_i)
         next unless record
+        next if record.is_a?(Task) && record.subject_id && !record.subject
 
-        # Only the title is indexed. Resolve context live after merges and renames.
-        if record.is_a?(Task)
-          next if record.subject_id && !record.subject
-
-          snippet = [ record.subject&.search_title, "Due #{record.due_on.iso8601}", ("Done" if record.done?) ].compact.join(" · ")
-        end
+        explanation = Explainer.explain(record, query_text, raw_snippet: raw_snippet)
 
         Result.new(
-          record_type: type, record_id: id.to_i, title: title, snippet: snippet.to_s,
-          archived: archived?(record), record: record
+          record_type: type,
+          record_id: id.to_i,
+          title: title,
+          summary: explanation.summary,
+          matched_field: explanation.matched_field,
+          matched_value: explanation.matched_value,
+          snippet: explanation.snippet,
+          archived: archived?(record),
+          record: record
         )
       end
     end
@@ -248,7 +277,13 @@ module Rapport
 
         ids = group.map { |row| row[1].to_i }
         scope = model.where(id: ids)
-        scope = scope.includes(:subject) if %w[Activity Task].include?(type)
+        scope = case type
+        when "Contact" then scope.includes(:company, :tags)
+        when "Company" then scope.includes(:tags)
+        when "Deal" then scope.includes(:contact, :company, :stage, :tags)
+        when "Activity", "Task" then scope.includes(:subject)
+        else scope
+        end
         found[type] = scope.index_by(&:id)
       end
     end

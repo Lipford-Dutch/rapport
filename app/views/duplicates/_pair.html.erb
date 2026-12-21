@@ -1,0 +1,48 @@
+<%# One likely duplicate pair shown side by side. Locals: pair, record_type_param, page_number. %>
+<% merge_url = pair.first.is_a?(Contact) ? merge_contact_path(pair.second, into: pair.first.id) : merge_company_path(pair.second, into: pair.first.id) %>
+<li class="duplicate-pair" data-pair="<%= pair.first.id %>-<%= pair.second.id %>">
+  <div class="duplicate-pair__header">
+    <span class="duplicate-pair__reason"><%= pair.reasons.join(" · ") %></span>
+    <div class="duplicate-pair__actions">
+      <%= link_to "Merge…", merge_url, class: "button button--primary" %>
+      <%= button_to "Not duplicates",
+            dismiss_duplicate_path(record_type: record_type_param),
+            params: { first_id: pair.first.id, second_id: pair.second.id, page: (page_number if page_number > 1) },
+            class: "button" %>
+    </div>
+  </div>
+
+  <div class="duplicate-pair__records">
+    <% [ pair.first, pair.second ].each do |record| %>
+      <div class="duplicate-pair__record">
+        <%= link_to record, class: "duplicate-pair__name" do %>
+          <%= avatar(record) %>
+          <span><%= record.search_title %></span>
+        <% end %>
+        <dl class="duplicate-pair__facts">
+          <% if record.is_a?(Contact) %>
+            <% if record.company&.name.present? %>
+              <div><dt>Company</dt><dd><%= record.company.name %></dd></div>
+            <% end %>
+            <% if record.email.present? %>
+              <div><dt>Email</dt><dd><%= record.email %></dd></div>
+            <% end %>
+            <% if record.phone.present? %>
+              <div><dt>Phone</dt><dd><%= record.phone %></dd></div>
+            <% end %>
+          <% else %>
+            <% if record.website.present? %>
+              <div><dt>Website</dt><dd><%= record.website.sub(%r{\Ahttps?://}i, "").delete_suffix("/") %></dd></div>
+            <% end %>
+            <% if record.phone.present? %>
+              <div><dt>Phone</dt><dd><%= record.phone %></dd></div>
+            <% end %>
+            <% if record.address.present? %>
+              <div><dt>Address</dt><dd><%= record.address %></dd></div>
+            <% end %>
+          <% end %>
+        </dl>
+      </div>
+    <% end %>
+  </div>
+</li>

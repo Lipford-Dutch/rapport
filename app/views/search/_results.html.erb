@@ -1,6 +1,9 @@
 <%# Search results grouped by record type. Locals: groups, query. %>
 <% if query.blank? %>
-  <p class="search-results__empty muted">Type to search contacts, companies, deals, activities and tasks.</p>
+  <div class="search-results__empty muted">
+    <p>Type to search contacts, companies, deals, activities and tasks — including phone digits, custom fields, tags and notes.</p>
+    <p class="search-results__hint">Press <span class="kbd">/</span> or <span class="kbd">Ctrl K</span> (<span class="kbd">⌘K</span> on Mac) from any page to open quick search.</p>
+  </div>
 <% elsif groups.empty? %>
   <p class="search-results__empty">No results for “<%= query %>”.</p>
 <% else %>
@@ -16,7 +19,15 @@
                   <span><%= search_result_title(result) %></span>
                   <% if result.archived %><span class="meta">Archived</span><% end %>
                 </span>
-                <span class="search-result__snippet"><%= search_snippet(result) %></span>
+                <% if result.summary.present? %>
+                  <span class="search-result__snippet"><%= search_marked_text(result.summary_parts) %></span>
+                <% end %>
+                <% if result.matched_field.present? %>
+                  <span class="search-result__match">
+                    <span class="search-result__match-label"><%= result.matched_field %>:</span>
+                    <%= search_marked_text(result.matched_value_parts) %>
+                  </span>
+                <% end %>
               <% end %>
             </li>
           <% end %>

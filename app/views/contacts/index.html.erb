@@ -20,7 +20,7 @@
         saved_path: ->(sv) { contacts_path(saved_view: sv.key) } %>
 
   <span class="view-bar__count"><%= pluralize(@page.total_count, "contact") %></span>
-  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { contacts_path(p) }, import_type: "Contact" %>
+  <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { contacts_path(p) }, import_type: "Contact", duplicates_url: duplicates_path(record_type: "contacts") %>
 </div>
 <%= render "shared/list_notes", notes: @list_notes %>
 

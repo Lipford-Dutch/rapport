@@ -3,7 +3,9 @@
     "record_type": "Deal",
     "record_id": 304,
     "title": "Cedar Mill expansion",
-    "snippet": "Cedar Mill expansion",
+    "summary": "Devon Brooks · Lead · $3,000.00",
+    "matched_in": null,
+    "snippet": "Devon Brooks · Lead · $3,000.00",
     "archived": true,
     "subject_type": null,
     "subject_id": null
@@ -12,7 +14,9 @@
     "record_type": "Company",
     "record_id": 103,
     "title": "Cedar Mill",
-    "snippet": "https://cedarmill.example 555-0109 8 River Rd, Bangor, ME Closed account. comp-cedar",
+    "summary": "cedarmill.example · 555-0109",
+    "matched_in": null,
+    "snippet": "cedarmill.example · 555-0109",
     "archived": true,
     "subject_type": null,
     "subject_id": null
@@ -21,7 +25,9 @@
     "record_type": "Contact",
     "record_id": 203,
     "title": "Devon Brooks",
-    "snippet": "devon@cedarmill.example 555-0149 Director Cedar Mill Left the company. cont-devon",
+    "summary": "Cedar Mill · devon@cedarmill.example · 555-0149",
+    "matched_in": null,
+    "snippet": "Cedar Mill · devon@cedarmill.example · 555-0149",
     "archived": true,
     "subject_type": null,
     "subject_id": null

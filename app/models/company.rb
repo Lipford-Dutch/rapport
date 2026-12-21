@@ -58,7 +58,10 @@ class Company < ApplicationRecord
       ids += self.class.where("website LIKE ? ESCAPE '\\'", pattern).pluck(:id, :website)
         .filter_map { |id, site| id if self.class.website_key(site) == host }
     end
-    scope = self.class.where(id: ids)
+    if (digits = self.class.phone_key(phone))
+      ids += self.class.ids_matching_phone_key(digits)
+    end
+    scope = ids.any? ? self.class.where(id: ids.uniq) : self.class.none
     if (key = self.class.name_key(name))
       scope = scope.or(self.class.where("LOWER(TRIM(name)) = ?", key))
     end

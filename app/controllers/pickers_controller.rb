@@ -27,12 +27,16 @@ class PickersController < ApplicationController
           "CASE WHEN LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END",
           prefix
         ])
-        scope = scope.where(
-          "LOWER(first_name) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(last_name, '')) LIKE :q ESCAPE '\\' " \
-          "OR LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE :q ESCAPE '\\' " \
-          "OR LOWER(COALESCE(email, '')) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(phone, '')) LIKE :q ESCAPE '\\'",
-          q: pattern
-        ).order(
+        clauses = [
+          "LOWER(first_name) LIKE :q ESCAPE '\\'",
+          "LOWER(COALESCE(last_name, '')) LIKE :q ESCAPE '\\'",
+          "LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE :q ESCAPE '\\'",
+          "LOWER(COALESCE(email, '')) LIKE :q ESCAPE '\\'",
+          "LOWER(COALESCE(phone, '')) LIKE :q ESCAPE '\\'"
+        ]
+        binds = { q: pattern }
+        append_phone_digit_clauses(clauses, binds, query)
+        scope = scope.where(clauses.join(" OR "), binds).order(
           Arel.sql(rank),
           Contact.arel_table[:first_name].lower.asc,
           Contact.arel_table[:last_name].lower.asc,
@@ -60,10 +64,14 @@ class PickersController < ApplicationController
           "CASE WHEN LOWER(name) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END",
           prefix
         ])
-        scope = scope.where(
-          "LOWER(name) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(website, '')) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(phone, '')) LIKE :q ESCAPE '\\'",
-          q: pattern
-        ).order(
+        clauses = [
+          "LOWER(name) LIKE :q ESCAPE '\\'",
+          "LOWER(COALESCE(website, '')) LIKE :q ESCAPE '\\'",
+          "LOWER(COALESCE(phone, '')) LIKE :q ESCAPE '\\'"
+        ]
+        binds = { q: pattern }
+        append_phone_digit_clauses(clauses, binds, query)
+        scope = scope.where(clauses.join(" OR "), binds).order(
           Arel.sql(rank),
           Company.arel_table[:name].lower.asc,
           id: :asc
@@ -117,5 +125,13 @@ class PickersController < ApplicationController
         item.merge(id: "Company:#{item[:id]}", subtitle: [ "Company", item[:subtitle] ].compact_blank.join(" · "))
       end
       (contacts + deals + companies).first(LIMIT)
+    end
+
+    def append_phone_digit_clauses(clauses, binds, query)
+      Rapport::Search.phone_query_digits(query.unicode_normalize(:nfkc)).each_with_index do |digits, idx|
+        key = :"phone_digits_#{idx}"
+        clauses << "#{DuplicateDetectable::STRIPPED_PHONE_SQL} LIKE :#{key} ESCAPE '\\'"
+        binds[key] = "%#{ActiveRecord::Base.sanitize_sql_like(digits)}%"
+      end
     end
 end

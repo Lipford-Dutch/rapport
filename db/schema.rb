@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_182720) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_190500) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -188,6 +188,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_182720) do
     t.index ["pipeline_id"], name: "index_deals_on_pipeline_id"
     t.index ["stage_id"], name: "index_deals_on_stage_id"
     t.index ["status", "archived_at"], name: "index_deals_on_status_and_archived_at"
+  end
+
+  create_table "dismissed_duplicates", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.integer "first_id", null: false
+    t.integer "second_id", null: false
+    t.integer "dismissed_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["dismissed_by_id"], name: "index_dismissed_duplicates_on_dismissed_by_id"
+    t.index ["record_type", "first_id", "second_id"], name: "index_dismissed_duplicates_uniqueness", unique: true
   end
 
   create_table "domain_events", force: :cascade do |t|
@@ -588,6 +599,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_182720) do
   add_foreign_key "deals", "pipelines"
   add_foreign_key "deals", "stages"
   add_foreign_key "deals", "users", column: "owner_id"
+  add_foreign_key "dismissed_duplicates", "users", column: "dismissed_by_id"
   add_foreign_key "domain_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "inbound_webhooks", "pipelines", column: "default_pipeline_id", on_delete: :nullify
   add_foreign_key "inbound_webhooks", "stages", column: "default_stage_id", on_delete: :nullify

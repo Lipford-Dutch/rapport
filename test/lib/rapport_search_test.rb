@@ -251,4 +251,69 @@ class RapportSearchTest < ActiveSupport::TestCase
     task.destroy!
     assert_empty hits("transom")
   end
+
+  test "results show expected summary lines per record type and never leak raw index text or external id" do
+    contact_result = Rapport::Search.query("Jordan").find { |r| r.record_type == "Contact" && r.record_id == 201 }
+    assert_equal "Northstar Supply · jordan@northstar.example · 555-0141", contact_result.plain_summary
+    assert_nil contact_result.matched_field
+    assert_not_includes contact_result.plain_snippet, "cont-jordan"
+    assert_not_includes contact_result.plain_snippet, "Prefers morning calls"
+
+    company_result = Rapport::Search.query("Cedar Mill").find { |r| r.record_type == "Company" && r.record_id == 103 }
+    assert_equal "cedarmill.example · 555-0109", company_result.plain_summary
+    assert_nil company_result.matched_field
+    assert_not_includes company_result.plain_snippet, "comp-cedar"
+    assert_not_includes company_result.plain_snippet, "Bangor"
+
+    deal_result = Rapport::Search.query("Northstar renewal").find { |r| r.record_type == "Deal" && r.record_id == 301 }
+    assert_equal "Jordan Ellis · Qualified · $4,200.00", deal_result.plain_summary
+    assert_nil deal_result.matched_field
+    assert_not_includes deal_result.plain_snippet, "deal-renewal"
+
+    task_result = Rapport::Search.query("Call Jordan").find { |r| r.record_type == "Task" && r.record_id == 401 }
+    assert_equal "Northstar renewal · Due 2026-02-01", task_result.plain_summary
+    assert_nil task_result.matched_field
+  end
+
+  test "matches in custom fields, notes, tags or other fields add a labelled matched_in line, never external_id" do
+    CustomField.create!(record_type: "Contact", key: "referred_by", label: "Referred by", field_type: "text")
+    contacts(:jordan).update!(custom_fields: { referred_by: "Henrietta Quill" })
+
+    cf_result = Rapport::Search.query("Henrietta").find { |r| r.record_id == 201 }
+    assert_equal "Northstar Supply · jordan@northstar.example · 555-0141", cf_result.plain_summary
+    assert_equal "Referred by", cf_result.matched_field
+    assert_equal "Henrietta Quill", cf_result.plain_matched_value
+    assert_includes cf_result.matched_value_parts, [ "Henrietta", true ]
+    assert_equal({ field: "Referred by", value: "Henrietta Quill" }, cf_result.to_cli_hash[:matched_in])
+
+    note_result = Rapport::Search.query("morning").find { |r| r.record_id == 201 }
+    assert_equal "Notes", note_result.matched_field
+    assert_includes note_result.plain_matched_value, "Prefers morning calls"
+    assert_includes note_result.matched_value_parts, [ "morning", true ]
+
+    tag_result = Rapport::Search.query("wholesale").find { |r| r.record_id == 201 }
+    assert_equal "Tag", tag_result.matched_field
+    assert_equal "wholesale", tag_result.plain_matched_value
+
+    ext_result = Rapport::Search.query("cont-jordan").find { |r| r.record_id == 201 }
+    assert ext_result, "external_id still matches in the index"
+    assert_nil ext_result.matched_field
+    assert_not_includes ext_result.plain_snippet, "cont-jordan"
+    assert_not_includes ext_result.to_cli_hash[:summary], "cont-jordan"
+  end
+
+  test "deal search summaries use the workspace currency and task note matches say Notes" do
+    previous_currency = Rapport::Money.code
+    Rapport::Money.code = "EUR"
+    deal_result = Rapport::Search.query("Northstar renewal").find { |r| r.record_type == "Deal" && r.record_id == 301 }
+    assert_equal "Jordan Ellis · Qualified · #{Rapport::Money.format(4200, code: 'EUR')}", deal_result.plain_summary
+
+    task = Task.create!(title: "Send packet", notes: "Include the courier tracking receipt.", owner: users(:member), due_on: Date.current)
+    task_result = Rapport::Search.query("courier").find { |r| r.record_type == "Task" && r.record_id == task.id }
+    assert_equal "Notes", task_result.matched_field
+    assert_includes task_result.plain_matched_value, "courier tracking receipt"
+    assert_includes task_result.matched_value_parts, [ "courier", true ]
+  ensure
+    Rapport::Money.code = previous_currency if previous_currency
+  end
 end

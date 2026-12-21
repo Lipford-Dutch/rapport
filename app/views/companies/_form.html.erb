@@ -17,7 +17,7 @@
 
       <div class="field">
         <%= form.label :phone, "Phone" %>
-        <%= form.telephone_field :phone, class: "input" %>
+        <%= form.telephone_field :phone, class: "input", data: { duplicate_check_target: "field" } %>
       </div>
 
       <div class="field">

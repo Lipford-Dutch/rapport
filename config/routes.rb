@@ -93,6 +93,12 @@ Rails.application.routes.draw do
   post "bulk/:record_type" => "bulk_edits#create", as: :bulk_edit,
     constraints: { record_type: /contacts|companies|deals/ }
 
+  # Review likely duplicate contacts or companies and dismiss false positives.
+  get "duplicates/:record_type" => "duplicates#index", as: :duplicates,
+    constraints: { record_type: /contacts|companies/ }
+  post "duplicates/:record_type/dismiss" => "duplicates#dismiss", as: :dismiss_duplicate,
+    constraints: { record_type: /contacts|companies/ }
+
   # The CSV import stepper: upload, map columns, dry run and confirm.
   resource :import, only: %i[ new create destroy ] do
     get :mapping

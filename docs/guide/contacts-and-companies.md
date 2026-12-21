@@ -49,9 +49,10 @@ Press **Add a contact** (or **Add a company**), or press ++c++ on the list.
 | About this contact | Free text shown on the contact's page (the record's notes; a Note logged in the activity box is separate). |
 | Tags | Comma-separated, such as `vip, wholesale`. |
 
-If a contact with the same email, or a company with the same website or name,
-is already here, the form says so with a link to it. It is only a note: you can
-save the second one, and [merge](#merging-duplicates) the two later.
+If a contact with the same email or phone number, or a company with the same
+website, name or phone number, is already here, the form says so with a link to
+it. It is only a note: you can save the second one, and
+[merge](#finding-and-merging-duplicates) the two later.
 
 A company has a **Name**, **Website**, **Phone**, **Address**, **External
 ID**, **About this company** (its notes) and **Tags**. Any [custom fields](custom-fields-and-tags.md)
@@ -81,12 +82,26 @@ another contact…** (or company), and **Archive**, or **Restore** on an
 archived record. Owners also see **Erase permanently…** at the bottom of the
 menu.
 
-## Merging duplicates
+## Finding and merging duplicates
+
+To review likely duplicates across your list, open the **...** menu on
+**Contacts** or **Companies** and choose **Find duplicates**. Pairs are listed
+strongest match first:
+
+- **Contacts**: same email; same phone digits (seven or more); same full name
+  and same company.
+- **Companies**: same website host; same phone digits (seven or more); same
+  name ignoring case, punctuation and suffixes such as Inc and LLC.
+
+Archived records are left out. Each row shows both records side by side with
+what matched, **Merge…** to open the merge preview with that pair filled in,
+and **Not duplicates** to hide the pair so it does not come back.
 
 When the same person or business is here twice, merge the duplicate into the
 one to keep. Open the duplicate and choose **Merge into another contact…** (or
-**Merge into another company…**) from its **...** menu, or follow **Merge into
-…** on the note a new record shows when it looks like one already here. Pick
+**Merge into another company…**) from its **...** menu, or follow **Merge…**
+from the duplicates page or the note a new record shows when it looks like one
+already here. Pick
 the record to keep from the likely matches or by searching, and **Preview
 merge** shows, before anything changes:
 

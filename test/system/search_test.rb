@@ -59,4 +59,18 @@ class SearchTest < ApplicationSystemTestCase
     assert_current_path today_path
     assert_selector "h1", text: "Today"
   end
+
+  test "the dialog explains custom-field matches without showing raw index text" do
+    CustomField.create!(record_type: "Contact", key: "referred_by", label: "Referred by", field_type: "text")
+    contacts(:jordan).update!(custom_fields: { referred_by: "Henrietta Quill" })
+
+    find("body").send_keys("/")
+    fill_in "global-search", with: "Henrietta"
+    within("dialog.search-dialog") do
+      assert_selector "a.search-result", text: "Jordan Ellis"
+      assert_selector ".search-result__snippet", text: "Northstar Supply · jordan@northstar.example · 555-0141"
+      assert_selector ".search-result__match", text: "Referred by: Henrietta Quill"
+      assert_no_text "cont-jordan"
+    end
+  end
 end

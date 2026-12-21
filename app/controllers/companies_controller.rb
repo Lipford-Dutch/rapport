@@ -45,9 +45,9 @@ class CompaniesController < ApplicationController
     end
   end
 
-  # The form's check, as the name or website is typed.
+  # The form's check, as the name, website or phone is typed.
   def duplicates
-    render_duplicates(Company.new(params.permit(:name, :website)))
+    render_duplicates(Company.new(params.permit(:name, :website, :phone)))
   end
 
   def edit
