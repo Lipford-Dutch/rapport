@@ -304,6 +304,14 @@ class RapportRecordsPipelinesTest < ActiveSupport::TestCase
     assert_equal [ Rapport::Views::Tokens::NO_USER_NOTE ], nobody.notes
   end
 
+  test "a view whose value does not fit its field matches nothing and the note says which filter" do
+    SavedView.create!(shared: true, record_type: "Deal", name: "Odd value",
+      filters: [ { "field" => "value", "op" => "gt", "value" => "abc" } ])
+    result = Rapport::Records.list_result("deals", view: "odd_value", actor: users(:owner).email_address)
+    assert_empty result.rows
+    assert_equal [ "Value is greater than abc: abc is not a number, so this filter matches nothing" ], result.notes
+  end
+
   test "moving a deal resolves the stage key inside the deal's own pipeline" do
     error = assert_raises(Rapport::Records::NotFound) do
       Rapport::Records.move_deal(301, stage: "step-3", actor: users(:owner))

@@ -53,6 +53,13 @@
 .table__sort { display: inline-flex; align-items: center; gap: var(--space-1); color: inherit; text-decoration: none; }
 .table__sort:hover { color: var(--ink); }
 .table__sort[aria-current="true"] { color: var(--ink); font-weight: 600; }
+/* Every sortable header shows a quiet arrow on hover and focus; the sorted one keeps it solid. */
+.table__sort .icon { opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
+/* In a list that fits a laptop the arrow sits in the cell's padding, so it costs no width. */
+.table--fit .table__sort { position: relative; }
+.table--fit .table__sort .icon { position: absolute; left: 100%; margin-left: 2px; }
+.table__sort:hover .icon, .table__sort:focus-visible .icon { opacity: 0.45; }
+.table__sort[aria-current="true"] .icon { opacity: 1; }
 .table tbody td { height: 44px; }
 .table tr.table__row--clickable { cursor: pointer; }
 .table tr.table__row--clickable:hover { background: var(--surface-hover); }
@@ -65,6 +72,46 @@
 .table__link:hover,
 .table__link:focus-visible { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 .table .table__end { text-align: right; }
+
+/* Record lists that fit a laptop. Columns size to what they hold. A long cell
+   (.table__clip, a record name) asks for its whole text but may give way, as a
+   grid track of minmax(0, max-content), down to its hidden floor: a few
+   characters, or for a name or an email its whole text up to 16rem to 19rem (17rem for an email, 7rem for a
+   phone or an owner). So company,
+   title and tags give way first, and a cell is cut (with an ellipsis and its
+   full value in a title) only when the columns do not fit. Values, dates and
+   stages keep their width; headers may wrap. With more
+   columns than can give way, the table scrolls sideways under an edge shadow. */
+.table--fit th, .table--fit td { padding-right: 10px; padding-left: 10px; }
+.table--fit thead th { white-space: normal; }
+.table--fit tbody td { overflow: hidden; }
+.table__clip { display: block; }
+.table__clip-text { display: grid; grid-template-columns: minmax(0, max-content); }
+.table__clip-text > span, .table--fit .table__name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table__clip-floor { display: block; height: 0; max-width: 2.5rem; overflow: hidden; visibility: hidden; white-space: nowrap; }
+.table__clip-floor::before { content: attr(data-floor); }
+.table__clip--short .table__clip-floor { max-width: 7rem; }
+.table__clip--wide .table__clip-floor { max-width: 17rem; }
+.table__clip-floor--name { max-width: 16rem; }
+.table--fit td:not(:has(.avatar)) .table__clip-floor--name { max-width: 19rem; }
+.table__clip-floor--name { font-weight: 600; }
+.table--fit td:has(.avatar) .table__clip-floor--name { padding-left: 60px; box-sizing: content-box; }
+.table--fit td:not(:has(.avatar)) .table__clip-floor--name { padding-left: 24px; box-sizing: content-box; }
+.table__clip .tags { display: inline; }
+.table__clip .tag + .tag { margin-left: var(--space-2); }
+.table--fit .table__pick { display: flex; min-width: 0; }
+.table--fit tbody .table__name { display: grid; grid-template-columns: minmax(0, max-content); align-items: center; column-gap: var(--space-2); min-width: 0; }
+.table--fit tbody .table__name:has(> .avatar) { grid-template-columns: auto minmax(0, max-content); }
+
+.table-wrap:has(> .table--fit) { display: flex; }
+.table-wrap > .table--fit { flex: none; width: 100%; }
+.table-wrap:has(> .table--fit)::before,
+.table-wrap:has(> .table--fit)::after { content: ""; position: sticky; z-index: 1; flex: none; width: 0.75rem; pointer-events: none; opacity: 0; animation: table-edge linear both; animation-timeline: scroll(nearest inline); }
+.table-wrap:has(> .table--fit)::before { left: 0; margin-right: -0.75rem; background: radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--backdrop) 45%, transparent), transparent); animation-range: 0 2rem; }
+.table-wrap:has(> .table--fit)::after { right: 0; margin-left: -0.75rem; background: radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--backdrop) 45%, transparent), transparent); animation-direction: reverse; animation-range: calc(100% - 2rem) 100%; }
+@keyframes table-edge { to { opacity: 1; } }
+
+.list-note { margin: 0 0 var(--space-3); }
 
 /* Group header rows in a grouped saved view */
 .table tbody tr.table__group, .table tbody tr.table__group:hover { background: var(--surface-200); }
@@ -118,15 +165,27 @@
   .table--responsive.table--compact tbody td.table__note { display: block; grid-column: 2; max-width: 46vw; overflow: hidden; text-align: right; text-overflow: ellipsis; }
   .table--responsive.table--compact tbody td:first-child, .table--responsive.table--compact tbody td.table__lead { grid-row: 1; }
   .table--responsive.table--compact tbody td.table__sub, .table--responsive.table--compact tbody td.table__note { grid-row: 2; color: var(--ink-muted); font: var(--type-meta); }
-  .table--compact .table__name { display: block; overflow: hidden; text-overflow: ellipsis; }
-  .table--compact .table__name .avatar { margin-right: var(--space-2); vertical-align: middle; }
+  .table--compact:not(.table--fit) .table__name { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .table--compact:not(.table--fit) .table__name .avatar { margin-right: var(--space-2); vertical-align: middle; }
   .table--compact .table__sub .table__link { color: inherit; }
+  .table--compact .table__clip { display: inline; }
+  .table--compact .table__clip-text, .table--compact .table__clip-text > span { display: inline; }
+  .table--compact .table__clip-floor { display: none; }
+  .table--compact .table__name > span:last-child { min-width: 0; }
+  .table--compact .table__pick { display: flex; min-width: 0; }
+  /* With no figure beside it, a row's name takes the row's whole width. */
+  .table--responsive.table--compact tr.table__row--clickable:not(:has(.table__lead)) td:first-child { grid-column: 1 / -1; }
+  .table--compact .table__name { min-width: 0; }
 }
 
 /* Picking rows for one change to all of them (shared/_bulk_select). */
 .table__pick { display: inline-flex; align-items: center; gap: var(--space-2); }
 .bulk-check { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); cursor: pointer; }
-.bulk-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-100); box-shadow: var(--shadow-xs); }
+/* The slot takes no height: the bar lies over the toolbar just above the table
+   and, once the table scrolls up, stays at the top of the window. */
+.bulk { --bulk-bar-height: 52px; }
+.bulk-slot { position: sticky; top: calc(var(--bulk-bar-height) + var(--space-2)); z-index: 5; height: 0; }
+.bulk-bar { position: absolute; right: 0; bottom: var(--space-2); left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--bulk-bar-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-100); box-shadow: var(--shadow-xs); }
 .bulk-bar[hidden] { display: none; }
 .bulk-bar__count { margin-right: var(--space-2); color: var(--ink); font: var(--type-body); font-weight: 600; font-variant-numeric: tabular-nums; }
 .bulk-bar__input { width: auto; min-width: 160px; }
@@ -134,5 +193,6 @@
 
 /* Bulk changes are a wide-screen task: phones list and open records. */
 @media (max-width: 640px) {
-  .bulk-check, .bulk-bar { display: none; }
+  .bulk-check, .bulk-bar, .bulk-slot { display: none; }
 }
+

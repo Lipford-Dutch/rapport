@@ -18,6 +18,9 @@ module RecordListable
       @direction = model_class.sort_direction(params[:dir].presence || default_dir)
       @show_last_activity = @sort == "last_activity_at" ||
         Array(@active_saved_view&.column_list).include?("last_activity_at")
+      # Updated is not a default column: asked for as the sort or by a view, it shows.
+      @show_updated = (params[:sort].presence || default_sort) == "updated_at" ||
+        Array(@active_saved_view&.column_list).include?("updated_at")
       @grouping = @active_saved_view&.grouping
 
       @available_custom_fields = model_class.active_custom_fields.to_a
@@ -62,12 +65,13 @@ module RecordListable
       filters << { "field" => "tag", "op" => "eq", "value" => @tag_filter } if @tag_filter.present?
 
       sort_field = @sort.to_s.start_with?("custom:") ? "custom.#{@sort.delete_prefix('custom:')}" : @sort
-      Rapport::Views::Query.new(
+      query = Rapport::Views::Query.new(
         record_type: @record_type,
         base_scope: scope,
         filters: filters,
         sort: { "field" => sort_field, "direction" => @direction }
-      ).relation
+      )
+      query.relation.tap { @list_notes = query.notes }
     end
 
     def resolve_active_filters(record_type)

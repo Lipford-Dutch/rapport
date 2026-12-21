@@ -21,16 +21,17 @@
   <span class="view-bar__count"><%= pluralize(@page.total_count, "company") %></span>
   <%= render "shared/list_controls", base_params: base_params, list_path: ->(p) { companies_path(p) }, import_type: "Company" %>
 </div>
+<%= render "shared/list_notes", notes: @list_notes %>
 
 <% if @companies.any? %>
   <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { companies_path(p) },
         options: [ %w[Name name], %w[Website website], %w[Phone phone], %w[Updated updated_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
   <%= render layout: "shared/bulk_select", locals: { record_type: "companies", archived: @show_archived } do %>
   <div class="table-wrap">
-    <table class="table table--responsive table--compact" data-controller="row-link">
+    <table class="table table--responsive table--compact table--fit" data-controller="row-link">
       <thead>
         <tr>
-          <th scope="col" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
+          <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
             <span class="table__pick"><%= bulk_select_all("companies") %><%= sort_link "Name", "name", current_sort: @sort, current_dir: @direction, base_params: base_params %></span>
           </th>
           <th scope="col" aria-sort="<%= aria_sort_for("website", current_sort: @sort, current_dir: @direction) %>">
@@ -45,9 +46,11 @@
               <%= sort_link field.label, "custom:#{field.key}", current_sort: @sort, current_dir: @direction, base_params: base_params %>
             </th>
           <% end %>
-          <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-          </th>
+          <% if @show_updated %>
+            <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
+              <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
+            </th>
+          <% end %>
           <% if @show_last_activity %>
             <th scope="col" aria-sort="<%= aria_sort_for("last_activity_at", current_sort: @sort, current_dir: @direction) %>">
               <%= sort_link "Last activity", "last_activity_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
@@ -55,7 +58,7 @@
           <% end %>
         </tr>
       </thead>
-      <% columns = 4 + @selected_custom_fields.size + 1 + (@show_last_activity ? 1 : 0) %>
+      <% columns = 4 + @selected_custom_fields.size + (@show_updated ? 1 : 0) + (@show_last_activity ? 1 : 0) %>
       <% list_sections(@companies).each do |section| %>
       <tbody>
         <% if section.group %>
@@ -66,21 +69,24 @@
             <td data-label="Name">
               <span class="table__pick">
               <%= bulk_checkbox("companies", company, label: company.name) %>
-              <%= link_to company, class: "table__name" do %>
+              <%= link_to company, class: "table__name", title: company.name do %>
                 <%= avatar(company) %>
                 <span><%= company.name %></span>
               <% end %>
               </span>
+              <%= cell_floor(company.name, name: true) %>
             </td>
-            <td data-label="Website"><%= external_link(company.website) %></td>
-            <td data-label="Phone" class="table__sub"><%= display_value(company.phone) %></td>
-            <td data-label="Tags"><%= render_tags(company.tags, path_helper: ->(name) { companies_path(base_params.merge(tag: name)) }) %></td>
+            <td data-label="Website" class="table__note"><%= cell_clip(cell_website(company.website), title: company.website) if company.website.present? %></td>
+            <td data-label="Phone" class="table__sub"><%= cell_phone(company.phone) %></td>
+            <td data-label="Tags"><%= cell_tags(company.tags, path_helper: ->(name) { companies_path(base_params.merge(tag: name)) }) %></td>
             <% @selected_custom_fields.each do |field| %>
-              <td data-label="<%= field.label %>"><%= format_custom_value(company, field) %></td>
+              <td data-label="<%= field.label %>"><%= cell_custom(company, field) %></td>
             <% end %>
-            <td data-label="Updated" class="table__note"><%= format_date(company.updated_at) %></td>
+            <% if @show_updated %>
+              <td data-label="Updated"><%= cell_date(company.updated_at) %></td>
+            <% end %>
             <% if @show_last_activity %>
-              <td data-label="Last activity"><%= format_date(company.last_activity_at) %></td>
+              <td data-label="Last activity"><%= cell_date(company.last_activity_at) %></td>
             <% end %>
           </tr>
         <% end %>

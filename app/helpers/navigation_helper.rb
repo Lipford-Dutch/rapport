@@ -66,9 +66,12 @@ module NavigationHelper
   end
 
   # Saved views by record type (contacts, companies, deals), then position.
+  # On a deals list or board for one pipeline, deal views of another pack's pipeline are left out.
   def sidebar_saved_views
     order = SavedView::RECORD_TYPES
-    Current.saved_views.sort_by.with_index { |v, i| [ order.index(v.record_type) || order.size, i ] }
+    views = Current.saved_views
+    views = (@pipeline_views ||= Rapport::Views::PipelineViews.new(@pipeline)).offer(views) if @pipeline && controller_name.in?(%w[deals deal_board])
+    views.sort_by.with_index { |v, i| [ order.index(v.record_type) || order.size, i ] }
   end
 
   def sidebar_saved_view_current?(view)

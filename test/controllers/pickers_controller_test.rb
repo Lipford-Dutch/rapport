@@ -68,4 +68,21 @@ class PickersControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, sentinel_company.name
     assert_select "input[role='combobox'][id='contact_company_id']"
   end
+
+  test "pickers treat %, _ and backslash as text" do
+    sign_in_as(users(:owner))
+    odd = Contact.create!(first_name: "50% off_deal", last_name: "A\\B")
+    Contact.create!(first_name: "500 offXdeal", last_name: "AB")
+    odd_co = Company.create!(name: "50% off_co \\ ltd")
+    Company.create!(name: "500 offXco ltd")
+
+    [ "50%", "off_", "a\\" ].each do |q|
+      get record_picker_path(kind: "contacts", q: q), as: :json
+      assert_equal [ odd.id ], JSON.parse(response.body)["results"].map { |r| r["id"] }, q
+    end
+    [ "50%", "off_", "\\" ].each do |q|
+      get record_picker_path(kind: "companies", q: q), as: :json
+      assert_equal [ odd_co.id ], JSON.parse(response.body)["results"].map { |r| r["id"] }, q
+    end
+  end
 end

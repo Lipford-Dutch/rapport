@@ -35,7 +35,7 @@ class ReportsAndFieldTypesTest < ApplicationSystemTestCase
     click_link "Last 12 months"
     assert_selector ".report-ranges a[aria-current='page']", text: "Last 12 months"
     assert_selector "[data-report='months'] tbody tr", count: 12
-    click_link "Long pipeline"
+    select "Long pipeline", from: "Pipeline"
     assert_selector "[data-metric='open-value']", text: "$15,000.00"
     assert_selector ".report-ranges a[aria-current='page']", text: "Last 12 months"
   end

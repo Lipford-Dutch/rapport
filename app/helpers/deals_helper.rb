@@ -3,12 +3,12 @@ module DealsHelper
     tag.span(number_to_currency(amount || 0), class: "num")
   end
 
-  # The deal's state as plain text for an open stage, or an exception chip once won or lost.
+  # The deal's state as plain text (no dot) for an open stage, or an exception chip once won or lost.
   def deal_state(deal)
     case deal.status
     when "won" then tag.span(safe_join([ icon("trophy"), "Won" ]), class: "chip chip--won")
     when "lost" then tag.span(safe_join([ icon("circle-x"), "Lost" ]), class: "chip chip--lost")
-    else tag.span(safe_join([ tag.span(class: "stage-label__dot"), deal.stage.name ]), class: "stage-label")
+    else tag.span(deal.stage.name, class: "stage-label", title: deal.stage.name)
     end
   end
 
@@ -24,5 +24,10 @@ module DealsHelper
       class: "chip chip--rot #{bad ? "chip--overdue" : "chip--attention"}",
       title: "No activity for #{pluralize(days, "day")}; #{deal.stage.name} allows #{pluralize(deal.stage.rotting_days, "day")}",
       data: { rot: bad ? "rotting" : "idle" })
+  end
+
+  # Whether a deals page shows the pipeline select: more than one pipeline, or an archived one open.
+  def pipeline_select?(pipelines, current)
+    pipelines.size > 1 || current.archived?
   end
 end

@@ -17,6 +17,8 @@ module Rapport
         value = filter["value"]
         return scope unless SavedView::OPS.include?(op)
         return apply_token(scope, field, op, value) if Tokens.me?(value) || Tokens.today?(value) || Tokens.malformed_today?(value)
+        problem = value_problem(field, op, value)
+        return refuse(scope, filter, problem) if problem
 
         if field == "tag"
           apply_tag(scope, op, value)
@@ -30,6 +32,22 @@ module Rapport
       end
 
       private
+        # A value its field cannot compare with matches nothing, and says so.
+        def refuse(scope, filter, problem)
+          note = "#{Query.filter_phrase(@record_type, filter)}: #{problem}, so this filter matches nothing"
+          @notes << note unless @notes.include?(note)
+          scope.none
+        end
+
+        def value_problem(field, op, value)
+          if (key = Query.extract_custom_key(field))
+            custom = @model.active_custom_field(key)
+            FilterValues.custom_problem(@model, custom, op, value) if custom && !custom.multi_select?
+          else
+            FilterValues.problem(Query::CORE_FILTER_FIELDS.dig(@record_type, field, :type), op, value)
+          end
+        end
+
         # @me and @today (with an optional day offset); a token used where it
         # cannot work matches nothing.
         def apply_token(scope, field, op, value)
@@ -173,16 +191,11 @@ module Rapport
           end
         end
 
-        # A calendar day compared with one; a value that is no date matches nothing.
+        # A calendar day compared with one (#apply has refused a value that is no date).
         def apply_date(scope, attr, op, value)
-          return apply_arel_op(scope, attr, op, value, :date) unless %w[eq not_eq gt lt].include?(op)
+          return apply_arel_op(scope, attr, op, value, :date) unless FilterValues::COMPARING_OPS.include?(op)
 
-          day = begin
-            Date.iso8601(value.to_s.strip)
-          rescue Date::Error
-            return op == "not_eq" ? scope : scope.none
-          end
-          apply_arel_op(scope, attr, op, day, :date)
+          apply_arel_op(scope, attr, op, FilterValues.date(value), :date)
         end
 
         def apply_association(scope, assoc, column, op, value)
@@ -193,7 +206,8 @@ module Rapport
         end
 
         def apply_contact_name(scope, op, value)
-          joined = scope.joins(:contact)
+          # No contact reads as an empty name, so "is empty" and "is not" keep it.
+          joined = scope.left_outer_joins(:contact)
           expr = "TRIM(COALESCE(contacts.first_name, '') || ' ' || COALESCE(contacts.last_name, ''))"
           case op
           when "eq"
@@ -232,7 +246,7 @@ module Rapport
             end
           when "contains"
             pattern = "%#{ActiveRecord::Base.sanitize_sql_like(value.to_s.downcase)}%"
-            scope.where(attr.lower.matches(pattern))
+            scope.where(attr.lower.matches(pattern, "\\"))
           when "gt"
             scope.where(attr.gt(value))
           when "lt"
@@ -257,16 +271,7 @@ module Rapport
         def coerce_core_value(type, value)
           return nil if value.nil?
 
-          case type
-          when :number
-            BigDecimal(value.to_s)
-          when :datetime
-            value.to_s
-          else
-            value.to_s
-          end
-        rescue ArgumentError
-          value.to_s
+          type == :number ? FilterValues.number(value) || value.to_s : value.to_s
         end
     end
   end

@@ -158,8 +158,11 @@ pack exports include only team views.
     `last_activity_at lt "@today-3"` is "no activity in the last three days".
   The validator refuses either one anywhere else.
 - A deal view with a `pipeline` filter opens on that pipeline; without one it
-  follows the pipeline tab you are on. Saving a view from a pipeline tab adds
-  the filter.
+  follows the pipeline chosen in the page heading, or opens on the pack's own
+  pipeline when the pack has one. Saving a view with another pipeline chosen
+  adds the filter. A pack's deal views are offered only on its own pipelines
+  (and a view filtering on another pipeline or on a stage only another
+  pipeline has is left out); views members make are offered everywhere.
 
 ### Sort fields
 

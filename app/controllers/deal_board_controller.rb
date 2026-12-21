@@ -5,6 +5,7 @@ class DealBoardController < ApplicationController
 
   def show
     select_pipeline
+    @pipeline_views = Rapport::Views::PipelineViews.new(@pipeline, pipelines: @pipelines)
     board = DealBoard.new(@pipeline)
     @stages = board.stages
     @columns = board.columns

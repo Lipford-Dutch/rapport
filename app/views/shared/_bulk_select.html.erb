@@ -1,12 +1,14 @@
 <%# The bar for changing every row picked on a list at once, around the list's table.
     Rows carry bulk_checkbox; the header, bulk_select_all. Shown once a row is picked.
     Locals: record_type ("contacts", "companies" or "deals"), archived (an archived list
-    offers Restore, others Archive), owners and stages (deals only). %>
+    offers Restore, others Archive), owners and stages (deals only). The bar lies over the
+    toolbar above the table, in a slot that takes no space, so picking a row never moves the rows. %>
 <% owners = local_assigns[:owners] %>
 <% stages = local_assigns[:stages] %>
 <% noun = record_type.singularize %>
 <div class="bulk" data-controller="bulk-select"
      data-bulk-select-singular-value="<%= noun %>" data-bulk-select-plural-value="<%= record_type %>">
+  <div class="bulk-slot">
   <%= form_with url: bulk_edit_path(record_type: record_type), id: bulk_form_id(record_type), class: "bulk-bar",
         aria: { label: "Change the selected #{record_type}" },
         data: { bulk_select_target: "bar", action: "submit->bulk-select#confirm" },
@@ -62,6 +64,7 @@
     <button type="submit" class="button button--primary">Apply</button>
     <button type="button" class="button button--quiet" data-action="bulk-select#clear">Clear selection</button>
   <% end %>
+  </div>
 
   <%= yield %>
 </div>

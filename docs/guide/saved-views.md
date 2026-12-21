@@ -20,6 +20,12 @@ Each filter shows as a chip above the list, such as "Value is greater than
 10000". Add more and a record must match them all. The **x** on a chip
 removes that filter.
 
+A value that does not fit its field, such as text on **Value** or a date that
+is not a date, matches nothing, and a note above the list says which filter
+and why: "Value is greater than abc: abc is not a number, so this filter
+matches nothing". Dates are written `2026-12-31`. **contains** looks for the
+text as typed, so `50%` and `off_` find just those characters.
+
 Two values change with who and when:
 
 - **`@me`** on **Owner** means whoever is looking at the list. "Owner is
@@ -40,8 +46,16 @@ leaves it out; sort by Last activity instead to see those first.
 
 ## Sort and columns
 
-Click a column heading to sort by it, and again to reverse. **Columns** adds
-custom fields to the table; **Apply** shows them, **Clear** takes them away.
+Click a column heading to sort by it, and again to reverse; an arrow shows on
+a heading you point at, and stays on the one the list is sorted by. **Columns**
+adds custom fields to the table; **Apply** shows them, **Clear** takes them
+away.
+
+The lists show their usual columns within a laptop screen. A long name, email
+or company ends in "…"; point at it to read it all, or open the record. An
+empty cell is left blank. **Updated** is not one of the usual columns: sort by
+it, or tick it in a view's columns, and it shows. With more columns than fit,
+the table scrolls sideways and a shadow at its edge says there is more.
 
 ## Saving a view
 
@@ -70,8 +84,8 @@ A deal view keeps the pipeline and the Open, Won or Lost status you saved.
 To change a view, open it and press **Edit view**, or use **Edit** in the
 **⋯** menu beside it in the sidebar. The form lists its filters (**Add
 filter** adds a row), the **Sort by** field and **Direction**, **Group by**,
-and the columns (Last activity, the outcome columns on deals, and custom
-fields). **Update view** saves it. A view a pack added says so ("From general
+and the columns (Updated, Last activity, the outcome columns on deals, and
+custom fields). **Update view** saves it. A view a pack added says so ("From general
 pack"). Owners can edit pack views.
 
 **Duplicate** (on the edit page and in the sidebar's **⋯** menu) makes a private copy

@@ -88,10 +88,10 @@ end
 class DealBoardPipelinesTest < ActionDispatch::IntegrationTest
   setup { sign_in_as(users(:owner)) }
 
-  test "with two pipelines the board shows tabs and a phone select, keeps the choice in the URL, and shows that pipeline's stages" do
+  test "with two pipelines the board heading shows a pipeline select, keeps the choice in the URL, and shows that pipeline's stages" do
     get deal_board_path
-    assert_select ".pipeline-tabs a[aria-current='page']", text: "Sales pipeline"
-    assert_select ".pipeline-tabs a[href='#{deal_board_path(pipeline: 'long')}']", text: "Long pipeline"
+    assert_select ".pipeline-tabs", count: 0
+    assert_select ".page-heading form.pipeline-picker[action='#{deal_board_path}'] select#pipeline-picker option[value='long']", text: "Long pipeline"
     assert_select "select#pipeline-picker option[selected]", text: "Sales pipeline"
     assert_select ".board-column", count: 4
 
@@ -103,11 +103,15 @@ class DealBoardPipelinesTest < ActionDispatch::IntegrationTest
     assert_select ".board-column", count: 4
   end
 
-  test "with one active pipeline there are no tabs" do
+  test "with one active pipeline there is no select, and the heading names the pipeline" do
+    get deal_board_path
+    assert_select ".page-heading__sub", count: 0
+
     deals(:long_deal).win!(by: users(:owner))
     pipelines(:long).archive!
     get deal_board_path
     assert_select ".pipeline-switch", count: 0
+    assert_select ".page-heading__sub", text: "Sales pipeline"
   end
 
   test "a move from another pipeline's board returns to that board" do
