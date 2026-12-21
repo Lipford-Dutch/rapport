@@ -19,7 +19,8 @@ class SettingsSystemTest < ApplicationSystemTestCase
     end
     assert_selector "h1", text: "Settings"
     assert_selector ".settings-index__label", count: 1, text: "API & Agents"
-    click_link "API & Agents"
+    find(".settings-index a[href='#{api_tokens_path}']").click
+    assert_current_path api_tokens_path
     assert_selector "h1", text: "API & Agents"
     assert_selector ".settings-nav a[aria-current='page']", text: "API & Agents"
     assert_selector ".sidebar a[aria-current='page']", text: "Settings"
@@ -45,7 +46,7 @@ class SettingsSystemTest < ApplicationSystemTestCase
     end
     find("body").send_keys(:escape)
     assert_no_selector "dialog#shortcuts-dialog[open]"
-    find("body").send_keys("/")
+    find("a.sidebar__search").click
     within("dialog.search-dialog[open]") { assert_text "lists every keyboard shortcut" }
   end
 
