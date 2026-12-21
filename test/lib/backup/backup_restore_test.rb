@@ -238,7 +238,7 @@ class BackupRestoreTest < ActiveSupport::TestCase
     assert restore(archive, force: true, database: database)
     assert_equal true, seen[:held]
     assert_nil seen[:server]
-    assert_match "held by another server or a restore in progress", seen[:warning]
+    assert_match "held by a restore in progress", seen[:warning]
     assert_not @location.server_running?, "the lock is released when the restore ends"
   end
 

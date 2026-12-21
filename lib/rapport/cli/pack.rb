@@ -5,8 +5,10 @@ module Rapport
         Usage:
           bin/rapport pack list
           bin/rapport pack validate <dir>
-          bin/rapport pack install <dir> [--sample] [--primary] [--force]
+          bin/rapport pack install <name|dir> [--sample] [--primary] [--force]
           bin/rapport pack export <dir> [--force] [--name <name>]
+
+        install takes a pack's name from `pack list` or the folder of a pack.
       TEXT
 
       def self.call(args, cli)
@@ -70,10 +72,15 @@ module Rapport
           o.on("-h", "--help") { return cli.show_help(USAGE.chomp) }
         end
         remaining = parser.parse(args)
-        return cli.usage_error("pack install requires <dir>", text: USAGE) unless remaining.size == 1
+        return cli.usage_error("pack install requires a pack name or <dir>", text: USAGE) unless remaining.size == 1
 
         cli.boot_rails
-        result = Rapport::Packs::Installer.install(remaining.first, sample: sample, force: force, primary: primary)
+        dir = resolve_dir(remaining.first)
+        unless dir
+          cli.err.puts "rapport: no pack folder or available pack named #{remaining.first}; see bin/rapport pack list"
+          return NOT_FOUND
+        end
+        result = Rapport::Packs::Installer.install(dir, sample: sample, force: force, primary: primary)
         unless result.success?
           result.errors.each { |e| cli.err.puts e }
           return INVALID
@@ -85,6 +92,13 @@ module Rapport
         OK
       rescue OptionParser::InvalidOption => e
         cli.usage_error(e.message, text: USAGE)
+      end
+
+      # A folder as given, else an available pack by its name.
+      def self.resolve_dir(arg)
+        return arg if File.directory?(arg)
+
+        Rapport::Packs::Catalog.find(arg)&.dir&.to_s
       end
 
       def self.export(args, cli)
@@ -116,6 +130,6 @@ module Rapport
       end
     end
 
-    command("pack", "Validate, list, install or export packs", usage: PackCommand::USAGE.chomp) { |args, cli| PackCommand.call(args, cli) }
+    command("pack", "Validate, list, install or export packs", usage: PackCommand::USAGE.chomp, local_only: true) { |args, cli| PackCommand.call(args, cli) }
   end
 end

@@ -1,54 +1,10 @@
 require "test_helper"
 require "socket"
 require "tmpdir"
-require_relative "../../lib/rapport/cli"
+require_relative "cli_mock_api"
 
 class RapportCliRemoteTest < ActiveSupport::TestCase
-  def run_cli(*argv, env: {}, input: "")
-    out = StringIO.new
-    err = StringIO.new
-    cli = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input), env: env)
-    code = cli.run(argv)
-    [ code, out.string, err.string ]
-  end
-
-  def with_mock_api_server(handler)
-    server = TCPServer.new("127.0.0.1", 0)
-    port = server.addr[1]
-    stop = false
-
-    thread = Thread.new do
-      until stop
-        ready = IO.select([ server ], nil, nil, 0.1)
-        next unless ready
-
-        client = server.accept
-        request_line = client.gets
-        next unless request_line
-
-        method, full_path, = request_line.split(" ", 3)
-        headers = {}
-        while (line = client.gets) && line != "\r\n"
-          k, v = line.split(":", 2)
-          headers[k.downcase] = v.strip
-        end
-        length = headers["content-length"].to_i
-        body = length > 0 ? client.read(length) : ""
-
-        status, resp_body = handler.call(method, full_path, headers, body)
-        json = resp_body.is_a?(String) ? resp_body : JSON.generate(resp_body)
-        client.write("HTTP/1.1 #{status} OK\r\nContent-Type: application/json\r\nContent-Length: #{json.bytesize}\r\nConnection: close\r\n\r\n#{json}")
-        client.close
-      end
-    ensure
-      server.close unless server.closed?
-    end
-
-    yield "http://127.0.0.1:#{port}"
-  ensure
-    stop = true
-    thread&.join(3)
-  end
+  include CliMockApi
 
   test "login, whoami, logout, token-origin pinning, exit code 5 on 401/403, and remote CLI commands bypass Rails boot" do
     Dir.mktmpdir do |dir|

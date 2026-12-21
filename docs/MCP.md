@@ -64,6 +64,14 @@ bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]
 
 `stdout` carries only JSON-RPC protocol frames; logs go to the Rails log file or `stderr`.
 
+The stdio server works on the local data folder, so after `bin/rapport login`
+it refuses to start (exit code `2`) unless run with `RAPPORT_LOCAL=1`; to work
+on a server from an agent, use its `/mcp` endpoint instead. While it runs it
+holds the data folder's lock shared, as the web app does: `bin/rapport restore`
+refuses and names it, since the server would go on writing to the database
+file the restore replaced. It will not start while a restore is in progress
+(exit code `1`).
+
 ## Exposed tools
 
 ### Read-only tools (always registered)

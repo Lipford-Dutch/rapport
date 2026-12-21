@@ -80,7 +80,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.get("/api/v1/saved_views/#{args.first}")
+          body = cli.remote_client.get("/api/v1/saved_views/#{RemoteClient.escape(args.first)}")
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end

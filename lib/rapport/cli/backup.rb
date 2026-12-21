@@ -59,6 +59,7 @@ module Rapport
           end
           cli.out.puts "Safety copy of the earlier data: #{result.safety_copy}" if result.safety_copy
           cli.out.puts "Outbound webhooks and connected apps paused. Review them under /webhooks and /settings/connected_apps before enabling." unless keep_connections
+          RestoreReport.print(result, cli)
           manifest = result.manifest
           cli.out.puts "Restored the backup made #{manifest.created_at.utc.iso8601} " \
             "(rapport #{manifest.app_version}, #{manifest.files.size - 1} uploads)."
@@ -118,10 +119,10 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "backup", "Back up the database and uploads (backup <file.tar.gz>)", usage: Rapport::CLI::BackupCommand::BACKUP_USAGE do |args, cli|
+Rapport::CLI.command "backup", "Back up the database and uploads (backup <file.tar.gz>)", usage: Rapport::CLI::BackupCommand::BACKUP_USAGE, local_only: true do |args, cli|
   Rapport::CLI::BackupCommand.backup(args, cli)
 end
 
-Rapport::CLI.command "restore", "Restore a backup (restore <file.tar.gz> [--force])", usage: Rapport::CLI::BackupCommand::RESTORE_USAGE do |args, cli|
+Rapport::CLI.command "restore", "Restore a backup (restore <file.tar.gz> [--force])", usage: Rapport::CLI::BackupCommand::RESTORE_USAGE, local_only: true do |args, cli|
   Rapport::CLI::BackupCommand.restore(args, cli)
 end

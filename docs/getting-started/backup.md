@@ -88,11 +88,22 @@ destinations. Previously paused hooks stay paused. Events raised while a
 webhook is paused wait and are sent, in order, when you resume it, so check
 the destination first.
 
-The restore also refuses while a server is running against that data folder
-(each running server holds a lock on `server.lock` in its data folder, released
-automatically when it stops or exits), with or without `--force`. Stop the
-server first. A server running on one data folder never blocks a restore into
-another.
+The restore also refuses while the app or a `bin/rapport mcp` server (which a
+desktop AI client may keep running all day) is running against that data
+folder, with or without `--force`, and names what is running. Each holds a
+lock on `server.lock` in its data folder, released automatically when it stops
+or exits. Stop them first. A server running on one data folder never blocks a
+restore into another.
+
+After a restore:
+
+- New event ids continue past every id the data folder had used before, and
+  the [events feed](../API.md) starts a new epoch, so an API client that polls
+  it never mistakes a new event for one it has seen.
+- It lists the API tokens and inbound webhooks that are active in the restored
+  data, since they work again. Revoke a token with
+  `bin/rapport token revoke <id>` or under **API & Agents**; turn an inbound
+  webhook off under **Inbound webhooks**.
 
 `bin/rapport backup` will not write its file over the database or an uploaded
 file, even with `--force`.

@@ -93,6 +93,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "export", "Export records as CSV or JSON (export <type>)", usage: Rapport::CLI::ExportCommand::USAGE_TEXT do |args, cli|
+Rapport::CLI.command "export", "Export records as CSV or JSON (export <type>)", usage: Rapport::CLI::ExportCommand::USAGE_TEXT, local_only: true do |args, cli|
   Rapport::CLI::ExportCommand.call(args, cli)
 end

@@ -45,12 +45,15 @@ module Rapport
         rescue Rapport::Records::NotFound => e
           cli.err.puts "rapport: #{e.message}"
           NOT_FOUND
+        rescue Rapport::ServerLock::Busy => e
+          cli.err.puts "rapport: #{e.message}"
+          ERROR
         end
       end
     end
   end
 end
 
-Rapport::CLI.command "mcp", "Run the stdio MCP server", usage: Rapport::CLI::McpCommand::USAGE_TEXT do |args, cli|
+Rapport::CLI.command "mcp", "Run the stdio MCP server", usage: Rapport::CLI::McpCommand::USAGE_TEXT, local_only: true do |args, cli|
   Rapport::CLI::McpCommand.call(args, cli)
 end

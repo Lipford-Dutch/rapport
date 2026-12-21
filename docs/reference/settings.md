@@ -21,6 +21,9 @@ does not know.
 | `RAPPORT_TIME_ZONE` | `TZ`, else machine zone, else UTC | The zone for "today": due dates, Overdue, Today, rotting deals and `@today` in views. An IANA name such as `America/Chicago`, or a Rails name such as `Central Time (US & Canada)`. Unset, rapport reads `TZ`, then the machine's `/etc/localtime` zone, then falls back to UTC. The Docker image runs in UTC, so set this in `.env` when using Docker. Times are stored in UTC either way. |
 | `RAPPORT_URL` | unset | The `https://` address people use to open rapport, such as `https://crm.example.com`, with no path or trailing slash. Adds absolute record links to the API, MCP, the event feed and webhooks, and is the address rapport gives an app it pairs with under [Connected apps](../guide/connected-apps.md). |
 | `RAPPORT_USER` | unset | For `bin/rapport` and the MCP server: the email of the member to act as, the same as `--as`. |
+| `RAPPORT_TOKEN` | unset | For `bin/rapport`: an API token. With `RAPPORT_URL` it puts the command line in [remote mode](command-line.md#local-and-remote-mode). `RAPPORT_URL` without a token or a saved login stays local. |
+| `RAPPORT_LOCAL` | unset; `1` in the Docker image | For `bin/rapport`: `1` always works on the local data folder, even after `login` or with `RAPPORT_URL` set, and says which folder on standard error. |
+| `RAPPORT_CONFIG` | `~/.config/rapport/config.toml` | For `bin/rapport`: where `login` saves its profile, created readable by you only. |
 
 ## Production only
 

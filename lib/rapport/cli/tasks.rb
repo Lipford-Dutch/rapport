@@ -11,7 +11,8 @@ module Rapport
           bin/rapport tasks reopen <id> [--as EMAIL] [--json]
           bin/rapport tasks reschedule <id> --due-on <YYYY-MM-DD|tomorrow|next_week> [--as EMAIL] [--json]
 
-        Lists open tasks; --all adds completed ones.
+        Lists open tasks, 50 at a time; --all lists every task, completed ones
+        too, page after page.
       TEXT
 
       module_function
@@ -34,16 +35,8 @@ module Rapport
       end
 
       def list(args, cli)
-        owners_by_id = nil
-        remote = cli.remote?
-        RecordHelpers.run_list("tasks", args, cli, usage_text: USAGE_TEXT) do |row|
-          owner_label = if remote
-            row[:owner_id] ? "user##{row[:owner_id]}" : nil
-          else
-            owners_by_id ||= User.pluck(:id, :name).to_h
-            owners_by_id[row[:owner_id]]
-          end
-          [ row[:id], row[:due_on], row[:title], owner_label, (row[:completed_at] ? "done" : nil) ].compact.join("\t")
+        RecordHelpers.run_list("tasks", args, cli, usage_text: USAGE_TEXT) do |row, names|
+          [ row[:id], row[:due_on], row[:title], names.user(row[:owner_id]), (row[:completed_at] ? "done" : nil) ].compact.join("\t")
         end
       end
 
@@ -60,7 +53,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/tasks/#{args.first}/#{action}", body: {})
+          body = cli.remote_client.post("/api/v1/tasks/#{RemoteClient.escape(args.first)}/#{action}", body: {})
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -87,7 +80,7 @@ module Rapport
         return cli.usage_error("--due-on is required", text: USAGE_TEXT) if opts[:due_on].to_s.strip.empty?
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/tasks/#{args.first}/reschedule", body: { due_on: opts[:due_on] })
+          body = cli.remote_client.post("/api/v1/tasks/#{RemoteClient.escape(args.first)}/reschedule", body: { due_on: opts[:due_on] })
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end

@@ -37,6 +37,9 @@ module Rapport
       end
 
       def run_stdio(actor: nil, agent_name: nil, read_only: false, err: $stderr)
+        # Held shared for the life of the process: a restore refuses while it
+        # runs, since this process keeps the old database file open.
+        Rapport::ServerLock.acquire!(warn_to: err, holder: "bin/rapport mcp", strict: true)
         $stdout.sync = true
         server = build(actor: actor, agent_name: agent_name, read_only: read_only)
         transport_error = nil

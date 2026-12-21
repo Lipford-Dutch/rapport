@@ -6,8 +6,15 @@ module Rapport
           bin/rapport user add --name <name> --email <email> [--role owner|member]
           bin/rapport user list [--json]
           bin/rapport user passwd <email>
+          bin/rapport user role <email> owner|member
+          bin/rapport user deactivate <email>
+          bin/rapport user reactivate <email>
 
         Passwords are read from stdin or an interactive prompt, never from arguments.
+        The first account is an owner unless --role says otherwise; later ones
+        are members. There is always one active owner: the last one cannot be
+        made a member or deactivated. Deactivating ends the member's sessions
+        and revokes their API tokens.
       TEXT
 
       module_function
@@ -18,6 +25,9 @@ module Rapport
         when "add"    then add(rest, cli)
         when "list"   then list(rest, cli)
         when "passwd" then passwd(rest, cli)
+        when "role" then UserStatusCommands.role(rest, cli, USAGE_TEXT)
+        when "deactivate" then UserStatusCommands.deactivate(rest, cli, USAGE_TEXT)
+        when "reactivate" then UserStatusCommands.reactivate(rest, cli, USAGE_TEXT)
         when nil, "-h", "--help"
           cli.usage_error(nil, text: USAGE_TEXT)
         else
@@ -28,7 +38,7 @@ module Rapport
       def add(args, cli)
         return cli.usage_error("passwords cannot be passed as arguments; use stdin or a prompt", text: USAGE_TEXT) if password_flag?(args)
 
-        options = { role: "member" }
+        options = {}
         parser = OptionParser.new do |o|
           o.on("--name NAME") { |v| options[:name] = v }
           o.on("--email EMAIL") { |v| options[:email_address] = v }
@@ -48,6 +58,7 @@ module Rapport
         password = cli.read_password("Password: ")
         cli.boot_rails
 
+        options[:role] ||= User.exists? ? "member" : "owner"
         user = User.new(options.merge(password: password))
         if user.save
           cli.out.puts "Created #{user.role} #{user.email_address} (id=#{user.id})"
@@ -128,6 +139,6 @@ module Rapport
   end
 end
 
-Rapport::CLI.command "user", "Manage user accounts (add, list, passwd)", usage: Rapport::CLI::UserCommand::USAGE_TEXT do |args, cli|
+Rapport::CLI.command "user", "Manage user accounts (add, list, passwd, role, deactivate, reactivate)", usage: Rapport::CLI::UserCommand::USAGE_TEXT, local_only: true do |args, cli|
   Rapport::CLI::UserCommand.call(args, cli)
 end

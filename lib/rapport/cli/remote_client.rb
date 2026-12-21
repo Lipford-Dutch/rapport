@@ -27,6 +27,11 @@ module Rapport
 
       attr_reader :base_url, :token
 
+      # One path segment, so an id such as "12/archive" or "a b" stays one id.
+      def self.escape(segment)
+        segment.to_s.b.gsub(/[^A-Za-z0-9_.~-]/n) { |c| format("%%%02X", c.ord) }
+      end
+
       def initialize(base_url:, token:)
         @base_url = base_url.to_s.strip.sub(%r{/+\z}, "")
         @token = token.to_s.strip
@@ -105,9 +110,16 @@ module Rapport
           code = response.code.to_i
           parsed = parse_json(response.body)
 
-          return parsed if code.between?(200, 299)
+          if code.between?(200, 299)
+            return parsed unless parsed.nil?
 
-          detail = parsed.is_a?(Hash) ? (parsed["detail"] || parsed["title"] || response.message) : response.message
+            raise Error.new("#{@base_url} answered #{code} with something that is not JSON; is it a rapport server?", status: code)
+          end
+
+          # A body that is not JSON (a proxy's HTML page) is never printed.
+          detail = parsed.is_a?(Hash) ? (parsed["detail"] || parsed["title"]) : nil
+          detail = detail.to_s.lines.first.to_s.strip
+          detail = "HTTP #{code} #{response.message}".strip if detail.empty?
           errors = parsed.is_a?(Hash) ? parsed["errors"] : nil
 
           case code
@@ -118,16 +130,18 @@ module Rapport
           when 400, 422
             raise ValidationError.new(detail.to_s, status: code, detail: detail, errors: errors)
           else
-            raise Error.new("HTTP #{code}: #{detail}", status: code, detail: detail, errors: errors)
+            message = detail.start_with?("HTTP #{code}") ? detail : "HTTP #{code}: #{detail}"
+            raise Error.new(message, status: code, detail: detail, errors: errors)
           end
         end
 
+        # nil when the body is not JSON.
         def parse_json(raw)
           return {} if raw.nil? || raw.strip.empty?
 
           JSON.parse(raw)
         rescue JSON::ParserError
-          { "detail" => raw.to_s.strip }
+          nil
         end
     end
   end

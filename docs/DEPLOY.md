@@ -42,7 +42,7 @@ Then edit `.env` with any text editor:
 | Variable | What it does |
 |---|---|
 | `SECRET_KEY_BASE` | Required. The app refuses to start without it and says how to make one. |
-| `RAPPORT_URL` | Optional origin for absolute record links, such as `https://crm.example.com` or `http://localhost:3000`. Use HTTP or HTTPS with no credentials, path, trailing slash, query or fragment. Invalid values stop startup. This also selects a remote target for CLI record commands. Set `RAPPORT_LOCAL=1` for local database access in that environment. |
+| `RAPPORT_URL` | Optional origin for absolute record links, such as `https://crm.example.com` or `http://localhost:3000`. Use HTTP or HTTPS with no credentials, path, trailing slash, query or fragment. Invalid values stop startup. On its own (with no `RAPPORT_TOKEN` and no saved `bin/rapport login`) it never sends CLI commands to a server, and the image sets `RAPPORT_LOCAL=1`, so `docker compose exec rapport bin/rapport …` always works on the container's data. |
 | `RAPPORT_HOSTS` | The host names the app answers to, comma-separated, such as `crm.example.com`. A request for any other host is refused (403); a leading dot (`.example.com`) allows subdomains. Empty allows any host. |
 | `RAPPORT_TIME_ZONE` | The zone for "today" (due dates, Overdue), such as `America/Chicago`. Empty uses `TZ`, else the machine's zone, else UTC. The Docker image runs in UTC, so set this in `.env` (UTC is already tomorrow on a US evening). Database timestamps stay UTC. |
 | `RAPPORT_PORT` | The port on `127.0.0.1` where the app listens on this machine (default `3000`). |
@@ -269,12 +269,14 @@ install already has a database, so a restore into it needs `--force` too. With
 `--force` it first writes a safety copy of the current data into the volume
 (`/data/pre-restore-<time>.tar.gz`) and prints the name; copy it out with
 `docker compose cp` if you want to keep it. It then runs migrations and
-rebuilds the search index.
+rebuilds the search index, moves new event ids past every id the data had
+used, and lists the API tokens and inbound webhooks active in the restored
+data so you can revoke any that should not work again.
 
 Outside Docker the same commands work against `RAPPORT_DATA` (or `storage/`):
 `bin/rapport backup <file>`, `bin/rapport restore <file> [--force]`. Stop the
-server first; the restore refuses while a server holds the lock on that data
-folder, with or without `--force`.
+server and any `bin/rapport mcp` first; the restore refuses while either holds
+the lock on that data folder, with or without `--force`, and names it.
 
 ## 9. When something is wrong
 

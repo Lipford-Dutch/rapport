@@ -32,6 +32,7 @@ module Rapport
 
         return rebuild_index(cli) if rebuild && args.empty?
         return cli.usage_error("give one query (quote it if it has spaces)", text: USAGE_TEXT) unless args.size == 1
+        return cli.usage_error("the query is empty", text: USAGE_TEXT) if args.first.strip.empty?
         return cli.usage_error("--limit must be between 1 and 500", text: USAGE_TEXT) unless (1..500).cover?(limit)
 
         if cli.remote?

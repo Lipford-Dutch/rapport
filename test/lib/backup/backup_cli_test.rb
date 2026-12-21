@@ -2,42 +2,18 @@ require "test_helper"
 require "json"
 require "socket"
 require "tmpdir"
+require_relative "cli_child_helper"
 
 # The whole cycle through bin/rapport in child processes against a scratch
 # install: back up, change data, restore, and find the earlier data by search.
 class BackupCliTest < ActiveSupport::TestCase
-  DEADLINE = 120
+  include CliChildHelper
 
   setup do
     @dir = Dir.mktmpdir("rapport-backup-cli")
     @env = { "RAILS_ENV" => "test", "RAPPORT_DATA" => File.join(@dir, "data"), "CI" => nil }
   end
   teardown { FileUtils.rm_rf(@dir) }
-
-  # Runs a command with a deadline; the child is always reaped.
-  def run_child(*command, stdin: File::NULL)
-    out_path = File.join(@dir, "out")
-    err_path = File.join(@dir, "err")
-    pid = Process.spawn(@env, *command, chdir: Rails.root.to_s, out: out_path, err: err_path, in: stdin, pgroup: true)
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + DEADLINE
-    status = nil
-    until (status = Process.wait2(pid, Process::WNOHANG)&.last)
-      flunk "#{command.join(' ')} ran past #{DEADLINE}s" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-      sleep 0.05
-    end
-    [ File.read(out_path), File.read(err_path), status.exitstatus ]
-  ensure
-    if pid && status.nil?
-      Process.kill("KILL", -pid) rescue nil
-      Process.wait(pid) rescue nil
-    end
-  end
-
-  def rails_runner(code)
-    out, err, code_ = run_child("bin/rails", "runner", code)
-    assert_equal 0, code_, err
-    out
-  end
 
   def state
     JSON.parse(rails_runner(<<~RUBY).lines.last)

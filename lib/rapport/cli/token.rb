@@ -42,8 +42,8 @@ module Rapport
 
         return cli.usage_error("--user and --name are required", text: USAGE) if options[:user].to_s.strip.empty? || options[:name].to_s.strip.empty?
 
-        expires_at = parse_expiry(options[:expires])
         cli.boot_rails
+        expires_at = parse_expiry(options[:expires])
 
         user = User.find_by(email_address: options[:user].to_s.strip.downcase)
         unless user
@@ -149,24 +149,32 @@ module Rapport
         CLI::OK
       end
 
+      # 30d, a date (the start of that day in the app's time zone) or an ISO
+      # 8601 time; never a time already past.
       def parse_expiry(raw)
         return nil if raw.nil? || raw.to_s.strip.empty?
 
         text = raw.to_s.strip
-        if (m = text.match(/\A(\d+)d\z/i))
-          days = m[1].to_i
-          raise ArgumentError, "expires must be a positive number of days" unless days.positive?
+        expires_at = begin
+          if (m = text.match(/\A(\d+)d\z/i))
+            raise ArgumentError, "expires must be a positive number of days" unless m[1].to_i.positive?
 
-          return Time.current + days.days
+            Time.current + m[1].to_i.days
+          elsif text.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+            Date.iso8601(text).in_time_zone
+          else
+            Time.iso8601(text)
+          end
+        rescue ArgumentError, Date::Error
+          raise ArgumentError, "invalid --expires value '#{raw}' (use a date such as 2027-01-01, an ISO 8601 time or Nd such as 30d)"
         end
+        raise ArgumentError, "--expires #{raw} is in the past; give a later date" unless expires_at > Time.current
 
-        Time.iso8601(text)
-      rescue ArgumentError
-        raise ArgumentError, "invalid --expires value '#{raw}' (use ISO 8601 or Nd such as 30d)"
+        expires_at
       end
     end
 
-    command("token", "Create, list, and revoke API & agent tokens", usage: TokenCommand::USAGE) do |args, cli|
+    command("token", "Create, list, and revoke API & agent tokens", usage: TokenCommand::USAGE, local_only: true) do |args, cli|
       TokenCommand.run(args, cli)
     end
   end

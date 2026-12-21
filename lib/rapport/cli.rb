@@ -17,14 +17,16 @@ module Rapport
 
     class MissingDatabase < StandardError; end
 
-    Command = Struct.new(:name, :summary, :usage, :action)
+    Command = Struct.new(:name, :summary, :usage, :local_only, :action)
     HELP_FLAGS = %w[-h --help].freeze
 
     COMMANDS = {}
 
     # usage: the command's own help, printed for -h or --help anywhere on its line.
-    def self.command(name, summary, usage: nil, &action)
-      COMMANDS[name] = Command.new(name, summary, usage, action)
+    # local_only: works on the local data folder alone, so it refuses to run
+    # while the command line is pointed at a server (LocalMode).
+    def self.command(name, summary, usage: nil, local_only: false, &action)
+      COMMANDS[name] = Command.new(name, summary, usage, local_only, action)
     end
 
     attr_reader :out, :err, :input, :env
@@ -70,6 +72,11 @@ module Rapport
         return OK
       end
 
+      if command.local_only
+        refused = LocalMode.check(command.name, self)
+        return refused if refused
+      end
+
       command.action.call(args, self)
     rescue MissingDatabase => e
       err.puts "rapport: #{e.message}"
@@ -92,10 +99,20 @@ module Rapport
       ERROR
     end
 
+    MODES = <<~TEXT.chomp
+      Local and remote: with no login, every command works on the local data
+      folder (RAPPORT_DATA, else storage/). After `bin/rapport login` (or with
+      RAPPORT_URL and RAPPORT_TOKEN) record commands go to that server instead,
+      and the commands marked * refuse, since they work only on the local data
+      folder: run them with RAPPORT_LOCAL=1, or `bin/rapport logout` first.
+    TEXT
+
     def usage
       width = COMMANDS.keys.map(&:length).max || 0
-      lines = COMMANDS.values.sort_by(&:name).map { |c| "  #{c.name.ljust(width)}  #{c.summary}" }
-      [ "Usage: bin/rapport <command> [options]", "", "Commands:", *lines ].join("\n")
+      lines = COMMANDS.values.sort_by(&:name).map do |c|
+        "  #{c.name.ljust(width)} #{c.local_only ? '*' : ' '} #{c.summary}"
+      end
+      [ "Usage: bin/rapport <command> [options]", "", MODES, "", "Commands (* local data folder only):", *lines ].join("\n")
     end
 
     def boot_rails(require_database: true)
@@ -162,6 +179,7 @@ module Rapport
   end
 end
 
+require_relative "data_dir"
 require_relative "cli/config"
 require_relative "cli/remote_client"
 require_relative "cli/record_helpers"

@@ -14,7 +14,8 @@ module Rapport
           bin/rapport deals reopen <id> [--as EMAIL] [--agent NAME] [--json]
           bin/rapport deals erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
 
-        Lists active deals (open, won and lost); --all adds archived ones.
+        Lists active deals (open, won and lost), 50 at a time; --all lists every
+        deal, archived ones too, page after page.
         --pipeline lists one pipeline's deals; --as names who @me means in a view.
       TEXT
 
@@ -41,20 +42,9 @@ module Rapport
       end
 
       def list(args, cli)
-        contacts_by_id = nil
-        stages_by_id = nil
-        remote = cli.remote?
-        RecordHelpers.run_list("deals", args, cli, usage_text: USAGE_TEXT) do |row|
-          if remote
-            contact_label = row[:contact_id] ? "contact##{row[:contact_id]}" : ""
-            state = row[:status] == "open" ? (row[:stage_key] || row[:stage_id]) : row[:status]
-          else
-            contacts_by_id ||= Contact.pluck(:id, :first_name, :last_name).to_h { |id, fn, ln| [ id, [ fn, ln ].compact_blank.join(" ") ] }
-            stages_by_id ||= Stage.pluck(:id, :name).to_h
-            contact_label = contacts_by_id[row[:contact_id]]
-            state = row[:status] == "open" ? stages_by_id[row[:stage_id]] : row[:status]
-          end
-          [ row[:id], row[:name], contact_label, state, row[:value] ].join("\t")
+        RecordHelpers.run_list("deals", args, cli, usage_text: USAGE_TEXT) do |row, names|
+          state = row[:status] == "open" ? names.stage(row[:stage_id]) : row[:status]
+          [ row[:id], row[:name], names.contact(row[:contact_id]), state, row[:value] ].join("\t")
         end
       end
 
@@ -74,7 +64,7 @@ module Rapport
         return cli.usage_error("--stage is required", text: USAGE_TEXT) if opts[:stage].to_s.strip.empty?
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/deals/#{args.first}/move", body: { stage: opts[:stage] })
+          body = cli.remote_client.post("/api/v1/deals/#{RemoteClient.escape(args.first)}/move", body: { stage: opts[:stage] })
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -100,7 +90,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/deals/#{args.first}/#{action}", body: {})
+          body = cli.remote_client.post("/api/v1/deals/#{RemoteClient.escape(args.first)}/#{action}", body: {})
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -128,7 +118,7 @@ module Rapport
         return cli.usage_error("--reason is required", text: USAGE_TEXT) if opts[:reason].nil?
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/deals/#{args.first}/lose", body: { reason: opts[:reason] })
+          body = cli.remote_client.post("/api/v1/deals/#{RemoteClient.escape(args.first)}/lose", body: { reason: opts[:reason] })
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end

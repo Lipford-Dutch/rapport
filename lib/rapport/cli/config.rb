@@ -86,11 +86,16 @@ module Rapport
         raw.empty? ? DEFAULT_PROFILE : raw
       end
 
+      # RAPPORT_LOCAL=1 (the Docker image sets it): always the local data folder.
+      def local_forced?
+        %w[1 true yes on].include?(@env["RAPPORT_LOCAL"].to_s.strip.downcase)
+      end
+
       # Resolves { url:, token:, profile: } for remote mode, or nil for local mode.
       # Raises OriginMismatchError if RAPPORT_URL points to a different origin than
       # the saved profile's URL without an explicit RAPPORT_TOKEN.
       def resolve_remote(profile: nil)
-        return nil if %w[1 true yes on].include?(@env["RAPPORT_LOCAL"].to_s.strip.downcase)
+        return nil if local_forced?
 
         profile_name = normalize_profile_name(profile || active_profile_name)
         saved = load_profiles[profile_name] || {}
@@ -99,6 +104,9 @@ module Rapport
 
         url = env_url.empty? ? saved["url"].to_s.strip : env_url
         return nil if url.empty?
+        # A server sets RAPPORT_URL for its own links (Docker, a tunnel); with
+        # no token and no saved login it never means "go remote".
+        return nil if env_token.empty? && saved["token"].to_s.strip.empty?
 
         token = if !env_token.empty?
           env_token
@@ -130,7 +138,7 @@ module Rapport
 
         def write_profiles(profiles)
           dir = File.dirname(@path)
-          FileUtils.mkdir_p(dir)
+          FileUtils.mkdir_p(dir, mode: 0o700)
           lines = [ "# rapport CLI configuration" ]
           profiles.keys.sort.each do |name|
             data = profiles[name]
@@ -139,8 +147,15 @@ module Rapport
             lines << "url = #{quote_toml(data['url'])}" if data["url"]
             lines << "token = #{quote_toml(data['token'])}" if data["token"]
           end
-          File.write(@path, lines.join("\n") + "\n")
-          File.chmod(0o600, @path) rescue nil
+          # Written to a file that is 0600 from its first byte, then moved
+          # into place, so the token is never readable by others.
+          tmp = "#{@path}.#{Process.pid}.tmp"
+          File.open(tmp, File::WRONLY | File::CREAT | File::TRUNC | File::EXCL, 0o600) do |f|
+            f.write(lines.join("\n") + "\n")
+          end
+          File.rename(tmp, @path)
+        ensure
+          File.unlink(tmp) if tmp && File.exist?(tmp)
         end
 
         def quote_toml(value)

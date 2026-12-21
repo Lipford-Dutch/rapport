@@ -77,6 +77,15 @@ else
   bin/rails test:system
 fi
 
+echo "== db/schema.rb matches a fresh db:migrate"
+# Migrate an empty scratch database from nothing and dump it beside, never over, db/schema.rb.
+RAILS_ENV=development RAPPORT_DATA="$scratch/schema-data" SCHEMA="$scratch/schema.rb" \
+  bin/rails db:create db:migrate > "$scratch/schema-migrate.log" 2>&1 || { cat "$scratch/schema-migrate.log" >&2; exit 1; }
+if ! diff -u db/schema.rb "$scratch/schema.rb"; then
+  echo "db/schema.rb differs from a fresh db:migrate; regenerate it (bin/rails db:drop db:create db:migrate)" >&2
+  exit 1
+fi
+
 echo "== core stays trade-free"
 if grep -rnwiE "$TRADE_WORDS" app lib; then
   echo "trade word found under app/ or lib/" >&2
