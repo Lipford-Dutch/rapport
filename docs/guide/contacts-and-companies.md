@@ -80,7 +80,7 @@ appear in the form under their group headings.
 
 ## A contact's page
 
-![A contact's page: details, tags and custom fields on the left; on the right the deal, two open tasks with one overdue, the box to log an activity, and the timeline of a note from an agent, a meeting and a call](../assets/screens/contact-timeline.png)
+![A contact's page scrolled down: details, tags and custom fields on the left; on the right the open tasks form, the contact's two deals, the timeline with a note from an agent and a note from a member, and files](../assets/screens/contact-timeline.png)
 
 The left column holds the facts: **Details** (email, phone, title, company,
 owner, external ID, when it was created and updated), **Tags**, and each group of

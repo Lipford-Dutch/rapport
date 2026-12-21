@@ -13,7 +13,7 @@ and AI agents can read and change the same records through a command line,
 an MCP server and a REST API. A desktop app runs it in its own window on one
 computer.
 
-![The deal board with the general pack's sample data: four stages from Lead to Negotiation, each column with its deals, their contacts, values and owners](assets/screens/deal-board.png)
+![The deal board with the general pack's sample data: stages from Lead to Negotiation with an Owner filter at the top, each column with its deals, their contacts, values, owners and idle badges](assets/screens/deal-board.png)
 
 ## Who it is for
 

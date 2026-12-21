@@ -23,6 +23,8 @@ research rather than from people in the trade carries a note saying so. A link
 at the top goes to **Pipelines**, where the stages packs added are changed. See
 [Changing a pipeline's stages](../guide/deals.md#changing-a-pipelines-stages).
 
+![The Packs page in Settings: the general pack installed with Reinstall / update, and the auto-dealer pack with its counts, its note that it was built from published sources, Load sample data, Make this the main pipeline and Install pack](../assets/screens/packs.png)
+
 To install one:
 
 1. Open **Preview what this pack adds** to see its stages, fields, views and

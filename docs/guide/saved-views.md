@@ -6,7 +6,7 @@ sits in the list's **Views** menu and in the sidebar.
 
 ## Filtering a list
 
-![The deals list with the Filter menu open: Field, Condition and Value, and an Add filter button; tabs along the top for Open, Won, Lost, Archived and three saved views](../assets/screens/deal-filter.png)
+![The deals list with the Filter menu open on Expected close: a Condition list, a date box and a list of relative dates for the Value, and an Add filter button; tabs along the top for Open, Won, Lost and Archived, then the Views menu](../assets/screens/deal-filter.png)
 
 1. Press **Filter** above the list.
 2. Pick a **Field**: a core field such as Stage or Owner, Tag, or a custom

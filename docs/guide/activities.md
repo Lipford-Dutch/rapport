@@ -24,7 +24,7 @@ the page, straight away, with your name, the kind and the time.
 The timeline lists the record's activities, newest first. Each entry shows who
 logged it, its kind, when, and the text.
 
-![The Activity section of a contact: the kind picker and text box, then three entries: a note logged by an agent on behalf of a member, a meeting and a call](../assets/screens/contact-timeline.png)
+![A contact's page scrolled down: open tasks, deals, and the Activity timeline with a note an agent logged for a member (Claude Code · Sam Rivera) above a note the member logged](../assets/screens/contact-timeline.png)
 
 Some entries are written for you:
 

@@ -15,7 +15,7 @@ one per stage, with the number of deals and their total value at the top of
 each. Amounts are written in the workspace currency, which an owner sets in
 [General settings](../reference/settings.md#in-the-app).
 
-![The deal board of the general pack's sample data: Lead and Proposal empty, one deal in Qualified, two in Negotiation, each card with the deal name, contact, value and owner](../assets/screens/deal-board.png)
+![The deal board of the general pack's sample data: the Owner filter set to Everyone beside List and Add a deal; one deal in Lead, two in Qualified, two in Proposal and one in Negotiation, each card with the deal name, contact, value, the owner's avatar and, where it applies, Idle and No next task](../assets/screens/deal-board.png)
 
 The **Owner** list beside the pipeline shows **Everyone**'s deals, only
 **Mine**, or one member's; the counts and totals follow it, and the choice
@@ -84,7 +84,7 @@ click opens it. A group with a value, or a required field, is always open.
 
 ## A deal's page
 
-![A deal's page: the stage bar shows stage 4 of 4, Negotiation, with a Move list, Mark as won and Mark as lost; below are open tasks, the activity box and timeline entries for two stage moves](../assets/screens/deal-stage-bar.png)
+![A deal's page: the stage bar shows stage 4 of 4, Negotiation, with the Move to stage list, Mark as won and Mark as lost; below are the activity box, one open task due today, and the timeline starting with a stage move](../assets/screens/deal-stage-bar.png)
 
 The **Stage** bar at the top shows how far the deal has come ("Stage 4 of 4 ·
 Negotiation"). Under it:

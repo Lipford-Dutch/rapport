@@ -11,7 +11,7 @@ The auto-dealer pack turns rapport into a sales CRM for a car dealership.
     with the date it was read and what it could not confirm. If you sell cars
     and something here is wrong, the maintainers want to hear it.
 
-![The deal board with the auto-dealer pack's invented sample store: tabs for Road to the sale and Sales pipeline, then columns from Lead received to Appointment set, each with five deals named for the customer, year and model](../assets/screens/auto-dealer-board.png)
+![The deal board with the auto-dealer pack's invented sample store: the pipeline select on Road to the sale and the Owner filter, then columns from Lead received to Appointment set, each with five deals named for the customer, year and model](../assets/screens/auto-dealer-board.png)
 
 ## What it adds
 
