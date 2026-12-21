@@ -361,6 +361,16 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   `ink-muted` beside a neutral `Hidden` chip.
 - **Duplicate note:** one line on `attention-tint` with a `circle-alert` icon
   and links to the records that look the same. It informs and never blocks.
+- **Unfilled template note:** the same `attention-tint` note with a
+  `circle-alert` icon, between a filled-in template and its send buttons,
+  listing each blank as `code` with why it is there ("has no value here",
+  "is for you to write"). The buttons point to it with `aria-describedby`. It
+  informs and never blocks; **Log this message** stays hidden until Mail or
+  Messages was opened.
+- **Merge variable buttons (template form):** one quiet button per variable,
+  label then `code` token in `ink-muted`, a neutral 8% `ink` edge, grouped
+  under a meta label per record (Contact, Company, Deal, You, Business); 44px
+  tall on phones. A click inserts the token at the cursor.
 - **Rotting indicator (M15):** a deal idle past its stage's `rotting_days`
   carries an `attention` chip (`Idle · 6d`); at twice the limit or more it
   takes the `danger` chip (`Rotting · 20d`). Shown on the board card, the
