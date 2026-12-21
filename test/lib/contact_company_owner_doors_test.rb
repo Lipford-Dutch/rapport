@@ -128,4 +128,13 @@ class ContactCompanyOwnerDoorsTest < ActiveSupport::TestCase
     Rapport::Webhooks::InboundProcessor.new(never, { email: "barbara@example.com" }).call
     assert_nil other.reload.owner
   end
+
+  test "erasing an owned contact leaves its owner alone and the erased event names no owner" do
+    contact = Contact.create!(first_name: "Ada", owner: users(:member))
+    RecordErase.new(record: contact, by: users(:owner)).perform!(confirmation: "DELETE Ada")
+    assert_not Contact.exists?(contact.id)
+    assert users(:member).reload.active?
+    payload = DomainEvent.where(event_type: "contact.erased", subject_id: contact.id).last.payload
+    assert_not payload.key?("owner_id")
+  end
 end
