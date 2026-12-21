@@ -16,18 +16,33 @@ each.
 
 ![The deal board of the general pack's sample data: Lead and Proposal empty, one deal in Qualified, two in Negotiation, each card with the deal name, contact, value and owner](../assets/screens/deal-board.png)
 
+The **Owner** list beside the pipeline shows **Everyone**'s deals, only
+**Mine**, or one member's; the counts and totals follow it, and the choice
+stays in the page's address, so a link to it opens the same board.
+
 Move a deal to another stage in either of two ways:
 
 - **Drag** its card to another column.
 - Open the card's **...** menu, pick the stage under **Move to**, and press
   **Move**. This works from the keyboard and on a touch screen.
 
-Click anywhere on a card to open the deal. A card says **No next task** when
-no open task is planned for the deal.
+To close a deal from the board, drag its card: **Won** and **Lost** appear at
+the foot of the window while you drag. Dropping on **Won** marks the deal won;
+dropping on **Lost** first asks for the reason. The card's **...** menu has
+the same **Mark as won** and **Mark as lost** (with its **Lost reason**). A won
+or lost deal leaves the board.
+
+After a move the moved card keeps the keyboard focus, and a screen reader
+hears "Moved *deal* to *stage*".
+
+Click anywhere on a card to open the deal. The avatar at the foot of a card is
+its owner (point at it for the name). A card says **No next task** when no
+open task is planned for the deal.
 
 An empty stage folds into a slim rail with its name running down; you can
 still drop a card on it, and its arrow opens it. A hidden stage stays on the
-board only while deals sit in it.
+board only while deals sit in it. A board with no deals at all shows every
+column open, with **No deals yet** and an **Add a deal** button in the first.
 
 On a narrow screen the board shows one stage at a time; the **Stage** list
 above it picks which.
@@ -58,7 +73,12 @@ page, or press ++c++. A deal needs a **Name** and a **Contact**. The
 **Company** fills in from the contact's company when left empty. Pick the
 **Value**, the **Expected close** date if you have one, the **Owner** (the
 member responsible) and the **Stage**; the
-deal goes in the pipeline you are looking at.
+deal goes in the pipeline you are looking at. Press **Add deal** to save it
+(**Save deal** when editing).
+
+Custom fields a pack adds for its own pipeline start folded on a deal in
+another pipeline: the group shows its name and how many fields it has, and a
+click opens it. A group with a value, or a required field, is always open.
 
 ## A deal's page
 
@@ -72,8 +92,10 @@ Negotiation"). Under it:
 - **Advance to** *next stage*: one step forward. It is not shown at the last
   stage.
 - **Mark as won**.
-- **Mark as lost**: asks for a **Reason**, which is required. The reason shows
-  on the deal and in the **Lost** tab.
+- **Mark as lost**: asks for a **Reason**, which is required. The box
+  suggests the reasons already used in this pipeline, most used first, and
+  takes any other text. The reason shows on the deal and in the **Lost** tab;
+  reports count reasons that differ only in capitals or spaces as one.
 
 A won or lost deal shows its outcome and date instead, with **Reopen** to put
 it back in play at the stage it had.

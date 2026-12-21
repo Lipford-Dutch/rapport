@@ -46,7 +46,7 @@ Press **Add a contact** (or **Add a company**), or press ++c++ on the list.
 | Email, Phone, Title | Optional. |
 | Company | Pick one of your companies, or leave it empty. |
 | External ID | Optional. The key an [import](import-export.md) matches on. |
-| Notes | Free text shown on the contact's page. |
+| About this contact | Free text shown on the contact's page (the record's notes; a Note logged in the activity box is separate). |
 | Tags | Comma-separated, such as `vip, wholesale`. |
 
 If a contact with the same email, or a company with the same website or name,
@@ -54,7 +54,7 @@ is already here, the form says so with a link to it. It is only a note: you can
 save the second one, and [merge](#merging-duplicates) the two later.
 
 A company has a **Name**, **Website**, **Phone**, **Address**, **External
-ID**, **Notes** and **Tags**. Any [custom fields](custom-fields-and-tags.md)
+ID**, **About this company** (its notes) and **Tags**. Any [custom fields](custom-fields-and-tags.md)
 appear in the form under their group headings.
 
 ## A contact's page
@@ -68,7 +68,7 @@ field in place; **Save** keeps it and **Cancel** leaves it.
 
 The right column holds the work:
 
-- **Notes**.
+- **About this contact**: the contact's notes, or a link to add them.
 - **Deals**: the contact's deals, with **Add a deal**.
 - **Open tasks**, with a short form to add one. See [Tasks](tasks.md).
 - **Activity**: log a note, call, meeting or message, and read the timeline.

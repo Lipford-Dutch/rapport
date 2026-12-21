@@ -93,8 +93,11 @@ text: nothing in one is ever run as code.
 ### Using a template on a record
 
 On a contact, company or deal page, **Use template** at the top right of the
-activity composer lists the active templates. Pick one to see it filled in for
-that record, then:
+activity composer lists the active templates: first those of the kind picked
+in the composer (Message for email and message templates), then the rest
+under **Other templates**. With more than eight, a search box at the top
+narrows them by name. On a deal, templates a pack ships for another pipeline
+are left out. Pick one to see it filled in for that record, then:
 
 - **Insert into composer** puts the text in the composer and picks the
   matching kind (Message for an email or message template), so you can edit
