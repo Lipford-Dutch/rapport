@@ -22,6 +22,18 @@ module Rapport
       end
     end
 
+    class Merged < NotFound
+      attr_reader :record_type, :merged_id, :survivor_id
+
+      def initialize(record_type:, merged_id:, survivor_id:)
+        @record_type = record_type
+        @merged_id = merged_id
+        @survivor_id = survivor_id
+        super("#{record_type} ##{merged_id} was merged into #{record_type} ##{survivor_id}")
+        @code = :merged
+      end
+    end
+
     class UserNotFound < NotFound
     end
 
@@ -269,9 +281,15 @@ module Rapport
     def find_record!(kind, id)
       parsed = Attributes.parse_id(id)
       record = parsed && list_includes(kind, MODELS.fetch(kind)).find_by(id: parsed)
-      raise NotFound.new("#{kind} ##{id} not found") unless record
+      return record if record
 
-      record
+      if parsed && %w[contact company].include?(kind)
+        if (survivor = MergedRecord.survivor_for(MODELS.fetch(kind).name, parsed))
+          raise Merged.new(record_type: kind, merged_id: parsed, survivor_id: survivor.id)
+        end
+      end
+
+      raise NotFound.new("#{kind} ##{id} not found")
     end
 
     def list_scope(kind, include_all:)

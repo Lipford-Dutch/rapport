@@ -16,6 +16,14 @@ module Api
         render_problem(status: :not_found, title: "Not Found", detail: e.message, type: "urn:rapport:problem:not_found")
       end
 
+      rescue_from Rapport::Records::Merged do |e|
+        render json: {
+          type: "urn:rapport:problem:record_merged", title: "Record Merged", status: 410,
+          detail: e.message, instance: request.fullpath,
+          survivor_id: e.survivor_id, survivor_url: "#{request.base_url}/api/v1/#{e.record_type.pluralize}/#{e.survivor_id}"
+        }, status: :gone, content_type: "application/problem+json"
+      end
+
       rescue_from Rapport::Records::ValidationError do |e|
         render_problem(
           status: :unprocessable_content,

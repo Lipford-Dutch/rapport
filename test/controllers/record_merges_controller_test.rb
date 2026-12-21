@@ -137,4 +137,64 @@ class RecordMergesControllerTest < ActionDispatch::IntegrationTest
     assert_equal users(:member).id, merge_entry["user_id"]
     token.revoke!
   end
+
+  test "old links to merged contacts and companies redirect to survivor on web, and report merged id on API and MCP" do
+    post merge_contact_path(@duplicate), params: { into: @survivor.id, confirm: "1" }
+    assert_redirected_to contact_path(@survivor)
+
+    # Web redirect for contact
+    get contact_path(@duplicate.id)
+    assert_redirected_to contact_path(@survivor)
+    assert_match(/merged into Jordan Ellis/, flash[:notice])
+
+    # REST API problem document with survivor_id and survivor_url
+    token = ApiToken.generate_for!(user: users(:member), name: "Merged Lookup", access_level: "read_only")
+    get "/api/v1/contacts/#{@duplicate.id}", headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
+    assert_response :gone
+    assert_equal "application/problem+json", response.media_type
+    problem = JSON.parse(response.body)
+    assert_equal "urn:rapport:problem:record_merged", problem["type"]
+    assert_equal @survivor.id, problem["survivor_id"]
+    assert_match(%r{/api/v1/contacts/#{@survivor.id}\z}, problem["survivor_url"])
+    assert_includes problem["detail"], "merged into contact ##{@survivor.id}"
+
+    # MCP get_record says merged into which id
+    server = Rapport::Mcp::Server.build(actor: users(:member))
+    tool = server.tools["get_record"]
+    mcp_resp = tool.call(type: "contact", id: @duplicate.id, server_context: {})
+    assert mcp_resp.error?
+    assert_includes mcp_resp.content.first[:text], "merged into contact ##{@survivor.id}"
+
+    # Company redirect and chained merge A -> B -> C
+    comp_a = Company.create!(name: "Alpha A")
+    comp_b = Company.create!(name: "Alpha B")
+    comp_c = companies(:harbor)
+    post merge_company_path(comp_a), params: { into: comp_b.id, confirm: "1" }
+    post merge_company_path(comp_b), params: { into: comp_c.id, confirm: "1" }
+
+    get company_path(comp_a.id)
+    assert_redirected_to company_path(comp_c)
+    assert_match(/merged into Harbor Books/, flash[:notice])
+
+    # Erasing the survivor removes its map rows
+    RecordErase.new(record: @survivor, by: users(:owner)).perform!(confirmation: "DELETE Jordan Ellis")
+    assert_equal 0, MergedRecord.where(record_type: "Contact", merged_id: @duplicate.id).count
+    get "/api/v1/contacts/#{@duplicate.id}", headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
+    assert_response :not_found
+    token.revoke!
+  end
+
+  test "merge form uses submit-once and a second POST redirects to the survivor instead of 404" do
+    get merge_contact_path(@duplicate, into: @survivor.id)
+    assert_response :success
+    assert_select "form[action='#{merge_contact_path(@duplicate)}'][method='post'][data-controller~='submit-once']"
+
+    post merge_contact_path(@duplicate), params: { into: @survivor.id, confirm: "1" }
+    assert_redirected_to contact_path(@survivor)
+
+    # Second POST for the already-merged record redirects cleanly to survivor
+    post merge_contact_path(@duplicate.id), params: { into: @survivor.id, confirm: "1" }
+    assert_redirected_to contact_path(@survivor)
+    assert_match(/already merged/, flash[:notice])
+  end
 end

@@ -184,4 +184,20 @@ class RecordErasesControllerTest < ActionDispatch::IntegrationTest
     assert_includes types, "contact.erased"
     member_token.revoke!
   end
+
+  test "erase form uses submit-once and a second POST redirects to the list with a notice instead of 404" do
+    sign_in_as(@owner)
+
+    get erase_contact_path(@contact)
+    assert_response :success
+    assert_select "form[action='#{erase_contact_path(@contact)}'][method='post'][data-controller~='submit-once']"
+
+    post erase_contact_path(@contact), params: { confirmation: "DELETE Casey Morgan" }
+    assert_redirected_to contacts_path
+
+    # Second POST for the already-erased contact redirects to list with notice
+    post erase_contact_path(@contact.id), params: { confirmation: "DELETE Casey Morgan" }
+    assert_redirected_to contacts_path
+    assert_match(/already been erased/i, flash[:notice])
+  end
 end

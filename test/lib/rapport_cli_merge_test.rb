@@ -51,5 +51,9 @@ class RapportCliMergeTest < ActiveSupport::TestCase
 
     _out, _err, code = run_cli(%w[companies merge 102 --into 999999 --as owner@example.com])
     assert_equal Rapport::CLI::NOT_FOUND, code
+
+    _out, err, code = run_cli(%W[contacts show #{@duplicate.id}])
+    assert_equal Rapport::CLI::NOT_FOUND, code
+    assert_match(/merged into contact #201/, err)
   end
 end

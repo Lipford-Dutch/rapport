@@ -24,7 +24,16 @@ class RecordErasesController < ApplicationController
   private
     def set_record
       @model = RecordErase.model_for(params[:record_type])
-      @record = @model.find(params[:id])
+      @record = @model.find_by(id: params[:id])
+      return if @record
+
+      if %w[Contact Company].include?(@model.name) && (survivor = MergedRecord.survivor_for(@model.name, params[:id]))
+        redirect_to survivor, notice: "This #{noun} was merged into #{RecordMerge.label_for(survivor)}.", status: :see_other
+      elsif DomainEvent.exists?(event_type: "#{noun}.erased", subject_id: params[:id])
+        redirect_to polymorphic_path(@model), notice: "That #{noun} has already been erased.", status: :see_other
+      else
+        redirect_to polymorphic_path(@model), notice: "That #{noun} no longer exists.", status: :see_other
+      end
     end
 
     def eraser
