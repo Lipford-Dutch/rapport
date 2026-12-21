@@ -18,6 +18,10 @@
       <p class="template-preview__subject"><span class="muted">Subject:</span> <%= @rendered.subject %></p>
     <% end %>
     <pre class="template-card__body" data-copy-target="source" data-template-body><%= @rendered.body %></pre>
+    <% unfilled_id = dom_id(@subject, :template_unfilled) %>
+    <%= render "template_renders/unfilled", rendered: @rendered, id: unfilled_id %>
+    <% described_by = (unfilled_id if @rendered.unfilled.any?) %>
+    <% opened = ("template-picker#offerLog" if turbo_frame_request?) %>
     <div class="template-preview__actions">
       <% if turbo_frame_request? %>
         <button type="button" class="button button--primary" data-action="template-picker#insert"
@@ -26,21 +30,28 @@
           <span>Insert into composer</span>
         </button>
       <% end %>
-      <button type="button" class="button" data-action="copy#copy">
+      <%= tag.button type: "button", class: "button", data: { action: "copy#copy" }, aria: { describedby: described_by } do %>
         <%= icon("copy", size: :sm) %>
         <span data-copy-target="label">Copy</span>
-      </button>
+      <% end %>
       <% if (mailto = template_mailto_url(@rendered)) %>
-        <%= link_to mailto, class: "button button--quiet", data: { turbo: false } do %>
+        <%= link_to mailto, class: "button button--quiet", data: { turbo: false, action: opened }, aria: { describedby: described_by } do %>
           <%= icon("mail", size: :sm) %>
           <span>Open in Mail</span>
         <% end %>
       <% end %>
       <% if (sms = template_sms_url(@rendered)) %>
-        <%= link_to sms, class: "button button--quiet", data: { turbo: false } do %>
+        <%= link_to sms, class: "button button--quiet", data: { turbo: false, action: opened }, aria: { describedby: described_by } do %>
           <%= icon("message-square", size: :sm) %>
           <span>Open in SMS</span>
         <% end %>
+      <% end %>
+      <% if turbo_frame_request? && (mailto || sms) %>
+        <%# Shown once Mail or Messages was opened: logs the text as sent, on request. %>
+        <button type="button" class="button" hidden data-template-log data-action="template-picker#log">
+          <%= icon("check", size: :sm) %>
+          <span>Log this message</span>
+        </button>
       <% end %>
     </div>
   </section>

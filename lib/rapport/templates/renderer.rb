@@ -14,6 +14,8 @@ module Rapport
       TOKEN = /\{\{([^{}]*)\}\}/
       # Lowercase words in square brackets: written by the sender at send time.
       FILL_IN = /\[([a-z][a-z ]*[a-z])\]/
+      # Both, read left to right so #unfilled lists them in the text's order.
+      SCAN = Regexp.union(TOKEN, FILL_IN)
 
       VARIABLES = {
         "contact.first_name" => ->(c) { c.contact&.first_name },
@@ -89,13 +91,16 @@ module Rapport
 
       # What the texts rendered so far left unfilled, each once, in order.
       def unfilled
-        @unfilled.map { |variable, reason| { variable: variable, reason: reason } }
+        @unfilled.map { |(variable, _), reason| { variable: variable, reason: reason } }
       end
 
       def render(text)
-        text = text.to_s
-        text.scan(FILL_IN) { |(words)| note(words, "fill_in") }
-        text.gsub(TOKEN) do |token|
+        text.to_s.gsub(SCAN) do |token|
+          if $2
+            note($2, "fill_in")
+            next token
+          end
+
           name = $1.strip
           value = lookup(ALIASES.fetch(name, name))
           if value.equal?(UNKNOWN)
@@ -128,8 +133,9 @@ module Rapport
           record && CustomValue.text(record, field)
         end
 
+        # A fill-in and a variable may share words; each is listed once.
         def note(variable, reason)
-          @unfilled[variable] ||= reason
+          @unfilled[[ variable, reason == "fill_in" ]] ||= reason
         end
     end
   end

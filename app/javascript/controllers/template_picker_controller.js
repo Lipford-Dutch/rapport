@@ -4,7 +4,8 @@ import { Controller } from "@hotwired/stimulus"
 // in the composer come first, the rest under "Other templates", and a search
 // box narrows them by name. Choosing a template loads it, filled in for this
 // record, into a Turbo Frame; Insert puts the text in the composer and picks
-// the matching kind so it can be edited and logged.
+// the matching kind so it can be edited and logged. After Open in Mail or
+// Open in SMS, "Log this message" logs the text as a Message in one click.
 export default class extends Controller {
   static targets = ["menu", "frame", "input", "matching", "others", "othersHeading", "choice", "search", "none"]
 
@@ -61,22 +62,41 @@ export default class extends Controller {
   }
 
   insert(event) {
-    const preview = event.currentTarget.closest("[data-template-preview]")
-    if (!preview || !this.hasInputTarget) return
+    if (!this.fill(event.currentTarget, event.params.kind)) return
+
+    this.dismiss()
+    this.inputTarget.focus()
+    this.inputTarget.setSelectionRange(0, 0)
+  }
+
+  // Mail or Messages was opened with the text: offer to log it.
+  offerLog(event) {
+    const button = event.currentTarget.closest("[data-template-preview]")?.querySelector("[data-template-log]")
+    if (button) button.hidden = false
+  }
+
+  // Logs the filled-in text as a Message through the composer's own form.
+  log(event) {
+    if (!this.fill(event.currentTarget, "message")) return
+
+    event.currentTarget.disabled = true
+    this.element.requestSubmit()
+  }
+
+  // Puts a preview's subject and body in the composer and picks the kind.
+  fill(source, kind) {
+    const preview = source.closest("[data-template-preview]")
+    if (!preview || !this.hasInputTarget) return false
 
     const body = preview.querySelector("[data-template-body]")?.textContent ?? ""
     const subject = preview.dataset.subject
     this.inputTarget.value = subject ? `Subject: ${subject}\n\n${body}` : body
 
-    const kind = event.params.kind
     const radio = Array.from(this.element.querySelectorAll('input[type="radio"]'))
       .find((input) => input.value === kind)
     if (radio) radio.checked = true
     this.sort()
-
-    this.dismiss()
-    this.inputTarget.focus()
-    this.inputTarget.setSelectionRange(0, 0)
+    return true
   }
 
   dismiss() {

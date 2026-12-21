@@ -108,4 +108,9 @@ class TemplatesVariablesTest < ActiveSupport::TestCase
     rendered = template.render_for(@deal, user: @user)
     assert_equal [ { variable: "business.name", reason: "empty" }, { variable: "store", reason: "unknown" } ], rendered.unfilled
   end
+
+  test "blanks are listed in the order the text has them, a fill-in apart from a variable of the same words" do
+    _, unfilled = render("[store] {{store}} {{business.name}} [store] {{store}}")
+    assert_equal [ { variable: "store", reason: "fill_in" }, { variable: "store", reason: "unknown" }, { variable: "business.name", reason: "empty" } ], unfilled
+  end
 end

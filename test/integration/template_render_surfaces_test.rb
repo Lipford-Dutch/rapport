@@ -17,8 +17,8 @@ class TemplateRenderSurfacesTest < ActionDispatch::IntegrationTest
 
   EXPECTED_BODY = "Hi Jordan, Alex here. Call  at [a good time]. {{store}}".freeze
   EXPECTED_UNFILLED = [
-    { "variable" => "a good time", "reason" => "fill_in" },
     { "variable" => "business.phone", "reason" => "empty" },
+    { "variable" => "a good time", "reason" => "fill_in" },
     { "variable" => "store", "reason" => "unknown" }
   ].freeze
 
