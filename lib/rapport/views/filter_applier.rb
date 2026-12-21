@@ -184,6 +184,8 @@ module Rapport
             apply_contact_name(scope, op, value)
           when :date
             apply_date(scope, @model.arel_table[field], op, value)
+          when :datetime
+            apply_datetime(scope, @model.arel_table[field], op, value)
           else
             attr = @model.arel_table[field]
             coerced = coerce_core_value(meta[:type], value)
@@ -196,6 +198,17 @@ module Rapport
           return apply_arel_op(scope, attr, op, value, :date) unless FilterValues::COMPARING_OPS.include?(op)
 
           apply_arel_op(scope, attr, op, FilterValues.date(value), :date)
+        end
+
+        # A calendar day given for a moment ("Closed is after 2026-10-31") means
+        # the whole day in the app's zone; any other value compares as before.
+        def apply_datetime(scope, attr, op, value)
+          day = Date.iso8601(value.to_s.strip) if %w[eq lt gt].include?(op) && value.to_s.strip.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+          return apply_day(scope, attr, op, day) if day
+
+          apply_arel_op(scope, attr, op, value.to_s, :datetime)
+        rescue Date::Error
+          scope.none
         end
 
         def apply_association(scope, assoc, column, op, value)

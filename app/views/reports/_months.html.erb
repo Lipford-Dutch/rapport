@@ -1,0 +1,41 @@
+<section class="fact-group report-section" aria-labelledby="report-months-heading">
+  <% legend = capture do %>
+    <span class="report-legend">
+      <span class="report-legend__item report-legend__item--won">Won</span>
+      <span class="report-legend__item report-legend__item--lost">Lost</span>
+    </span>
+  <% end %>
+  <%= render "reports/section_head", id: "report-months-heading", title: "Won and lost by month", meta: legend, table: "months" %>
+  <% max_closed = report.month_rows.flat_map { |m| [ m.won_count, m.lost_count ] }.max.to_i %>
+  <div class="table-wrap">
+    <table class="table report-table" data-report="months">
+      <thead>
+        <tr>
+          <th scope="col">Month</th>
+          <th scope="col">Won</th>
+          <th scope="col">Lost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% report.month_rows.each do |row| %>
+          <% month = row.month.strftime(row.month.year == report.today.year ? "%b" : "%b %Y") %>
+          <tr>
+            <th scope="row" class="num"><%= month %></th>
+            <% [ [ "won", row.won_count, row.won_value ], [ "lost", row.lost_count, row.lost_value ] ].each do |status, count, value| %>
+              <td data-status="<%= status %>">
+                <div class="report-pair">
+                  <%= report_bar(report_share(count, max_closed), tone: status.to_sym) %>
+                  <%= report_deals_link("#{count} · #{number_to_currency(value, precision: 0)}", @drill.month(row, status),
+                    label: "#{pluralize(count, "deal")} #{status} in #{row.month.strftime("%B %Y")}") %>
+                </div>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% if report.months_truncated? %>
+    <p class="hint">Showing the latest <%= Rapport::Reports::Summary::MAX_MONTHS %> months; the totals above count every month.</p>
+  <% end %>
+</section>

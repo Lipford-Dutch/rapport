@@ -1,0 +1,17 @@
+<div class="report-controls">
+  <nav class="report-ranges" aria-label="Period">
+    <% Rapport::Reports::Summary::RANGES.each do |key, label| %>
+      <%= link_to label, report_range_path(key), "aria-current": (key == @range ? "page" : nil) %>
+    <% end %>
+  </nav>
+
+  <%= form_with url: reports_path, method: :get, class: "report-owner", data: { controller: "auto-submit" } do %>
+    <%= hidden_field_tag :pipeline, @pipeline.key, id: nil if @pipeline && pipeline_param.any? %>
+    <%= hidden_field_tag :range, @range, id: nil if params[:range].present? %>
+    <label for="report-owner">Deals of</label>
+    <%= select_tag :owner, options_for_select([ [ "Everyone", "" ], [ "Mine", "me" ] ] +
+          @members.reject { |m| m == current_user }.map { |m| [ m.name, m.id ] }, @owner_param),
+      id: "report-owner", class: "input", data: { action: "change->auto-submit#submit" } %>
+    <%= submit_tag "Show", name: nil, class: "button" %>
+  <% end %>
+</div>

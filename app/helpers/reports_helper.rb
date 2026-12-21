@@ -12,21 +12,14 @@ module ReportsHelper
     end
   end
 
-  # 0.4567 reads "46%"; nil reads as a dash.
+  # 0.4567 reads "46%"; nil reads as a dash. The CSV download writes the same.
   def report_percent(fraction)
-    return "—" if fraction.nil?
-
-    number_to_percentage(fraction * 100, precision: 0)
+    Rapport::Reports::Tables.percent(fraction)
   end
 
   # How long something took on average: "5 hours", "4.2 days"; nil reads as a dash.
   def report_duration(seconds)
-    return "—" if seconds.nil?
-    return "under an hour" if seconds < 1.hour
-    return pluralize((seconds / 1.hour).floor, "hour") if seconds < 1.day
-
-    days = (seconds / 1.day.to_f).round(1)
-    days == days.to_i ? pluralize(days.to_i, "day") : "#{days} days"
+    Rapport::Reports::Tables.duration(seconds)
   end
 
   # The share one count is of the largest, for bars that compare rows.
@@ -34,7 +27,23 @@ module ReportsHelper
     max.to_f.positive? ? value.to_f / max.to_f : 0.0
   end
 
+  # This page with one thing changed; the pipeline, period and owner stay.
+  def report_path_with(**changes)
+    current = { **pipeline_param, range: (@range == Rapport::Reports::Summary::DEFAULT_RANGE ? nil : @range),
+      owner: @owner_param.presence }
+    reports_path(**current.merge(changes).compact)
+  end
+
   def report_range_path(range)
-    reports_path(**pipeline_param, range: (range == Rapport::Reports::Summary::DEFAULT_RANGE ? nil : range))
+    report_path_with(range: (range == Rapport::Reports::Summary::DEFAULT_RANGE ? nil : range))
+  end
+
+  def report_csv_path(table)
+    report_path_with(format: :csv, table: table)
+  end
+
+  # The deals list behind a report row (Rapport::Reports::DrillDown).
+  def report_deals_link(text, params, label:)
+    link_to text, deals_path(params), class: "report-table__link", "aria-label": label
   end
 end

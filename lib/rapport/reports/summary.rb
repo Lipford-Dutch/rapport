@@ -3,8 +3,8 @@ module Rapport
     # The numbers behind the Reports page for one pipeline over a period: the
     # open pipeline by stage and its weighted forecast, when it should close,
     # how deals move through the stages, deals won and lost by month, why deals
-    # were lost, and how much each member logged. Archived
-    # deals are left out, as they are from every list.
+    # were lost, and how much each member logged. Archived deals are left out,
+    # as they are from every list. owner: one member's deals and activity only.
     class Summary
       RANGES = {
         "30d" => "Last 30 days",
@@ -28,17 +28,19 @@ module Rapport
       MonthRow = Data.define(:month, :won_count, :won_value, :lost_count, :lost_value)
       ReasonRow = Data.define(:reason, :count, :value)
       MemberRow = Data.define(:name, :counts, :total)
+      NO_REASON = "No reason given".freeze
 
       def self.normalize_range(range)
         RANGES.key?(range.to_s) ? range.to_s : DEFAULT_RANGE
       end
 
-      attr_reader :pipeline, :range, :today
+      attr_reader :pipeline, :range, :today, :owner
 
-      def initialize(pipeline:, range: DEFAULT_RANGE, today: Time.zone.today)
+      def initialize(pipeline:, range: DEFAULT_RANGE, today: Time.zone.today, owner: nil)
         @pipeline = pipeline
         @range = self.class.normalize_range(range)
         @today = today
+        @owner = owner
       end
 
       def range_label
@@ -190,7 +192,7 @@ module Rapport
         @lost_reasons ||= closed_in_period.select { |row| row[:status] == "lost" }
           .group_by { |row| row[:reason].to_s.strip.downcase }
           .map do |_key, rows|
-            ReasonRow.new(reason: rows.first[:reason].to_s.strip.presence || "No reason given", count: rows.size,
+            ReasonRow.new(reason: rows.first[:reason].to_s.strip.presence || NO_REASON, count: rows.size,
               value: rows.sum(BigDecimal("0")) { |r| r[:value] })
           end
           .sort_by { |row| [ -row.count, -row.value, row.reason.downcase ] }
@@ -202,7 +204,9 @@ module Rapport
       # by member; entries the app wrote itself (stage moves) are left out.
       def member_rows
         @member_rows ||= begin
-          counts = Activity.where(system_entry: false, occurred_at: period).group(:user_id, :kind).count
+          activities = Activity.where(system_entry: false, occurred_at: period)
+          activities = activities.where(user_id: @owner.id) if @owner
+          counts = activities.group(:user_id, :kind).count
           names = User.where(id: counts.keys.map(&:first).compact).pluck(:id, :name).to_h
           by_user = counts.each_with_object(Hash.new { |h, k| h[k] = Hash.new(0) }) do |((user_id, kind), count), acc|
             acc[user_id][kind] += count
@@ -223,7 +227,10 @@ module Rapport
         end
 
         def deals
-          @pipeline ? Deal.active.where(pipeline_id: @pipeline.id) : Deal.none
+          return Deal.none unless @pipeline
+
+          scope = Deal.active.where(pipeline_id: @pipeline.id)
+          @owner ? scope.where(owner_id: @owner.id) : scope
         end
 
         def open_deals

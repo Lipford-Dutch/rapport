@@ -40,9 +40,10 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select#pipeline-picker option[selected]", "Long pipeline"
     assert_select "[data-metric='open-value']", "$15,000.00"
     assert_select "[data-report='months'] tbody tr", 12
-    # A member, who cannot set them, sees no tile for a forecast with no probabilities.
+    # A member, who cannot set them, is told why there is no weighted forecast.
     assert_select "[data-metric='weighted-value']", 0
-    assert_select "[data-metric='weighted-setup']", 0
+    assert_select "[data-metric='weighted-setup']", text: /No stage of this pipeline has a probability yet.*An owner can set them/m
+    assert_select "[data-metric='weighted-setup'] a", 0
 
     get reports_path(range: "nope")
     assert_select ".report-ranges a[aria-current='page']", "Last 90 days"

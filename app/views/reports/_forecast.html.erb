@@ -1,0 +1,37 @@
+<section class="fact-group report-section" aria-labelledby="report-forecast-heading">
+  <%= render "reports/section_head", id: "report-forecast-heading", title: "Forecast by expected close",
+    meta: tag.span(pluralize(report.open_count, "open deal"), class: "meta num"), table: ("forecast" if report.forecast_dated?) %>
+  <% if report.forecast_dated? %>
+    <% max_forecast = report.forecast_rows.map(&:value).max %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="forecast">
+        <thead>
+          <tr>
+            <th scope="col">Expected close</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Compared with the largest</span></th>
+            <th scope="col" class="table__end">Deals</th>
+            <th scope="col" class="table__end">Value</th>
+            <% if report.probabilities_set? %>
+              <th scope="col" class="table__end">Weighted</th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.forecast_rows.each do |row| %>
+            <tr>
+              <th scope="row" class="num"><%= report_deals_link(row.label, @drill.forecast(row), label: "#{pluralize(row.count, "open deal")}, expected close #{row.label}") %></th>
+              <td class="report-table__bar-col"><%= report_bar(report_share(row.value, max_forecast)) %></td>
+              <td class="table__end num"><%= row.count %></td>
+              <td class="table__end num"><%= number_to_currency(row.value) %></td>
+              <% if report.probabilities_set? %>
+                <td class="table__end num"><%= number_to_currency(row.weighted) %></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">No open deal has an expected close date yet. Set one on a deal's page to see the forecast by month.</p>
+  <% end %>
+</section>

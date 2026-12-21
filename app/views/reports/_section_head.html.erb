@@ -1,0 +1,13 @@
+<%# Locals: id, title, meta (HTML or text), table (CSV key, or nil for no download). %>
+<div class="fact-group__head">
+  <h2 id="<%= id %>" class="fact-group__title"><%= title %></h2>
+  <span class="report-section__aside">
+    <%= meta %>
+    <% if local_assigns[:table] %>
+      <%= link_to report_csv_path(table), class: "button button--quiet report-section__csv", "aria-label": "Download #{title} as CSV" do %>
+        <%= icon("download", size: :sm) %>
+        <span>CSV</span>
+      <% end %>
+    <% end %>
+  </span>
+</div>

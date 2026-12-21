@@ -1,0 +1,35 @@
+<section class="fact-group report-section" aria-labelledby="report-conversion-heading">
+  <%= render "reports/section_head", id: "report-conversion-heading", title: "Through the stages",
+    meta: tag.span(report.range_label, class: "meta"), table: ("conversion" if report.conversion_any?) %>
+  <% if report.conversion_any? %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="conversion">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Share that moved on</span></th>
+            <th scope="col" class="table__end">Reached</th>
+            <th scope="col" class="table__end">Moved on</th>
+            <th scope="col" class="table__end">Conversion</th>
+            <th scope="col" class="table__end report-table__optional">Average stay</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.conversion_rows.each do |row| %>
+            <tr>
+              <th scope="row"><%= row.stage.name %></th>
+              <td class="report-table__bar-col"><%= report_bar(row.rate || 0) %></td>
+              <td class="table__end num"><%= row.reached %></td>
+              <td class="table__end num"><%= row.moved_on %></td>
+              <td class="table__end num"><%= report_percent(row.rate) %></td>
+              <td class="table__end num report-table__optional"><%= report_duration(row.seconds) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Deals that came into each stage in the period, and how many have since gone to a later stage or been won.</p>
+  <% else %>
+    <p class="muted">No deal moved through this pipeline in this period.</p>
+  <% end %>
+</section>
