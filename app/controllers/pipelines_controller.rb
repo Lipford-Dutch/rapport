@@ -1,14 +1,26 @@
-# Owner-only: every pipeline and its stages, which owners rename, reorder,
-# weigh and hide here. Archiving a pipeline follows Pipeline#archive!'s rules
-# (no open deals, never the last active one).
+# Owner-only: every pipeline and its stages, which owners add, rename, reorder,
+# weigh and hide here. A pipeline made here belongs to no pack. Archiving one
+# follows Pipeline#archive!'s rules (no open deals, never the last active one).
 class PipelinesController < ApplicationController
   include PipelineEditor
 
   before_action :require_owner
-  before_action :set_pipeline, only: %i[ archive restore ]
+  before_action :set_pipeline, only: %i[ archive restore make_primary ]
 
   def index
     load_pipelines
+  end
+
+  def create
+    @new_pipeline = Pipeline.new(name: params.dig(:pipeline, :name),
+      first_stage_names: params.dig(:pipeline, :stages).to_s.split(/\r?\n/))
+    if @new_pipeline.save
+      redirect_to pipelines_path(anchor: dom_id(@new_pipeline)), notice: "Added the pipeline #{@new_pipeline.name}.", status: :see_other
+    else
+      load_pipelines
+      flash.now[:alert] = "The pipeline was not added: #{@new_pipeline.errors.full_messages.to_sentence}."
+      render :index, status: :unprocessable_entity
+    end
   end
 
   # Saves every stage's fields, then does what the pressed button asks: move a
@@ -17,9 +29,10 @@ class PipelinesController < ApplicationController
     load_pipelines
     @pipeline = @pipelines.find { |pipeline| pipeline.id == params[:id].to_i } || raise(ActiveRecord::RecordNotFound)
     Stage.transaction do
+      renamed = rename_pipeline
       save_stages
-      notice = stage_action
-      redirect_to pipelines_path(anchor: dom_id(@pipeline)), notice: notice || "Saved the stages of #{@pipeline.name}.", status: :see_other
+      notice = stage_action || (renamed ? "Saved #{@pipeline.name} and its stages." : "Saved the stages of #{@pipeline.name}.")
+      redirect_to pipelines_path(anchor: dom_id(@pipeline)), notice: notice, status: :see_other
     end
   rescue ActiveRecord::RecordInvalid => e
     flash.now[:alert] = "#{e.record.name_in_database}: #{e.record.errors.full_messages.to_sentence}."
@@ -38,9 +51,29 @@ class PipelinesController < ApplicationController
     redirect_to pipelines_path, notice: "Restored #{@pipeline.name}."
   end
 
+  def make_primary
+    if @pipeline.archived?
+      redirect_to pipelines_path, alert: "Restore #{@pipeline.name} before making it the main pipeline."
+    else
+      @pipeline.make_primary!
+      redirect_to pipelines_path, notice: "#{@pipeline.name} is now the main pipeline."
+    end
+  end
+
   private
     def set_pipeline
       @pipeline = Pipeline.find(params[:id])
+    end
+
+    # The name only; the key a pack or the app gave it never changes.
+    def rename_pipeline
+      name = params.dig(:pipeline, :name)
+      return false if name.nil?
+
+      @pipeline.name = name
+      return false unless @pipeline.name_changed?
+
+      @pipeline.save!
     end
 
     def save_stages

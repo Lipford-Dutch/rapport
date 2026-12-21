@@ -1,0 +1,19 @@
+<section class="fact-group pipeline-editor" id="new-pipeline" aria-labelledby="new-pipeline-heading">
+  <h2 id="new-pipeline-heading" class="fact-group__title">Add a pipeline</h2>
+  <p class="hint">For a second way of selling, such as renewals or projects. It belongs to no pack; add, rename and reorder its stages above once it is made.</p>
+  <%= form_with url: pipelines_path, scope: :pipeline, class: "form form--narrow" do |form| %>
+    <div class="field">
+      <%= form.label :name, "Name" %>
+      <%= form.text_field :name, value: draft&.name, required: true, maxlength: ApplicationRecord::SHORT_TEXT_MAX, class: "input" %>
+    </div>
+    <div class="field">
+      <%= form.label :stages, "First stages, one per line" %>
+      <%= form.text_area :stages, value: Array(draft&.first_stage_names).join("\n").presence, rows: 4, required: true, class: "input",
+        placeholder: "Lead\nProposal\nNegotiation", "aria-describedby": "new-pipeline-stages-hint" %>
+      <p class="hint" id="new-pipeline-stages-hint">In the order a deal moves through them. Won and lost are not stages: every deal can end either way.</p>
+    </div>
+    <div class="actions">
+      <%= form.submit "Add pipeline", class: "button" %>
+    </div>
+  <% end %>
+</section>

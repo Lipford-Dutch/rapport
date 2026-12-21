@@ -204,4 +204,56 @@ class DealRotBadgeTest < ActionDispatch::IntegrationTest
       assert_select ".chip--rot", 0
     end
   end
+
+  test "an owner adds a pipeline with its first stages; it belongs to no pack and opens on the board" do
+    sign_in_as(users(:member))
+    post pipelines_path, params: { pipeline: { name: "Renewals", stages: "Due\nQuoted" } }
+    assert_response :forbidden
+
+    sign_in_as(users(:owner))
+    assert_difference -> { Pipeline.count } => 1, -> { Stage.count } => 2 do
+      post pipelines_path, params: { pipeline: { name: "Renewals", stages: "Due\r\n\r\nQuoted\r\n" } }
+    end
+    pipeline = Pipeline.find_by!(key: "renewals")
+    assert_redirected_to pipelines_path(anchor: "pipeline_#{pipeline.id}")
+    assert_nil pipeline.pack_name
+    assert_equal %w[Due Quoted], pipeline.stages.map(&:name)
+
+    get deal_board_path(pipeline: "renewals")
+    assert_select ".board-column", count: 2
+    get pipelines_path
+    assert_select "#pipeline_#{pipeline.id} .meta", text: /made in rapport/
+  end
+
+  test "a pipeline without a name or stages comes back with what was typed" do
+    sign_in_as(users(:owner))
+    assert_no_difference -> { Pipeline.count } do
+      post pipelines_path, params: { pipeline: { name: "Renewals", stages: " \n " } }
+    end
+    assert_response :unprocessable_entity
+    assert_select "[role='alert'], .flash", text: /at least one stage/
+    assert_select "#pipeline_name[value='Renewals']"
+  end
+
+  test "renaming a pipeline keeps its key; a blank name is refused" do
+    sign_in_as(users(:owner))
+    patch pipeline_path(pipelines(:default)), params: { pipeline: { name: "New business" }, stages: {} }
+    assert_equal "Saved New business and its stages.", flash[:notice]
+    assert_equal [ "New business", "default" ], pipelines(:default).reload.values_at(:name, :key)
+
+    patch pipeline_path(pipelines(:default)), params: { pipeline: { name: " " }, stages: {} }
+    assert_response :unprocessable_entity
+    assert_equal "New business", pipelines(:default).reload.name
+  end
+
+  test "an owner makes another pipeline the main one" do
+    sign_in_as(users(:owner))
+    patch make_primary_pipeline_path(pipelines(:long))
+    assert_equal "Long pipeline is now the main pipeline.", flash[:notice]
+    assert_equal pipelines(:long), Pipeline.current
+
+    sign_in_as(users(:member))
+    patch make_primary_pipeline_path(pipelines(:default))
+    assert_response :forbidden
+  end
 end
