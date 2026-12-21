@@ -324,16 +324,26 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   `surface-300`) paired with a prominent current-stage selector dropdown and
   a one-click `Advance to [Next Stage]` primary action. Explicit `Mark as won`
   and `Mark as lost` actions sit alongside; marking lost captures the reason
-  and date. Won and lost deals display their semantic exception state (`won`
+  (suggesting the pipeline's reasons already used, most used first) and date. Won and lost deals display their semantic exception state (`won`
   on `won-tint`, or `danger` on `danger-tint` with reason and date).
 - **Open-stage deal board (M2):** columns on `surface-200` for **open stages
-  only** — Won and Lost live in view tabs (and an optional drag-to-close drop
-  bar shown while dragging), never bloating the live board. Each column has a
-  sticky header showing stage name in `heading`, deal count, and tabular
-  currency total; empty columns can collapse to a slim rail. Cards sit on
-  `surface-100` with `1px solid var(--line)` edges. Dragging moves a deal
-  between stages; the same move action is in the card menu for keyboards and
-  touch devices.
+  only** — Won and Lost live in view tabs, never bloating the live board.
+  While a card is dragged, a drop bar at the foot of the window offers a
+  dashed **Won** (`won`) and **Lost** (`danger`) zone, tinted when a card is
+  over it; Lost asks for the reason in a dialog before it closes the deal. Each
+  column has a sticky header showing stage name in `heading`, deal count, and
+  tabular currency total; empty columns collapse to a slim rail, except on a
+  board with no deals at all, where every column stays open with "No deals
+  yet" and the first offers Add a deal. Cards sit on `surface-100` with
+  `1px solid var(--line)` edges; the owner is the `xs` avatar alone (the name
+  in its `title` and for screen readers); the footer's badges sit beside it
+  and wrap to a second line rather than overlap, with the menu at the right.
+  The board scrolls sideways inside itself; the page never does. Dragging moves a deal between
+  stages; the card menu offers the same move, Mark as won and Mark as lost for
+  keyboards and touch devices. After a move the card takes focus and a polite
+  live region says "Moved *deal* to *stage*". An Owner select (Everyone, Mine,
+  each member) sits beside the pipeline select and narrows cards, counts and
+  totals.
 - **Tasks & Needs attention (M2):** edge-to-edge hairline rows on
   `surface-100` (no outer box): checkbox, title, linked record, due date,
   owner. Overdue tasks carry a `danger` on `danger-tint` exception chip
@@ -361,7 +371,14 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   sections in the detail rail and 2-column form grids so packs with 25+
   fields stay scannable. Pack attribution appears once at the group or
   section level (or via a subtle tooltip) instead of repeating a package icon
-  on every field.
+  on every field. On a deal form, a group from a pack that does not own the
+  deal's pipeline is a disclosure (chevron, group name, `meta` field count)
+  that starts folded unless a field in it has a value, an error or is
+  required.
+- **Notes and Note:** a record's standing notes field is "About this
+  contact" (company) on its page and form; "Note" is only the activity kind.
+- **Form buttons:** the primary button says what it does in sentence case:
+  "Add deal" / "Save deal", "Add contact", "Add company".
 - **Pack card & pre-install preview (M4):** each pack card shows name,
   version, description, and counts of what it adds (pipelines/stages, fields,
   views, templates, sample records), with an expandable pre-install preview

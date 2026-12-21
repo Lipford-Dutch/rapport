@@ -80,7 +80,7 @@ class PipelinesAndDuplicatesTest < ApplicationSystemTestCase
     assert_selector ".duplicate-note a", text: "Jordan Ellis"
     assert_field "First name", with: "Jordan"
 
-    click_button "Create Contact"
+    click_button "Add contact"
     assert_text "Contact created."
     assert_selector ".duplicate-note", text: "There was already a contact with this email"
 

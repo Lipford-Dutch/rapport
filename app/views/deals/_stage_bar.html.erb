@@ -46,7 +46,9 @@
           <%= form_with url: lose_deal_path(deal), method: :patch, class: "menu__list menu__panel" do |form| %>
             <div class="field">
               <%= form.label :lost_reason, "Reason" %>
-              <%= form.text_field :lost_reason, class: "input", required: true %>
+              <%= form.text_field :lost_reason, class: "input", required: true, list: "deal-lost-reasons", autocomplete: "off",
+                    maxlength: ApplicationRecord::SHORT_TEXT_MAX %>
+              <%= render "deals/lost_reason_list", reasons: LostReasons.for(deal.pipeline), id: "deal-lost-reasons" %>
             </div>
             <%= form.submit "Mark as lost", class: "button button--danger-solid" %>
           <% end %>

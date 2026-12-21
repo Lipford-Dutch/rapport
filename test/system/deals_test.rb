@@ -17,7 +17,7 @@ class DealsTest < ApplicationSystemTestCase
     fill_in "Name", with: "Harbor annual order"
     pick_option "Maya Patel", from: "Contact"
     fill_in "Value", with: "4200"
-    click_button "Create Deal"
+    click_button "Add deal"
 
     assert_selector "h1", text: "Harbor annual order"
     assert_text "$4,200.00"

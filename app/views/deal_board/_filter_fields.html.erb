@@ -1,0 +1,4 @@
+<%# Keeps the board's owner filter on a move, so the columns it redraws show the same deals. %>
+<% owner_param.each do |name, value| %>
+  <%= hidden_field_tag name, value, id: nil %>
+<% end %>

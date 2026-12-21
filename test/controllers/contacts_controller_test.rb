@@ -76,7 +76,7 @@ class ContactsControllerTest < ActionDispatch::IntegrationTest
     contact.update!(notes: "")
     get contact_path(contact)
     assert_select "#contact-notes-heading", 0
-    assert_select "a.notes-add[href='#{edit_contact_path(contact, anchor: 'contact_notes')}']", text: /Add a note/
+    assert_select "a.notes-add[href='#{edit_contact_path(contact, anchor: 'contact_notes')}']", text: /About this contact/
 
     company = companies(:northstar)
     company.update!(notes: nil)

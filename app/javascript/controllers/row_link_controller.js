@@ -5,7 +5,7 @@ import { Controller } from "@hotwired/stimulus"
 // only adds the mouse convenience. Wired on a <table>, <tbody> or the board;
 // each row or card carries data-row-link-url. Clicks on controls, menus and
 // forms inside it are left alone.
-const INTERACTIVE = "a, button, input, select, textarea, summary, label, details, form, [role='button']"
+const INTERACTIVE = "a, button, input, select, textarea, summary, label, details, form, [popover], [role='button']"
 
 export default class extends Controller {
   connect() {

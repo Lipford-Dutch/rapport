@@ -1,8 +1,12 @@
+<%# A record's custom fields on its form, one section per group. On a deal, a
+    group that another pack ships (not the pack that owns the deal's pipeline)
+    starts folded behind its name and field count, unless one of its fields
+    holds a value, an error or is required. %>
+<% pipeline = record.try(:pipeline) || record.try(:stage)&.pipeline %>
 <% CustomField.grouped_active_for(record.class.name).each do |group_name, fields| %>
-  <div class="form-section">
-    <div class="form-section__head">
-      <h2 class="form-section__title"><%= group_name || "Custom fields" %></h2>
-    </div>
+  <% foreign = pipeline && fields.all? { |field| field.pack_name.present? && field.pack_name != pipeline.pack_name } %>
+  <% folded = foreign && fields.none? { |field| field.required? || !empty_custom_value?(record, field) || custom_field_error(record, field) } %>
+  <% grid = capture do %>
     <div class="form-grid">
       <% fields.each do |field| %>
         <% error = custom_field_error(record, field) %>
@@ -15,5 +19,22 @@
         </div>
       <% end %>
     </div>
-  </div>
+  <% end %>
+  <% if foreign %>
+    <%= tag.details class: "form-section form-section--fold", open: !folded do %>
+      <summary class="form-section__head">
+        <%= icon("chevron-right", size: :sm) %>
+        <h2 class="form-section__title"><%= group_name || "Custom fields" %></h2>
+        <span class="meta"><%= pluralize(fields.size, "field") %></span>
+      </summary>
+      <%= grid %>
+    <% end %>
+  <% else %>
+    <div class="form-section">
+      <div class="form-section__head">
+        <h2 class="form-section__title"><%= group_name || "Custom fields" %></h2>
+      </div>
+      <%= grid %>
+    </div>
+  <% end %>
 <% end %>

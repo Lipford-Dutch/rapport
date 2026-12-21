@@ -1,0 +1,29 @@
+<%# The composer's "Use template" menu: templates of the kind chosen in the
+    composer first, every other under "Other templates", and a search box once
+    there are more than eight. Locals: subject, templates, kind (the composer's). %>
+<% matching, others = templates.partition { |template| template.activity_kind == kind } %>
+<details class="menu composer__templates" data-template-picker-target="menu">
+  <summary class="button button--quiet">
+    <%= icon("notebook-pen", size: :sm) %>
+    <span>Use template</span>
+  </summary>
+  <div class="menu__list composer__template-list" role="group" aria-label="Message templates">
+    <% if templates.size > TemplateChoices::SEARCH_FROM %>
+      <label for="<%= dom_id(subject, :template_search) %>" class="sr-only">Search templates</label>
+      <input type="search" id="<%= dom_id(subject, :template_search) %>" class="input composer__template-search" placeholder="Search templates"
+             autocomplete="off" data-template-picker-target="search" data-action="input->template-picker#search keydown.enter->template-picker#ignore">
+    <% end %>
+    <div data-template-picker-target="matching"<%= " hidden" if matching.empty? %>>
+      <% matching.each do |template| %>
+        <%= render "activities/template_choice", subject: subject, template: template %>
+      <% end %>
+    </div>
+    <div data-template-picker-target="others"<%= " hidden" if others.empty? %>>
+      <p class="menu__heading meta" data-template-picker-target="othersHeading"<%= " hidden" if matching.empty? %>>Other templates</p>
+      <% others.each do |template| %>
+        <%= render "activities/template_choice", subject: subject, template: template %>
+      <% end %>
+    </div>
+    <p class="menu__hint" data-template-picker-target="none" hidden>No templates match.</p>
+  </div>
+</details>

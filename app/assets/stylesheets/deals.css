@@ -25,7 +25,7 @@
 
 /* Open-stage deal board: full-height columns, empty stages as slim rails, tactile cards. */
 .board-wrap { display: grid; gap: var(--space-3); min-width: 0; }
-.board-status:empty { display: none; }
+.board-status:not(:has(.flash)) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .board-wrap .board-stage-picker { display: none; }
 .board { display: flex; align-items: stretch; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
 .board-column { display: flex; flex-direction: column; flex: none; width: 272px; min-height: calc(100dvh - 190px); padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--surface-200); transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
@@ -59,18 +59,37 @@
 .deal__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
 .deal__contact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deal__amount { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
-.deal__foot { margin-top: var(--space-1); }
-.deal__owner { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
-.deal__owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deal__no-task { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; color: var(--attention); font: var(--type-meta); white-space: nowrap; }
+.deal__foot { flex-wrap: wrap; row-gap: var(--space-1); margin-top: var(--space-1); }
+/* Positioned, so its screen-reader name stays inside the board's scroller and never widens the page. */
+.deal__owner { position: relative; display: inline-flex; flex: none; align-items: center; }
+.deal__no-task { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--attention); font: var(--type-meta); white-space: nowrap; }
 .deal__no-task .icon { width: 14px; height: 14px; }
-.deal__menu { flex: none; }
+.deal__menu { flex: none; margin-left: auto; }
 /* Rotting indicator: a deal idle longer than its stage allows. */
 .chip--rot { flex: none; font-variant-numeric: tabular-nums; }
-.deal__foot .chip--rot { margin-left: auto; }
-.deal__foot .chip--rot + .deal__no-task { margin-left: 0; }
 .deal-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .deal__menu.button { width: 28px; min-height: 28px; height: 28px; }
+.deal-menu { width: 280px; }
+.deal-menu__form, .deal-menu__lost { display: grid; gap: var(--space-2); }
+.deal-menu__outcomes { display: grid; gap: var(--space-2); margin-top: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.deal-menu__won .icon { color: var(--won); }
+.board-column__add { justify-self: start; margin: var(--space-1); }
+
+/* Won and Lost drop zones, shown at the foot of the window while a card is dragged. */
+.board-outcomes { position: fixed; inset: auto 0 var(--space-4); z-index: 20; display: flex; justify-content: center; gap: var(--space-3); pointer-events: none; }
+.board-outcomes[hidden] { display: none; }
+.board-outcome { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 200px; min-height: 64px; border: 2px dashed var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-100); box-shadow: var(--shadow-md); font: var(--type-heading); pointer-events: auto; }
+.board-outcome--won { color: var(--won); }
+.board-outcome--lost { color: var(--danger); }
+.board-outcome--won.is-drop-target { border-color: var(--won); background: var(--won-tint); }
+.board-outcome--lost.is-drop-target { border-color: var(--danger); background: var(--danger-tint); }
+
+/* The dialog that asks why a dropped deal was lost. */
+.board-dialog { width: min(420px, calc(100vw - 2 * var(--space-4))); margin: 15vh auto auto; padding: var(--space-4); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-100); color: var(--ink); box-shadow: var(--shadow-lg); }
+.board-dialog::backdrop { background: var(--backdrop); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.board-dialog__form { display: grid; gap: var(--space-3); }
+.board-dialog__title { font: var(--type-heading); letter-spacing: var(--tracking-heading); overflow-wrap: anywhere; }
+.board-dialog__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 @media (max-width: 640px) {
   .stage-controls__outcomes { margin-left: 0; }
@@ -92,6 +111,9 @@
 /* The pipeline select in a deals page heading, the same on every width (DESIGN §6). */
 .pipeline-picker { display: flex; align-items: center; gap: var(--space-2); }
 .pipeline-picker .input { width: auto; min-width: 12rem; max-width: 20rem; font-weight: 600; }
+/* Whose deals the board shows, beside the pipeline select. */
+.owner-picker { display: flex; align-items: center; gap: var(--space-2); }
+.owner-picker .input { width: auto; min-width: 9rem; max-width: 14rem; }
 @media (max-width: 640px) {
-  .pipeline-switch, .pipeline-picker .input { width: 100%; max-width: none; }
+  .pipeline-switch, .pipeline-picker .input, .owner-picker, .owner-picker .input { width: 100%; max-width: none; }
 }

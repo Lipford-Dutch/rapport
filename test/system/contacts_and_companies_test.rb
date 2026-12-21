@@ -41,8 +41,8 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     fill_in "Website", with: "https://beacon.example"
     fill_in "Phone", with: "555-0155"
     fill_in "Address", with: "10 Pier St"
-    fill_in "Notes", with: "Key partner"
-    click_button "Create Company"
+    fill_in "About this company", with: "Key partner"
+    click_button "Add company"
 
     assert_selector "h1", text: "Beacon Works"
     assert_link "beacon.example", href: "https://beacon.example"
@@ -50,7 +50,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     # Edit company
     click_link "Edit"
     fill_in "Phone", with: "555-0166"
-    click_button "Update Company"
+    click_button "Save company"
     assert_text "555-0166"
 
     # Create a contact linked to the company
@@ -64,8 +64,8 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     fill_in "Phone", with: "555-0170"
     fill_in "Title", with: "Manager"
     pick_option "Beacon Works", from: "Company"
-    fill_in "Notes", with: "Intro call scheduled."
-    click_button "Create Contact"
+    fill_in "About this contact", with: "Intro call scheduled."
+    click_button "Add contact"
 
     assert_selector "h1", text: "Avery Stone"
     assert_link "Beacon Works"
@@ -73,7 +73,7 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     # Edit contact
     click_link "Edit"
     fill_in "Title", with: "Senior Manager"
-    click_button "Update Contact"
+    click_button "Save contact"
     assert_text "Senior Manager"
 
     # Archive and restore contact
