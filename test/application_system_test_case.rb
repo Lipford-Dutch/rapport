@@ -26,6 +26,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 900 ] do |options|
     options.binary = chrome_bin if chrome_bin
     options.add_option("goog:loggingPrefs", { browser: "ALL" })
+    # No password manager. After a sign-in with a fixture password Chrome asks a
+    # breach service about it, and when the answer says "leaked" it opens a
+    # tab-modal "Change your password" dialog that drops every click and key
+    # sent to the page (issue #129). The answer arrives over the network at no
+    # fixed time, so whether a test's next click came before it was luck.
+    options.add_preference("credentials_enable_service", false)
+    options.add_preference("profile.password_manager_enabled", false)
+    options.add_preference("profile.password_manager_leak_detection", false)
   end
 
   # No page a system test visits may trip the content security policy. Asked

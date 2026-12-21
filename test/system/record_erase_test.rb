@@ -10,10 +10,8 @@ class RecordEraseSystemTest < ApplicationSystemTestCase
   end
 
   def open_more_actions_menu
-    3.times do
-      find("details.menu > summary[aria-label='More actions']").click
-      return if has_css?("details.menu[open]", wait: 3)
-    end
+    find("details.menu > summary[aria-label='More actions']").click
+    assert_selector "details.menu[open]"
   end
 
   test "owner erases a contact via the menu and typed confirmation while keeping its deal unlinked" do
