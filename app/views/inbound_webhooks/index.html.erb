@@ -16,7 +16,7 @@
     <p class="hint">POST JSON or <code>application/x-www-form-urlencoded</code> payloads to this URL.</p>
     <pre class="token-reveal__code" data-copy-target="source"><%= inbound_hook_url(token: @created_inbound_webhook.token) %></pre>
     <% if @created_signing_secret.present? %>
-      <p class="hint">HMAC signing secret (send <code>X-Rapport-Signature-256: sha256=&lt;hex&gt;</code>):</p>
+      <p class="hint">HMAC signing secret. Send <code>X-Rapport-Timestamp: &lt;unix seconds&gt;</code> and <code>X-Rapport-Signature-256: sha256=&lt;hex HMAC-SHA256 of "&lt;timestamp&gt;.&lt;body&gt;"&gt;</code>:</p>
       <pre class="token-reveal__code"><%= @created_signing_secret %></pre>
     <% end %>
   </section>
@@ -49,6 +49,8 @@
         <%= text_field_tag "inbound_webhook[default_tags_text]", Array(@new_inbound_webhook.default_tags).join(", "), id: "inbound_webhook_default_tags_text", placeholder: "web-lead, inbound", class: "input" %>
       </div>
 
+      <%= render "existing_contact_field", form: form, field_id: "inbound_webhook_on_existing_contact" %>
+
       <div class="field">
         <label>
           <%= form.check_box :create_deal %>
@@ -68,6 +70,7 @@
           <%= check_box_tag :require_signature, "1", false %>
           Require HMAC-SHA256 signature verification
         </label>
+        <p class="hint">Each request then needs <code>X-Rapport-Timestamp</code> (Unix seconds, within five minutes) and <code>X-Rapport-Signature-256: sha256=&lt;hex HMAC of "&lt;timestamp&gt;.&lt;body&gt;"&gt;</code>. A website form cannot sign; leave this off for one.</p>
       </div>
     </div>
 
@@ -137,3 +140,12 @@
     </div>
   <% end %>
 </section>
+
+<% if @inbound_webhooks.any? %>
+  <section class="fact-group" aria-labelledby="inbound-settings-heading">
+    <h2 id="inbound-settings-heading" class="fact-group__title">Settings and website forms</h2>
+    <% @inbound_webhooks.each do |hook| %>
+      <%= render "hook_settings", hook: hook %>
+    <% end %>
+  </section>
+<% end %>

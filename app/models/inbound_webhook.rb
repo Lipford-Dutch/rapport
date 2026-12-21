@@ -3,6 +3,12 @@
 # upsert a contact (and optional company, deal, and activity).
 class InboundWebhook < ApplicationRecord
   TOKEN_PREFIX = "inb_"
+  # "When the contact already exists": the choices and their one-line help.
+  EXISTING_CONTACT_CHOICES = {
+    "blanks" => [ "Fill blank fields only", "Empty fields are filled and new tags added; nothing already on the contact is replaced." ],
+    "never" => [ "Leave the contact as it is", "Nothing on the contact changes." ],
+    "overwrite" => [ "Replace with what was sent", "Every field sent replaces the one on the contact, notes included." ]
+  }.freeze
 
   belongs_to :default_owner, class_name: "User", optional: true
   belongs_to :default_pipeline, class_name: "Pipeline", optional: true
@@ -19,6 +25,7 @@ class InboundWebhook < ApplicationRecord
   validates :name, presence: true
   validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
   validates :token, presence: true, uniqueness: true
+  validates :on_existing_contact, inclusion: { in: Rapport::Webhooks::LeadMerge::POLICIES }
   validate :stage_matches_pipeline
 
   scope :active, -> { where(active: true) }
