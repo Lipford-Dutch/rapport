@@ -29,4 +29,35 @@ class Rapport::Importer::CsvFileTest < ActiveSupport::TestCase
     rows = "n\n" + ("x\n" * (CsvFile::MAX_ROWS + 1))
     assert_match "the limit is 50000", assert_raises(CsvFile::Error) { CsvFile.parse(rows) }.message
   end
+
+  test "strips the export formula guard apostrophe without touching ordinary leading apostrophes" do
+    csv = "A,B,C,D,E,F,G,H\n\"'=SUM(A1)\",\"'+1 555 0100\",\"'-5\",\"'@cmd\",\"'\tx\",\"'\rx\",\"'O'Brien\",\"''+1\"\n"
+    row = CsvFile.parse(csv).rows.first
+    assert_equal "=SUM(A1)", row["A"]
+    assert_equal "+1 555 0100", row["B"]
+    assert_equal "-5", row["C"]
+    assert_equal "@cmd", row["D"]
+    assert_equal "\tx", row["E"]
+    assert_equal "\rx", row["F"]
+    assert_equal "'O'Brien", row["G"]
+    assert_equal "''+1", row["H"]
+  end
+
+  test "detects comma, semicolon and tab separators from the header line" do
+    comma = CsvFile.parse("First name,Last name,Email\nAda,Lovelace,ada@x.example\n")
+    assert_equal ",", comma.col_sep
+    assert_equal "comma", comma.separator_name
+
+    semi = CsvFile.parse("\"Name, Full\";Email;Phone\n\"Lovelace, Ada\";ada@x.example;+1 555 0100\n")
+    assert_equal ";", semi.col_sep
+    assert_equal "semicolon", semi.separator_name
+    assert_equal [ "Name, Full", "Email", "Phone" ], semi.headers
+    assert_equal "Lovelace, Ada", semi.rows.first["Name, Full"]
+
+    tab = CsvFile.parse("First name\tLast name\tEmail\nAda\tLovelace\tada@x.example\n")
+    assert_equal "\t", tab.col_sep
+    assert_equal "tab", tab.separator_name
+    assert_equal %w[First\ name Last\ name Email], tab.headers
+    assert_equal "Lovelace", tab.rows.first["Last name"]
+  end
 end

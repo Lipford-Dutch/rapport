@@ -19,12 +19,13 @@ my-pack/
   views.yml          # optional: default saved views per record type
   templates/         # optional: .md or .txt message templates with YAML front matter
   schedules.yml      # optional: follow-up task schedules (cadences)
-  sample/            # optional: CSV sample data (companies.csv, contacts.csv, deals.csv)
+  sample/            # optional: CSV sample data (companies, contacts, deals, tasks, activities)
 ```
 
 Security and size limits enforced by the loader:
 
-- YAML is parsed with `YAML.safe_load` (no aliases, no symbols, no Ruby objects).
+- YAML is parsed with `YAML.safe_load` (no aliases, no symbols, no Ruby objects) and rejected if nested deeper than 12 levels.
+- YAML and template files must be valid UTF-8 (a leading UTF-8 BOM is stripped, as in CSV).
 - Symlinks and paths that escape the pack folder are rejected.
 - Individual files are bounded to 1 MiB, and a pack may contain at most 100 files.
 
@@ -60,8 +61,9 @@ hold no deals.
 
 | Key | Required | Rules |
 |---|---|---|
-| `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`), and not the key of another pack's pipeline |
-| `name` | yes | Display name |
+| `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`), and not the key of another pack's pipeline (checked at validate and install time) |
+| `name` | yes | Display name (used when creating the pipeline; an existing pipeline keeps its name on reinstall or upgrade) |
+| `primary` | no | `true` or `false` (at most one pipeline in a pack). Written by `pack export` when exporting more than one active pipeline so installing the export onto a fresh setup restores the main pipeline; ignored on reinstall/upgrade when that pipeline already exists unless `--primary` is passed |
 | `stages` | yes | Non-empty ordered list of stage mappings |
 
 Each stage mapping has:
@@ -87,12 +89,16 @@ record type holds a list of custom field definitions matched by `(record_type, k
 
 | Key | Required | Rules |
 |---|---|---|
-| `key` | yes | Unique per record type (`a-z`, `0-9`, `_`, starting with a letter). Immutable once created. |
+| `key` | yes | Unique per record type (`a-z`, `0-9`, `_`, starting with a letter), and not a core column of that record type (`id`, `email`, `first_name`, `name`, `value`, etc.). Immutable once created. |
 | `label` | yes | Display label shown in forms, tables, and detail rails |
 | `type` | yes | One of the types below. Immutable once created. |
 | `options` | if `select` or `multi_select` | Non-empty list of strings (only allowed for those two types) |
 | `required` | no | `true` or `false` (default `false`) |
 | `group` | no | Optional section heading to group fields in forms and detail rails |
+
+For a custom field that already exists, reinstalling or upgrading adds any
+`options` the pack lists that the field lacks and changes nothing else: label,
+required flag, group, position and options added in the app stay as they are.
 
 Field types:
 
@@ -239,22 +245,37 @@ that template is archived (the step's task stays).
 ## `sample/`
 
 Optional CSV files loaded only when the user opts in (`--sample` in the CLI or
-the sample checkbox in the UI): `companies.csv`, `contacts.csv`, and `deals.csv`.
+the sample checkbox in the UI): `companies.csv`, `contacts.csv`, `deals.csv`,
+`tasks.csv`, and `activities.csv`.
 
-- Every CSV must include an `external_id` column with a non-blank value on every
-  row so loading sample data twice never creates duplicates.
+- `companies.csv`, `contacts.csv`, and `deals.csv` must include an `external_id`
+  column with a non-blank value on every row so loading sample data twice never
+  creates duplicates.
 - Custom field columns use the header `custom.<key>`.
 - Tags use a comma-separated `tags` column.
 - `contacts.csv` links to companies via `company_external_id`.
 - `deals.csv` links via `contact_external_id`, `company_external_id`, `pipeline_key`, and `stage_key`
   (or `pipeline` and `stage`), and may close deals with `status` (`open`, `won`,
-  `lost`), `lost_reason` (required for `lost`) and `closed_on` (`YYYY-MM-DD`),
-  as an import does.
-- Sample files are read and written by the CSV importer, so they follow
-  `docs/IMPORT.md`: UTF-8, any import field name as a header, and values
-  checked as an import checks them. A column that is no field, or a row that
-  fails (a missing contact, an unknown stage), stops the install with the file
-  and line. A `custom.<key>` column for a field that is not active is skipped.
+  `lost`), `lost_reason` (required for `lost`) and `closed_on` (`YYYY-MM-DD` or
+  a relative date), as an import does. Newly created sample deals whose stage is
+  past the first stage of their pipeline walk through each earlier stage via the
+  normal stage-move code so Reports shows stage conversion.
+- `tasks.csv` adds open tasks (`title`, `due_on`, optional `subject_type`,
+  `subject_external_id`, and `template_key`), skipped on reload when a task with
+  the same subject and title already exists.
+- `activities.csv` adds timeline entries (`subject_type`, `subject_external_id`,
+  `kind`, `body`, `occurred_on`), skipped on reload when the same entry already
+  exists.
+- **Relative dates (sample files only):** any cell in `sample/*.csv` written as
+  `today`, `today+N`, or `today-N` (lowercase, for example `today-3` or
+  `today+7`) is resolved relative to the day the sample is loaded in the app's
+  time zone. Normal CSV imports do not accept relative dates.
+- Sample files for companies, contacts and deals are read and written by the CSV
+  importer, so they follow `docs/IMPORT.md`: UTF-8, any import field name as a
+  header, and values checked as an import checks them. A column that is no field,
+  or a row that fails (a missing contact, an unknown stage), stops the install
+  with the file and line. A `custom.<key>` column for a field that is not active
+  is skipped.
 - Loading sample data again updates the sample records but leaves a sample
   deal's pipeline and stage where a member moved it.
 
@@ -265,13 +286,16 @@ Installing a pack is **additive**, **idempotent**, and **transactional**:
 1. Every file is validated before anything is written; any error stops the install.
 2. Everything runs in one database transaction: a failure mid-install rolls everything back.
 3. Missing pipelines, stages, custom fields, saved views, templates, and schedules are created by key.
-4. Existing field and view labels, groups, and positions are updated to match the pack. Existing stages are
-   left as they are: what an owner changed in the app wins.
-   A pipeline keeps its place among the pipelines unless the install makes it the main one.
+4. What an owner changed in the app wins: existing pipelines keep their name and
+   place (unless `--primary` or `primary: true` promotes one of the pack's own
+   pipelines), existing stages stay as they are, and existing custom fields keep
+   their label, required flag, group, position and in-app options (for `select`
+   and `multi_select`, only missing pack options are appended). Existing shared
+   view labels and positions are updated to match the pack.
 5. Nothing is ever deleted: existing stages, fields, views, templates, schedules, and user records are untouched.
 6. Changing an existing custom field's `type` or `key` is refused with a validation error.
 7. Installing the same version twice is a no-op (no row's `updated_at` changes).
-8. Upgrading to a newer semantic version adds new items and updates labels/positions.
+8. Upgrading to a newer semantic version adds new items and missing choice options without overwriting in-app edits to pipelines, stages, fields, templates or schedules.
 9. Downgrading to an older version is refused unless `--force` is passed.
 
 ## Worked example

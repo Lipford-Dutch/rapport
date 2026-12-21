@@ -90,8 +90,9 @@ module Rapport
           end
 
           seen_pipelines = {}
+          primary_seen = false
           list.each_with_index do |pipeline, i|
-            validate_pipeline_entry(pipeline, i, seen_pipelines)
+            primary_seen = validate_pipeline_entry(pipeline, i, seen_pipelines, primary_seen)
           end
         end
 
@@ -121,11 +122,11 @@ module Rapport
             end
         end
 
-        def validate_pipeline_entry(pipeline, idx, seen_pipelines)
+        def validate_pipeline_entry(pipeline, idx, seen_pipelines, primary_seen)
           p_path = "[#{idx}]"
           unless pipeline.is_a?(Hash)
             add_error("pipelines.yml", p_path, "must be a mapping")
-            return
+            return primary_seen
           end
 
           check_unknown_keys("pipelines.yml", p_path, pipeline, Schema::PIPELINE_KEYS)
@@ -138,7 +139,7 @@ module Rapport
           else
             check_length("pipelines.yml", "#{p_path}.key", pkey)
             seen_pipelines[pkey] = true
-            validate_pipeline_owner(p_path, pkey, pipeline) if @check_db
+            validate_pipeline_owner(p_path, pkey, pipeline) if @check_db || Schema.table_available?(Pipeline)
           end
 
           if !pipeline["name"].is_a?(String) || pipeline["name"].strip.empty?
@@ -147,10 +148,22 @@ module Rapport
             check_length("pipelines.yml", "#{p_path}.name", pipeline["name"])
           end
 
+          if pipeline.key?("primary")
+            if ![ true, false ].include?(pipeline["primary"])
+              add_error("pipelines.yml", "#{p_path}.primary", "must be true or false")
+            elsif pipeline["primary"] == true
+              if primary_seen
+                add_error("pipelines.yml", "#{p_path}.primary", "only one pipeline can be primary")
+              else
+                primary_seen = true
+              end
+            end
+          end
+
           stages = pipeline["stages"]
           if !stages.is_a?(Array) || stages.empty?
             add_error("pipelines.yml", "#{p_path}.stages", "must be a non-empty list")
-            return
+            return primary_seen
           end
 
           seen_stages = {}
@@ -190,6 +203,7 @@ module Rapport
               add_error("pipelines.yml", "#{s_path}.rotting_days", "must be a whole number of days from 1 to #{Stage::MAX_ROTTING_DAYS}")
             end
           end
+          primary_seen
         end
 
         def validate_fields
@@ -230,6 +244,8 @@ module Rapport
           fkey = field["key"]
           if !fkey.is_a?(String) || !Schema::FIELD_KEY_FORMAT.match?(fkey)
             add_error("fields.yml", "#{path}.key", "must use lowercase letters, numbers, and underscores, starting with a letter")
+          elsif Schema.core_columns_for(record_type).include?(fkey)
+            add_error("fields.yml", "#{path}.key", "#{fkey.inspect} is a core #{record_type.downcase} field and cannot be used as a custom field key")
           elsif seen[fkey]
             add_error("fields.yml", "#{path}.key", "duplicate field key #{fkey.inspect}")
           else

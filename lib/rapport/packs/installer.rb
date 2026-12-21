@@ -1,10 +1,10 @@
 module Rapport
   module Packs
     # Applies a validated Pack inside one transaction. Additive and idempotent:
-    # creates missing rows by key (stages, templates and schedules only when
-    # missing, since they are edited in the app and an edit there wins),
-    # updates field and view labels, groups and positions, never deletes
-    # anything, and never changes a custom field's type or key.
+    # creates missing rows by key (pipelines, stages, custom fields, templates
+    # and schedules keep their in-app edits when already present; existing
+    # choice fields only gain missing options), never deletes anything, and
+    # never changes a custom field's type or key.
     class Installer
       Result = Data.define(:success?, :pack, :installed_pack, :errors, :unchanged?, :notes)
 
@@ -23,6 +23,7 @@ module Rapport
 
       def install
         @notes = []
+        @created_pipeline_keys = Set.new
         pack = Loader.load(@dir)
         errors = Validator.validate(pack, check_db: true)
         return failure(pack, errors) if errors.any?
@@ -71,11 +72,20 @@ module Rapport
           Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false, notes: [])
         end
 
-        # True when the pack's first pipeline was not already the primary one.
+        # True when the pack's primary pipeline was not already primary.
+        # --primary promotes the marked (or first) pipeline even if it already
+        # exists; primary: true in pipelines.yml promotes only when this install
+        # created that pipeline, so a reinstall never overrides an app choice.
         def make_primary(pack)
-          key = Array(pack.pipelines).first&.dig("key")
+          marked = Array(pack.pipelines).find { |p| p.is_a?(Hash) && p["primary"] == true }
+          key =
+            if @primary
+              (marked || Array(pack.pipelines).first)&.dig("key")
+            elsif marked && @created_pipeline_keys.include?(marked["key"])
+              marked["key"]
+            end
           pipeline = key && Pipeline.find_by(key: key)
-          return false if !@primary || pipeline.nil? || pipeline.primary?
+          return false if pipeline.nil? || pipeline.primary?
           # A pack may carry another pack's pipeline as it stands, never promote it.
           if pipeline.pack_name.present? && pipeline.pack_name != pack.name
             @notes << "did not make pipeline #{pipeline.key.inspect} primary: it belongs to the #{pipeline.pack_name} pack"
@@ -88,16 +98,17 @@ module Rapport
         end
 
         # A pipeline belongs to the pack that installed it. A new one goes after
-        # the others; an existing one keeps its place (see Pipeline#make_primary!).
+        # the others; an existing one keeps its name and place (see Pipeline#make_primary!).
         def install_pipelines(pack)
           next_position = (Pipeline.maximum(:position) || -1) + 1
           Array(pack.pipelines).each do |pdata|
             pipeline = Pipeline.find_or_initialize_by(key: pdata["key"])
-            pipeline.name = pdata["name"]
             pipeline.pack_name ||= pack.name
             if pipeline.new_record?
+              pipeline.name = pdata["name"]
               pipeline.position = next_position
               next_position += 1
+              @created_pipeline_keys << pipeline.key
             end
             pipeline.save! if pipeline.new_record? || pipeline.changed?
 
@@ -126,6 +137,9 @@ module Rapport
           pipeline.place_stages!(order)
         end
 
+        # Existing fields keep their in-app edits (label, required, group,
+        # position, options). For choice fields, only options the pack has and
+        # the field lacks are appended.
         def install_fields(pack)
           return unless pack.fields.is_a?(Hash)
 
@@ -135,13 +149,19 @@ module Rapport
 
             Array(list).each_with_index do |fdata, idx|
               field = CustomField.find_or_initialize_by(record_type: record_type, key: fdata["key"])
-              field.field_type = fdata["type"] if field.new_record?
-              field.label = fdata["label"]
-              field.options = CustomField::CHOICE_TYPES.include?(fdata["type"]) ? Array(fdata["options"]) : []
-              field.required = fdata["required"] == true
-              field.group_name = fdata["group"]
-              field.position = idx
-              field.pack_name = pack.name
+              if field.new_record?
+                field.field_type = fdata["type"]
+                field.label = fdata["label"]
+                field.options = CustomField::CHOICE_TYPES.include?(fdata["type"]) ? Array(fdata["options"]) : []
+                field.required = fdata["required"] == true
+                field.group_name = fdata["group"]
+                field.position = idx
+                field.pack_name = pack.name
+              elsif CustomField::CHOICE_TYPES.include?(field.field_type)
+                existing_options = Array(field.options)
+                missing = Array(fdata["options"]) - existing_options
+                field.options = existing_options + missing if missing.any?
+              end
               field.save! if field.new_record? || field.changed?
             end
           end

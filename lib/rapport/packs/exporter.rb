@@ -78,16 +78,20 @@ module Rapport
         end
 
         def build_pipelines
-          Pipeline.active.ordered.includes(:stages).map do |pipeline|
-            {
+          active = Pipeline.active.ordered.includes(:stages).to_a
+          record_primary = active.size > 1
+          active.map do |pipeline|
+            entry = {
               "key" => pipeline.key,
-              "name" => pipeline.name,
-              "stages" => pipeline.stages.map do |s|
-                { "key" => s.key, "name" => s.name, **({ "hidden" => true } if s.hidden?).to_h,
-                  **({ "probability" => s.probability } unless s.probability.nil?).to_h,
-                  **({ "rotting_days" => s.rotting_days } unless s.rotting_days.nil?).to_h }
-              end
+              "name" => pipeline.name
             }
+            entry["primary"] = true if record_primary && pipeline.primary?
+            entry["stages"] = pipeline.stages.map do |s|
+              { "key" => s.key, "name" => s.name, **({ "hidden" => true } if s.hidden?).to_h,
+                **({ "probability" => s.probability } unless s.probability.nil?).to_h,
+                **({ "rotting_days" => s.rotting_days } unless s.rotting_days.nil?).to_h }
+            end
+            entry
           end
         end
 

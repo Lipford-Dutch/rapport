@@ -104,15 +104,19 @@ class AutoDealerPackTest < ActiveSupport::TestCase
     end
     assert_operator sample_deals.won.count, :>=, 5
     assert_operator sample_deals.lost.count, :>=, 5
-    assert sample_deals.lost.all? { |d| d.lost_reason.present? && d.closed_at.to_date.month == 11 }
+    assert sample_deals.lost.all? { |d| d.lost_reason.present? && d.closed_at.present? && d.closed_at.to_date <= Date.current }
     assert sample_deals.won.all? { |d| d.closed_at.to_date.to_s == d.custom_values["delivered_on"] }
 
     activity_count = Activity.count
+    task_count = Task.count
+    stage_change_count = DealStageChange.count
     again = Rapport::Packs::Installer.install(PACK_DIR, sample: true, owner: users(:owner))
     assert again.success?
     assert_equal counts.values, [ Company.where("external_id LIKE 'ad-%'").count,
                                   Contact.where("external_id LIKE 'ad-%'").count, sample_deals.count ]
-    assert_equal activity_count, Activity.count, "loading again logs no new wins or losses"
+    assert_equal activity_count, Activity.count, "loading again logs no new wins, losses, or activities"
+    assert_equal task_count, Task.count, "loading again creates no duplicate tasks"
+    assert_equal stage_change_count, DealStageChange.count, "loading again writes no duplicate stage changes"
   end
 
   test "the manager's lost view shows the core lost reason" do

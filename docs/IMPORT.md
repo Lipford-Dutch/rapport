@@ -8,6 +8,9 @@ run the same code in `lib/rapport/importer/`.
 
 - UTF-8 text with a header row. A byte-order mark is fine. Other encodings are
   refused with a message: in a spreadsheet, save as "CSV UTF-8".
+- Comma-separated, semicolon-separated (`;`), and tab-separated files are
+  detected automatically from the header line; the mapping step shows which
+  separator was read.
 - At most 10 MB and 50,000 rows. Split larger files. Imports run in the
   request, not in the background, so these caps keep one import to a few
   minutes at most.
@@ -125,5 +128,6 @@ import field names, so an exported file imports back onto the same records.
 
 A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is
 written with a leading `'` so a spreadsheet shows it as text rather than
-running it as a formula. Import reverses nothing: a value exported as `'+1 555`
-imports as `'+1 555`. Remove the `'` before importing if you need the original.
+running it as a formula. On import, a single leading `'` followed by one of
+those characters is stripped again, so values like `+1 555 0100` round-trip
+unchanged without touching ordinary leading apostrophes.

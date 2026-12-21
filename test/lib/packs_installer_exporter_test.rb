@@ -105,14 +105,14 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert Rapport::Packs::Installer.install(dir).success?
       assert_equal "1.0.0", InstalledPack.find_by!(name: "demo").version
 
-      # Upgrade to 1.1.0 with updated label and a new field
+      # Upgrade to 1.1.0 leaves existing field label alone and adds a new field
       File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.1.0\ndescription: Demo v1.1\nformat: 1\n")
       File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: tier\n  label: Account tier\n  type: text\n- key: score\n  label: Score\n  type: number\n")
 
       up = Rapport::Packs::Installer.install(dir)
       assert up.success?, up.errors.join("\n")
       assert_equal "1.1.0", InstalledPack.find_by!(name: "demo").version
-      assert_equal "Account tier", CustomField.find_by!(record_type: "Contact", key: "tier").label
+      assert_equal "Tier", CustomField.find_by!(record_type: "Contact", key: "tier").label
       assert CustomField.exists?(record_type: "Contact", key: "score")
 
       # Downgrade refused without force
@@ -320,12 +320,25 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert_equal "1.0.0", meta["version"]
       assert_not meta.key?("source_note")
       assert_equal %w[road_to_the_sale default], YAML.safe_load_file(File.join(out, "pipelines.yml")).map { |p| p["key"] }
+      assert_equal [ true, nil ], YAML.safe_load_file(File.join(out, "pipelines.yml")).map { |p| p["primary"] }
 
       clear_pack_tables!
       assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
       result = Rapport::Packs::Installer.install(out)
       assert result.success?, result.errors.inspect
-      assert_equal [ [ "default", "general" ], [ "road_to_the_sale", "custom-pack" ] ], Pipeline.ordered.pluck(:key, :pack_name)
+      assert_equal [ [ "road_to_the_sale", "custom-pack" ], [ "default", "general" ] ], Pipeline.ordered.pluck(:key, :pack_name)
+      assert_equal "road_to_the_sale", Pipeline.current.key
+
+      # Making another pipeline main in the app wins over force reinstall and version upgrade.
+      Pipeline.find_by!(key: "default").make_primary!
+      assert_equal "default", Pipeline.current.key
+
+      assert Rapport::Packs::Installer.install(out, force: true).success?
+      assert_equal "default", Pipeline.current.key
+
+      File.write(File.join(out, "pack.yml"), File.read(File.join(out, "pack.yml")).sub("version: 1.0.0", "version: 1.1.0"))
+      assert Rapport::Packs::Installer.install(out).success?
+      assert_equal "default", Pipeline.current.key
     end
 
     Dir.mktmpdir do |out|

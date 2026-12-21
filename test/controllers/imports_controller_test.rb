@@ -119,6 +119,25 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_not dir.exist?
   end
 
+  test "detects semicolon and tab separators and shows which separator was read on the mapping step" do
+    upload("eu.csv", content: "First name;Last name;Email\nClara;Vance;clara@x.example\n")
+    get mapping_import_path
+    assert_response :success
+    assert_match "semicolon-separated", response.body
+    assert_select "select#columns_0 option[selected][value=first_name]"
+    assert_difference -> { Contact.where(email: "clara@x.example").count }, 1 do
+      post run_import_path
+    end
+
+    upload("tab.tsv", content: "First name\tLast name\tEmail\nNora\tHale\tnora@x.example\n")
+    get mapping_import_path
+    assert_response :success
+    assert_match "tab-separated", response.body
+    assert_difference -> { Contact.where(email: "nora@x.example").count }, 1 do
+      post run_import_path
+    end
+  end
+
   test "lists export as CSV with the current filter, sort and columns" do
     get contacts_path(format: :csv, sort: "name", dir: "desc", cols: [ "account_tier" ])
     assert_response :success

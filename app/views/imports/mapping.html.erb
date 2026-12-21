@@ -3,7 +3,7 @@
 <% targets = Rapport::Importer::Mapping.targets(@mapping.record_type) %>
 <% sample = file.rows.first %>
 
-<%= render "shared/page_heading", title: "Map columns", subtitle: "#{@upload.filename} · #{pluralize(file.rows.size, "row")} of #{@mapping.record_type.pluralize.downcase}" %>
+<%= render "shared/page_heading", title: "Map columns", subtitle: "#{@upload.filename} · #{pluralize(file.rows.size, "row")} of #{@mapping.record_type.pluralize.downcase} · #{file.separator_name}-separated" %>
 <%= render "imports/stepper", current: 2 %>
 
 <% if @mapping.errors.any? %>

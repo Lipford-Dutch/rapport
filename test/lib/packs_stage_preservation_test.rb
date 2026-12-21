@@ -107,4 +107,58 @@ class PacksStagePreservationTest < ActiveSupport::TestCase
     end
     assert_equal Pipeline::DEFAULT_STAGES, Rapport::Packs::Catalog.find("general").pipelines.first["stages"].map { |s| s.values_at("key", "name", "probability", "rotting_days") }
   end
+
+  test "reinstall and upgrade preserve in-app edits to custom fields and pipeline names, adding only missing options" do
+    @pipeline.update!(name: "Our sales pipeline")
+    source = CustomField.find_by!(record_type: "Contact", key: "source")
+    source.update!(
+      label: "Lead origin",
+      required: true,
+      group_name: "Intake",
+      position: 5,
+      options: %w[Referral Website Partner]
+    )
+    Current.clear_custom_fields_cache
+
+    contact = contacts(:jordan)
+    contact.update!(custom_values: contact.custom_values.merge("source" => "Partner"))
+    assert contact.valid?
+
+    # Forced reinstall of same version
+    assert install(force: true).success?
+    assert_equal "Our sales pipeline", @pipeline.reload.name
+    source.reload
+    assert_equal "Lead origin", source.label
+    assert source.required?
+    assert_equal "Intake", source.group_name
+    assert_equal 5, source.position
+    assert_equal %w[Referral Website Partner Inbound Outbound Other], source.options
+    Current.clear_custom_fields_cache
+    assert contact.reload.valid?
+
+    # Upgrade to a newer version that changes pipeline name, field metadata, and adds an option + new field
+    File.write(File.join(@dir, "pack.yml"), File.read(File.join(@dir, "pack.yml")).sub(/version: .*/, "version: 9.0.0"))
+    File.write(File.join(@dir, "pipelines.yml"), [ {
+      "key" => "default", "name" => "Renamed by pack",
+      "stages" => [ { "key" => "lead", "name" => "Lead" } ]
+    } ].to_yaml)
+    File.write(File.join(@dir, "fields.yml"), {
+      "contact" => [
+        { "key" => "source", "label" => "Pack source", "type" => "select", "required" => false, "group" => "Pack", "options" => %w[Referral Social] },
+        { "key" => "region", "label" => "Region", "type" => "text" }
+      ]
+    }.to_yaml)
+
+    assert install.success?
+    assert_equal "Our sales pipeline", @pipeline.reload.name
+    source.reload
+    assert_equal "Lead origin", source.label
+    assert source.required?
+    assert_equal "Intake", source.group_name
+    assert_equal 5, source.position
+    assert_equal %w[Referral Website Partner Inbound Outbound Other Social], source.options
+    assert CustomField.exists?(record_type: "Contact", key: "region")
+    Current.clear_custom_fields_cache
+    assert contact.reload.valid?
+  end
 end
