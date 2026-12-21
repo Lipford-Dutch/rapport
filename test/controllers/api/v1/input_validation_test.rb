@@ -117,6 +117,44 @@ module Api
         refute_match(/can't be blank/i, response.parsed_body["detail"])
       end
 
+      test "task due_time and notes round-trip over REST and MCP, and bad due_time returns 422" do
+        post "/api/v1/tasks",
+          params: JSON.generate({ title: "Timed follow up", due_on: "2026-03-10", due_time: "09:30", notes: "Check pricing" }),
+          headers: @headers
+        assert_response :created
+        data = response.parsed_body["data"]
+        assert_equal "09:30", data["due_time"]
+        assert_equal "Check pricing", data["notes"]
+
+        patch "/api/v1/tasks/#{data['id']}",
+          params: JSON.generate({ due_time: "25:99" }),
+          headers: @headers
+        assert_response :unprocessable_content
+        assert_includes response.media_type, "application/problem+json"
+        assert_match(/must be a valid time/i, response.parsed_body["detail"])
+
+        post "/mcp",
+          params: JSON.generate({
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: {
+              name: "create_record",
+              arguments: {
+                type: "task",
+                fields: { title: "MCP timed task", due_on: "2026-03-11", due_time: "15:45", notes: "From MCP" }
+              }
+            }
+          }),
+          headers: @headers
+        assert_response :success
+        result = response.parsed_body["result"]
+        assert_not result["isError"]
+        created = JSON.parse(result.dig("content", 0, "text"))
+        assert_equal "15:45", created["due_time"]
+        assert_equal "From MCP", created["notes"]
+      end
+
       test "bulk tag sent as an array adds each tag" do
         contact = contacts(:jordan)
         result = BulkEdit.new(

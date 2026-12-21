@@ -19,7 +19,12 @@
     <% end %>
   <% end %>
   <%= turbo_stream.remove dom_id(@subject, :timeline_empty) %>
+  <% if @reminder_task&.persisted? %>
+    <%= turbo_stream.replace dom_id(@subject, :tasks), partial: "tasks/linked",
+          locals: { subject: @subject, tasks: @subject.tasks.open.ordered.includes(:owner), added: @reminder_task } %>
+    <%= render "shared/nav_counts" %>
+  <% end %>
   <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: Activity.new(kind: @activity.kind), scope: @scope } %>
 <% else %>
-  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: @activity, scope: @scope } %>
+  <%= turbo_stream.replace dom_id(@subject, :composer), partial: "activities/composer", locals: { subject: @subject, activity: @activity, scope: @scope, remind_on: @remind_on } %>
 <% end %>

@@ -30,7 +30,7 @@ module Rapport
       def standard_fields_summary(mode)
         lines = Records::Attributes::ALLOWED.keys.map do |type|
           keys = Records::Attributes.settable_keys(type, mode) - %w[custom tags]
-          "#{type}: #{keys.map { |key| key.end_with?("_on") ? "#{key} (YYYY-MM-DD)" : key }.join(', ')}"
+          "#{type}: #{keys.map { |key| key.end_with?("_on") ? "#{key} (YYYY-MM-DD)" : (key == "due_time" ? "#{key} (HH:MM)" : key) }.join(', ')}"
         end
         lines.join("; ")
       end

@@ -7,13 +7,19 @@
   blank_label = local_assigns.fetch(:blank_label, "None")
   required = local_assigns.fetch(:required, false)
   autofocus = local_assigns.fetch(:autofocus, false)
-  placeholder = local_assigns.fetch(:placeholder, kind == "contacts" ? "Search contacts..." : "Search companies...")
+  default_placeholder = case kind
+  when "contacts" then "Search contacts..."
+  when "companies" then "Search companies..."
+  else "Search contacts, companies, deals..."
+  end
+  placeholder = local_assigns.fetch(:placeholder, default_placeholder)
   selected_label =
     if selected.respond_to?(:full_name)
       selected.full_name
     elsif selected.respond_to?(:name)
       selected.name
     end
+  selected_value = local_assigns.fetch(:selected_value, selected&.id)
   field_id = form.field_id(attribute)
   listbox_id = "#{field_id}_listbox"
 %>
@@ -22,9 +28,9 @@
      data-combobox-url-value="<%= record_picker_path(kind: kind) %>"
      data-combobox-allow-blank-value="<%= allow_blank %>"
      data-combobox-blank-label-value="<%= blank_label %>"
-     data-combobox-required-message-value="Choose a <%= kind.singularize %> from the list."
+     data-combobox-required-message-value="Choose a <%= kind == "subjects" ? "record" : kind.singularize %> from the list."
      data-action="focusout->combobox#onFocusout">
-  <%= form.hidden_field attribute, value: selected&.id, id: "#{field_id}_value", data: { combobox_target: "hidden" } %>
+  <%= form.hidden_field attribute, value: selected_value, id: "#{field_id}_value", data: { combobox_target: "hidden" } %>
   <div class="combobox__control">
     <input type="text"
            id="<%= field_id %>"

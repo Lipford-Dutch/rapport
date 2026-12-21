@@ -11,13 +11,29 @@
     <%= form.label :title, "Title" %>
     <%= form.text_field :title, class: "input", required: true, autofocus: true %>
   </div>
-  <div class="field">
-    <%= form.label :due_on, "Due" %>
-    <%= form.date_field :due_on, class: "input", required: true %>
+  <div class="field-row">
+    <div class="field">
+      <%= form.label :due_on, "Due" %>
+      <%= form.date_field :due_on, class: "input", required: true %>
+    </div>
+    <div class="field">
+      <%= form.label :due_time, "Time" %>
+      <%= form.time_field :due_time, class: "input" %>
+    </div>
   </div>
   <div class="field">
     <%= form.label :owner_id, "Owner" %>
     <%= form.collection_select :owner_id, User.active.order(:name, :id), :id, :name, {}, { class: "input" } %>
+  </div>
+  <div class="field">
+    <%= form.label :subject, "About" %>
+    <%= render "shared/record_picker", form: form, attribute: :subject, kind: "subjects",
+          selected: @task.subject, selected_value: task_subject_value(@task),
+          allow_blank: true, blank_label: "Nothing in particular" %>
+  </div>
+  <div class="field">
+    <%= form.label :notes, "Notes" %>
+    <%= form.text_area :notes, class: "input", rows: 4, placeholder: "Optional context or details..." %>
   </div>
   <div class="actions">
     <%= form.submit "Add a task", class: "button button--primary" %>

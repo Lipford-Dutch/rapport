@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_182720) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -506,6 +506,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
     t.datetime "updated_at", null: false
     t.integer "schedule_run_id"
     t.string "template_key"
+    t.text "notes"
+    t.string "due_time"
     t.index ["completed_at", "due_on"], name: "index_tasks_on_completed_at_and_due_on"
     t.index ["owner_id"], name: "index_tasks_on_owner_id"
     t.index ["schedule_run_id"], name: "index_tasks_on_schedule_run_id"

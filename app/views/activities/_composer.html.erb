@@ -45,5 +45,9 @@
   <div class="composer__foot">
     <%= render "activities/when_field", form: form, activity: activity %>
     <%= form.submit "Log activity", class: "button" %>
+    <div class="composer__remind">
+      <%= label_tag dom_id(subject, :remind_on), "Remind me", class: "composer__remind-label" %>
+      <%= date_field_tag :remind_on, local_assigns[:remind_on], id: dom_id(subject, :remind_on), class: "input composer__remind-input" %>
+    </div>
   </div>
 <% end %>

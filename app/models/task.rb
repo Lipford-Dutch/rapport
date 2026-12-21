@@ -6,6 +6,8 @@ class Task < ApplicationRecord
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
   RESCHEDULE_PRESETS = %w[tomorrow next_week].freeze
   ISO_DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
+  DUE_TIME_FORMAT = /\A([01]?\d|2[0-3]):([0-5]\d)(?::00)?\z/
+  CANONICAL_DUE_TIME_FORMAT = /\A([01]\d|2[0-3]):[0-5]\d\z/
 
   belongs_to :owner, class_name: "User"
   belongs_to :subject, polymorphic: true, optional: true
@@ -13,12 +15,27 @@ class Task < ApplicationRecord
   belongs_to :schedule_run, optional: true
 
   normalizes :title, with: ->(v) { v.strip }
+  normalizes :notes, with: ->(v) { v.strip.presence }
   normalizes :template_key, with: ->(v) { v.to_s.strip.downcase.presence }
+  normalizes :due_time, with: ->(v) {
+    next v unless v.is_a?(String)
+
+    stripped = v.strip
+    next nil if stripped.empty?
+
+    if (match = DUE_TIME_FORMAT.match(stripped))
+      format("%02d:%02d", match[1].to_i, match[2].to_i)
+    else
+      stripped
+    end
+  }
 
   validates :title, presence: true
   validates_length_when_changed :title, maximum: SHORT_TEXT_MAX
+  validates_length_when_changed :notes, maximum: LONG_TEXT_MAX
   validates :due_on, presence: true, unless: :invalid_due_on?
   validate :due_on_is_a_date
+  validate :due_time_is_a_time
   validates_length_when_changed :template_key, maximum: SHORT_TEXT_MAX
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
   validate :subject_must_exist, if: -> { (new_record? || will_save_change_to_subject_type? || will_save_change_to_subject_id?) && (subject_type.present? || subject_id.present?) }
@@ -26,18 +43,26 @@ class Task < ApplicationRecord
 
   scope :open, -> { where(completed_at: nil) }
   scope :done, -> { where.not(completed_at: nil) }
-  scope :ordered, -> { order(:due_on, :id) }
+  scope :ordered, -> { order(:due_on, Arel.sql("CASE WHEN due_time IS NULL OR due_time = '' THEN 1 ELSE 0 END"), :due_time, :id) }
   scope :overdue, ->(today) { open.where(due_on: ...today) }
   scope :due_on_day, ->(today) { open.where(due_on: today) }
   # Open tasks that are overdue or due today.
   scope :needs_attention, ->(today) { open.where(due_on: ..today) }
+  scope :coming_up, ->(today, days: 7) { open.where(due_on: (today + 1)..(today + days)) }
 
   def search_title
     title
   end
 
   def search_body
-    ""
+    notes.to_s
+  end
+
+  def due_at_in_zone(zone = Time.zone)
+    return nil if due_on.blank? || due_time.blank? || !CANONICAL_DUE_TIME_FORMAT.match?(due_time)
+
+    hour, minute = due_time.split(":").map(&:to_i)
+    zone.local(due_on.year, due_on.month, due_on.day, hour, minute)
   end
 
   def done?
@@ -94,6 +119,8 @@ class Task < ApplicationRecord
       id: id,
       title: title,
       due_on: due_on.iso8601,
+      due_time: due_time,
+      notes: notes,
       owner_id: owner_id,
       subject_type: subject_type,
       subject_id: subject_id,
@@ -117,6 +144,14 @@ class Task < ApplicationRecord
 
     def due_on_is_a_date
       errors.add(:due_on, "is not a valid date") if invalid_due_on?
+    end
+
+    def due_time_is_a_time
+      raw = due_time_before_type_cast
+      return if raw.nil? || (raw.is_a?(String) && raw.strip.empty?)
+      return if raw.is_a?(String) && CANONICAL_DUE_TIME_FORMAT.match?(due_time.to_s)
+
+      errors.add(:due_time, "must be a valid time (HH:MM)")
     end
 
     def subject_must_exist

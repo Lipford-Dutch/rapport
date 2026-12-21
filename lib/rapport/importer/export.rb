@@ -32,8 +32,9 @@ module Rapport
           "closed_at" => ->(r) { r.closed_at&.utc&.iso8601 }, "archived_at" => ->(r) { r.archived_at&.utc&.iso8601 }
         },
         "Task" => {
-          "id" => :id, "title" => :title, "due_on" => ->(r) { r.due_on.iso8601 },
-          "owner_email" => ->(r) { r.owner.email_address }, "subject_type" => :subject_type, "subject_id" => :subject_id,
+          "id" => :id, "title" => :title, "due_on" => ->(r) { r.due_on.iso8601 }, "due_time" => :due_time,
+          "notes" => :notes, "owner_email" => ->(r) { r.owner.email_address },
+          "subject_type" => :subject_type, "subject_id" => :subject_id,
           "completed_at" => ->(r) { r.completed_at&.utc&.iso8601 }
         }
       }.freeze

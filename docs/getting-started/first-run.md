@@ -33,7 +33,10 @@ Open the app. The **Create owner account** screen asks for:
 - **Include sample data**: tick it to load the pack's invented records, so
   you can try things before entering your own.
 
-Press **Create owner account**. You are signed in and land on Contacts.
+Press **Create owner account**. You are signed in and land on **Today**, where
+a **Get started** panel walks you through adding or importing contacts, adding
+a deal, adding a teammate, and connecting an agent or the command line. Each
+step ticks itself as you complete it, and you can dismiss the panel any time.
 
 Picking a pack here makes its pipeline the main one, the one the board and
 new deals open on. If you pick a pack with its own pipeline, such as the

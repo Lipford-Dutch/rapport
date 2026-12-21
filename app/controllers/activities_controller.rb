@@ -24,15 +24,17 @@ class ActivitiesController < ApplicationController
     @subject = find_subject
     @scope = params[:scope].presence_in(%w[all direct]) if @subject.is_a?(Company)
     @activity = @subject.activities.build(activity_params.merge(user: Current.user))
+    @remind_on = params[:remind_on].to_s.strip.presence
 
-    if assign_occurred_at && @activity.save
+    if save_activity_with_reminder
       unless shown_timeline.first == @activity
         @timeline_page = Activity.timeline_page(shown_timeline)
         @backdated_off_page = @timeline_page.records.none? { |entry| entry.id == @activity.id }
       end
+      notice = @reminder_task ? "Activity logged and reminder set for #{@reminder_task.due_on.strftime('%b %-d, %Y')}." : "Activity logged."
       respond_to do |format|
         format.turbo_stream
-        format.html { redirect_to @subject, notice: "Activity logged.", status: :see_other }
+        format.html { redirect_to @subject, notice: notice, status: :see_other }
       end
     else
       respond_to do |format|
@@ -138,6 +140,41 @@ class ActivitiesController < ApplicationController
       Time.zone.parse(value.to_s)
     rescue ArgumentError
       nil
+    end
+
+    def save_activity_with_reminder
+      return false unless assign_occurred_at
+
+      remind_date = parse_remind_on
+      return false if @remind_on.present? && remind_date.nil?
+
+      Activity.transaction do
+        return false unless @activity.save
+
+        if remind_date
+          @reminder_task = Task.create!(
+            title: reminder_title,
+            due_on: remind_date,
+            owner: Current.user,
+            subject: @subject
+          )
+        end
+      end
+      true
+    end
+
+    def parse_remind_on
+      return nil if @remind_on.blank?
+
+      Date.iso8601(@remind_on)
+    rescue Date::Error
+      @activity.errors.add(:base, "Remind me is not a valid date")
+      nil
+    end
+
+    def reminder_title
+      snippet = @activity.body.to_s.squish.truncate(80)
+      "Follow up: #{snippet}"
     end
 
     def activity_params

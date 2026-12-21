@@ -12,6 +12,16 @@
   <% end %>
 </div>
 
+<p class="today-summary-line num" aria-label="Summary">
+  <span><%= number_to_currency(today.open_value, precision: 0) %> open</span>
+  <span class="today-summary-line__sep" aria-hidden="true">·</span>
+  <span><%= number_to_currency(today.won_value, precision: 0) %> won</span>
+  <span class="today-summary-line__sep" aria-hidden="true">·</span>
+  <span class="<%= "today-summary-line__attention" if today.tasks.any? %>"><%= today.tasks.size %> due</span>
+  <span class="today-summary-line__sep" aria-hidden="true">·</span>
+  <span class="<%= "today-summary-line__attention" if rotting_count.positive? %>"><%= rotting_count %> rotting</span>
+</p>
+
 <section class="report-metrics today-metrics" aria-label="Summary">
   <div class="report-metric">
     <p class="report-metric__label">Open pipeline</p>
@@ -35,6 +45,10 @@
   </div>
 </section>
 
+<% if today.show_getting_started? %>
+  <%= render "needs_attention/getting_started", today: today %>
+<% end %>
+
 <% if today.caught_up? %>
   <div class="empty today-caught-up">
     <%= icon("check") %>
@@ -45,7 +59,10 @@
       <p>No task is overdue or due today, no deal has gone quiet, and every open deal has a next task.</p>
     <% end %>
   </div>
-<% else %>
+  <% if today.coming_up_tasks.any? %>
+    <%= render "needs_attention/coming_up", today: today %>
+  <% end %>
+<% elsif today.has_crm_data? || today.tasks.any? || today.coming_up_tasks.any? %>
   <section class="fact-group" aria-labelledby="attention-tasks-heading">
     <div class="fact-group__head">
       <h2 id="attention-tasks-heading" class="fact-group__title">Overdue and due today</h2>
@@ -59,6 +76,10 @@
       <p class="muted">Nothing overdue or due today.</p>
     <% end %>
   </section>
+
+  <% if today.coming_up_tasks.any? %>
+    <%= render "needs_attention/coming_up", today: today %>
+  <% end %>
 
   <% if rotting_count.positive? %>
     <section class="fact-group" aria-labelledby="attention-rotting-heading">

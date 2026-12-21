@@ -10,6 +10,7 @@ class PickersController < ApplicationController
       case params[:kind]
       when "contacts" then search_contacts(query)
       when "companies" then search_companies(query)
+      when "subjects" then search_subjects(query)
       else return head :not_found
       end
 
@@ -17,7 +18,7 @@ class PickersController < ApplicationController
   end
 
   private
-    def search_contacts(query)
+    def search_contacts(query, limit: LIMIT)
       scope = Contact.active.includes(:company)
       if query.present?
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
@@ -41,7 +42,7 @@ class PickersController < ApplicationController
         scope = scope.sorted_by("name")
       end
 
-      scope.limit(LIMIT).map do |contact|
+      scope.limit(limit).map do |contact|
         {
           id: contact.id,
           label: contact.full_name,
@@ -50,7 +51,7 @@ class PickersController < ApplicationController
       end
     end
 
-    def search_companies(query)
+    def search_companies(query, limit: LIMIT)
       scope = Company.active
       if query.present?
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
@@ -71,12 +72,50 @@ class PickersController < ApplicationController
         scope = scope.order(Company.arel_table[:name].lower.asc, id: :asc)
       end
 
-      scope.limit(LIMIT).map do |company|
+      scope.limit(limit).map do |company|
         {
           id: company.id,
           label: company.name,
           subtitle: [ company.website&.sub(/\Ahttps?:\/\//i, ""), company.phone ].compact_blank.join(" · ").presence
         }
       end
+    end
+
+    def search_deals(query, limit: LIMIT)
+      scope = Deal.active.includes(:stage)
+      if query.present?
+        pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
+        prefix = "#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
+        rank = ActiveRecord::Base.sanitize_sql_array([
+          "CASE WHEN LOWER(name) LIKE ? THEN 0 ELSE 1 END",
+          prefix
+        ])
+        scope = scope.where("LOWER(name) LIKE :q", q: pattern)
+          .order(Arel.sql(rank), Deal.arel_table[:name].lower.asc, id: :asc)
+      else
+        scope = scope.order(Deal.arel_table[:name].lower.asc, id: :asc)
+      end
+
+      scope.limit(limit).map do |deal|
+        {
+          id: deal.id,
+          label: deal.name,
+          subtitle: deal.stage&.name
+        }
+      end
+    end
+
+    def search_subjects(query)
+      per_kind = 7
+      contacts = search_contacts(query, limit: per_kind).map do |item|
+        item.merge(id: "Contact:#{item[:id]}", subtitle: [ "Contact", item[:subtitle] ].compact_blank.join(" · "))
+      end
+      deals = search_deals(query, limit: per_kind).map do |item|
+        item.merge(id: "Deal:#{item[:id]}", subtitle: [ "Deal", item[:subtitle] ].compact_blank.join(" · "))
+      end
+      companies = search_companies(query, limit: per_kind).map do |item|
+        item.merge(id: "Company:#{item[:id]}", subtitle: [ "Company", item[:subtitle] ].compact_blank.join(" · "))
+      end
+      (contacts + deals + companies).first(LIMIT)
     end
 end

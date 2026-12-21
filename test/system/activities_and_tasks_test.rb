@@ -125,4 +125,87 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
     assert_selector "#task_#{task.id} time[datetime='#{(Date.current + 1).iso8601}']"
     assert_equal Date.current + 1, task.reload.due_on
   end
+
+  test "Tasks page groups open tasks, adds a task with searchable About picker, and shows time and notes" do
+    today = Date.current
+    Task.create!(title: "Overdue item", due_on: today - 2, owner: users(:owner))
+    Task.create!(title: "Today item", due_on: today, due_time: "10:00", owner: users(:owner))
+    Task.create!(title: "This week item", due_on: today + 3, owner: users(:owner))
+    Task.create!(title: "Later item", due_on: today + 14, owner: users(:owner))
+
+    visit tasks_path
+    assert_no_selector ".page-heading a", text: "Add a task"
+    assert_selector "#tasks-group-overdue", text: "Overdue"
+    assert_selector "#tasks-group-today", text: "Today"
+    assert_selector "#tasks-group-this-week", text: "This week"
+    assert_selector "#tasks-group-later", text: "Later"
+
+    fill_in "Task", with: "Review renewal contract"
+    fill_in "About", with: "Jordan"
+    find(".combobox__option", text: "Jordan Ellis").click
+    page.execute_script("document.querySelector('.task-form input[type=\"time\"]').value = '14:30'")
+    click_button "Add a task"
+
+    assert_selector ".task", text: "Review renewal contract"
+    created = Task.find_by!(title: "Review renewal contract")
+    assert_equal contacts(:jordan), created.subject
+    assert_equal "14:30", created.due_time
+    assert_selector "#task_#{created.id} .task__about", text: "Jordan Ellis"
+    assert_selector "#task_#{created.id} .task__time", text: "2:30 PM"
+
+    find("#task_#{created.id}").hover
+    find("#task_#{created.id} .task__edit").click
+    fill_in "Notes", with: "Confirm annual pricing tier before calling."
+    click_button "Save"
+
+    assert_selector "#task_#{created.id} .task__note-trigger"
+    find("#task_#{created.id} .task__note-trigger").click
+    assert_selector "#task_#{created.id} .task__note-body", text: "Confirm annual pricing tier before calling."
+  end
+
+  test "activity composer Remind me creates a follow-up task in the same submit" do
+    visit contact_path(contacts(:jordan))
+    remind_date = (Date.current + 4).iso8601
+    fill_in "What happened", with: "Sent updated quote for review."
+    page.execute_script("document.querySelector('.composer__remind-input').value = '#{remind_date}'")
+    click_button "Log activity"
+
+    within "#timeline_contact_#{contacts(:jordan).id}" do
+      assert_selector ".activity:first-child", text: "Sent updated quote for review."
+    end
+    within "#tasks_contact_#{contacts(:jordan).id}" do
+      assert_selector ".task", text: "Follow up: Sent updated quote for review."
+    end
+  end
+
+  test "phone task touch targets are at least 44x44 px at 390 px width (B19)" do
+    task = Task.create!(title: "Phone touch check", due_on: Date.current, owner: users(:owner))
+    original_size = page.current_window.size
+    page.current_window.resize_to(390, 844)
+    visit tasks_path
+    assert_selector "#task_#{task.id}"
+
+    rects = page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector('#task_#{task.id}');
+        const selectors = [
+          ['check', '.task__check'],
+          ['tomorrow', 'button[aria-label*="tomorrow"]'],
+          ['next_week', 'button[aria-label*="next week"]'],
+          ['edit', '.task__edit']
+        ];
+        return Object.fromEntries(selectors.map(([name, sel]) => {
+          const r = row.querySelector(sel).getBoundingClientRect();
+          return [name, { width: Math.round(r.width), height: Math.round(r.height) }];
+        }));
+      })()
+    JS
+
+    rects.each do |name, box|
+      assert_operator box["width"], :>=, 44, "#{name} width was #{box['width']}px (expected >= 44)"
+      assert_operator box["height"], :>=, 44, "#{name} height was #{box['height']}px (expected >= 44)"
+    end
+  ensure
+    page.current_window.resize_to(*original_size) if original_size
+  end
 end

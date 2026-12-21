@@ -136,4 +136,45 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
     assert_select "[role=alert]", /Due on can't be blank/
     assert_select "input[name='task[title]'][value='No date']"
   end
+
+  test "open tasks are grouped into Overdue, Today, This week and Later, and heading Add button is gone" do
+    travel_to Time.utc(2026, 2, 10, 12) do
+      get tasks_path(owner: "team")
+      assert_response :success
+      assert_select ".page-heading a[href='#{new_task_path}']", 0
+      assert_select "#tasks-group-overdue", "Overdue"
+      assert_select "#tasks-group-today", "Today"
+      assert_select "#tasks-group-this-week", "This week"
+      assert_select "#tasks-group-later", "Later"
+    end
+  end
+
+  test "create from Tasks page supports due_time, notes, and About subject; CSV export includes both" do
+    assert_difference -> { Task.count }, 1 do
+      post tasks_path, params: {
+        task: {
+          title: "Confirm delivery",
+          due_on: "2026-03-05",
+          due_time: "14:30",
+          notes: "Call loading dock first",
+          subject: "Contact:201",
+          owner_id: users(:owner).id
+        }
+      }
+    end
+    assert_redirected_to tasks_path
+    task = Task.order(:id).last
+    assert_equal "14:30", task.due_time
+    assert_equal "Call loading dock first", task.notes
+    assert_equal contacts(:jordan), task.subject
+
+    get tasks_path(view: "open", owner: "team", format: "csv")
+    assert_response :success
+    rows = CSV.parse(response.body, headers: true)
+    assert_includes rows.headers, "due_time"
+    assert_includes rows.headers, "notes"
+    exported = rows.find { |r| r["id"] == task.id.to_s }
+    assert_equal "14:30", exported["due_time"]
+    assert_equal "Call loading dock first", exported["notes"]
+  end
 end

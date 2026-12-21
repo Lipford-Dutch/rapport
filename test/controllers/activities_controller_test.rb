@@ -99,4 +99,29 @@ class ActivitiesControllerTest < ActionDispatch::IntegrationTest
     patch activity_path(entry), params: { activity: { body: "Moved", occurred_at: "2026-01-17T08:00" } }
     assert_equal Time.utc(2026, 1, 17, 8), entry.reload.occurred_at
   end
+
+  test "logging an activity with remind_on creates a follow-up task in the same submit" do
+    contact = contacts(:jordan)
+    assert_difference [ -> { contact.activities.count }, -> { contact.tasks.count } ], 1 do
+      post contact_activities_path(contact), params: {
+        activity: { kind: "call", body: "Discussed Q2 renewal options" },
+        remind_on: "2026-03-15"
+      }, as: :turbo_stream
+    end
+    assert_response :success
+    task = contact.tasks.order(:id).last
+    assert_equal Date.new(2026, 3, 15), task.due_on
+    assert_equal users(:member), task.owner
+    assert_includes task.title, "Discussed Q2 renewal options"
+    assert_select "turbo-stream[action='replace'][target='tasks_contact_#{contact.id}']"
+
+    assert_no_difference [ -> { contact.activities.count }, -> { contact.tasks.count } ] do
+      post contact_activities_path(contact), params: {
+        activity: { kind: "note", body: "Bad reminder" },
+        remind_on: "not-a-date"
+      }, as: :turbo_stream
+    end
+    assert_response :unprocessable_entity
+    assert_select "[role=alert]", /Remind me is not a valid date/
+  end
 end

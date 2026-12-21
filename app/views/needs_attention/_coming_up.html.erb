@@ -1,0 +1,14 @@
+<section id="coming_up" class="fact-group" aria-labelledby="attention-coming-up-heading">
+  <div class="fact-group__head">
+    <h2 id="attention-coming-up-heading" class="fact-group__title">Coming up</h2>
+    <span class="meta num"><%= pluralize(today.coming_up_tasks.size, "task") %> in the next <%= Today::COMING_UP_DAYS %> days</span>
+  </div>
+  <% today.coming_up_by_day.each do |day, day_tasks| %>
+    <div class="task-day-group" data-day="<%= day.iso8601 %>">
+      <h3 class="task-day-group__heading"><%= coming_up_day_heading(day, today.date) %></h3>
+      <ul class="tasks">
+        <%= render partial: "tasks/task", collection: day_tasks, locals: { today: today.date, from: "today", owner: today.scope } %>
+      </ul>
+    </div>
+  <% end %>
+</section>
