@@ -7,6 +7,7 @@
     "phone": "555-0100",
     "address": "120 Harbor Way, Portland, OR",
     "notes": "Primary regional supplier.",
+    "owner_id": null,
     "custom": {
       "region": "West"
     },
@@ -26,6 +27,7 @@
     "phone": "555-0102",
     "address": "44 Main St, Salem, MA",
     "notes": "Independent retailer.",
+    "owner_id": null,
     "custom": {
       "region": "East"
     },

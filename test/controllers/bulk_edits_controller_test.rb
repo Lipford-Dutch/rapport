@@ -89,7 +89,7 @@ class BulkEditsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/contacts?archived=1"
     assert_equal "Select at least one contact.", flash[:alert]
 
-    post bulk_edit_path(record_type: "contacts"), params: { ids: [ contacts(:maya).id ], bulk_action: "change_owner", owner_id: users(:member).id }
+    post bulk_edit_path(record_type: "contacts"), params: { ids: [ contacts(:maya).id ], bulk_action: "move_stage", stage_id: stages(:lead).id }
     assert_match "Choose what to do", flash[:alert]
     assert_not contacts(:maya).reload.archived?
   end
@@ -110,7 +110,8 @@ class BulkEditsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input.bulk-check[name='ids[]'][form='bulk-form-contacts']", count: Contact.active.count
     assert_select "#bulk_action_contacts option[value='archive']"
     assert_select "#bulk_action_contacts option[value='restore']", count: 0
-    assert_select "#bulk_action_contacts option[value='change_owner']", count: 0
+    assert_select "#bulk_action_contacts option[value='change_owner']"
+    assert_select "#bulk_action_contacts option[value='move_stage']", count: 0
 
     get contacts_path(archived: "1")
     assert_select "#bulk_action_contacts option[value='restore']"

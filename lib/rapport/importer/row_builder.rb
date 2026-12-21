@@ -66,7 +66,10 @@ module Rapport
         record.tag_list = tags.split(/[;,]/) if tags
         outcome = nil
         case record
-        when Contact then link_contact(record, row, messages)
+        when Contact
+          link_contact(record, row, messages)
+          link_owner(record, row, messages)
+        when Company then link_owner(record, row, messages)
         when Deal
           record.stage_changed_by = @user
           link_deal(record, row, messages)
@@ -192,13 +195,19 @@ module Rapport
         end
 
         def link_deal_owner(deal, row, messages)
-          if (email = cell(row, "owner_email"))
-            owner = User.find_by(email_address: email.downcase)
-            return messages << "no member has email #{email}" unless owner
-
-            deal.owner = owner
-          end
+          link_owner(deal, row, messages)
           deal.owner ||= @user
+        end
+
+        # A contact or company is left without an owner when the row names none.
+        def link_owner(record, row, messages)
+          email = cell(row, "owner_email")
+          return unless email
+
+          owner = User.find_by(email_address: email.downcase)
+          return messages << "no member has email #{email}" unless owner
+
+          record.owner = owner
         end
 
         def default_pipeline

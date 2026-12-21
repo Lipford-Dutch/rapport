@@ -74,6 +74,13 @@
         <% end %>
       </dd>
 
+      <dt>Owner</dt>
+      <dd>
+        <%= render "shared/inline_field", record: @company, field_key: "owner_id", label: "Owner", empty: @company.owner.nil? do %>
+          <%= @company.owner.name %>
+        <% end %>
+      </dd>
+
       <% if @company.external_id.present? %>
         <dt>External ID</dt>
         <dd class="mono"><%= @company.external_id %></dd>

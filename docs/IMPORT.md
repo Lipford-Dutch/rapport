@@ -26,8 +26,8 @@ it will be read.
 
 | Record | Fields |
 |---|---|
-| Contact | `external_id`, `first_name`, `last_name`, `full_name` (split at the first space), `email`, `phone`, `title`, `notes`, `company` (by name), `company_external_id`, `tags` |
-| Company | `external_id`, `name`, `website`, `phone`, `address`, `notes`, `tags` |
+| Contact | `external_id`, `first_name`, `last_name`, `full_name` (split at the first space), `email`, `phone`, `title`, `notes`, `company` (by name), `company_external_id`, `owner_email`, `tags` |
+| Company | `external_id`, `name`, `website`, `phone`, `address`, `notes`, `owner_email`, `tags` |
 | Deal | `external_id`, `name`, `value`, `pipeline` (key or name), `stage` (key or name), `contact_external_id`, `contact_email`, `company`, `company_external_id`, `owner_email`, `status`, `lost_reason`, `expected_close_on` (`YYYY-MM-DD`), `closed_on`, `tags` |
 
 Every active custom field is a target as `custom.<key>`. Values are checked as
@@ -55,6 +55,10 @@ yes and `false`, `no` or `0` as no. A URL must start with `http://` or
   closing date of a won or lost deal and is an error on an open one. Importing
   the same outcome again changes nothing.
 - An archived pipeline takes no new deals.
+- `owner_email` (a column headed `owner` reads too) names the member who owns
+  a contact or company. A row naming no member with that email is an error; a
+  deactivated member cannot be made owner. Without it a new contact or company
+  has no owner.
 
 ## Matching
 

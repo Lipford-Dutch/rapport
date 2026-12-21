@@ -51,6 +51,7 @@ module Rapport
           raise Error, "#{entry['file']}: sample deals need a member to own them; add one (bin/rapport user add) and install with --sample again" if key == :deals && @owner.nil?
 
           counts[key] = key == :deals ? load_deals(entry) : load_records(entry, Schema::SAMPLE_FILE_MAP.fetch(filename))
+          own_samples(Schema::SAMPLE_FILE_MAP.fetch(filename), entry) if %i[companies contacts].include?(key)
         end
 
         counts[:tasks] = load_tasks(@pack.samples["tasks.csv"]) if @pack.samples["tasks.csv"]
@@ -59,6 +60,15 @@ module Rapport
       end
 
       private
+        # Sample contacts and companies belong to the member installing them,
+        # as the sample deals do, so "My contacts" shows something.
+        def own_samples(record_type, entry)
+          return unless @owner
+
+          ids = read_csv(entry).rows.filter_map { |row| row.values["external_id"].presence }
+          Rapport::Views::Query.model_for(record_type).where(external_id: ids, owner_id: nil).update_all(owner_id: @owner.id)
+        end
+
         def read_csv(entry)
           raw = entry["csv"] || Rapport::Importer::CsvFile.read(File.join(@pack.dir.to_s, entry["file"]))
           rows = raw.rows.map do |row|

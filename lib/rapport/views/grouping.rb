@@ -11,9 +11,12 @@ module Rapport
       CORE_FIELDS = {
         "Contact" => {
           "company" => { fk: :company_id, order_by: [ "Company", :name ] },
-          "title" => { column: :title }
+          "title" => { column: :title },
+          "owner" => { fk: :owner_id, order_by: [ "User", :name ] }
         },
-        "Company" => {},
+        "Company" => {
+          "owner" => { fk: :owner_id, order_by: [ "User", :name ] }
+        },
         "Deal" => {
           "stage" => { fk: :stage_id, order_by: [ "Stage", :position ] },
           "owner" => { fk: :owner_id, order_by: [ "User", :name ] },

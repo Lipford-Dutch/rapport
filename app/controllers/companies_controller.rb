@@ -8,6 +8,7 @@ class CompaniesController < ApplicationController
     "website" => { kind: :url, label: "Website" },
     "phone" => { kind: :tel, label: "Phone" },
     "address" => { kind: :textarea, label: "Address" },
+    "owner_id" => { kind: :select_owner, label: "Owner", optional: true },
     "tag_list" => { kind: :text, label: "Tags", placeholder: "partner, regional" }
   }.freeze
 
@@ -16,12 +17,13 @@ class CompaniesController < ApplicationController
   def index
     prepare_list_options(Company)
 
-    scope = (@show_archived ? Company.archived : Company.active).includes(:tags, logo_attachment: :blob)
+    scope = (@show_archived ? Company.archived : Company.active).includes(:owner, :tags, logo_attachment: :blob)
     scope = group_list(apply_list_filters(scope))
     return stream_csv(list_export(Company, scope), "companies") if request.format.csv?
 
     @page = paginate_list(scope)
     @companies = @page.records
+    @bulk_owners = User.active.order(:name, :id)
   end
 
   def show
@@ -32,11 +34,13 @@ class CompaniesController < ApplicationController
   end
 
   def new
-    @company = Company.new
+    @company = Company.new(owner: Current.user)
   end
 
   def create
     @company = Company.new(company_params)
+    # The form offers the creating member; a request without the field gets them too.
+    @company.owner = Current.user unless params[:company]&.key?(:owner_id)
     if @company.save
       warn_of_duplicates(@company)
       redirect_to @company, notice: "Company created."
@@ -51,14 +55,14 @@ class CompaniesController < ApplicationController
   end
 
   def edit
-    render_inline_edit_if_requested(@company, allowed_fields: INLINE_FIELDS)
+    render_inline_edit_if_requested(@company, allowed_fields: INLINE_FIELDS, owners: helpers.owner_choices(@company))
   end
 
   def update
     if @company.update(company_params)
       redirect_to @company, notice: "Company updated."
     else
-      return if render_inline_error_if_requested(@company, allowed_fields: INLINE_FIELDS)
+      return if render_inline_error_if_requested(@company, allowed_fields: INLINE_FIELDS, owners: helpers.owner_choices(@company))
 
       render :edit, status: :unprocessable_entity
     end
@@ -88,7 +92,7 @@ class CompaniesController < ApplicationController
 
     def company_params
       params.require(:company).permit(
-        :name, :website, :phone, :address, :external_id, :notes, :tag_list, :logo, :remove_logo,
+        :name, :website, :phone, :address, :external_id, :notes, :owner_id, :tag_list, :logo, :remove_logo,
         custom_fields: Company.permitted_custom_field_params
       )
     end

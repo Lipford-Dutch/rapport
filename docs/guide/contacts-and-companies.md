@@ -20,6 +20,22 @@ top:
 Click a column heading to sort by it; click again to reverse. A tag in the
 **Tags** column shows only the records with that tag.
 
+## Owners
+
+A contact or company may have an **owner**: the member who looks after it.
+It is optional. A contact or company you add on its form starts as yours, and
+you can pick another member or **None**. One that arrives any other way (an
+import, the command line, the REST API, an agent over MCP or an inbound lead)
+has no owner unless one is given. A deactivated member cannot be made owner;
+a record they already own keeps them until someone changes it.
+
+The owner is a column, a sort and a filter on both lists. The companies list
+shows it by default; on the contacts list, turn it on under **Columns**. The
+filter offers **Me**, so **Owner is me** shows your own, and the general pack's
+**My contacts** and **My companies** tabs are just that. A contact's owner is
+its own: it does not change who owns the contact's deals or tasks, and
+**Today** and **Tasks** are as before.
+
 ## Changing many at once
 
 Tick the box beside a name to pick that record; the box in the **Name**
@@ -29,6 +45,7 @@ table says how many, and offers:
 - **Add a tag** or **Remove a tag**: type the tag (the ones already in use
   are suggested), or several separated by commas as in a record's **Tags**
   field. Records that already have it, or lack it, are left alone.
+- **Change owner**: pick an active member to own every picked record.
 - **Archive** (it asks first), or **Restore** on the **Archived** tab.
 
 **Apply** changes every picked record and returns to the same list, with a
@@ -45,6 +62,7 @@ Press **Add a contact** (or **Add a company**), or press ++c++ on the list.
 | First name, Last name | The name shown everywhere. |
 | Email, Phone, Title | Optional. |
 | Company | Pick one of your companies, or leave it empty. |
+| Owner | The member who looks after the contact: you, to start with, or **None**. |
 | External ID | Optional. The key an [import](import-export.md) matches on. |
 | About this contact | Free text shown on the contact's page (the record's notes; a Note logged in the activity box is separate). |
 | Tags | Comma-separated, such as `vip, wholesale`. |
@@ -54,8 +72,8 @@ website, name or phone number, is already here, the form says so with a link to
 it. It is only a note: you can save the second one, and
 [merge](#finding-and-merging-duplicates) the two later.
 
-A company has a **Name**, **Website**, **Phone**, **Address**, **External
-ID**, **About this company** (its notes) and **Tags**. Any [custom fields](custom-fields-and-tags.md)
+A company has a **Name**, **Website**, **Phone**, **Address**, **Owner**,
+**External ID**, **About this company** (its notes) and **Tags**. Any [custom fields](custom-fields-and-tags.md)
 appear in the form under their group headings.
 
 ## A contact's page
@@ -63,7 +81,7 @@ appear in the form under their group headings.
 ![A contact's page: details, tags and custom fields on the left; on the right the deal, two open tasks with one overdue, the box to log an activity, and the timeline of a note from an agent, a meeting and a call](../assets/screens/contact-timeline.png)
 
 The left column holds the facts: **Details** (email, phone, title, company,
-external ID, when it was created and updated), **Tags**, and each group of
+owner, external ID, when it was created and updated), **Tags**, and each group of
 custom fields. Click a value, or the pencil beside it, to change just that
 field in place; **Save** keeps it and **Cancel** leaves it.
 
@@ -115,9 +133,10 @@ press **Merge into …**. Then, in one step that is undone whole if anything
 fails:
 
 - The kept record keeps every value it has. A blank field is filled from the
-  duplicate (a custom value that no longer validates for the field goes into
-  the notes instead). A value it already has a different one for (another
-  email, phone, name or custom value) and the duplicate's notes are written at
+  duplicate (a custom value that no longer validates for the field, or an
+  owner who has since been deactivated, goes into the notes instead). A value
+  it already has a different one for (another email, phone, name, owner or
+  custom value) and the duplicate's notes are written at
   the end of its notes under "--- Merged from contact #12, Jordan Ellis (date) ---",
   so search still finds it, phone numbers by their digits too.
 - Everything on the duplicate moves to the kept record: deals, timeline

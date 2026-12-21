@@ -36,8 +36,8 @@ class RecordMerge
 
   # Record attributes compared field by field (name and notes apart).
   ATTRIBUTES = {
-    Contact => { "email" => "Email", "phone" => "Phone", "title" => "Title", "company_id" => "Company", "external_id" => "External ID" },
-    Company => { "website" => "Website", "phone" => "Phone", "address" => "Address", "external_id" => "External ID" }
+    Contact => { "email" => "Email", "phone" => "Phone", "title" => "Title", "company_id" => "Company", "owner_id" => "Owner", "external_id" => "External ID" },
+    Company => { "website" => "Website", "phone" => "Phone", "address" => "Address", "owner_id" => "Owner", "external_id" => "External ID" }
   }.freeze
 
   def self.model_for(record_type)
@@ -159,14 +159,20 @@ class RecordMerge
       outcome =
         if s.to_s == d.to_s then :same
         elsif d.blank? then :keep
-        elsif s.blank? then :fill
+        elsif s.blank? && fillable?(key) then :fill
         else :note
         end
       Field.new(key: key, label: label, survivor_value: s, duplicate_value: d, outcome: outcome)
     end
 
+    # A deactivated member cannot be made owner, so their name goes to the notes.
+    def fillable?(key)
+      key != "owner_id" || duplicate.owner.nil? || duplicate.owner.active?
+    end
+
     def display(key, value)
       return Company.find_by(id: value)&.name || (value && "##{value}") if key == "company_id"
+      return User.find_by(id: value)&.name || (value && "##{value}") if key == "owner_id"
 
       value
     end

@@ -18,11 +18,12 @@ module Rapport
         "Contact" => {
           "external_id" => "External ID", "first_name" => "First name", "last_name" => "Last name",
           "full_name" => "Full name (split into first and last)", "email" => "Email", "phone" => "Phone", "title" => "Title", "notes" => "Notes",
-          "company" => "Company (by name)", "company_external_id" => "Company (by external ID)", "tags" => "Tags"
+          "company" => "Company (by name)", "company_external_id" => "Company (by external ID)",
+          "owner_email" => "Owner (by email)", "tags" => "Tags"
         },
         "Company" => {
           "external_id" => "External ID", "name" => "Name", "website" => "Website", "phone" => "Phone",
-          "address" => "Address", "notes" => "Notes", "tags" => "Tags"
+          "address" => "Address", "notes" => "Notes", "owner_email" => "Owner (by email)", "tags" => "Tags"
         },
         "Deal" => {
           "external_id" => "External ID", "name" => "Name", "value" => "Value",

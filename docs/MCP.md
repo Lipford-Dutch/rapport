@@ -79,7 +79,7 @@ file the restore replaced. It will not start while a restore is in progress
 - `search`: full-text FTS5 search across contacts, companies, deals, activities, and task titles (including completed tasks), bounded by `limit` (default 20, max 50).
 - `list_records`: list records of one type (`contact`, `company`, `deal`, `task`, `activity`) returning a consistent `{ data, pagination, notes }` envelope, bounded by `limit` (default 50, max 200) and `offset`, with optional `view`, `pipeline` (deals only), `subject_type`/`subject_id` (activities), and `include_all`.
 - `get_record`: fetch a single record by `type` and `id` (for deals, also includes `stage_changes` history).
-- `describe_fields`: inspect the active custom field definitions and configured pipeline stages.
+- `describe_fields`: inspect the active custom field definitions, configured pipeline stages, and the active `members` an `owner_id` may name. Contacts and companies take an optional `owner_id` in `fields` (none unless given); deals and tasks always have one.
 - `describe_schema`: inspect the full workspace schema — custom fields grouped by record type, pipelines and stages (with `probability`, `rotting_days`, and `hidden`), saved views, active users, message templates, follow-up schedules, and installed packs.
 - `get_today`: fetch the Today command center snapshot (`scope: "mine"` or `"team"`): overdue and due-today tasks, rotting deals, taskless open deals, and summary totals.
 - `get_report`: fetch the pipeline report summary (`pipeline`, `range`: `30d`, `90d`, `12m`, or `all`): open pipeline by stage, weighted forecast by expected close month, stage conversion and stay times, won/lost by month, lost reasons, and member activity.

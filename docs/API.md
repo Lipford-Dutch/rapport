@@ -50,6 +50,17 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 - **Idempotency**: Pass `Idempotency-Key: <unique-key>` on any mutating request (`POST`, `PATCH`, `PUT`, `DELETE`). The key is reserved before the action runs: a second concurrent request with the same key and body receives `409` (`application/problem+json`) while the first is in progress. Once the first finishes, replays return the stored response with `Idempotency-Replayed: true`. Request JSON bodies are canonicalized before fingerprinting; reusing a key with a different method, path, or payload returns `422`.
 - **Events feed (`GET /api/v1/events`)**: Returns `{ epoch, data, pagination: { limit, next_since_id, has_more } }`. When a page is empty, `next_since_id` echoes the `since_id` you passed (or `0` when omitted), never `null`. `epoch` (also exposed at `GET /api/v1/me` under `instance.events_epoch`) changes whenever the database is restored from backup. Poll clients should store `epoch` alongside `since_id`; if `epoch` changes, discard the old `since_id` (reset to `0` or re-sync state from list endpoints) because event IDs may have rewound.
 
+## Owners
+
+Contacts and companies carry an optional `owner_id` (an active member's id, or
+`null`), read on every contact and company and set on create, update and
+upsert like any other field. Nothing sets it unless the request names one: a
+contact or company created through the API has no owner. A deactivated member
+is refused with `422` ("Owner is deactivated"); a record they already own keeps
+them. Deals and tasks always have an owner, and a contact's owner never changes
+who owns its deals or tasks. `GET /api/v1/schema` lists the members under
+`users`; `owner_id` also appears in event payloads.
+
 ## Endpoints
 
 - `GET /api/v1/me`, `GET /api/v1/schema`, `GET /api/v1/openapi.json`, `GET /api/v1/skill.md`
@@ -88,6 +99,7 @@ Workspace owners can create inbound lead capture endpoints under **Settings → 
   - `overwrite`: replace every submitted field, as before v0.3.
 - Whatever the setting, when a lead matches, one note on the contact's timeline keeps the submitted message and every submitted value that differs from the record (with the stored value beside it), written by `Inbound: <webhook name>`.
 - Applies configured default tags, optionally creates a deal (in the configured default owner/pipeline/stage), and logs the message of a new lead as an activity note.
+- When the webhook names a **Default owner**, that member also owns the contact and company the lead creates, and a matched contact or company that has no owner (unless the setting is `never`); an owner already set is never replaced. Without one, the contact and company have no owner, and the deal belongs to the workspace owner.
 - The response says what happened to the contact: `"action": "created"` (201), `"updated"` or `"unchanged"` (200), with `contact_id`, `company_id`, `deal_id` and `activity_id`.
 - The page offers a copy-and-paste HTML form (name, email, phone, message) for a webhook without a signing secret. After sending, the visitor's browser shows the JSON reply; to keep them on your site, send the form with a script.
 

@@ -103,7 +103,7 @@ class ViewsTypedFiltersAndColumnsTest < ActiveSupport::TestCase
 
   test "columns resolution keeps Name first, supports built-in and custom columns, and preserves legacy custom-only URLs" do
     assert_equal %w[name company title email phone tags], Rapport::Views::Columns.default_for("Contact")
-    assert_equal %w[name website phone tags], Rapport::Views::Columns.default_for("Company")
+    assert_equal %w[name website phone owner tags], Rapport::Views::Columns.default_for("Company")
     assert_equal %w[name contact stage value owner expected_close_on tags], Rapport::Views::Columns.default_for("Deal", view: "open")
     assert_equal %w[name contact stage value owner tags closed_at], Rapport::Views::Columns.default_for("Deal", view: "won")
 

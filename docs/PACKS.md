@@ -136,8 +136,8 @@ pack exports include only team views.
 
 - `field`: a core column for the record type, `tag`, or `custom.<key>` (referencing
   a field defined in this pack's `fields.yml` or an existing active custom field).
-  - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `created_at`, `updated_at`, `last_activity_at`
-  - `company` core fields: `name`, `website`, `phone`, `address`, `created_at`, `updated_at`, `last_activity_at`
+  - `contact` core fields: `first_name`, `last_name`, `email`, `phone`, `title`, `company`, `owner`, `created_at`, `updated_at`, `last_activity_at`
+  - `company` core fields: `name`, `website`, `phone`, `address`, `owner`, `created_at`, `updated_at`, `last_activity_at`
   - `deal` core fields: `name`, `status`, `stage`, `pipeline` (by key), `value`, `owner`, `contact`, `company`, `lost_reason`, `expected_close_on`, `closed_at`, `created_at`, `updated_at`, `last_activity_at`
   - `last_activity_at` is when a member last logged a call, note, meeting or
     message on the record. Stage moves, wins and field edits do not change it,
@@ -149,7 +149,7 @@ pack exports include only team views.
   takes `true` or `false` (`yes` and `no` also work).
 - `value`: required for `eq`, `not_eq`, `contains`, `gt`, `lt`; omitted for `is_empty` and `is_present`.
   Two values are relative (quote them in YAML, `"@me"`):
-  - `@me` on `owner` (with `eq` or `not_eq`) means the member viewing the list.
+  - `@me` on `owner` (contacts, companies and deals; with `eq` or `not_eq`) means the member viewing the list.
     In the CLI and the MCP server it means the acting member (`--as`,
     `RAPPORT_USER`); with nobody acting, the filter matches nothing and says so.
   - `@today` on any date field, core or `custom.<key>` of type `date`, means

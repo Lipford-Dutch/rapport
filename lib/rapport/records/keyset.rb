@@ -111,7 +111,7 @@ module Rapport
           ]
         when [ "deal", "stage" ]
           [ Spec.new(sql: '"stages"."position"', dir: dir, nulls: nulls, type: :integer, extract: ->(r) { r.stage&.position }) ]
-        when [ "deal", "owner" ]
+        when [ "deal", "owner" ], [ "contact", "owner" ], [ "company", "owner" ]
           [ Spec.new(sql: '"users"."name"', dir: dir, nulls: nulls, type: :string, extract: ->(r) { r.owner&.name }) ]
         when [ "deal", "expected_close_on" ]
           [ Spec.new(sql: '"deals"."expected_close_on"', dir: dir, nulls: :last, type: :date, extract: ->(r) { r.expected_close_on }) ]

@@ -11,6 +11,7 @@ module Rapport
           "phone" => { type: :text, label: "Phone" },
           "title" => { type: :text, label: "Title" },
           "company" => { type: :association, assoc: :company, column: :name, label: "Company" },
+          "owner" => { type: :association, assoc: :owner, column: :name, label: "Owner" },
           "created_at" => { type: :datetime, label: "Created" },
           "updated_at" => { type: :datetime, label: "Updated" },
           "last_activity_at" => { type: :datetime, label: "Last activity" }
@@ -20,6 +21,7 @@ module Rapport
           "website" => { type: :text, label: "Website" },
           "phone" => { type: :text, label: "Phone" },
           "address" => { type: :text, label: "Address" },
+          "owner" => { type: :association, assoc: :owner, column: :name, label: "Owner" },
           "created_at" => { type: :datetime, label: "Created" },
           "updated_at" => { type: :datetime, label: "Updated" },
           "last_activity_at" => { type: :datetime, label: "Last activity" }
@@ -51,15 +53,15 @@ module Rapport
       }.freeze
 
       CORE_COLUMNS = {
-        "Contact" => %w[name company title email phone tags updated_at last_activity_at],
-        "Company" => %w[name website phone address tags updated_at last_activity_at],
+        "Contact" => %w[name company title email phone owner tags updated_at last_activity_at],
+        "Company" => %w[name website phone address owner tags updated_at last_activity_at],
         "Deal" => %w[name contact stage value owner tags status lost_reason expected_close_on closed_at updated_at last_activity_at]
       }.freeze
 
       # Core columns a list shows only when a view asks for them (or it is
       # sorted by one); the rest of CORE_COLUMNS are the default columns.
       OPTIONAL_COLUMNS = {
-        "Contact" => %w[updated_at last_activity_at],
+        "Contact" => %w[owner updated_at last_activity_at],
         "Company" => %w[address updated_at last_activity_at],
         "Deal" => %w[status lost_reason expected_close_on closed_at updated_at last_activity_at]
       }.freeze

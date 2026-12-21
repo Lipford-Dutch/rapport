@@ -118,7 +118,7 @@ module Rapport
       def describe_fields_tool(actor = nil)
         MCP::Tool.define(
           name: "describe_fields",
-          description: "Describe the installed active custom fields (key, label, type, select options, required, group) and pipeline stages.",
+          description: "Describe the installed active custom fields (key, label, type, select options, required, group), pipeline stages, and the active members an owner_id may name (contacts and companies: optional; deals and tasks: required).",
           annotations: READ_ANNOTATIONS,
           input_schema: {
             properties: {
@@ -152,7 +152,8 @@ module Rapport
                     }
                   end
                 }
-              end
+              end,
+              members: User.active.order(:name, :id).map { |u| { id: u.id, name: u.name } }
             }
             Server.json_response(payload)
           end

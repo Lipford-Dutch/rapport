@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_190500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_191549) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -105,10 +105,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_190500) do
     t.datetime "updated_at", null: false
     t.json "custom_values", default: {}, null: false
     t.datetime "last_activity_at"
+    t.integer "owner_id"
     t.index ["archived_at"], name: "index_companies_on_archived_at"
     t.index ["external_id"], name: "index_companies_on_external_id", unique: true, where: "external_id IS NOT NULL"
     t.index ["last_activity_at"], name: "index_companies_on_last_activity_at"
     t.index ["name"], name: "index_companies_on_name"
+    t.index ["owner_id"], name: "index_companies_on_owner_id"
   end
 
   create_table "contacts", force: :cascade do |t|
@@ -125,12 +127,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_190500) do
     t.datetime "updated_at", null: false
     t.json "custom_values", default: {}, null: false
     t.datetime "last_activity_at"
+    t.integer "owner_id"
     t.index ["archived_at"], name: "index_contacts_on_archived_at"
     t.index ["company_id"], name: "index_contacts_on_company_id"
     t.index ["email"], name: "index_contacts_on_email"
     t.index ["external_id"], name: "index_contacts_on_external_id", unique: true, where: "external_id IS NOT NULL"
     t.index ["last_activity_at"], name: "index_contacts_on_last_activity_at"
     t.index ["last_name", "first_name"], name: "index_contacts_on_last_name_and_first_name"
+    t.index ["owner_id"], name: "index_contacts_on_owner_id"
   end
 
   create_table "custom_fields", force: :cascade do |t|
@@ -589,7 +593,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_190500) do
   add_foreign_key "activities", "users"
   add_foreign_key "api_idempotency_keys", "api_tokens"
   add_foreign_key "api_tokens", "users"
+  add_foreign_key "companies", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "contacts", "companies", on_delete: :nullify
+  add_foreign_key "contacts", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "deal_stage_changes", "deals"
   add_foreign_key "deal_stage_changes", "stages", column: "from_stage_id"
   add_foreign_key "deal_stage_changes", "stages", column: "to_stage_id"

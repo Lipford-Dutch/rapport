@@ -8,8 +8,9 @@ class Company < ApplicationRecord
   include HasPicture
   include DuplicateDetectable
   include EmitsDomainEvents
+  include HasOwner
 
-  SORT_COLUMNS = %w[name website phone created_at updated_at last_activity_at].freeze
+  SORT_COLUMNS = %w[name website phone owner created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
 
   has_many :contacts, dependent: :nullify
@@ -34,6 +35,8 @@ class Company < ApplicationRecord
     dir = sort_direction(direction).to_sym
     if (key = custom_sort_key(col))
       order_by_custom(key, dir)
+    elsif col == "owner"
+      left_outer_joins(:owner).order(User.arel_table[:name].send(dir), arel_table[:id].asc)
     else
       order(arel_table[col].send(dir), id: :asc)
     end
@@ -101,6 +104,7 @@ class Company < ApplicationRecord
       phone: phone,
       address: address,
       notes: notes,
+      owner_id: owner_id,
       custom: sorted_custom_values,
       tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,

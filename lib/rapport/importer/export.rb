@@ -15,11 +15,13 @@ module Rapport
           "id" => :id, "external_id" => :external_id, "first_name" => :first_name, "last_name" => :last_name,
           "email" => :email, "phone" => :phone, "title" => :title, "notes" => :notes,
           "company" => ->(r) { r.company&.name }, "company_external_id" => ->(r) { r.company&.external_id },
+          "owner_email" => ->(r) { r.owner&.email_address },
           "tags" => ->(r) { r.tag_list.presence }, "archived_at" => ->(r) { r.archived_at&.utc&.iso8601 }
         },
         "Company" => {
           "id" => :id, "external_id" => :external_id, "name" => :name, "website" => :website, "phone" => :phone,
-          "address" => :address, "notes" => :notes, "tags" => ->(r) { r.tag_list.presence },
+          "address" => :address, "notes" => :notes, "owner_email" => ->(r) { r.owner&.email_address },
+          "tags" => ->(r) { r.tag_list.presence },
           "archived_at" => ->(r) { r.archived_at&.utc&.iso8601 }
         },
         "Deal" => {
@@ -40,7 +42,7 @@ module Rapport
       }.freeze
 
       INCLUDES = {
-        "Contact" => %i[company tags], "Company" => %i[tags],
+        "Contact" => %i[company owner tags], "Company" => %i[owner tags],
         "Deal" => %i[contact company owner pipeline stage tags], "Task" => %i[owner]
       }.freeze
 
