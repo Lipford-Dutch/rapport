@@ -23,13 +23,13 @@ class PickersController < ApplicationController
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
         prefix = "#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
         rank = ActiveRecord::Base.sanitize_sql_array([
-          "CASE WHEN LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE ? THEN 0 ELSE 1 END",
+          "CASE WHEN LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END",
           prefix
         ])
         scope = scope.where(
-          "LOWER(first_name) LIKE :q OR LOWER(COALESCE(last_name, '')) LIKE :q " \
-          "OR LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE :q " \
-          "OR LOWER(COALESCE(email, '')) LIKE :q OR LOWER(COALESCE(phone, '')) LIKE :q",
+          "LOWER(first_name) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(last_name, '')) LIKE :q ESCAPE '\\' " \
+          "OR LOWER(TRIM(first_name || ' ' || COALESCE(last_name, ''))) LIKE :q ESCAPE '\\' " \
+          "OR LOWER(COALESCE(email, '')) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(phone, '')) LIKE :q ESCAPE '\\'",
           q: pattern
         ).order(
           Arel.sql(rank),
@@ -56,11 +56,11 @@ class PickersController < ApplicationController
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
         prefix = "#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
         rank = ActiveRecord::Base.sanitize_sql_array([
-          "CASE WHEN LOWER(name) LIKE ? THEN 0 ELSE 1 END",
+          "CASE WHEN LOWER(name) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END",
           prefix
         ])
         scope = scope.where(
-          "LOWER(name) LIKE :q OR LOWER(COALESCE(website, '')) LIKE :q OR LOWER(COALESCE(phone, '')) LIKE :q",
+          "LOWER(name) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(website, '')) LIKE :q ESCAPE '\\' OR LOWER(COALESCE(phone, '')) LIKE :q ESCAPE '\\'",
           q: pattern
         ).order(
           Arel.sql(rank),
