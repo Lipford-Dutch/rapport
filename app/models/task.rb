@@ -20,6 +20,7 @@ class Task < ApplicationRecord
   validates_length_when_changed :template_key, maximum: SHORT_TEXT_MAX
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
   validate :subject_must_exist, if: -> { (new_record? || will_save_change_to_subject_type? || will_save_change_to_subject_id?) && (subject_type.present? || subject_id.present?) }
+  validate :owner_must_be_active, if: -> { new_record? || will_save_change_to_owner_id? }
 
   scope :open, -> { where(completed_at: nil) }
   scope :done, -> { where.not(completed_at: nil) }
@@ -107,5 +108,11 @@ class Task < ApplicationRecord
       return if subject_type.present? && !SUBJECT_TYPES.include?(subject_type)
 
       errors.add(:subject, :required) if subject_type.blank? || subject_id.blank? || subject.nil?
+    end
+
+    def owner_must_be_active
+      return if owner.nil? || owner.active?
+
+      errors.add(:owner, "is deactivated")
     end
 end

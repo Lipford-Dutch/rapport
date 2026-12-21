@@ -236,4 +236,22 @@ class DealTest < ActiveSupport::TestCase
     assert_not deal.reload.update(name: "m" * 201)
     assert deal.reload.update(name: "Short again", value: 10)
   end
+
+  test "a deactivated member cannot be made the owner of a deal, while existing deals owned by someone deactivated later stay valid" do
+    inactive = User.create!(name: "Former Rep", email_address: "former-deal@example.com", password: "password123", deactivated_at: 1.day.ago)
+
+    created = Deal.new(name: "New Deal", contact: contacts(:jordan), owner: inactive, pipeline: pipelines(:default), stage: stages(:lead))
+    assert_not created.valid?
+    assert_includes created.errors.full_messages, "Owner is deactivated"
+
+    existing = deals(:renewal)
+    assert_not existing.update(owner: inactive)
+    assert_includes existing.errors.full_messages, "Owner is deactivated"
+
+    # Existing deal owned by someone who is later deactivated stays valid on other edits
+    member = users(:member)
+    owned = Deal.create!(name: "Owned before deactivation", contact: contacts(:jordan), owner: member, pipeline: pipelines(:default), stage: stages(:lead))
+    member.update!(deactivated_at: Time.current)
+    assert owned.reload.update(name: "Still editable after owner deactivated")
+  end
 end
