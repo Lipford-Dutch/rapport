@@ -1,0 +1,7 @@
+title,due_on,subject_type,subject_external_id,template_key
+Follow up on revised retainer proposal,today-2,Deal,gen-d-1,follow_up
+Confirm security questionnaire answers with Devon,today,Deal,gen-d-2,
+Send seasonal sample box tracking number,today,Deal,gen-d-3,
+Check in with Clara on Q3 launch timeline,today+2,Contact,gen-c-1,follow_up
+Schedule kickoff walkthrough with Hannah,today+4,Contact,gen-c-3,
+Send introduction note to Marcus,today+3,Contact,gen-c-4,intro_email

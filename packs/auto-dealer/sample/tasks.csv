@@ -1,0 +1,17 @@
+title,due_on,subject_type,subject_external_id,template_key
+Call Ignatius back on new Sable inquiry,today-2,Deal,ad-d-01,first-response-email
+Follow up with Philippa on Tarn pricing,today-1,Deal,ad-d-02,unsold-day-2
+Reschedule missed appointment with Odessa,today-1,Deal,ad-d-04,missed-appointment
+Confirm today's showroom appointment with Tabitha,today,Deal,ad-d-14,appointment-confirmation
+Confirm today's appointment with Millicent,today,Deal,ad-d-34,appointment-confirmation
+Send payment breakdown to Ambrose after write-up,today,Deal,ad-d-07,
+Check outside lender approval status for Henrietta,today,Deal,ad-d-10,
+Follow up on demo drive with Lavinia,today+1,Deal,ad-d-06,unsold-day-14
+Call Bartholomew about trade-in appraisal,today+2,Deal,ad-d-05,unsold-day-3
+Review financing terms with Seraphina,today+2,Deal,ad-d-08,
+Prepare delivery checklist for Ophelia,today+3,Deal,ad-d-20,
+Day-7 post-delivery check-in with Quentin,today+3,Deal,ad-d-51,sold-day-7
+Day-30 check-in with Algernon,today+5,Deal,ad-d-49,sold-day-30
+Verify text consent preference with Clementine,today,Contact,ad-c-03,
+Call Juniper about Q2 fleet renewal options,today+2,Contact,ad-c-01,
+Send referral thank-you note to Rosalind,today+4,Contact,ad-c-09,

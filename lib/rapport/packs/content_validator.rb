@@ -309,17 +309,69 @@ module Rapport
         def validate_samples
           return unless @pack.samples.is_a?(Hash)
 
-          @pack.samples.each_value do |entry|
-            file = entry["file"]
-            headers = Array(entry["headers"]).map { |h| h.to_s.strip }
-            unless headers.include?("external_id")
-              add_error(file, "external_id", "CSV must include an external_id column")
+          @pack.samples.each do |filename, entry|
+            case filename
+            when "tasks.csv" then validate_sample_tasks(entry)
+            when "activities.csv" then validate_sample_activities(entry)
+            else validate_sample_records(entry)
             end
+          end
+        end
 
-            Array(entry["rows"]).each_with_index do |row, idx|
-              if row["external_id"].to_s.strip.empty?
-                add_error(file, "row[#{idx}].external_id", "cannot be blank")
-              end
+        def validate_sample_records(entry)
+          file = entry["file"]
+          headers = Array(entry["headers"]).map { |h| h.to_s.strip }
+          unless headers.include?("external_id")
+            add_error(file, "external_id", "CSV must include an external_id column")
+          end
+
+          Array(entry["rows"]).each_with_index do |row, idx|
+            if row["external_id"].to_s.strip.empty?
+              add_error(file, "row[#{idx}].external_id", "cannot be blank")
+            end
+          end
+        end
+
+        def validate_sample_tasks(entry)
+          file = entry["file"]
+          headers = Array(entry["headers"]).map { |h| h.to_s.strip }
+          %w[title due_on].each do |col|
+            add_error(file, col, "CSV must include a #{col} column") unless headers.include?(col)
+          end
+
+          Array(entry["rows"]).each_with_index do |row, idx|
+            add_error(file, "row[#{idx}].title", "cannot be blank") if row["title"].to_s.strip.empty?
+            add_error(file, "row[#{idx}].due_on", "cannot be blank") if row["due_on"].to_s.strip.empty?
+            stype = row["subject_type"].to_s.strip
+            next if stype.empty?
+
+            unless Task::SUBJECT_TYPES.include?(stype)
+              add_error(file, "row[#{idx}].subject_type", "must be one of #{Task::SUBJECT_TYPES.join(', ')}")
+            end
+            if row["subject_external_id"].to_s.strip.empty?
+              add_error(file, "row[#{idx}].subject_external_id", "cannot be blank when subject_type is set")
+            end
+          end
+        end
+
+        def validate_sample_activities(entry)
+          file = entry["file"]
+          headers = Array(entry["headers"]).map { |h| h.to_s.strip }
+          %w[subject_type subject_external_id kind body occurred_on].each do |col|
+            add_error(file, col, "CSV must include a #{col} column") unless headers.include?(col)
+          end
+
+          Array(entry["rows"]).each_with_index do |row, idx|
+            %w[subject_type subject_external_id kind body occurred_on].each do |col|
+              add_error(file, "row[#{idx}].#{col}", "cannot be blank") if row[col].to_s.strip.empty?
+            end
+            stype = row["subject_type"].to_s.strip
+            if stype.present? && !Activity::SUBJECT_TYPES.include?(stype)
+              add_error(file, "row[#{idx}].subject_type", "must be one of #{Activity::SUBJECT_TYPES.join(', ')}")
+            end
+            kind = row["kind"].to_s.strip
+            if kind.present? && !Activity::KINDS.include?(kind)
+              add_error(file, "row[#{idx}].kind", "must be one of #{Activity::KINDS.join(', ')}")
             end
           end
         end

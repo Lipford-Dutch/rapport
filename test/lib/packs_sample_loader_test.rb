@@ -11,15 +11,17 @@ class PacksSampleLoaderTest < ActiveSupport::TestCase
   end
 
   test "sample deals link to contacts and companies by external id through the importer" do
-    result = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, force: true, owner: users(:owner))
-    assert result.success?, result.errors.join("\n")
+    travel_to Date.new(2027, 4, 15) do
+      result = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, force: true, owner: users(:owner))
+      assert result.success?, result.errors.join("\n")
 
-    deal = Deal.find_by!(external_id: "gen-d-1")
-    assert_equal [ "gen-c-1", "gen-co-1", "proposal", users(:owner) ],
-      [ deal.contact.external_id, deal.company.external_id, deal.stage.key, deal.owner ]
-    assert_equal Date.new(2026, 6, 30), deal.expected_close_on
-    assert_empty deal.custom_values
-    assert_equal %w[design], Company.find_by!(external_id: "gen-co-1").tag_names
+      deal = Deal.find_by!(external_id: "gen-d-1")
+      assert_equal [ "gen-c-1", "gen-co-1", "proposal", users(:owner) ],
+        [ deal.contact.external_id, deal.company.external_id, deal.stage.key, deal.owner ]
+      assert_equal Date.new(2027, 4, 29), deal.expected_close_on
+      assert_empty deal.custom_values
+      assert_equal %w[design], Company.find_by!(external_id: "gen-co-1").tag_names
+    end
   end
 
   test "loading again keeps a sample deal where a member moved it" do
@@ -58,6 +60,64 @@ class PacksSampleLoaderTest < ActiveSupport::TestCase
       File.binwrite(dir.join("sample/companies.csv"), "external_id,name\nx-1,Caf\xE9\n".b)
       pack = Rapport::Packs::Loader.load(dir)
       assert pack.load_errors.any? { |e| e.include?("sample/companies.csv: invalid CSV") && e.include?("not UTF-8") }, pack.load_errors.inspect
+    end
+  end
+
+  test "normal CSV import does not accept relative-date syntax like today+7" do
+    csv = Rapport::Importer::CsvFile.parse("external_id,name,contact_external_id,expected_close_on\nd-rel,Relative test,cont-maya,today+7\n")
+    mapping = Rapport::Importer::Mapping.guess("Deal", csv.headers)
+    report = Rapport::Importer::Runner.new(csv, mapping, user: users(:owner)).call
+    assert_not report.ok?
+    assert report.error_lines.any? { |line| line.include?("must be a valid date") }, report.error_lines.inspect
+  end
+
+  test "both packs' samples populate Today, activities, stage conversion and every saved view on a frozen clock" do
+    %w[general auto-dealer].each do |pack_name|
+      Task.delete_all
+      Activity.delete_all
+      DealStageChange.delete_all
+      Deal.delete_all
+      Contact.delete_all
+      Company.delete_all
+      Stage.delete_all
+      Pipeline.delete_all
+      CustomField.delete_all
+      SavedView.delete_all
+      MessageTemplate.delete_all
+      ScheduleRun.delete_all
+      TaskSchedule.delete_all
+      InstalledPack.delete_all
+      Current.clear_custom_fields_cache
+
+      owner = users(:owner)
+      travel_to Time.zone.local(2027, 6, 15, 10, 0, 0) do
+        today = Date.current
+        result = Rapport::Packs::Installer.install(Rails.root.join("packs", pack_name), sample: true, primary: true, owner: owner)
+        assert result.success?, "#{pack_name}: #{result.errors.join("\n")}"
+
+        # Today has overdue, due-today and upcoming tasks spread over deals and contacts
+        assert Task.overdue(today).exists?, "#{pack_name}: expected overdue tasks"
+        assert Task.due_on_day(today).exists?, "#{pack_name}: expected tasks due today"
+        assert Task.open.where("due_on > ?", today).exists?, "#{pack_name}: expected upcoming tasks"
+        assert_equal %w[Contact Deal], Task.open.where.not(subject_type: nil).distinct.pluck(:subject_type).sort,
+          "#{pack_name}: expected tasks on both contacts and deals"
+
+        # Member-written timeline entries of every kind
+        kinds = Activity.where(system_entry: false).distinct.pluck(:kind).sort
+        assert_equal Activity::KINDS.sort, kinds, "#{pack_name}: expected all activity kinds"
+
+        # Stage conversion report shows real conversion from DealStageChange history
+        summary = Rapport::Reports::Summary.new(pipeline: Pipeline.current, range: "90d", today: today)
+        assert summary.conversion_any?, "#{pack_name}: expected stage conversion data"
+        assert summary.conversion_rows.any? { |row| row.reached.positive? && row.moved_on.positive? && row.rate.to_f.positive? },
+          "#{pack_name}: expected at least one stage with positive conversion rate"
+
+        # Every saved view of the pack returns rows on its own sample
+        SavedView.where(pack_name: pack_name).find_each do |view|
+          count = Rapport::Views::Query.from_view(view, user: owner).relation.count
+          assert_operator count, :>, 0, "#{pack_name}: saved view #{view.record_type}/#{view.key} (#{view.name}) returned 0 rows"
+        end
+      end
     end
   end
 end

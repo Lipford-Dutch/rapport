@@ -1,0 +1,9 @@
+subject_type,subject_external_id,kind,body,occurred_on
+Deal,gen-d-1,call,Spoke with Clara about annual retainer scope and monthly cadence.,today-6
+Deal,gen-d-1,message,Sent proposal PDF with two tier options and payment schedule.,today-3
+Deal,gen-d-2,meeting,Reviewed warehouse rollout timeline with Devon and operations leads.,today-5
+Deal,gen-d-2,note,Procurement asked for net-30 terms; standard agreement fits.,today-2
+Deal,gen-d-3,call,Confirmed roast quantities and delivery window for seasonal order.,today-4
+Contact,gen-c-1,message,Thanked Clara for the warm introduction and confirmed next week's call.,today-7
+Contact,gen-c-2,note,Prefers email summaries before Thursday afternoon calls.,today-3
+Contact,gen-c-3,meeting,Met at the Eugene roastery to taste the fall blend and confirm volume.,today-1

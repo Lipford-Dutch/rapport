@@ -54,7 +54,9 @@ module Rapport
       SAMPLE_FILE_MAP = {
         "companies.csv" => "Company",
         "contacts.csv" => "Contact",
-        "deals.csv" => "Deal"
+        "deals.csv" => "Deal",
+        "tasks.csv" => "Task",
+        "activities.csv" => "Activity"
       }.freeze
 
       PACK_KEYS = %w[name version description format source_note].freeze
