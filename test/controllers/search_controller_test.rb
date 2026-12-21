@@ -39,6 +39,8 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     get search_path
     assert_response :success
     assert_select ".search-results__empty", /Type to search/
+    assert_select ".search-results__empty", /Ctrl K/
+    assert_no_match(/0 results/i, response.body)
 
     get search_path(q: 'a "quoted* NEAR -x')
     assert_response :success
@@ -70,5 +72,17 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame a.search-result[href=?]", deal_path(302), text: /Harbor spring order · Due 2026-01-20 · Done/
     get search_path(q: "price list")
     assert_select "a.search-result[href=?]", today_path, text: /Update the price list/
+  end
+
+  test "results show expected summaries and a labelled matched-in line when matched in another field" do
+    CustomField.create!(record_type: "Contact", key: "referred_by", label: "Referred by", field_type: "text")
+    contacts(:jordan).update!(custom_fields: { referred_by: "Henrietta Quill" })
+
+    get search_path(q: "Henrietta")
+    assert_response :success
+    assert_select "a.search-result[href=?] .search-result__snippet", contact_path(201), text: /Northstar Supply · jordan@northstar\.example · 555-0141/
+    assert_select "a.search-result[href=?] .search-result__match", contact_path(201), text: /Referred by:\s*Henrietta Quill/
+    assert_select "a.search-result[href=?] .search-result__match mark", contact_path(201), text: "Henrietta"
+    assert_no_match "cont-jordan", response.body
   end
 end

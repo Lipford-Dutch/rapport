@@ -91,7 +91,8 @@ module Rapport
               files: { type: "array", items: { type: "string", format: "binary" } }
             }
           },
-          "DomainEvent" => domain_event_schema
+          "DomainEvent" => domain_event_schema,
+          "SearchResult" => search_result_schema
         }
       end
 
@@ -312,6 +313,33 @@ module Rapport
             "occurred_at" => dt, "created_at" => dt, "url" => url_prop
           },
           required: %w[id event_type subject_type subject_id payload occurred_at created_at]
+        }
+      end
+
+      def search_result_schema
+        {
+          type: "object",
+          properties: {
+            "record_type" => { type: "string", enum: %w[Contact Company Deal Activity Task] },
+            "record_id" => int,
+            "title" => str,
+            "summary" => str,
+            "matched_in" => {
+              type: [ "object", "null" ],
+              properties: { "field" => str, "value" => str },
+              required: %w[field value]
+            },
+            "snippet" => str,
+            "archived" => { type: "boolean" },
+            "subject_type" => opt_str,
+            "subject_id" => opt_int,
+            "path" => str,
+            "url" => url_prop,
+            "due_on" => opt_date,
+            "done" => { type: "boolean" },
+            "subject_name" => opt_str
+          },
+          required: %w[record_type record_id title summary snippet archived]
         }
       end
 

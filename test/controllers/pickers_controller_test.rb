@@ -94,4 +94,22 @@ class PickersControllerTest < ActionDispatch::IntegrationTest
       assert_not_includes ids, "Deal:#{Deal.find_by!(name: '500 offXplan').id}", q
     end
   end
+
+  test "pickers find contacts and companies by phone digits regardless of punctuation" do
+    sign_in_as(users(:owner))
+    contact = Contact.create!(first_name: "Dial", last_name: "Tone", phone: "+1 (555) 123-0120")
+    company = Company.create!(name: "Dialtone Co", phone: "555-0199")
+
+    [ "5551230120", "1230120", "15551230120", "(555) 123-0120" ].each do |q|
+      get record_picker_path(kind: "contacts", q: q), as: :json
+      assert_response :success
+      assert_includes JSON.parse(response.body)["results"].map { |r| r["id"] }, contact.id, "expected contact for #{q.inspect}"
+    end
+
+    [ "5550199", "555-0199" ].each do |q|
+      get record_picker_path(kind: "companies", q: q), as: :json
+      assert_response :success
+      assert_includes JSON.parse(response.body)["results"].map { |r| r["id"] }, company.id, "expected company for #{q.inspect}"
+    end
+  end
 end

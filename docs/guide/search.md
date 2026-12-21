@@ -28,6 +28,12 @@ more.
   "+1 555-123-4567", and so does `+1 555 123 4567`. This covers phone fields
   on contacts and companies and custom fields of the Phone type.
 - Archived records are found too, and marked **Archived**.
+- Under each name, a result shows only the fields you expect: company, email
+  and phone for a contact; website and phone for a company; contact, stage and
+  value for a deal; linked record and due date for a task. When the match was
+  in another field (a custom field, notes, a tag or an address), a second line
+  names that field and highlights the match. Raw index text and external IDs
+  are never shown.
 - An activity opens the contact, company or deal it was logged on, at that
   entry of the timeline.
 - Search matches [task](tasks.md) titles, including completed tasks. Each

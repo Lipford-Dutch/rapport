@@ -11,10 +11,38 @@ module DuplicateDetectable
     maps.app.goo.gl g.page github.com medium.com nextdoor.com angi.com houzz.com
   ].freeze
   WARNING_LIMIT = 3
+  MIN_PHONE_DIGITS = 7
+  NATIONAL_PHONE_DIGITS = 10
+  STRIPPED_PHONE_SQL = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(" \
+                       "COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', '')".freeze
+  PHONE_KEY_SQL = "CASE WHEN LENGTH(#{STRIPPED_PHONE_SQL}) > #{NATIONAL_PHONE_DIGITS} " \
+                  "THEN SUBSTR(#{STRIPPED_PHONE_SQL}, -#{NATIONAL_PHONE_DIGITS}) " \
+                  "ELSE #{STRIPPED_PHONE_SQL} END".freeze
+  COMPANY_SUFFIXES = %w[
+    inc incorporated llc ltd limited corp corporation co company
+    lp llp pllc pc plc gmbh sa sarl bv pty ag
+  ].freeze
 
   class_methods do
     def email_key(email)
       email.to_s.strip.downcase.presence
+    end
+
+    # Seven or more digits, taking the last ten when a country code is present.
+    def phone_key(phone)
+      digits = phone.to_s.unicode_normalize(:nfkc).gsub(/[^0-9]/, "")
+      return nil if digits.length < MIN_PHONE_DIGITS
+
+      digits.length > NATIONAL_PHONE_DIGITS ? digits[-NATIONAL_PHONE_DIGITS..] : digits
+    end
+
+    def ids_matching_phone_key(key)
+      return [] if key.blank?
+
+      where.not(phone: [ nil, "" ])
+        .where("#{PHONE_KEY_SQL} = ?", key)
+        .pluck(:id, :phone)
+        .filter_map { |id, phone| id if phone_key(phone) == key }
     end
 
     # "https://www.Example.com:443/about" and "example.com" are both example.com.
@@ -30,9 +58,19 @@ module DuplicateDetectable
       nil
     end
 
-    # A name compared without its case or extra spaces.
+    # A name compared without its case or extra spaces (used by CSV import).
     def name_key(name)
       name.to_s.unicode_normalize(:nfc).squish.downcase.presence
+    end
+
+    # A company name compared without case, punctuation or legal suffixes.
+    def company_duplicate_name_key(name)
+      words = name.to_s.unicode_normalize(:nfkc).downcase.gsub(/[.''’]/, "").gsub(/[^\p{L}\p{N}]+/, " ").split
+      return nil if words.empty?
+
+      trimmed = words.dup
+      trimmed.pop while trimmed.size > 1 && COMPANY_SUFFIXES.include?(trimmed.last)
+      trimmed.join(" ").presence
     end
   end
 

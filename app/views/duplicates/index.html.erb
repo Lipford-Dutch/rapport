@@ -1,0 +1,28 @@
+<% plural_label = @record_type == "Contact" ? "contacts" : "companies" %>
+<% list_url = @record_type == "Contact" ? contacts_path : companies_path %>
+<% content_for :title, "Duplicate #{plural_label}" %>
+
+<%= render "shared/page_heading", title: "Duplicate #{plural_label}" do %>
+  <%= link_to list_url, class: "button" do %>
+    <span>Back to <%= plural_label %></span>
+  <% end %>
+<% end %>
+
+<% if @pairs.any? %>
+  <p class="view-bar__count"><%= pluralize(@page.total_count, "likely pair") %></p>
+
+  <ul class="duplicates-list">
+    <% @pairs.each do |pair| %>
+      <%= render "duplicates/pair", pair: pair, record_type_param: @record_type_param, page_number: @page.number %>
+    <% end %>
+  </ul>
+
+  <%= render "shared/pagination", page: @page, base_params: {} %>
+<% else %>
+  <div class="empty">
+    <p>No likely duplicate <%= plural_label %> found.</p>
+    <div class="empty__actions">
+      <%= link_to "Back to #{plural_label}", list_url, class: "button button--primary" %>
+    </div>
+  </div>
+<% end %>

@@ -135,7 +135,23 @@ module Rapport
           "/api/v1/activities/{id}/unpin" => { "post" => op("Unpin an activity", "Activities", item_response("Activity"), params: [ id_param ], mutating: true) },
 
           "/api/v1/search" => {
-            "get" => op("Full-text search across records", "Workspace", ok_json, params: [
+            "get" => op("Full-text search across records", "Workspace", {
+              "200" => {
+                description: "OK",
+                content: {
+                  "application/json" => {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        data: { type: "array", items: { "$ref" => "#/components/schemas/SearchResult" } },
+                        query: { type: "string" }
+                      },
+                      required: %w[data query]
+                    }
+                  }
+                }
+              }
+            }, params: [
               query_param("q", "string", "Search query"),
               query_param("limit", "integer", "Max results (default 20, max 50)")
             ])

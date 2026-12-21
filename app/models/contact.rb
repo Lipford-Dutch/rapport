@@ -58,8 +58,15 @@ class Contact < ApplicationRecord
   end
 
   def likely_duplicates
-    key = self.class.email_key(email)
-    key ? self.class.where(email: key) : self.class.none
+    scope = self.class.none
+    if (key = self.class.email_key(email))
+      scope = scope.or(self.class.where(email: key))
+    end
+    if (digits = self.class.phone_key(phone))
+      ids = self.class.ids_matching_phone_key(digits)
+      scope = scope.or(self.class.where(id: ids)) if ids.any?
+    end
+    scope
   end
 
   def full_name

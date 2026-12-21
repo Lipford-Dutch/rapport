@@ -24,7 +24,8 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
     "companies" => 101,
     "users" => 2,
     "custom_fields" => 301,
-    "bulk_edits" => "contacts"
+    "bulk_edits" => "contacts",
+    "duplicates" => "contacts"
   }.freeze
 
   test "every non-public route redirects unauthenticated requests to sign-in" do
