@@ -20,7 +20,9 @@ class DealsController < ApplicationController
   def index
     prepare_list_options(Deal)
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
-    select_pipeline(saved_view_pipeline_key || params[:pipeline], allow_archived: true)
+    select_pipeline(saved_view_pipeline_key || params[:pipeline].presence || pack_view_pipeline_key, allow_archived: true)
+    @pipeline_views = Rapport::Views::PipelineViews.new(@pipeline, pipelines: @pipelines)
+    @saved_views = @pipeline_views.offer(@saved_views)
     @outcome_columns = (@active_saved_view&.column_list || []) & %w[status lost_reason closed_at]
     @show_expected_close = @sort == "expected_close_on" ||
       (@active_saved_view ? @active_saved_view.column_list.include?("expected_close_on") : @view == "open")
@@ -119,6 +121,13 @@ class DealsController < ApplicationController
     # A saved view that names a pipeline (pipeline is ...) shows that pipeline.
     def saved_view_pipeline_key
       @active_saved_view&.filter_list&.find { |f| f["field"] == "pipeline" && f["op"] == "eq" }&.dig("value")
+    end
+
+    # A pack's view opens in the pack's own pipeline unless one is asked for.
+    def pack_view_pipeline_key
+      return unless @active_saved_view&.from_pack?
+
+      Rapport::Views::PipelineViews.home_for(@active_saved_view, Pipeline.active.ordered.to_a)&.key
     end
 
     def deal_params

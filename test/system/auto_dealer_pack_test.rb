@@ -44,18 +44,17 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     end
   end
 
-  test "the board shows exactly the ten stages, other pipelines are a tab away, and it works at phone width" do
+  test "the board shows exactly the ten stages, other pipelines are a select away, and it works at phone width" do
     install_and_sign_in
     visit deal_board_path
     assert_equal STAGE_NAMES, all(".board-column__head h2").map(&:text)
-    within(".pipeline-tabs") { click_link "Sales pipeline" }
+    select "Sales pipeline", from: "Pipeline"
     assert_selector ".board-column", count: 4
-    within(".pipeline-tabs") { click_link "Road to the sale" }
+    select "Road to the sale", from: "Pipeline"
     assert_selector ".board-column", count: 10
 
     page.driver.browser.manage.window.resize_to(390, 844)
     assert_selector "#pipeline-picker", visible: true
-    assert_no_selector ".pipeline-tabs", visible: true
     finance = Stage.find_by!(key: "finance_office")
     select "Finance office (#{Deal.open.where(stage: finance).count})", from: "Stage"
     assert_selector "#column_stage_#{finance.id} .deal", minimum: 1
@@ -64,7 +63,6 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
            "the page scrolls sideways at phone width"
 
     select "Sales pipeline", from: "Pipeline"
-    click_button "Show"
     assert_selector ".board-column", count: 4, visible: :all
   ensure
     page.driver.browser.manage.window.resize_to(1400, 900)
@@ -88,7 +86,8 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     within("#pipeline_2") { click_button "Archive" }
     assert_text "Archived Long pipeline."
     visit deal_board_path
-    within(".pipeline-tabs") { assert_no_link "Long pipeline" }
+    assert_selector "#pipeline-picker"
+    assert_no_selector "#pipeline-picker option", text: "Long pipeline"
   end
 
   test "picking the pack at first run shows only its pipeline" do

@@ -24,12 +24,12 @@ class PipelinesControllerTest < ActionDispatch::IntegrationTest
     assert pipelines(:long).reload.archived?
 
     get deal_board_path
-    assert_select ".pipeline-tabs", count: 0
+    assert_select ".pipeline-switch", count: 0
     get new_deal_path(pipeline: "long")
     assert_select "#deal_stage_id option", text: "Step 1", count: 0
     get deals_path(pipeline: "long", view: "won")
     assert_select "a.table__name", text: "Harbor catalog project"
-    assert_select ".pipeline-tabs a[aria-current='page']", text: "Long pipeline (archived)"
+    assert_select "select#pipeline-picker option[selected]", text: "Long pipeline (archived)"
     get pipelines_path
     assert_select "#pipeline_2 .chip", text: "Archived"
 

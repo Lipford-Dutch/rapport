@@ -5,6 +5,7 @@
 <% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
 
 <%= render "shared/page_heading", title: "Deals" do %>
+  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline, form_url: deals_path, hidden: { view: @view } %>
   <%= link_to deal_board_path(pipeline_param), class: "button" do %>
     <%= icon("square-kanban") %>
     <span>Board</span>
@@ -14,9 +15,6 @@
     <span>Add a deal</span>
   <% end %>
 <% end %>
-
-<%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
-  path: ->(key) { deals_path(view: @view, pipeline: key) }, form_url: deals_path, hidden: { view: @view } %>
 
 <div class="view-bar">
   <%= render "shared/view_switcher", aria_label: "Deal views", record_type: "Deal",

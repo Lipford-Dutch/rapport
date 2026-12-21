@@ -1,24 +1,17 @@
-<%# Pipeline tabs, or a select below 640px; nothing when there is one pipeline.
-    Locals: pipelines, current, path (key -> URL), form_url, hidden (params to keep). %>
+<%# The pipeline a deals page shows, as one select in the page heading (the
+    same control on every width); nothing when there is one pipeline. Choosing
+    one opens it; without JavaScript, Show does.
+    Locals: pipelines, current, form_url, hidden (params to keep); path is unused. %>
 <% if pipelines.size > 1 || current.archived? %>
   <div class="pipeline-switch">
-    <nav class="view-tabs pipeline-tabs" aria-label="Pipelines">
-      <% pipelines.each do |pipeline| %>
-        <%= link_to pipeline.name, path.call(pipeline.key), "aria-current": (pipeline == current ? "page" : nil) %>
-      <% end %>
-      <% if current.archived? %>
-        <%= link_to "#{current.name} (archived)", path.call(current.key), "aria-current": "page" %>
-      <% end %>
-    </nav>
-
-    <%= form_with url: form_url, method: :get, class: "pipeline-picker" do %>
+    <%= form_with url: form_url, method: :get, class: "pipeline-picker", data: { controller: "auto-submit", turbo_action: "advance" } do %>
       <% hidden.each do |name, value| %>
         <%= hidden_field_tag name, value, id: nil %>
       <% end %>
-      <label for="pipeline-picker">Pipeline</label>
+      <label for="pipeline-picker" class="sr-only">Pipeline</label>
       <%= select_tag :pipeline, options_for_select(pipelines.map { |p| [ p.name, p.key ] } + (current.archived? ? [ [ "#{current.name} (archived)", current.key ] ] : []), current.key),
-        id: "pipeline-picker", class: "input" %>
-      <%= submit_tag "Show", name: nil, class: "button" %>
+        id: "pipeline-picker", class: "input", data: { action: "change->auto-submit#submit" } %>
+      <noscript><%= submit_tag "Show", name: nil, class: "button" %></noscript>
     <% end %>
   </div>
 <% end %>

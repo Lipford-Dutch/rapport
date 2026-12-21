@@ -37,7 +37,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     get reports_path(range: "12m", pipeline: "long")
     assert_response :success
     assert_select ".report-ranges a[aria-current='page']", "Last 12 months"
-    assert_select ".pipeline-tabs a[aria-current='page']", "Long pipeline"
+    assert_select "select#pipeline-picker option[selected]", "Long pipeline"
     assert_select "[data-metric='open-value']", "$15,000.00"
     assert_select "[data-report='months'] tbody tr", 12
     # A member, who cannot set them, sees no tile for a forecast with no probabilities.

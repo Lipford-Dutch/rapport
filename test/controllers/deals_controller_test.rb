@@ -219,7 +219,7 @@ class DealsPipelinesTest < ActionDispatch::IntegrationTest
     assert_redirected_to deals_path(saved_view: "long_open", pipeline: "long")
     get deals_path(saved_view: "long_open")
     assert_select "a.table__name", text: "Harbor catalog project"
-    assert_select ".pipeline-tabs a[aria-current='page']", text: "Long pipeline"
+    assert_select ".page-heading select#pipeline-picker option[selected]", text: "Long pipeline"
   end
 
   test "a view's lost reason, status and closing date columns show on the list" do

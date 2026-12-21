@@ -5,6 +5,7 @@
   title: "Deal board",
   subtitle: @pipeline.name,
   breadcrumb: safe_join([ link_to("Deals", deals_path), " / Board" ]) do %>
+  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline, form_url: deal_board_path, hidden: {} %>
   <%= link_to deals_path(pipeline_param), class: "button" do %>
     <%= icon("list") %>
     <span>List</span>
@@ -14,9 +15,6 @@
     <span>Add a deal</span>
   <% end %>
 <% end %>
-
-<%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
-  path: ->(key) { deal_board_path(pipeline: key) }, form_url: deal_board_path, hidden: {} %>
 
 <% active_column = @columns.find { |column| column.count.positive? } || @columns.first %>
 <div class="board-wrap" data-controller="board row-link">

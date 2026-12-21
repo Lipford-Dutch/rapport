@@ -37,7 +37,7 @@
               <td data-label="Label"><strong><%= field.label %></strong></td>
               <td data-label="Key" class="mono"><%= field.key %></td>
               <td data-label="Type"><%= field.type_label %></td>
-              <td data-label="Group"><%= display_value(field.group_name) %></td>
+              <td data-label="Group"><%= field.group_name %></td>
               <td data-label="Required"><%= field.required? ? "Yes" : "No" %></td>
               <td data-label="Actions">
                 <div class="actions">
@@ -81,7 +81,7 @@
               <td data-label="Label"><%= field.label %></td>
               <td data-label="Key" class="mono"><%= field.key %></td>
               <td data-label="Type"><%= field.type_label %></td>
-              <td data-label="Group"><%= display_value(field.group_name) %></td>
+              <td data-label="Group"><%= field.group_name %></td>
               <td data-label="Actions">
                 <%= button_to "Restore", restore_custom_field_path(field), method: :patch, class: "button" %>
               </td>

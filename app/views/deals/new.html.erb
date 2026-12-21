@@ -2,10 +2,9 @@
 
 <%= render "shared/page_heading",
   title: "Add a deal",
-  breadcrumb: safe_join([ link_to("Deals", deals_path), " / Add a deal" ]) %>
-
-<%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
-  path: ->(key) { new_deal_path(pipeline: key, contact_id: params[:contact_id], company_id: params[:company_id]) },
-  form_url: new_deal_path, hidden: { contact_id: params[:contact_id], company_id: params[:company_id] }.compact_blank %>
+  breadcrumb: safe_join([ link_to("Deals", deals_path), " / Add a deal" ]) do %>
+  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
+    form_url: new_deal_path, hidden: { contact_id: params[:contact_id], company_id: params[:company_id] }.compact_blank %>
+<% end %>
 
 <%= render "form", deal: @deal, owners: @owners, stages: @stages %>

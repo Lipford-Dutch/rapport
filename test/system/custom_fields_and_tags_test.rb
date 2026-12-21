@@ -186,7 +186,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
 
     find("a[aria-label='Remove tag filter']").click
     assert_no_selector ".chip--filter"
-    assert_selector ".pipeline-tabs a[aria-current='page']", text: "Long pipeline"
+    assert_equal "long", find("#pipeline-picker").value
     assert_link "Harbor catalog project"
   end
 end
