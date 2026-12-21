@@ -1,7 +1,7 @@
 /* Hairline-first tasks, the quick-add form, Today panel/summary line, and composer remind row. */
 
-.tasks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); background: var(--surface-100); }
-.task { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); transition: background-color var(--duration-fast) var(--ease-out); }
+.tasks { margin: 0; padding: 0; list-style: none; min-width: 0; max-width: 100%; border-top: 1px solid var(--line); background: var(--surface-100); }
+.task { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); transition: background-color var(--duration-fast) var(--ease-out); }
 .task:hover { background: var(--surface-hover); }
 .task__toggle { display: contents; }
 .task__check { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
@@ -11,11 +11,11 @@
 .task--done .task__check-box .icon { visibility: visible; }
 
 /* Title and the record it is about stay together instead of drifting to opposite edges. */
-.task__main { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); }
-.task__title-row { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
-.task__title { min-width: 0; overflow-wrap: anywhere; }
+.task__main { flex: 1 1 200px; min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); }
+.task__title-row { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; max-width: 100%; }
+.task__title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .task--done .task__title { color: var(--ink-muted); text-decoration: line-through; }
-.task__about { color: var(--ink-muted); font: var(--type-meta); text-decoration: none; }
+.task__about { min-width: 0; max-width: 100%; overflow-wrap: anywhere; color: var(--ink-muted); font: var(--type-meta); text-decoration: none; }
 .task__about:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
 
 /* Optional task notes: a quiet icon that opens a floating panel with the full text. */
@@ -41,8 +41,9 @@
 .task__snooze:hover, .task__edit:hover { background: var(--surface-300); color: var(--ink); }
 
 /* Grouped tasks on the Tasks page and Coming up days on Today. */
-.task-groups { display: grid; gap: var(--space-4); }
-.task-day-group { display: grid; gap: var(--space-1); }
+.task-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.task-group { min-width: 0; }
+.task-day-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
 .task-day-group + .task-day-group { margin-top: var(--space-3); }
 .task-day-group__heading { margin: 0; color: var(--ink-muted); font: var(--type-meta); }
 
@@ -115,15 +116,15 @@
 
   .task { min-height: 44px; gap: var(--space-2); }
   .task__check { width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: -6px 0 -6px -10px; }
-  .task__main { flex-basis: calc(100% - 44px - var(--space-2)); }
-  .task__meta { margin-left: calc(34px + var(--space-2)); }
+  .task__main { flex: 1 1 calc(100% - 44px - var(--space-2)); min-width: 0; max-width: 100%; }
+  .task__meta { flex-basis: 100%; flex-wrap: wrap; min-width: 0; max-width: 100%; margin-left: 0; padding-left: calc(34px + var(--space-2)); box-sizing: border-box; }
   .task__when { min-width: 0; justify-content: flex-start; }
-  .task__actions { width: 100%; margin-left: calc(34px + var(--space-2) - var(--space-2)); gap: var(--space-1); }
+  .task__actions { flex-basis: 100%; flex-wrap: wrap; min-width: 0; max-width: 100%; margin-left: 0; padding-left: 34px; box-sizing: border-box; gap: var(--space-1); }
   .task__snooze { min-width: 44px; min-height: 44px; padding: 0 var(--space-3); }
   .task__edit { min-width: 44px; min-height: 44px; width: 44px; }
   .task__note { position: static; }
   .task__note-trigger { min-width: 44px; min-height: 44px; }
-  .task__note-panel { left: var(--space-3); right: var(--space-3); top: auto; min-width: 0; max-width: none; width: auto; }
+  .task__note-panel { left: var(--space-3); right: var(--space-3); top: auto; min-width: 0; max-width: calc(100% - var(--space-6)); width: auto; box-sizing: border-box; }
   .task-form .field { flex: 1 1 100%; }
   .task-form__time { flex: 1 1 100%; }
   .task-form .input { width: 100%; }

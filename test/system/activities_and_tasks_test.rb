@@ -179,31 +179,65 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
   end
 
   test "phone task touch targets are at least 44x44 px and pages do not scroll sideways at 390 px (B19)" do
-    deal = deals(:renewal)
+    deal = Deal.create!(
+      name: "Tabitha Wickersham 2020 Halden Kestrel Touring AWD",
+      contact: contacts(:jordan),
+      owner: users(:owner),
+      stage: stages(:lead),
+      pipeline: pipelines(:default)
+    )
     task = Task.create!(
-      title: "Phone touch check",
+      title: "Confirm today's showroom appointment with Tabitha!",
       due_on: Date.current,
       due_time: "14:30",
       notes: "Long follow-up note with details about pricing, delivery schedule, and a_very_long_unbroken_reference_token_1234567890.",
       owner: users(:owner),
       subject: deal
     )
-    original_size = page.current_window.size
-    page.current_window.resize_to(390, 844)
+    { 390 => [ today_path, tasks_path, deal_path(deal) ], 320 => [ today_path, tasks_path ] }.each do |width, paths|
+      page.driver.browser.execute_cdp(
+        "Emulation.setDeviceMetricsOverride",
+        width: width, height: 844, deviceScaleFactor: 1, mobile: true
+      )
 
-    [ today_path, tasks_path, deal_path(deal) ].each do |path|
-      visit path
-      assert_selector "#task_#{task.id}"
+      overflow_probe = <<~JS
+        (() => {
+          const limit = #{width};
+          const offenders = [];
+          for (const el of document.querySelectorAll('body *')) {
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            if (el.closest('[hidden], .sr-only, .sidebar')) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            if (r.right > limit + 0.5) {
+              offenders.push(`${el.tagName.toLowerCase()}.${[...el.classList].join('.')}: right=${Math.round(r.right)}`);
+            }
+          }
+          return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, offenders: offenders.slice(0, 10) };
+        })()
+      JS
 
-      closed_overflow = page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
-      assert closed_overflow, "Expected no horizontal overflow on #{path} with notes closed (scrollWidth=#{page.evaluate_script('document.documentElement.scrollWidth')}, innerWidth=#{page.evaluate_script('window.innerWidth')})"
+      paths.each do |path|
+        visit path
+        assert_selector "#task_#{task.id}"
 
-      find("#task_#{task.id} .task__note-trigger").click
-      assert_selector "#task_#{task.id} .task__note-body", text: "Long follow-up note"
-      open_overflow = page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
-      assert open_overflow, "Expected no horizontal overflow on #{path} with notes open (scrollWidth=#{page.evaluate_script('document.documentElement.scrollWidth')}, innerWidth=#{page.evaluate_script('window.innerWidth')})"
+        closed = page.evaluate_script(overflow_probe)
+        assert_equal width, closed["scrollWidth"], "Overflow at #{width}px on #{path} (notes closed): #{closed.inspect}"
+        assert_empty closed["offenders"], "Elements past #{width}px on #{path} (notes closed): #{closed['offenders'].inspect}"
+
+        find("#task_#{task.id} .task__note-trigger").click
+        assert_selector "#task_#{task.id} .task__note-body", text: "Long follow-up note"
+        opened = page.evaluate_script(overflow_probe)
+        assert_equal width, opened["scrollWidth"], "Overflow at #{width}px on #{path} (notes open): #{opened.inspect}"
+        assert_empty opened["offenders"], "Elements past #{width}px on #{path} (notes open): #{opened['offenders'].inspect}"
+      end
     end
 
+    page.driver.browser.execute_cdp(
+      "Emulation.setDeviceMetricsOverride",
+      width: 390, height: 844, deviceScaleFactor: 1, mobile: true
+    )
     visit tasks_path
     assert_selector "#task_#{task.id}"
 
@@ -228,6 +262,6 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
       assert_operator box["height"], :>=, 44, "#{name} height was #{box['height']}px (expected >= 44)"
     end
   ensure
-    page.current_window.resize_to(*original_size) if original_size
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 end
