@@ -57,7 +57,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     fill_in "Seat count", with: "15"
     fill_in "Launch date", with: Date.new(2026, 8, 20)
     select "Priority", from: "Support plan"
-    click_button "Update Contact"
+    click_button "Save contact"
 
     assert_selector "h1", text: "Maya Patel"
     assert_text "SPRING26"
@@ -76,7 +76,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     visit contact_path(contacts(:maya))
     click_link "Edit"
     fill_in "Tags", with: "key account, wholesale"
-    click_button "Update Contact"
+    click_button "Save contact"
 
     assert_text "#key account"
     assert_text "#wholesale"
@@ -149,7 +149,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     fill_in "Term months", with: "12"
     fill_in "Target close", with: Date.new(2026, 11, 15)
     select "Annual", from: "Billing cycle"
-    click_button "Update Deal"
+    click_button "Save deal"
 
     assert_selector "h1", text: "Northstar renewal"
     assert_text "MSA-2026"
@@ -168,7 +168,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
     visit deal_path(deals(:long_deal))
     click_link "Edit"
     fill_in "Tags", with: "strategic"
-    click_button "Update Deal"
+    click_button "Save deal"
 
     assert_text "#strategic"
 

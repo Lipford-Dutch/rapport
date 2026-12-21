@@ -36,7 +36,7 @@
       <%= render "shared/picture_field", form: form, record: company %>
 
       <div class="field form-grid__full">
-        <%= form.label :notes, "Notes" %>
+        <%= form.label :notes, "About this company" %>
         <%= form.text_area :notes, rows: 4, class: "input" %>
       </div>
     </div>
@@ -45,7 +45,7 @@
   <%= render "shared/custom_fields_form", form: form, record: company %>
 
   <div class="actions">
-    <%= form.submit class: "button button--primary" %>
+    <%= form.submit company.new_record? ? "Add company" : "Save company", class: "button button--primary" %>
     <%= link_to "Cancel", company.persisted? ? company : companies_path, class: "button" %>
   </div>
 <% end %>

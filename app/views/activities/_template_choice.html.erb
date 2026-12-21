@@ -1,0 +1,6 @@
+<%= link_to polymorphic_path([ subject, template ]), class: "menu__item",
+      data: { turbo_frame: dom_id(subject, :template_preview), action: "template-picker#choose", template_picker_target: "choice",
+              kind: template.activity_kind, name: template.name.downcase } do %>
+  <span class="composer__template-name"><%= template.name %></span>
+  <span class="meta"><%= template.kind.capitalize %></span>
+<% end %>

@@ -53,7 +53,7 @@
       <%= render "shared/picture_field", form: form, record: contact %>
 
       <div class="field form-grid__full">
-        <%= form.label :notes, "Notes" %>
+        <%= form.label :notes, "About this contact" %>
         <%= form.text_area :notes, rows: 4, class: "input" %>
       </div>
     </div>
@@ -62,7 +62,7 @@
   <%= render "shared/custom_fields_form", form: form, record: contact %>
 
   <div class="actions">
-    <%= form.submit class: "button button--primary" %>
+    <%= form.submit contact.new_record? ? "Add contact" : "Save contact", class: "button button--primary" %>
     <%= link_to "Cancel", contact.persisted? ? contact : contacts_path, class: "button" %>
   </div>
 <% end %>

@@ -69,7 +69,7 @@
   <%= render "shared/custom_fields_form", form: form, record: deal %>
 
   <div class="actions">
-    <%= form.submit class: "button button--primary" %>
+    <%= form.submit deal.new_record? ? "Add deal" : "Save deal", class: "button button--primary" %>
     <%= link_to "Cancel", deal.persisted? ? deal : deals_path, class: "button" %>
   </div>
 <% end %>

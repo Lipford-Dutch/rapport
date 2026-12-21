@@ -16,7 +16,7 @@ class RecordMergeSystemTest < ApplicationSystemTestCase
     fill_in "Email", with: "jordan@northstar.example"
     fill_in "Phone", with: "(555) 777-0199"
     assert_selector ".duplicate-note a", text: "Jordan Ellis"
-    click_button "Create Contact"
+    click_button "Add contact"
     assert_text "Contact created."
     duplicate = Contact.order(:id).last
 

@@ -134,3 +134,19 @@
   .inline-field-row__trigger { width: 44px; height: 44px; }
 }
 .file-upload__input::file-selector-button { margin-right: var(--space-2); padding: 2px var(--space-2); border: 1px solid var(--line-control); border-radius: var(--radius-sm); background: var(--surface-200); color: var(--ink); font: var(--type-meta); font-weight: 600; cursor: pointer; }
+
+/* A form's custom-field group from a pack that does not own the deal's pipeline, folded behind its name. */
+.form-section--fold:not([open]) { gap: 0; }
+.form-section--fold > summary { justify-content: flex-start; align-items: center; min-height: 44px; cursor: pointer; list-style: none; }
+.form-section--fold > summary::-webkit-details-marker { display: none; }
+.form-section--fold > summary .icon { color: var(--ink-muted); transition: transform var(--duration-fast) var(--ease-out); }
+.form-section--fold[open] > summary .icon { transform: rotate(90deg); }
+.form-section--fold > summary .meta { color: var(--ink-muted); }
+
+/* The photo preview waits hidden until an image is chosen; .avatar's display must not show it. */
+.picture-field [hidden] { display: none; }
+
+/* The composer's template picker: a search box above many templates, and the "Other templates" heading. */
+.composer__template-search { margin-bottom: var(--space-1); }
+.composer__templates .menu__heading { margin-top: var(--space-1); padding: var(--space-1) var(--space-2); border-top: 1px solid var(--line); color: var(--ink-muted); }
+.composer__templates [hidden] { display: none; }

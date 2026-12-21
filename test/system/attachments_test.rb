@@ -14,7 +14,7 @@ class AttachmentsTest < ApplicationSystemTestCase
   test "a new company shows a punctuation-free monogram, then a logo chosen with a live preview" do
     visit new_company_path
     fill_in "Name", with: "Alder & Pine Studio"
-    click_button "Create Company"
+    click_button "Add company"
     assert_selector "h1", text: "Alder & Pine Studio"
     assert_selector ".page-heading .avatar--company", text: "AP"
 
@@ -22,7 +22,7 @@ class AttachmentsTest < ApplicationSystemTestCase
     assert_no_selector "[data-avatar-preview-target=preview] img[src^='blob:']", visible: :all
     attach_file "Logo", file_fixture("logo.png"), make_visible: true
     assert_selector "[data-avatar-preview-target=preview] img[src^='blob:']"
-    click_button "Update Company"
+    click_button "Save company"
 
     assert_text "Company updated."
     # The 96px variant, served from the signed-in route, has loaded.

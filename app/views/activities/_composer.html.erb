@@ -1,6 +1,6 @@
 <%# scope: which of a company's timelines the page shows, so an entry logged for
     an earlier time lands in its place on it. %>
-<% message_templates = MessageTemplate.active.ordered.to_a %>
+<% message_templates = TemplateChoices.for(subject) %>
 <%= form_with model: [ subject, activity ], id: dom_id(subject, :composer), class: "composer", data: { controller: "template-picker" } do |form| %>
   <% if activity.errors.any? %>
     <p class="hint field--error" role="alert"><%= activity.errors.full_messages.to_sentence %></p>
@@ -17,21 +17,7 @@
       <% end %>
     </fieldset>
     <% if message_templates.any? %>
-      <details class="menu composer__templates" data-template-picker-target="menu">
-        <summary class="button button--quiet">
-          <%= icon("notebook-pen", size: :sm) %>
-          <span>Use template</span>
-        </summary>
-        <div class="menu__list composer__template-list" aria-label="Message templates">
-          <% message_templates.each do |template| %>
-            <%= link_to polymorphic_path([ subject, template ]), class: "menu__item",
-                  data: { turbo_frame: dom_id(subject, :template_preview), action: "template-picker#choose" } do %>
-              <span class="composer__template-name"><%= template.name %></span>
-              <span class="meta"><%= template.kind.capitalize %></span>
-            <% end %>
-          <% end %>
-        </div>
-      </details>
+      <%= render "activities/template_picker", subject: subject, templates: message_templates, kind: activity.kind %>
     <% end %>
   </div>
   <% if message_templates.any? %>

@@ -1,11 +1,13 @@
-<%# A record's notes. Blank notes are one quiet "Add a note" line, not a
-    section, so deals, tasks and activity lead the workspace. %>
+<%# A record's standing notes field ("About this contact"), kept apart from a
+    Note logged to the timeline. Blank, it is one quiet line, not a section, so
+    deals, tasks and activity lead the workspace. %>
 <% param_key = record.model_name.param_key %>
+<% about = "About this #{record.model_name.human.downcase}" %>
 <% if record.notes.present? %>
   <section class="fact-group" aria-labelledby="<%= param_key %>-notes-heading">
     <div class="fact-group__head">
-      <h2 id="<%= param_key %>-notes-heading" class="fact-group__title">Notes</h2>
-      <%= link_to polymorphic_path([ :edit, record ], anchor: "#{param_key}_notes"), class: "button button--quiet button--icon", aria: { label: "Edit notes" }, title: "Edit notes" do %>
+      <h2 id="<%= param_key %>-notes-heading" class="fact-group__title"><%= about %></h2>
+      <%= link_to polymorphic_path([ :edit, record ], anchor: "#{param_key}_notes"), class: "button button--quiet button--icon", aria: { label: "Edit #{about.downcase_first}" }, title: "Edit #{about.downcase_first}" do %>
         <%= icon("pencil", size: :sm) %>
       <% end %>
     </div>
@@ -14,6 +16,6 @@
 <% else %>
   <%= link_to polymorphic_path([ :edit, record ], anchor: "#{param_key}_notes"), class: "notes-add" do %>
     <%= icon("notebook-pen", size: :sm) %>
-    <span>Add a note…</span>
+    <span><%= about %>…</span>
   <% end %>
 <% end %>

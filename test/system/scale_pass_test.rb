@@ -51,7 +51,7 @@ class ScalePassTest < ApplicationSystemTestCase
     # Search for a different company and click the result.
     pick_option "Northstar Supply", from: "Company", search: "North"
     fill_in "Value", with: "9500"
-    click_button "Create Deal"
+    click_button "Add deal"
 
     assert_selector "h1", text: "Combobox scale deal"
     assert_link "Maya Patel"
