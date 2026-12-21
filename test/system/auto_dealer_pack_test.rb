@@ -103,7 +103,9 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     choose "pack_name_auto-dealer"
     check "Include sample data"
     click_button "Create owner account"
-    assert_selector "h1", text: "Today"
+    # One request installs the pack and its sample store (some 6,000 queries):
+    # over four seconds on a quiet machine, past the usual ten on a busy one.
+    assert_selector "h1", text: "Today", wait: 30
 
     visit deal_board_path
     assert_no_selector ".pipeline-switch"
