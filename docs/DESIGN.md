@@ -227,12 +227,42 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
     **Contacts**, **Companies**, **Deals**, **Tasks**. Current item is `brand`
     on `brand-tint`.
   - **Saved views** section below primary nav.
-  - Footer: installed pack name only (a link to Packs for owners; the pack's
-    version lives on the Packs page), light / dark / system theme switcher
-    with a raised active segment, and the signed-in member.
+  - Then **Reports**, **Templates**, **Schedules** and one **Settings** entry
+    (`settings` icon), current on the Settings page and on every page of its
+    sections. Nothing else: with saved views folded the sidebar does not
+    scroll at `1366×768`.
+  - Footer: the signed-in member (a link to their account page) and sign
+    out. The light / dark / system theme switch lives on the account page,
+    the installed packs on Settings → Packs.
   - **Keyboard shortcuts** (inactive while typing in an input): `/` or `⌘K`
     focus global search; `c` create on the current view; `g a` Needs
-    attention, `g c` Contacts, `g o` Companies, `g d` Deals, `g t` Tasks.
+    attention, `g c` Contacts, `g o` Companies, `g d` Deals, `g t` Tasks;
+    `?` opens a small dialog (the search dialog's look, `heading` title, a
+    two-column list of `kbd` keys and what they do) listing the shortcuts the
+    page has. The search dialog's footer (`meta`, `ink-muted`, a hairline
+    above) mentions `?`.
+- **Settings:** one page (`/settings`) lists the sections a member may open
+  as hairline rows (icon, name in `body` 600, one line in `meta`
+  `ink-muted`, a chevron); members see only theirs. Every section page keeps
+  its own address and sits beside a `200px` list of the sections (current
+  one `brand` on `brand-tint`, like the sidebar), which becomes one row of
+  underlined tabs below `960px`; its breadcrumb starts at **Settings**. The
+  sections come from one list in `SettingsHelper`; a new settings page adds
+  an entry there. A section page has one shape: the page heading with a
+  one-line subtitle and one primary **Add …** button that jumps to the add
+  form, then the list of what exists (a hairline table or rows), then the
+  add form in its own section at the end. Webhooks has Outbound and Inbound
+  as two tabs over two pages. Rarely needed options sit under a quiet
+  **Advanced** disclosure, one plain sentence each.
+- **Owners-only and not-found pages:** inside the app shell, a `circle-alert`
+  in `attention`, a `page-title` heading ("Only owners can open this", or
+  "That page is not here"), one or two sentences in `ink-secondary` (the
+  owners by name, when refused) and a primary **Go to Today**. The status
+  stays 403 or 404; JSON and Turbo Stream requests get a bare status. The
+  static `public/*.html` pages (400, 404, 422, 500, unsupported browser) are
+  the sign-in card on `surface-canvas` with the mark and the wordmark, a
+  sentence and **Go to rapport**, in both colour schemes from the token
+  values, with no external asset.
 - **Sign-in & first-run owner setup (M1, M9):** a calm centered card
   (`surface-100`, `1px solid var(--line)`, `14px` radius, `32px` padding,
   `shadow-md`) on `surface-canvas` with `rapport-logo.svg` (`rapport-logo-on-dark.svg` in dark
@@ -389,12 +419,19 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   contact" (company) on its page and form; "Note" is only the activity kind.
 - **Form buttons:** the primary button says what it does in sentence case:
   "Add deal" / "Save deal", "Add contact", "Add company".
-- **Pack card & pre-install preview (M4):** each pack card shows name,
-  version, description, and counts of what it adds (pipelines/stages, fields,
+- **Pack card & pre-install preview (M4):** the Packs page lists each pack
+  once, installed packs first (with the version installed and the date, and
+  **Reinstall / update** on the card), then the ones not installed. Each
+  pack card shows name, version, description, and counts of what it adds (pipelines/stages, fields,
   views, templates, sample records), with an expandable pre-install preview
   listing the stages, grouped fields, message templates, and sample rows
   before install. A research-built pack shows its source note on
   `attention-tint`.
+- **Templates list:** a search box and a kind select above hairline rows
+  (name in `body` 600, kind, pack and the first line, each cut with an
+  ellipsis); a row is a disclosure that opens to the full text with Copy,
+  Edit and Archive. The filter runs in the page; without JavaScript every
+  row shows.
 - **CSV import stepper (M5):** a 3-step flow:
   1. **Upload:** choose CSV file and record type.
   2. **Column mapping:** map CSV columns to core or custom fields with a live

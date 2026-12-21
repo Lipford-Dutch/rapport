@@ -61,8 +61,11 @@ edited, deleted or pinned. Deleting or editing an entry keeps the record's
 ## Message templates
 
 **Templates** in the sidebar lists your message templates: first emails, call
-notes, follow-ups. Some come with your packs; **Add a template** writes your
-own. Each template has a name, a kind (email, message, call or note), an
+notes, follow-ups, one row each with its name, kind, pack and first line.
+Type in **Search templates** or pick a kind (**Call**, **Email**, **Message**,
+**Note**) to narrow the list, and click a row to open its full text with
+**Copy**, **Edit** and **Archive**. Some templates come with your packs;
+**Add a template** writes your own. Each template has a name, a kind (email, message, call or note), an
 optional subject for email, and the message itself. **Edit** changes any
 template, including one a pack brought; reinstalling the pack leaves your
 changes alone. **Archive** takes a template out of the composer without

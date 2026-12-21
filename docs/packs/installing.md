@@ -13,15 +13,15 @@ pipeline is archived. See [First run](../getting-started/first-run.md).
 
 ## On the Packs page
 
-Owners open **Workspace**, **Packs**.
+Owners open **Settings**, **Packs**.
 
-- **Installed packs** lists what is installed, with its version and date.
-- A link to **Pipelines**, where the stages packs added are changed. See
-  [Changing a pipeline's stages](../guide/deals.md#changing-a-pipelines-stages).
-- **Available packs** lists every pack folder found, with what it holds: how
-  many pipelines, stages, custom fields, saved views, templates and sample
-  records. A pack built from research rather than from people in the trade
-  carries a note saying so.
+Every pack is listed once: installed packs first, each with the version
+installed and the date, then the packs found under `packs/` that are not
+installed yet. Each card says what the pack holds: how many pipelines, stages,
+custom fields, saved views, templates and sample records. A pack built from
+research rather than from people in the trade carries a note saying so. A link
+at the top goes to **Pipelines**, where the stages packs added are changed. See
+[Changing a pipeline's stages](../guide/deals.md#changing-a-pipelines-stages).
 
 To install one:
 
@@ -33,8 +33,10 @@ To install one:
    tab.
 4. Press **Install pack**.
 
-An installed pack shows **Installed**. When the folder holds a newer version,
-it shows **Update available** and the button reads **Reinstall / update**.
+An installed pack shows **Installed**, and its own card carries **Reinstall /
+update**. When the folder holds a newer version, it shows **Update available**.
+A reinstall adds whatever is new in the pack and never changes the fields,
+stages or names edited in the app.
 
 ## From the command line
 

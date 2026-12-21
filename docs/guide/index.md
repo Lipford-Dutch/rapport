@@ -9,12 +9,19 @@ Every page has the same frame:
 
 - **The sidebar** on the left: **Search**, then **Today**,
   **Contacts**, **Companies**, **Deals** and **Tasks**, each with a count.
-  Below them are your **Saved views**, then **Reports** and **Templates**. Owners also see a
-  **Workspace** section with **Users**, **Custom fields** and **Packs**.
-- **The foot of the sidebar**: the installed pack and its version, a
-  **Light**, **Dark** or **System** switch for the colours, and your name with
-  the sign-out button.
+  Below them are your **Saved views**, then **Reports**, **Templates**,
+  **Schedules** and **Settings**.
+- **The foot of the sidebar**: your name, which opens your account (your
+  password, your signed-in browsers and the **Light**, **Dark** or **System**
+  colours), and the sign-out button.
 - **The page** on the right.
+
+**Settings** opens a page of sections: **Users**, **Custom fields**,
+**Pipelines**, **Packs**, **API & Agents**, **Webhooks** and **Connected
+apps**. A member sees only **API & Agents**; the rest are for owners. Each
+section's page keeps the list of sections beside it (a row of tabs on a phone),
+and its old address still works. A member who opens an owners-only page is told
+so, with the owners' names and a way back.
 
 On a phone or a narrow window the sidebar folds away behind a menu button at
 the top left, beside the page title, a search button and, where the page has

@@ -32,3 +32,4 @@
 @media (max-width: 640px), (pointer: coarse) {
   .settings-nav__item, .settings-index__item { min-height: 44px; }
 }
+.settings-note { max-width: 720px; }

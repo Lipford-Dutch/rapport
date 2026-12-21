@@ -72,4 +72,16 @@ class SettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_select "h1", "That page is not here"
   end
+
+  test "settings pages share one shape: a heading, a list, and one add action that leads to its form" do
+    sign_in_as(users(:owner))
+    { users_path => "add-member", webhooks_path => "add-webhook", inbound_webhooks_path => "add-inbound-webhook",
+      api_tokens_path => "add-token" }.each do |path, anchor|
+      get path
+      assert_select ".page-heading .actions a.button--primary[href='##{anchor}']", 1, path
+      assert_select "section##{anchor} form", 1, path
+    end
+    get inbound_webhooks_path
+    assert_select "nav[aria-label='Webhook direction'] a[aria-current=page]", "Inbound"
+  end
 end
