@@ -50,19 +50,21 @@ main one. In Docker, put `docker compose exec rapport` in front.
 
 ## What installing does
 
-- It **adds** what is missing: pipelines, stages, fields, views and
-  templates, each matched by its key.
-- It **updates** field and view labels, groups and order to match the pack.
-- It **leaves stages alone** once they are there: names, order, probabilities,
-  rotting days and hidden stages stay as you have them in the app.
-- It **never deletes** anything: existing stages, fields, views, templates
-  and records stay.
-- A template that already exists, edited or archived in the app, is left as
-  it is.
+- It **adds** what is missing: pipelines, stages, fields, views, templates and
+  schedules, each matched by its key.
+- It **keeps your in-app edits**: existing pipelines keep their names, existing
+  stages keep their names, order, probabilities, rotting days and hidden flag,
+  and existing custom fields keep their label, required flag, group, position
+  and any options you added in the app. For `select` and `multi_select` fields,
+  a reinstall or upgrade only appends options the pack has and the field lacks.
+- It **never deletes** anything: existing stages, fields, views, templates,
+  schedules and records stay.
+- A template or schedule that already exists, edited or archived in the app, is
+  left as it is.
 - Installing the **same version** twice changes nothing. Loading the sample
   twice makes no duplicates.
-- A **newer version** adds what is new and updates labels. An **older
-  version** is refused unless you pass `--force` on the command line.
+- A **newer version** adds what is new and appends missing choice options. An
+  **older version** is refused unless you pass `--force` on the command line.
 
 The full rules are in the [pack format reference](../PACKS.md#install-rules).
 

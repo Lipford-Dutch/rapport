@@ -24,10 +24,11 @@ steps:
 
 1. **Upload**: pick the record type and the CSV file, and press **Upload and
    map columns**.
-2. **Map columns**: each column of your file is matched to a field from its
-   header (`First Name`, `E-mail` and the like). Change any of them, or pick
-   **Skip this column**. A sample row on the right shows how the first row
-   will be read. Press **Check rows**.
+2. **Map columns**: the separator (comma, semicolon or tab) is detected from
+   the header row and shown under the heading. Each column of your file is
+   matched to a field from its header (`First Name`, `E-mail` and the like).
+   Change any of them, or pick **Skip this column**. A sample row on the right
+   shows how the first row will be read. Press **Check rows**.
 3. **Check and import**: a dry run counts the rows **To create**, **To
    update** and **Skipped with errors**, and lists each error by line number.
    Nothing has been written yet. Press **Import** (the button says how many
@@ -62,5 +63,7 @@ records, and `--view <key>` writes a saved view.
 The column headers are the import field names, so an exported file imports
 back onto the same records.
 
-A cell that starts with `=`, `+`, `-` or `@` is written with a `'` in front,
-so a spreadsheet shows it as text instead of running it as a formula.
+A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is
+written with a `'` in front, so a spreadsheet shows it as text instead of
+running it as a formula. Importing that file back strips the guard apostrophe
+automatically so values such as `+1 555 0100` round-trip unchanged.
