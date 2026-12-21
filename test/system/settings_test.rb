@@ -107,7 +107,7 @@ class SettingsSystemTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(1366, 768)
     visit settings_path
     details = find("details.sidebar-disclosure")
-    details.find("summary").click if details.matches_css?("[open]", wait: false)
+    details.find(":scope > summary").click if details.matches_css?("[open]", wait: false)
     assert_selector "details.sidebar-disclosure:not([open])"
     overflow = evaluate_script("(() => { const el = document.querySelector('.sidebar__scroll'); return el.scrollHeight - el.clientHeight })()")
     assert_operator overflow, :<=, 0
