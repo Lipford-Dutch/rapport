@@ -29,7 +29,7 @@ class RecordMergeSystemTest < ApplicationSystemTestCase
     assert_selector "[data-merge-notes]", text: "Phone: (555) 777-0199"
 
     # Clicking Preview merge again keeps the chosen survivor in the picker
-    click_button "Preview merge"
+    expecting_new_page { click_button "Preview merge" }
     assert_selector "[data-merge-preview]"
     assert_selector "[data-merge-notes]", text: "Phone: (555) 777-0199"
 

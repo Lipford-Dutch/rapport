@@ -36,6 +36,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.add_preference("profile.password_manager_leak_detection", false)
   end
 
+  # RAPPORT_SYSTEM_TEST_CPU_THROTTLE=6 runs the page N times slower, as on a
+  # starved CI runner, to bring out a test that acts before the page is ready.
+  CPU_THROTTLE = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_CPU_THROTTLE", 1))
+
+  setup do
+    page.driver.browser.execute_cdp("Emulation.setCPUThrottlingRate", rate: CPU_THROTTLE) if CPU_THROTTLE > 1
+  end
+
   # No page a system test visits may trip the content security policy. Asked
   # before Capybara's own teardown, which leaves the page.
   def before_teardown
@@ -74,6 +82,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       break if result.passed?
     end
     result
+  end
+
+  # Runs the block (a click that loads a page), then waits until the page it
+  # left is gone. For an action that comes back to the same address showing the
+  # same things: an assertion alone would pass on the old page, and the next
+  # click would land on a node Turbo is about to replace.
+  def expecting_new_page
+    page.execute_script("document.body.dataset.leaving = ''")
+    yield
+    assert_no_selector "body[data-leaving]", visible: :all
   end
 
   # Opens a saved view from the list's Views menu.
