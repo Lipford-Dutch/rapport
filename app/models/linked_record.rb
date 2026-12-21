@@ -3,6 +3,7 @@
 # URL), with the last preview of the remote record cached beside it.
 class LinkedRecord < ApplicationRecord
   PREVIEW_STATES = %w[ok missing].freeze
+  STATUSES = %w[accepted pending].freeze
 
   belongs_to :link_connection
   belongs_to :subject, polymorphic: true
@@ -15,9 +16,24 @@ class LinkedRecord < ApplicationRecord
   validates :remote_url, presence: true, length: { maximum: 2048 }
   validates :remote_title, length: { maximum: 200 }
   validates :preview_state, inclusion: { in: PREVIEW_STATES }, allow_nil: true
+  validates :status, inclusion: { in: STATUSES }
   validate :remote_url_on_peer_origin
 
   scope :ordered, -> { order(:created_at, :id) }
+  scope :accepted, -> { where(status: "accepted") }
+  scope :pending, -> { where(status: "pending") }
+
+  def accepted?
+    status == "accepted"
+  end
+
+  def pending?
+    status == "pending"
+  end
+
+  def approve!(by: Current.user)
+    update!(status: "accepted", created_by: created_by || by)
+  end
 
   def self.for_subject(subject)
     where(subject_type: subject.class.name, subject_id: subject.id).includes(:link_connection).ordered

@@ -51,10 +51,10 @@ module Rapport
         end
       end
 
-      # Only records linked to this very connection. Contacts are never linked
-      # under the rapport-cairn profile, so a contact is always null.
+      # Only accepted links on this very connection. Pending peer-initiated
+      # links and contacts are never shared, and answer preview: null.
       def visible?(connection, record)
-        LinkedRecord.exists?(link_connection_id: connection.id, subject_type: record.class.name, subject_id: record.id)
+        LinkedRecord.accepted.exists?(link_connection_id: connection.id, subject_type: record.class.name, subject_id: record.id)
       end
 
       def build(connection, record)

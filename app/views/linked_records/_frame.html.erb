@@ -9,7 +9,7 @@
 
   <% if subject.is_a?(Deal) && subject.won? %>
     <% connections.select(&:can_start_cairn_projects?).each do |connection| %>
-      <% next if links.any? { |l| l.link_connection_id == connection.id && l.remote_type == "project" } %>
+      <% next if links.any? { |l| l.accepted? && l.link_connection_id == connection.id && l.remote_type == "project" && (subject.closed_at.nil? || l.created_at >= subject.closed_at) } %>
       <div class="linked-record__actions">
         <%= link_to new_deal_cairn_project_path(subject, connection_id: connection.id), class: "button button--primary", data: { turbo_frame: "_top" } do %>
           <%= icon("plus", size: :sm) %>

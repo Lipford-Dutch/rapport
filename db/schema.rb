@@ -363,6 +363,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
     t.datetime "preview_attempted_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "status", default: "accepted", null: false
     t.index ["created_by_id"], name: "index_linked_records_on_created_by_id"
     t.index ["link_connection_id", "remote_type", "remote_id"], name: "index_linked_records_on_remote"
     t.index ["link_connection_id", "subject_type", "subject_id", "remote_type", "remote_id"], name: "index_linked_records_uniqueness", unique: true

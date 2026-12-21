@@ -6,7 +6,7 @@ class LinkedRecordsController < ApplicationController
 
   def index
     @links = LinkedRecord.for_subject(@subject).to_a
-    Rapport::Link::PreviewFetcher.refresh(@links)
+    Rapport::Link::PreviewFetcher.refresh(@links.select(&:accepted?))
     @connections = LinkConnection.active.ordered.select { |c| c.granted_by_peer?("previews:read") }
     render partial: "linked_records/frame", locals: { subject: @subject, links: @links, connections: @connections }
   end
@@ -19,10 +19,18 @@ class LinkedRecordsController < ApplicationController
     redirect_to @subject, alert: e.message, status: :see_other
   end
 
+  def approve
+    link = LinkedRecord.for_subject(@subject).pending.find(params[:id])
+    Rapport::Link::Links.approve!(link, by: current_user)
+    redirect_to @subject, notice: "Approved link to #{link.title}.", status: :see_other
+  end
+
   def destroy
     link = LinkedRecord.for_subject(@subject).find(params[:id])
+    was_pending = link.pending?
     Rapport::Link::Links.detach!(link, by: current_user)
-    redirect_to @subject, notice: "Unlinked #{link.title}.", status: :see_other
+    notice = was_pending ? "Declined link to #{link.title}." : "Unlinked #{link.title}."
+    redirect_to @subject, notice: notice, status: :see_other
   end
 
   private

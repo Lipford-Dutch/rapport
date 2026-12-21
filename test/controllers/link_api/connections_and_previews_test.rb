@@ -4,6 +4,7 @@ require "test_helper"
 # pause gating, scopes and previews of Rapport records.
 class LinkApi::ConnectionsAndPreviewsTest < ActionDispatch::IntegrationTest
   include LinkTestHelper
+  include ActiveJob::TestHelper
 
   test "discovery is link/v1 with no PII" do
     get "/.well-known/lipford-dutch.json"
@@ -122,5 +123,34 @@ class LinkApi::ConnectionsAndPreviewsTest < ActionDispatch::IntegrationTest
     assert_link_error "invalid_request", :bad_request
     post "/api/link/v1/previews", params: JSON.generate({ protocol: "link/v1", refs: [] }), headers: bearer(connection)
     assert_link_error "invalid_request", :bad_request
+  end
+
+  test "a peer cannot self-link an unlinked deal or company and read its preview without approval" do
+    connection = create_cairn_connection!
+    unlinked_deal = deals(:pilot)
+    unlinked_company = companies(:harbor)
+
+    project_ref = { "app" => "cairn", "type" => "project", "id" => "3", "url" => "#{PEER_ORIGIN}/projects/3", "title" => "Website rebuild" }
+    [ unlinked_deal, unlinked_company ].each do |record|
+      event = cairn_event(record, type: "link.created", subject: project_ref)
+      body = JSON.generate(event)
+      perform_enqueued_jobs do
+        post "/api/link/v1/events", params: body, headers: signed_push_headers(connection, body, id: event["id"])
+        assert_response :ok
+      end
+    end
+
+    refs = [
+      { type: "deal", id: unlinked_deal.id.to_s },
+      { type: "company", id: unlinked_company.id.to_s }
+    ]
+    post "/api/link/v1/previews", params: JSON.generate({ protocol: "link/v1", refs: refs }), headers: bearer(connection)
+    assert_response :success
+    previews = JSON.parse(response.body)["previews"].map { |item| item["preview"] }
+    assert_equal [ nil, nil ], previews, "unapproved peer-initiated links must not expose previews"
+
+    # Outbound deal events must not leak for a pending link either.
+    unlinked_deal.reopen!(by: users(:owner))
+    assert_equal 0, connection.outbox_events.count
   end
 end

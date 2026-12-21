@@ -37,7 +37,8 @@ module Rapport
         link = LinkedRecord.find_or_initialize_by(link_connection: connection, subject: subject,
           remote_type: preview["type"], remote_id: preview["id"])
         created = link.new_record?
-        link.assign_attributes(remote_app: connection.peer_app, remote_url: preview["url"], created_by: link.created_by || by)
+        link.assign_attributes(remote_app: connection.peer_app, remote_url: preview["url"],
+          status: "accepted", created_by: link.created_by || by)
         link.save!
         link.store_preview!(preview, cache_seconds: document["cache_seconds"].to_i)
         Outbox.record_link_change(link, "link.created", by: by) if created
@@ -46,14 +47,26 @@ module Rapport
         raise Failed, e.message
       end
 
+      def approve!(link, by: Current.user)
+        link.approve!(by: by)
+        link
+      end
+
       def detach!(link, by: Current.user)
         link.destroy!
         Outbox.record_link_change(link, "link.deleted", by: by)
         link
       end
 
+      # One idempotency key per win: a double-click sends the same key, while
+      # reopening and winning the deal again gets a fresh key.
+      def cairn_project_idempotency_key(deal)
+        won_at = deal.closed_at
+        won_at ? "rapport:deal:#{deal.id}:won:#{won_at.utc.strftime('%Y%m%dT%H%M%S%6NZ')}" : "rapport:deal:#{deal.id}:won"
+      end
+
       # Start a Cairn project from a won deal (SPEC §11.2): only from this
-      # click, with Idempotency-Key rapport:deal:<id>:won, a closed body (no
+      # click, with an Idempotency-Key scoped to this win, a closed body (no
       # description, notes, value or contact data). Returns [link, skipped].
       def start_cairn_project!(deal:, connection:, name:, template_id:, member_emails:, by: Current.user)
         raise Failed, "Only a won deal can start a project." unless deal.won?
@@ -75,7 +88,7 @@ module Rapport
         end
 
         response = connection.call_peer(:post, "/projects", base_path: "/api", body: body,
-          headers: { "Idempotency-Key" => "rapport:deal:#{deal.id}:won" })
+          headers: { "Idempotency-Key" => cairn_project_idempotency_key(deal) })
         document = response.json
         unless [ 200, 201 ].include?(response.status)
           message = case response.error_code
