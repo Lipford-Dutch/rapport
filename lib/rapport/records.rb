@@ -1,3 +1,4 @@
+require_relative "records/keyset"
 require_relative "records/operations"
 
 module Rapport
@@ -103,8 +104,8 @@ module Rapport
     end
 
     # Rows plus notes for the reader (for example, "@me matches nothing").
-    ListResult = Data.define(:rows, :notes, :has_more) do
-      def initialize(rows:, notes: [], has_more: false)
+    ListResult = Data.define(:rows, :notes, :has_more, :next_cursor) do
+      def initialize(rows:, notes: [], has_more: false, next_cursor: nil)
         super
       end
     end
@@ -115,18 +116,20 @@ module Rapport
 
     # pipeline: a pipeline key (deals only, archived pipelines included);
     # actor: the member a saved view's @me means.
-    def list_result(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, subject_type: nil, subject_id: nil, view: nil, pipeline: nil, actor: nil)
+    def list_result(type, include_all: false, limit: DEFAULT_LIMIT, offset: 0, cursor: nil, subject_type: nil, subject_id: nil, view: nil, pipeline: nil, actor: nil)
       kind = canonical_type(type)
       bounded_limit = (limit.nil? ? DEFAULT_LIMIT : limit.to_i).clamp(1, MAX_LIMIT)
       bounded_offset = [ offset.to_i, 0 ].max
       user = actor.present? ? resolve_user(actor) : nil
       notes = []
+      specs = []
 
       scope = list_scope(kind, include_all: include_all)
       scope = scope.where(pipeline_id: find_pipeline!(kind, pipeline).id) if pipeline.present?
       if view.present?
-        scope, has_sort, notes = apply_saved_view(kind, scope, view, user)
-        scope = scope.order(:id) unless has_sort
+        scope, saved_sort, notes = apply_saved_view(kind, scope, view, user)
+        specs = Keyset.specs_for(kind, saved_sort)
+        scope = scope.order(:id) if specs.empty?
       else
         if kind == "activity" && subject_type.present?
           scope = scope.where(subject_type: Attributes.normalize_subject_type(subject_type))
@@ -135,9 +138,17 @@ module Rapport
         scope = scope.order(:id)
       end
 
-      fetched = scope.limit(bounded_limit + 1).offset(bounded_offset).to_a
+      if cursor.present?
+        scope = Keyset.apply(scope, cursor, specs: specs, table_name: MODELS.fetch(kind).table_name)
+      elsif bounded_offset.positive?
+        scope = scope.offset(bounded_offset)
+      end
+
+      fetched = scope.limit(bounded_limit + 1).to_a
       has_more = fetched.size > bounded_limit
-      ListResult.new(rows: fetched.first(bounded_limit).map(&:to_cli_hash), notes: notes, has_more: has_more)
+      records = fetched.first(bounded_limit)
+      next_cursor = has_more && records.last ? Keyset.cursor_for(records.last, specs: specs) : nil
+      ListResult.new(rows: records.map(&:to_cli_hash), notes: notes, has_more: has_more, next_cursor: next_cursor)
     end
 
     def show(type, id)
@@ -334,7 +345,7 @@ module Rapport
 
       query = Rapport::Views::Query.from_view(saved_view, base_scope: scope, user: user)
       relation = query.relation
-      [ relation, saved_view.sort_field.present?, query.notes ]
+      [ relation, saved_view.sort, query.notes ]
     end
 
     # A stage key (or id) in the deal's own pipeline; never another pipeline's stage.

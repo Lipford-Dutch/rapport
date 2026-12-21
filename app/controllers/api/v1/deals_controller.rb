@@ -2,17 +2,18 @@ module Api
   module V1
     class DealsController < BaseController
       def index
-        limit, offset = parse_pagination
+        limit, offset, cursor = parse_pagination
         result = Rapport::Records.list_result(
           "deal",
           include_all: parse_boolean(params[:include_all]),
           limit: limit,
           offset: offset,
+          cursor: cursor,
           view: params[:view].presence,
           pipeline: params[:pipeline].presence,
           actor: Current.user
         )
-        render_list(result, limit: limit, offset: offset)
+        render_list(result, limit: limit)
       end
 
       def show

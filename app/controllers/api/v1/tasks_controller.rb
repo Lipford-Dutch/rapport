@@ -2,15 +2,16 @@ module Api
   module V1
     class TasksController < BaseController
       def index
-        limit, offset = parse_pagination
+        limit, offset, cursor = parse_pagination
         result = Rapport::Records.list_result(
           "task",
           include_all: parse_boolean(params[:include_all]),
           limit: limit,
           offset: offset,
+          cursor: cursor,
           actor: Current.user
         )
-        render_list(result, limit: limit, offset: offset)
+        render_list(result, limit: limit)
       end
 
       def show

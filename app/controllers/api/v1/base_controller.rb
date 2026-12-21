@@ -178,39 +178,21 @@ module Api
         def parse_pagination(default_limit: Rapport::Records::DEFAULT_LIMIT)
           limit = params[:limit].present? ? params[:limit].to_i : default_limit
           limit = limit.clamp(1, Rapport::Records::MAX_LIMIT)
-          offset = if params[:cursor].present?
-            decode_cursor(params[:cursor])
+          if params[:cursor].present?
+            [ limit, 0, Rapport::Records::Keyset.decode(params[:cursor]) ]
           elsif params[:offset].present?
-            [ params[:offset].to_i, 0 ].max
+            [ limit, [ params[:offset].to_i, 0 ].max, nil ]
           else
-            0
+            [ limit, 0, nil ]
           end
-          [ limit, offset ]
         end
 
-        def encode_cursor(offset)
-          Base64.urlsafe_encode64(JSON.generate({ offset: offset }), padding: false)
-        end
-
-        def decode_cursor(raw)
-          decoded = Base64.urlsafe_decode64(raw.to_s)
-          data = JSON.parse(decoded)
-          offset = data.is_a?(Hash) ? data["offset"] : nil
-          unless offset.is_a?(Integer) && offset >= 0
-            raise Rapport::Records::ValidationError.new("Invalid pagination cursor")
-          end
-
-          offset
-        rescue ArgumentError, JSON::ParserError
-          raise Rapport::Records::ValidationError.new("Invalid pagination cursor")
-        end
-
-        def render_list(result, limit:, offset:)
+        def render_list(result, limit:)
           render json: {
             data: result.rows,
             pagination: {
               limit: limit,
-              next_cursor: result.has_more ? encode_cursor(offset + limit) : nil,
+              next_cursor: result.has_more ? result.next_cursor : nil,
               has_more: result.has_more
             },
             notes: result.notes

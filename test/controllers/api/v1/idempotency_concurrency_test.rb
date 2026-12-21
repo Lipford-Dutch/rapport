@@ -12,8 +12,9 @@ module Api
       end
 
       teardown do
-        Contact.where(id: @created_contact_ids).delete_all if @created_contact_ids.any?
+        Contact.where(id: @created_contact_ids).destroy_all if @created_contact_ids.any?
         @token&.destroy
+        ActiveRecord::Base.connection.execute("DELETE FROM search_entries")
       end
 
       test "parallel requests with the same Idempotency-Key create only one record and never 500" do

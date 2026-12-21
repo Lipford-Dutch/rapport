@@ -184,15 +184,24 @@ module Rapport
         end
       end
 
-      def company_timeline(id, limit: DEFAULT_LIMIT, offset: 0)
+      def company_timeline(id, limit: DEFAULT_LIMIT, offset: 0, cursor: nil)
         company = find_record!("company", id)
         bounded_limit = (limit.nil? ? DEFAULT_LIMIT : limit.to_i).clamp(1, MAX_LIMIT)
         bounded_offset = [ offset.to_i, 0 ].max
 
-        fetched = company.rolled_up_timeline.limit(bounded_limit + 1).offset(bounded_offset).to_a
+        scope = company.rolled_up_timeline
+        if cursor.present?
+          scope = Keyset.apply(scope, cursor, specs: Keyset::TIMELINE_SPECS, table_name: "activities", id_dir: :desc)
+        elsif bounded_offset.positive?
+          scope = scope.offset(bounded_offset)
+        end
+
+        fetched = scope.limit(bounded_limit + 1).to_a
         has_more = fetched.size > bounded_limit
-        rows = fetched.first(bounded_limit).map { |a| activity_hash(a) }
-        ListResult.new(rows: rows, notes: [], has_more: has_more)
+        records = fetched.first(bounded_limit)
+        next_cursor = has_more && records.last ? Keyset.cursor_for(records.last, specs: Keyset::TIMELINE_SPECS) : nil
+        rows = records.map { |a| activity_hash(a) }
+        ListResult.new(rows: rows, notes: [], has_more: has_more, next_cursor: next_cursor)
       end
 
       def describe_schema(record_type: nil, actor: nil)
