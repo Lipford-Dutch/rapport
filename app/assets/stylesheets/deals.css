@@ -70,6 +70,7 @@
 .deal__foot .chip--rot + .deal__no-task { margin-left: 0; }
 .deal-stage-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .deal__menu.button { width: 28px; min-height: 28px; height: 28px; }
+.deal-menu { width: 280px; }
 .deal-menu__form, .deal-menu__lost { display: grid; gap: var(--space-2); }
 .deal-menu__outcomes { display: grid; gap: var(--space-2); margin-top: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .deal-menu__won .icon { color: var(--won); }
