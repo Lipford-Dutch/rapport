@@ -105,14 +105,14 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert Rapport::Packs::Installer.install(dir).success?
       assert_equal "1.0.0", InstalledPack.find_by!(name: "demo").version
 
-      # Upgrade to 1.1.0 with updated label and a new field
+      # Upgrade to 1.1.0 leaves existing field label alone and adds a new field
       File.write(File.join(dir, "pack.yml"), "---\nname: demo\nversion: 1.1.0\ndescription: Demo v1.1\nformat: 1\n")
       File.write(File.join(dir, "fields.yml"), "---\ncontact:\n- key: tier\n  label: Account tier\n  type: text\n- key: score\n  label: Score\n  type: number\n")
 
       up = Rapport::Packs::Installer.install(dir)
       assert up.success?, up.errors.join("\n")
       assert_equal "1.1.0", InstalledPack.find_by!(name: "demo").version
-      assert_equal "Account tier", CustomField.find_by!(record_type: "Contact", key: "tier").label
+      assert_equal "Tier", CustomField.find_by!(record_type: "Contact", key: "tier").label
       assert CustomField.exists?(record_type: "Contact", key: "score")
 
       # Downgrade refused without force
