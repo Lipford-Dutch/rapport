@@ -108,7 +108,7 @@ token writes is recorded as its member's.
 
 v1 is feature-complete: every feature marked v1 in
 [docs/PLAN.md](docs/PLAN.md) §3 passes `scripts/accept.sh` on Linux and macOS.
-The latest release is 0.2.3 (2026-12-15; the first was 0.1.0), and
+The latest release is 0.3.0 (2026-12-21; the first was 0.1.0), and
 [CHANGELOG.md](CHANGELOG.md) lists what each release contains and what is on
 `main` since. It is new and no team has
 used it for real work yet, so expect bugs and keep backups. The auto-dealer pack is

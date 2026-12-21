@@ -9,7 +9,7 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-On `main`, not yet released (for v0.3.0): the whole-app review of 2026-12-21
+v0.3.0 released 2026-12-21 (tag `v0.3.0`): the whole-app review of 2026-12-21
 and its build run. 38 bugs fixed and the interface gone over screen by screen
 (issues #107 to #124 and #129, one pull request each); added in the same run:
 owners on contacts and companies, pipelines made and renamed in the app, typed
@@ -18,10 +18,10 @@ Won/Lost drop zones, report rows that open their deals, task time and notes,
 one Settings page, a workspace currency and business name, and template
 variables for the member, the business and custom fields. The plan, its
 decisions and what was deferred are in `docs/features/review-2026-12-21/PLAN.md`;
-`CHANGELOG.md` "Unreleased" lists every change. Packs: `general` 1.5.0,
+`CHANGELOG.md` 0.3.0 lists every change. Packs: `general` 1.5.0,
 `auto-dealer` 1.5.0.
 
-v0.2.3 released 2026-12-15 (tag `v0.2.3`: desktop app, API tokens, REST API v1,
+Before it: v0.2.3 (2026-12-15, tag `v0.2.3`: desktop app, API tokens, REST API v1,
 HTTP MCP, webhooks, remote CLI, stage history, Pipelines page), following
 v0.2.2 (2026-12-08, M14–M18: activities/tasks ergonomics, company activity
 roll-up, `.ics` feed, Today command center & deal rotting, interactive message

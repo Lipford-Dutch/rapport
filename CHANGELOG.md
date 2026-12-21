@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-21)
 
 Owner-only permanent typed erase (#88): workspace owners can permanently erase
 a contact, company or deal from **Erase permanently…** in the record's **...**
