@@ -33,6 +33,9 @@ class RapportCliMergeTest < ActiveSupport::TestCase
     assert_not Contact.exists?(@duplicate.id)
     assert_equal 201, @deal.reload.contact_id
     assert_equal users(:member), DomainEvent.where(event_type: "contact.merged").last.actor
+    entry = Contact.find(201).activities.where(system_entry: true).first
+    assert_equal users(:member), entry.user
+    assert_includes entry.body, "Merged Jordan Ellis (contact ##{@duplicate.id})"
 
     _out, err, code = run_cli(%w[contacts merge 201 --into 201 --as owner@example.com])
     assert_equal Rapport::CLI::INVALID, code

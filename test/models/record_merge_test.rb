@@ -206,7 +206,95 @@ class RecordMergeTest < ActiveSupport::TestCase
 
   test "a survivor that fails validation rolls the merge back with the reason" do
     @duplicate.update_columns(notes: "x" * (ApplicationRecord::LONG_TEXT_MAX - 10))
-    assert_raises(RecordMerge::Invalid, match: /Notes is too long/) { merge }
+    assert_raises(RecordMerge::Invalid, match: /Notes is too long|character limit/) { merge }
     assert Contact.exists?(@duplicate.id)
+  end
+
+  test "stopping duplicate follow-up schedule when survivor already runs the same one" do
+    schedule = TaskSchedule.create!(
+      name: "New lead cadence",
+      steps: [ { "day" => 1, "title" => "Day 1 call" }, { "day" => 3, "title" => "Day 3 follow-up" } ]
+    )
+    survivor_run = schedule.start_for!(@survivor, owner: @owner, by: @owner)
+    dup_run = schedule.start_for!(@duplicate, owner: @owner, by: @owner)
+    # Complete one of duplicate's tasks so we verify completed tasks are kept while open ones are removed
+    completed_task = dup_run.tasks.ordered.first
+    completed_task.complete!
+    open_dup_task = dup_run.tasks.open.sole
+
+    preview = RecordMerge.new(survivor: @survivor, duplicate: @duplicate, by: @owner).preview
+    assert_equal 1, preview.stopped_schedules.size
+    assert_equal "New lead cadence", preview.stopped_schedules.first.schedule_name
+    assert_equal 1, preview.stopped_schedules.first.open_tasks
+    assert_equal 1, preview.counts[:tasks], "only the completed task moves; open task of duplicate run is removed"
+
+    merge
+
+    assert_equal 1, @survivor.reload.running_schedule_runs.count
+    assert_equal [ survivor_run.id ], @survivor.running_schedule_runs.pluck(:id)
+    assert_predicate dup_run.reload, :stopped?
+    assert_not Task.exists?(open_dup_task.id), "duplicate run's open task must be removed"
+    assert Task.exists?(completed_task.id), "completed task from duplicate run is kept"
+    assert_equal @survivor, completed_task.reload.subject
+    foreign_keys_hold
+  end
+
+  test "a copied custom value that no longer validates goes into Merged from notes instead of refusing the merge" do
+    field = CustomField.create!(
+      record_type: "Contact", key: "legacy_tier", label: "Legacy Tier",
+      field_type: "select", options: [ "Gold", "Silver" ]
+    )
+    @duplicate.update!(custom_fields: { "legacy_tier" => "Silver" })
+    # Remove "Silver" from the field's allowed options
+    field.update!(options: [ "Gold" ])
+    Current.clear_custom_fields_cache
+
+    preview = RecordMerge.new(survivor: @survivor, duplicate: @duplicate, by: @owner).preview
+    row = preview.fields.find { |f| f.key == "custom.legacy_tier" }
+    assert_equal :note, row.outcome
+    assert_includes preview.merged_notes, "Legacy Tier: Silver"
+
+    merge
+    @survivor.reload
+    assert_nil @survivor.raw_custom_value("legacy_tier")
+    assert_includes @survivor.notes, "Legacy Tier: Silver"
+    assert_not Contact.exists?(@duplicate.id)
+  end
+
+  test "preview catches merged notes that would exceed the length limit" do
+    @duplicate.update_columns(notes: "x" * (ApplicationRecord::LONG_TEXT_MAX - 10))
+    err = assert_raises(RecordMerge::Invalid) do
+      RecordMerge.new(survivor: @survivor, duplicate: @duplicate, by: @owner).preview
+    end
+    assert_match(/limit/i, err.message)
+  end
+
+  test "preview formats date and checkbox custom values like the rest of the app" do
+    CustomField.create!(record_type: "Contact", key: "consent_on", label: "Consent Date", field_type: "date")
+    CustomField.create!(record_type: "Contact", key: "opted_in", label: "Opted In", field_type: "checkbox")
+    Current.clear_custom_fields_cache
+
+    @survivor.update!(custom_fields: { "consent_on" => "2026-12-07", "opted_in" => "true" })
+    @duplicate.update!(custom_fields: { "consent_on" => "2026-12-10", "opted_in" => "false" })
+
+    preview = RecordMerge.new(survivor: @survivor, duplicate: @duplicate, by: @owner).preview
+    date_row = preview.fields.find { |f| f.key == "custom.consent_on" }
+    bool_row = preview.fields.find { |f| f.key == "custom.opted_in" }
+
+    assert_equal "Dec 7, 2026", date_row.survivor_value
+    assert_equal "Dec 10, 2026", date_row.duplicate_value
+    assert_equal "Yes", bool_row.survivor_value
+    assert_equal "No", bool_row.duplicate_value
+  end
+
+  test "survivor timeline records who merged which record as a system entry" do
+    member = users(:member)
+    RecordMerge.new(survivor: @survivor, duplicate: @duplicate, by: member).perform!
+
+    entry = @survivor.activities.where(system_entry: true).first
+    assert_not_nil entry
+    assert_equal member, entry.user
+    assert_equal true, entry.system_entry
+    assert_includes entry.body, "Merged Jordan Ellis (contact ##{@duplicate.id})"
   end
 end

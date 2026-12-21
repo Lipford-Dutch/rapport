@@ -80,8 +80,11 @@
     <ul class="merge-moves" data-merge-moves>
       <% if moves.any? %>
         <% moves.each do |line| %><li><%= line %></li><% end %>
-      <% else %>
+      <% elsif @preview.stopped_schedules.empty? %>
         <li>No deals, entries, tasks or files</li>
+      <% end %>
+      <% @preview.stopped_schedules.each do |item| %>
+        <li>Stopped duplicate schedule: <%= item.schedule_name %> (<%= pluralize(item.open_tasks, "open task") %> removed; already running on <%= survivor_label %>)</li>
       <% end %>
       <% if @preview.tags_added.any? %>
         <li>Tags: <%= @preview.tags_added.join(", ") %></li>
@@ -98,8 +101,9 @@
     <div class="form-section__head">
       <h2 class="form-section__title" id="merge_confirm_heading">Merge</h2>
     </div>
-    <%= form_with url: merge_path(@duplicate), method: :post, class: "form", data: { turbo: false } do |form| %>
-      <%= form.hidden_field :into, value: @survivor.id %>
+    <%= form_with url: merge_path(@duplicate), method: :post, class: "form",
+          data: { turbo: false, controller: "submit-once", action: "submit->submit-once#submit" } do |form| %>
+      <%= form.hidden_field :into, value: @survivor.id, id: "merge_confirm_into" %>
       <label class="merge-confirm">
         <%= form.check_box :confirm, { required: true }, "1", nil %>
         <span>Move everything to <%= survivor_label %> and delete <%= duplicate_label %>. This cannot be undone.</span>

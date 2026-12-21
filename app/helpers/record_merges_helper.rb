@@ -9,7 +9,8 @@ module RecordMergesHelper
   def merge_outcome_label(field, duplicate_label)
     case field.outcome
     when :fill then "Filled from #{duplicate_label}"
-    when :note then "Kept; the other goes into the notes"
+    when :note
+      field.survivor_value.blank? ? "Goes into the notes (no longer valid for this field)" : "Kept; the other goes into the notes"
     else "Unchanged"
     end
   end

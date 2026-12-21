@@ -98,4 +98,43 @@ class RecordMergesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
     assert Contact.exists?(@duplicate.id)
   end
+
+  test "preview keeps chosen survivor in picker hidden input and has only one id=into element" do
+    get merge_contact_path(@duplicate, into: @survivor.id)
+    assert_response :success
+    assert_select "input[type=hidden][name=into][id=into_value][value='#{@survivor.id}']", 1
+    assert_select "#into", 1
+  end
+
+  test "preview shows stopped duplicate schedule and invalid custom field fallback" do
+    schedule = TaskSchedule.create!(name: "Follow-up", steps: [ { "day" => 1, "title" => "Check in" } ])
+    schedule.start_for!(@survivor, owner: users(:member), by: users(:member))
+    schedule.start_for!(@duplicate, owner: users(:member), by: users(:member))
+
+    field = CustomField.create!(record_type: "Contact", key: "old_source", label: "Old Source", field_type: "select", options: [ "Print", "Web" ])
+    @duplicate.update!(custom_fields: { "old_source" => "Print" })
+    field.update!(options: [ "Web" ])
+    Current.clear_custom_fields_cache
+
+    get merge_contact_path(@duplicate, into: @survivor.id)
+    assert_response :success
+    assert_select "[data-merge-moves]", text: /Follow-up/
+    assert_select "[data-merge-field='custom.old_source'] td", text: /no longer valid/
+    assert_select "[data-merge-notes]", text: /Old Source: Print/
+  end
+
+  test "merge timeline entry is visible on web and REST API with actor and system_entry" do
+    post merge_contact_path(@duplicate), params: { into: @survivor.id, confirm: "1" }
+    assert_redirected_to contact_path(@survivor)
+
+    token = ApiToken.generate_for!(user: users(:member), name: "Timeline Check", access_level: "read_only")
+    get "/api/v1/activities", params: { subject_type: "Contact", subject_id: @survivor.id },
+      headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
+    assert_response :success
+    rows = JSON.parse(response.body)["data"]
+    merge_entry = rows.find { |a| a["system_entry"] && a["body"].include?("Merged Jordan Ellis (contact ##{@duplicate.id})") }
+    assert_not_nil merge_entry
+    assert_equal users(:member).id, merge_entry["user_id"]
+    token.revoke!
+  end
 end

@@ -28,8 +28,11 @@ class RecordMerge
   # :note (both differ: the duplicate's goes into the notes).
   Field = Data.define(:key, :label, :survivor_value, :duplicate_value, :outcome)
 
+  # One duplicate schedule run that will be stopped because the survivor already runs it.
+  StoppedSchedule = Data.define(:schedule_name, :open_tasks)
+
   # What the merge did, or would do.
-  Result = Data.define(:survivor, :duplicate_label, :duplicate_id, :fields, :counts, :tags_added, :merged_notes)
+  Result = Data.define(:survivor, :duplicate_label, :duplicate_id, :fields, :counts, :tags_added, :merged_notes, :stopped_schedules)
 
   # Record attributes compared field by field (name and notes apart).
   ATTRIBUTES = {
@@ -72,10 +75,13 @@ class RecordMerge
   # What would happen, without changing anything.
   def preview
     validate!
+    plan = field_plan
+    notes_block = merged_notes_block(plan)
+    validate_notes_length!(notes_block)
     Result.new(
       survivor: survivor, duplicate_label: self.class.label_for(duplicate), duplicate_id: duplicate.id,
-      fields: field_plan, counts: counts, tags_added: duplicate.tag_names - survivor.tag_names,
-      merged_notes: merged_notes_block
+      fields: plan, counts: counts, tags_added: duplicate.tag_names - survivor.tag_names,
+      merged_notes: notes_block, stopped_schedules: stopped_schedules_plan
     )
   end
 
@@ -109,12 +115,14 @@ class RecordMerge
 
   # How many of each kind of record will move.
   def counts
+    overlapping_ids = overlapping_schedule_runs.map(&:id)
+    removed_task_ids = overlapping_ids.any? ? Task.open.where(schedule_run_id: overlapping_ids).pluck(:id) : []
     {
       deals: deals_of(duplicate).count,
       contacts: survivor.is_a?(Company) ? Contact.where(company_id: duplicate.id).count : 0,
       activities: Activity.where(subject: duplicate).count,
-      tasks: Task.where(subject: duplicate).count,
-      schedule_runs: ScheduleRun.where(subject: duplicate).count,
+      tasks: Task.where(subject: duplicate).where.not(id: removed_task_ids).count,
+      schedule_runs: ScheduleRun.where(subject: duplicate).where.not(id: overlapping_ids).count,
       files: ActiveStorage::Attachment.where(record: duplicate).count
     }
   end
@@ -125,7 +133,7 @@ class RecordMerge
       plan << compare(key, label, display(key, survivor.public_send(key)), display(key, duplicate.public_send(key)))
     end
     custom_keys.each do |key|
-      plan << compare("custom.#{key}", custom_label(key), custom_display(survivor, key), custom_display(duplicate, key))
+      plan << compare_custom(key)
     end
     plan
   end
@@ -173,19 +181,79 @@ class RecordMerge
 
     def custom_display(record, key)
       raw = record.raw_custom_value(key)
-      return nil if raw.nil? || (raw.respond_to?(:empty?) && raw.empty?)
+      return nil if raw.nil? || (raw.respond_to?(:empty?) && raw.empty?) || raw.to_s.strip.empty?
 
-      raw.is_a?(Array) ? raw.join(", ") : raw.to_s
+      field = CustomField.find_cached(record.class.name, key)
+      case field&.field_type
+      when "date"
+        parsed = raw.is_a?(Date) ? raw : Date.iso8601(raw.to_s)
+        parsed.strftime("%b %-d, %Y")
+      when "checkbox"
+        value = record.custom_value(key, field: field)
+        value == true ? "Yes" : (value == false ? "No" : raw.to_s)
+      when "currency"
+        value = record.custom_value(key, field: field)
+        value.is_a?(Numeric) ? ActiveSupport::NumberHelper.number_to_currency(value) : raw.to_s
+      else
+        raw.is_a?(Array) ? raw.join(", ") : raw.to_s
+      end
+    rescue Date::Error
+      raw.to_s
     end
 
-    def merged_notes_block
-      lines = field_plan.select { |f| f.outcome == :note }.map { |f| "#{f.label}: #{f.duplicate_value}" }
+    def compare_custom(key)
+      s = custom_display(survivor, key)
+      d = custom_display(duplicate, key)
+      field = compare("custom.#{key}", custom_label(key), s, d)
+      if field.outcome == :fill && !custom_value_accepted_by_survivor?(key, duplicate.raw_custom_value(key))
+        Field.new(key: field.key, label: field.label, survivor_value: s, duplicate_value: d, outcome: :note)
+      else
+        field
+      end
+    end
+
+    def custom_value_accepted_by_survivor?(key, raw_value)
+      return true unless survivor.class.active_custom_field(key)
+
+      probe = survivor.class.new(custom_values: { key => raw_value })
+      probe.valid?
+      probe.errors[:"custom_#{key}"].empty?
+    end
+
+    def overlapping_schedule_runs
+      survivor_schedule_ids = ScheduleRun.running.where(subject: survivor).pluck(:task_schedule_id).uniq
+      return [] if survivor_schedule_ids.empty?
+
+      ScheduleRun.running
+        .where(subject: duplicate, task_schedule_id: survivor_schedule_ids)
+        .includes(:task_schedule)
+        .order(:created_at, :id)
+        .to_a
+    end
+
+    def stopped_schedules_plan
+      overlapping_schedule_runs.map do |run|
+        StoppedSchedule.new(schedule_name: run.task_schedule.name, open_tasks: run.tasks.open.count)
+      end
+    end
+
+    def merged_notes_block(plan = field_plan)
+      lines = plan.select { |f| f.outcome == :note }.map { |f| "#{f.label}: #{f.duplicate_value}" }
       own = duplicate.notes.to_s.strip
       lines << own if own.present? && !survivor.notes.to_s.include?(own)
       return nil if lines.empty?
 
       heading = "--- Merged from #{noun} ##{duplicate.id}, #{self.class.label_for(duplicate)} (#{Time.zone.today.iso8601}) ---"
       [ heading, *lines ].join("\n")
+    end
+
+    def validate_notes_length!(notes_block)
+      return unless notes_block
+
+      combined = [ survivor.notes.presence, notes_block ].compact.join("\n\n")
+      return if combined.length <= ApplicationRecord::LONG_TEXT_MAX
+
+      raise Invalid, "Merged notes would be #{combined.length} characters, over the #{ApplicationRecord::LONG_TEXT_MAX}-character limit. Shorten the notes on one of the #{noun.pluralize} before merging."
     end
 
     def move_children!
@@ -197,6 +265,7 @@ class RecordMerge
         Contact.where(company_id: duplicate.id).update_all(company_id: to)
       end
 
+      stop_overlapping_schedules!
       unpin_over_cap!
       Activity.where(subject: duplicate).update_all(subject_id: to)
       # Search indexes only task titles and reads the current subject at query time.
@@ -205,6 +274,18 @@ class RecordMerge
       move_taggings!
       move_files!
       move_links!
+    end
+
+    def stop_overlapping_schedules!
+      @removed_task_ids = []
+      overlapping_schedule_runs.each do |run|
+        open_ids = run.tasks.open.pluck(:id)
+        if open_ids.any?
+          Task.where(id: open_ids).delete_all
+          @removed_task_ids.concat(open_ids)
+        end
+        run.update_columns(stopped_at: Time.current)
+      end
     end
 
     # A company's links to records in connected apps move with it; one the
@@ -265,8 +346,11 @@ class RecordMerge
       values.each { |key, value| survivor.public_send(:"#{key}=", value) }
 
       custom = survivor.custom_values_hash.dup
-      duplicate.custom_values_hash.each do |key, value|
-        custom[key] = value if custom_display(survivor, key).nil?
+      result.fields.each do |field|
+        next unless field.outcome == :fill && field.key.start_with?("custom.")
+
+        key = field.key.delete_prefix("custom.")
+        custom[key] = duplicate.raw_custom_value(key)
       end
       survivor.custom_values = custom
 
@@ -279,6 +363,7 @@ class RecordMerge
     end
 
     def destroy_duplicate!
+      MergedRecord.record_merge!(record_type: survivor.class.name, merged_id: duplicate.id, survivor_id: survivor.id)
       # Drop cached associations so destroy sees that nothing is left on it.
       duplicate.reload.destroy!
     end
@@ -301,6 +386,7 @@ class RecordMerge
     end
 
     def reindex!
+      Rapport::Search.remove_all("Task", @removed_task_ids) if @removed_task_ids&.any?
       survivor.reload
       records = [ survivor ]
       records.concat(deals_of(survivor).includes(:contact, :company, :stage, :tags).to_a)
