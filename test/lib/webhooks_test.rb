@@ -85,8 +85,12 @@ class WebhooksLibTest < ActiveSupport::TestCase
       secret: secret,
       body: body,
       signature: headers["X-Rapport-Signature-256"],
-      timestamp: ts.to_s
+      timestamp: ts.to_s,
+      now: ts
     )
+    assert_not Rapport::Webhooks::Signer.verify_inbound(
+      secret: secret, body: body, signature: headers["X-Rapport-Signature-256"], timestamp: ts.to_s
+    ), "the same signature is refused once its timestamp is old"
   end
 
   test "Delivery posts signed JSON, caps response body at 4 KB, and does not follow redirects" do
