@@ -16,7 +16,7 @@ Every page has the same frame:
   colours), and the sign-out button.
 - **The page** on the right.
 
-**Settings** opens a page of sections: **Users**, **Custom fields**,
+**Settings** opens a page of sections: **General**, **Users**, **Custom fields**,
 **Pipelines**, **Packs**, **API & Agents**, **Webhooks** and **Connected
 apps**. A member sees only **API & Agents**; the rest are for owners. Each
 section's page keeps the list of sections beside it (a row of tabs on a phone),

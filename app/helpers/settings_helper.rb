@@ -11,6 +11,8 @@ module SettingsHelper
   end
 
   SETTINGS_SECTIONS = [
+    SettingsSection.new(key: :general, label: "General", route: :general_settings_path, icon: "settings",
+      description: "The currency amounts are written in.", owner_only: true, controllers: %w[general_settings]),
     SettingsSection.new(key: :users, label: "Users", route: :users_path, icon: "user",
       description: "Who can sign in, and who is an owner.", owner_only: true, controllers: %w[users]),
     SettingsSection.new(key: :custom_fields, label: "Custom fields", route: :custom_fields_path, icon: "type",

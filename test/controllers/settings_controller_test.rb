@@ -1,7 +1,7 @@
 require "test_helper"
 
 class SettingsControllerTest < ActionDispatch::IntegrationTest
-  OWNER_ONLY_URLS = %w[/users /custom_fields /pipelines /packs /webhooks /inbound_webhooks /settings/connected_apps].freeze
+  OWNER_ONLY_URLS = %w[/settings/general /users /custom_fields /pipelines /packs /webhooks /inbound_webhooks /settings/connected_apps].freeze
 
   test "an owner sees every section, and the sidebar has one Settings entry" do
     sign_in_as(users(:owner))
@@ -9,7 +9,8 @@ class SettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "Settings"
     assert_select ".settings-index__label", count: SettingsHelper::SETTINGS_SECTIONS.size + 1
-    %w[Users Custom\ fields Pipelines Packs API\ &\ Agents Webhooks Connected\ apps].each do |label|
+    assert_select ".settings-index li:first-child .settings-index__label", "General"
+    %w[General Users Custom\ fields Pipelines Packs API\ &\ Agents Webhooks Connected\ apps].each do |label|
       assert_select ".settings-index__label", label
     end
     assert_select ".sidebar a[href='#{settings_path}'][aria-current=page]", text: "Settings"

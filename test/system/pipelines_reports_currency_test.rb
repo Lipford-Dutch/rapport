@@ -62,8 +62,9 @@ class PipelinesReportsCurrencyTest < ApplicationSystemTestCase
 
   test "a currency chosen in General settings writes every amount" do
     visit pipelines_path
-    click_link "Change the currency in General settings"
+    within(".settings-nav") { click_link "General" }
     assert_selector "h1", text: "General"
+    assert_selector ".settings-nav a[aria-current='page']", text: "General"
     select "Euro (EUR)", from: "Currency"
     click_button "Save settings"
     assert_text "Amounts are now written in Euro (EUR)."
