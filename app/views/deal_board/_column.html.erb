@@ -1,14 +1,22 @@
+<%# One stage of the board. An empty stage folds to a slim rail, except on a
+    board with no deals at all, where every column stays open and the first
+    offers to add a deal. Locals: column, stages, and optionally active,
+    board_empty, first, focus_card (a deal id), focus_heading. %>
 <% heading_id = dom_id(column.stage, :column_heading) %>
+<% collapsed = column.empty? && !local_assigns[:board_empty] %>
 <section id="<%= dom_id(column.stage, :column) %>"
-         class="board-column<%= " board-column--empty is-collapsed" if column.empty? %><%= " is-active-stage" if local_assigns[:active] %>"
+         class="board-column<%= " board-column--empty" if column.empty? %><%= " is-collapsed" if collapsed %><%= " is-active-stage" if local_assigns[:active] %>"
          aria-labelledby="<%= heading_id %>"
          data-board-target="column"
          data-stage-id="<%= column.stage.id %>"
+         data-stage-name="<%= column.stage.name %>"
+         data-count="<%= column.count %>"
          data-action="dragover->board#dragover dragleave->board#dragleave drop->board#drop">
   <header class="board-column__head">
     <div class="board-column__title">
-      <h2 id="<%= heading_id %>"><%= column.stage.name %></h2>
-      <% if column.empty? %>
+      <%= tag.h2 column.stage.name, id: heading_id, tabindex: (-1 if local_assigns[:focus_heading]),
+            data: ({ board_target: "focus" } if local_assigns[:focus_heading]) %>
+      <% if collapsed %>
         <button type="button" class="button button--quiet button--icon board-column__toggle"
                 aria-expanded="false" aria-controls="<%= dom_id(column.stage, :column_body) %>"
                 aria-label="Show the empty <%= column.stage.name %> stage" title="Show or hide this empty stage">
@@ -18,14 +26,23 @@
     </div>
     <span class="board-column__stats">
       <span class="board-column__count"><%= pluralize(column.count, "deal") %></span>
-      <span class="board-column__total"><%= number_to_currency(column.total) %></span>
+      <span class="board-column__total"><%= money(column.total) %></span>
     </span>
   </header>
   <div id="<%= dom_id(column.stage, :column_body) %>" class="board-column__body">
     <% if column.deals.any? %>
       <ul class="deal-list">
-        <%= render partial: "deal_board/card", collection: column.deals, as: :deal, locals: { stages: stages, column: column } %>
+        <%= render partial: "deal_board/card", collection: column.deals, as: :deal,
+              locals: { stages: stages, column: column, focus_card: local_assigns[:focus_card] } %>
       </ul>
+    <% elsif local_assigns[:board_empty] %>
+      <p class="board-column__empty"><%= owner_param.any? ? "No deals for this owner." : "No deals yet." %></p>
+      <% if local_assigns[:first] %>
+        <%= link_to new_deal_path(pipeline_param(column.stage.pipeline)), class: "button button--primary board-column__add" do %>
+          <%= icon("plus") %>
+          <span>Add a deal</span>
+        <% end %>
+      <% end %>
     <% else %>
       <p class="board-column__empty">No deals in this stage.</p>
     <% end %>

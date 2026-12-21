@@ -1,0 +1,8 @@
+<%# Suggestions for a lost reason: those already used in the pipeline, most
+    used first (LostReasons). Any other text is still accepted.
+    Locals: reasons, id. %>
+<datalist id="<%= id %>">
+  <% reasons.each do |reason| %>
+    <option value="<%= reason %>"></option>
+  <% end %>
+</datalist>

@@ -1,18 +1,22 @@
+<%# A deal on the board. Its menu moves it, or marks it won or lost, for
+    keyboard and touch: everything a drag offers. Locals: deal, stages, column,
+    focus_card (the id of the deal just moved, which takes focus). %>
 <li id="<%= dom_id(deal, :card) %>"
     class="deal"
     draggable="true"
     data-deal-id="<%= deal.id %>"
+    data-deal-name="<%= deal.name %>"
     data-row-link-url="<%= deal_path(deal) %>"
     data-action="dragstart->board#dragstart dragend->board#dragend">
-  <%= link_to deal.name, deal, class: "deal__name" %>
+  <%= link_to deal.name, deal, class: "deal__name", data: ({ board_target: "focus" } if local_assigns[:focus_card] == deal.id) %>
   <div class="deal__row">
     <span class="deal__contact muted"><%= deal.contact&.full_name || "No contact" %></span>
-    <span class="deal__amount"><%= number_to_currency(deal.value) %></span>
+    <span class="deal__amount"><%= money(deal.value) %></span>
   </div>
   <div class="deal__row deal__foot">
     <span class="deal__owner" title="Owner: <%= deal.owner.name %>">
       <%= avatar(deal.owner.name, size: :xs) %>
-      <span class="deal__owner-name meta"><%= deal.owner.name %></span>
+      <span class="sr-only">Owner: <%= deal.owner.name %></span>
     </span>
     <%= deal_rot_badge(deal) %>
     <% if column.without_next_task?(deal) %>
@@ -24,13 +28,39 @@
     <button type="button" class="button button--quiet button--icon deal__menu" popovertarget="<%= dom_id(deal, :move) %>" aria-label="Move <%= deal.name %>">
       <%= icon("ellipsis") %>
     </button>
-    <%= form_with url: deal_board_move_path(deal), method: :patch, id: dom_id(deal, :move), class: "popover popover--form",
-          html: { popover: "auto", "aria-label": "Move #{deal.name}" }, data: { board_move: true, controller: "popover" } do |form| %>
-      <div class="field">
-        <%= form.label :stage_id, "Move to", for: dom_id(deal, :move_stage) %>
-        <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input", id: dom_id(deal, :move_stage) %>
+    <%= tag.div id: dom_id(deal, :move), class: "popover popover--form deal-menu", popover: "auto", role: "group",
+          "aria-label": "Move #{deal.name}", data: { controller: "popover" } do %>
+      <%= form_with url: deal_board_move_path(deal), method: :patch, class: "deal-menu__form", data: { board_move: true } do |form| %>
+        <%= render "deal_board/filter_fields" %>
+        <div class="field">
+          <%= form.label :stage_id, "Move to", for: dom_id(deal, :move_stage) %>
+          <%= form.select :stage_id, options_from_collection_for_select(stages, :id, :name, deal.stage_id), {}, class: "input", id: dom_id(deal, :move_stage) %>
+        </div>
+        <%= form.submit "Move", class: "button" %>
+      <% end %>
+      <div class="deal-menu__outcomes">
+        <%= form_with url: deal_board_move_path(deal), method: :patch, data: { board_outcome: "won" } do |form| %>
+          <%= render "deal_board/filter_fields" %>
+          <%= hidden_field_tag :outcome, "won", id: nil %>
+          <%= form.button class: "button deal-menu__won" do %>
+            <%= icon("trophy") %>
+            <span>Mark as won</span>
+          <% end %>
+        <% end %>
+        <%= form_with url: deal_board_move_path(deal), method: :patch, class: "deal-menu__lost", data: { board_outcome: "lost" } do |form| %>
+          <%= render "deal_board/filter_fields" %>
+          <%= hidden_field_tag :outcome, "lost", id: nil %>
+          <div class="field">
+            <%= form.label :lost_reason, "Lost reason", for: dom_id(deal, :lost_reason) %>
+            <%= form.text_field :lost_reason, id: dom_id(deal, :lost_reason), class: "input", required: true, list: "lost-reasons",
+                  autocomplete: "off", maxlength: ApplicationRecord::SHORT_TEXT_MAX %>
+          </div>
+          <%= form.button class: "button button--danger" do %>
+            <%= icon("circle-x") %>
+            <span>Mark as lost</span>
+          <% end %>
+        <% end %>
       </div>
-      <%= form.submit "Move", class: "button" %>
     <% end %>
   </div>
 </li>

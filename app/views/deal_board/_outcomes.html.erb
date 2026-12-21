@@ -1,0 +1,34 @@
+<%# Won and Lost drop zones, shown only while a card is dragged, and the dialog
+    that asks for the reason before a dropped deal is marked lost. The card's
+    menu offers the same two actions for keyboard and touch. Locals: lost_reasons. %>
+<div class="board-outcomes" data-board-target="outcomes" hidden>
+  <div class="board-outcome board-outcome--won" data-outcome="won" data-board-target="outcome"
+       data-action="dragover->board#dragover dragleave->board#dragleave drop->board#dropOutcome">
+    <%= icon("trophy") %>
+    <span>Won</span>
+  </div>
+  <div class="board-outcome board-outcome--lost" data-outcome="lost" data-board-target="outcome"
+       data-action="dragover->board#dragover dragleave->board#dragleave drop->board#dropOutcome">
+    <%= icon("circle-x") %>
+    <span>Lost</span>
+  </div>
+</div>
+
+<%= render "deals/lost_reason_list", reasons: lost_reasons, id: "lost-reasons" %>
+
+<dialog class="board-dialog" aria-labelledby="board-lost-title" data-board-target="lostDialog">
+  <%= form_with url: deal_board_path, method: :patch, class: "board-dialog__form", data: { board_target: "lostForm", action: "turbo:submit-end->board#closeLost" } do |form| %>
+    <h2 id="board-lost-title" class="board-dialog__title">Why was <span data-board-target="lostName">this deal</span> lost?</h2>
+    <%= hidden_field_tag :outcome, "lost", id: nil %>
+    <%= render "deal_board/filter_fields" %>
+    <div class="field">
+      <%= label_tag "board-lost-reason", "Reason" %>
+      <%= text_field_tag :lost_reason, nil, id: "board-lost-reason", class: "input", required: true, list: "lost-reasons", autocomplete: "off",
+            maxlength: ApplicationRecord::SHORT_TEXT_MAX, data: { board_target: "lostReason" } %>
+    </div>
+    <div class="board-dialog__actions">
+      <button type="button" class="button" data-action="board#cancelLost">Cancel</button>
+      <%= form.submit "Mark as lost", class: "button button--danger-solid" %>
+    </div>
+  <% end %>
+</dialog>

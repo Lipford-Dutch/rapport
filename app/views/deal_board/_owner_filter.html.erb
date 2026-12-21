@@ -1,0 +1,13 @@
+<%# Whose deals the board shows: everyone, the signed-in member, or one other
+    member, kept in the URL. Choosing opens it; without JavaScript, Show does.
+    Locals: owners (the other members), selected ("", "me" or an id). %>
+<%= form_with url: deal_board_path, method: :get, class: "owner-picker", data: { controller: "auto-submit", turbo_action: "advance" } do %>
+  <% pipeline_param.each do |name, value| %>
+    <%= hidden_field_tag name, value, id: nil %>
+  <% end %>
+  <label for="owner-picker" class="sr-only">Owner</label>
+  <%= select_tag :owner,
+    options_for_select([ [ "Everyone", "" ], [ "Mine", "me" ] ] + owners.map { |user| [ user.name, user.id.to_s ] }, selected),
+    id: "owner-picker", class: "input", data: { action: "change->auto-submit#submit" } %>
+  <noscript><%= submit_tag "Show", name: nil, class: "button" %></noscript>
+<% end %>

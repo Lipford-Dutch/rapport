@@ -5,7 +5,8 @@
   title: "Deal board",
   subtitle: (@pipeline.name unless pipeline_select?(@pipelines, @pipeline)),
   breadcrumb: safe_join([ link_to("Deals", deals_path), " / Board" ]) do %>
-  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline, form_url: deal_board_path, hidden: {} %>
+  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline, form_url: deal_board_path, hidden: owner_param %>
+  <%= render "deal_board/owner_filter", owners: @owners, selected: owner_param[:owner].to_s %>
   <%= link_to deals_path(pipeline_param), class: "button" do %>
     <%= icon("list") %>
     <span>List</span>
@@ -31,7 +32,10 @@
 
   <div class="board">
     <% @columns.each do |column| %>
-      <%= render "deal_board/column", column: column, stages: @stages, active: column == active_column %>
+      <%= render "deal_board/column", column: column, stages: @stages, active: column == active_column,
+            board_empty: @board_empty, first: column == @columns.first %>
     <% end %>
   </div>
+
+  <%= render "deal_board/outcomes", lost_reasons: @lost_reasons %>
 </div>
