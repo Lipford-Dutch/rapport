@@ -15,7 +15,7 @@ class ContactCompanyOwnersTest < ApplicationSystemTestCase
     visit new_contact_path
     fill_in "First name", with: "Ada"
     assert_equal users(:owner).id.to_s, find_field("Owner").value
-    click_button "Create Contact"
+    click_button "Add contact"
     assert_text "Contact created."
     contact = Contact.order(:id).last
     assert_equal users(:owner), contact.owner
@@ -31,7 +31,7 @@ class ContactCompanyOwnersTest < ApplicationSystemTestCase
     visit new_company_path
     fill_in "Name", with: "Ada Works"
     select "None", from: "Owner"
-    click_button "Create Company"
+    click_button "Add company"
     assert_text "Company created."
     assert_nil Company.order(:id).last.owner
   end
