@@ -24,6 +24,22 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert created.member?
   end
 
+  test "the add form offers a role, Member by default, and adds an owner when asked" do
+    sign_in_as(users(:owner))
+    get users_path
+    assert_select "input[type=radio][name='user[role]'][value=member][checked]"
+    assert_select "input[type=radio][name='user[role]'][value=owner]:not([checked])"
+
+    post users_path, params: { user: { name: "Jo Park", email_address: "jo@example.com", role: "owner",
+                                       password: "password123", password_confirmation: "password123" } }
+    assert_redirected_to users_path
+    assert User.find_by!(email_address: "jo@example.com").owner?
+
+    post users_path, params: { user: { name: "Ann Lee", email_address: "ann@example.com", role: "admin",
+                                       password: "password123", password_confirmation: "password123" } }
+    assert User.find_by!(email_address: "ann@example.com").member?
+  end
+
   test "owner can reset a member password" do
     sign_in_as(users(:owner))
     member = users(:member)

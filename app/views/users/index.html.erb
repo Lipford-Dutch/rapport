@@ -1,6 +1,8 @@
 <% content_for :title, "Users" %>
 
-<%= render "shared/page_heading", title: "Users", subtitle: "Manage team accounts, passwords, and access." %>
+<%= render "shared/page_heading", title: "Users", subtitle: "Who can sign in. Owners also set up the workspace; members work in it." do %>
+  <%= link_to "Add a member", "#add-member", class: "button button--primary" %>
+<% end %>
 
 <section class="fact-group" aria-labelledby="users-list-heading">
   <div class="fact-group__head">
@@ -81,7 +83,7 @@
   </div>
 </section>
 
-<section class="fact-group" aria-labelledby="add-member-heading">
+<section class="fact-group" id="add-member" aria-labelledby="add-member-heading">
   <h2 id="add-member-heading" class="fact-group__title">Add a member</h2>
 
   <%= render "shared/form_errors", record: @new_user %>
@@ -107,6 +109,22 @@
       <div class="field">
         <%= form.label :password_confirmation, "Confirm password" %>
         <%= form.password_field :password_confirmation, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>
+      </div>
+
+      <div class="field">
+        <fieldset class="choice-input">
+          <legend class="field__label">Role</legend>
+          <% chosen = @new_user.role.presence_in(User::ROLES) || "member" %>
+          <label class="columns-form__option">
+            <%= form.radio_button :role, "member", checked: chosen == "member" %>
+            <span>Member</span>
+          </label>
+          <label class="columns-form__option">
+            <%= form.radio_button :role, "owner", checked: chosen == "owner" %>
+            <span>Owner</span>
+          </label>
+        </fieldset>
+        <p class="hint">Members work with contacts, companies, deals and tasks. Owners also manage users, settings and packs.</p>
       </div>
     </div>
 
