@@ -334,7 +334,9 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   board with no deals at all, where every column stays open with "No deals
   yet" and the first offers Add a deal. Cards sit on `surface-100` with
   `1px solid var(--line)` edges; the owner is the `xs` avatar alone (the name
-  in its `title` and for screen readers). Dragging moves a deal between
+  in its `title` and for screen readers); the footer's badges sit beside it
+  and wrap to a second line rather than overlap, with the menu at the right.
+  The board scrolls sideways inside itself; the page never does. Dragging moves a deal between
   stages; the card menu offers the same move, Mark as won and Mark as lost for
   keyboards and touch devices. After a move the card takes focus and a polite
   live region says "Moved *deal* to *stage*". An Owner select (Everyone, Mine,
