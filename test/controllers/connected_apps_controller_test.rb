@@ -32,6 +32,21 @@ class ConnectedAppsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/cairn|datum|techat|penciled|onq/i, response.body)
   end
 
+  test "the page offers two paths, permissions in sentences, and network settings under Advanced" do
+    sign_in_as(users(:owner))
+    get connected_apps_path
+    assert_response :success
+    assert_select "details.connect-path summary", text: /I have a code from the other app/
+    assert_select "details.connect-path summary", text: /Make a code for the other app/
+    assert_select "details.connect-path:not([open])", 2
+    assert_select "details.connect-path form[action=?]", connect_connected_apps_path
+    assert_select "details.connect-path form[action=?]", pairing_codes_connected_apps_path
+    assert_select "label", text: "See previews of the records linked to it"
+    assert_select "label .mono", false, "scope ids are not part of a label"
+    assert_select "details.advanced input[name=allow_private]", 2
+    assert_select "details.advanced input[name=server_origin]", 2
+  end
+
   test "the owner makes a pairing code, shown once with this install's origin" do
     sign_in_as users(:owner)
     assert_difference "LinkPairingCode.count", 1 do

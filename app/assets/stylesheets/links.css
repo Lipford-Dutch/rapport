@@ -20,3 +20,23 @@
 .linked-record__add[open] > summary { margin-bottom: var(--space-2); }
 .activity__link { margin: var(--space-1) 0 0; font: var(--type-meta); }
 .activity__link a { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Connected apps: two paths (I have a code / Make a code), each opening its own short form; network settings behind Advanced. */
+.connect-paths { display: grid; gap: var(--space-2); max-width: 680px; }
+.connect-path { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-100); }
+.connect-path[open] { border-color: var(--line-control); }
+.connect-path > summary, .advanced > summary { list-style: none; }
+.connect-path > summary::-webkit-details-marker, .advanced > summary::-webkit-details-marker { display: none; }
+.connect-path__choice { display: flex; align-items: flex-start; gap: var(--space-2); min-height: 44px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
+.connect-path__choice:hover { background: var(--surface-hover); }
+.connect-path__choice > span { display: grid; gap: 2px; }
+.connect-path__chevron, .advanced__chevron { flex: none; margin-top: 3px; color: var(--ink-muted); transition: transform var(--duration-fast) var(--ease-out); }
+.connect-path[open] .connect-path__chevron, .advanced[open] .advanced__chevron { transform: rotate(90deg); }
+.connect-path__form { padding: 0 var(--space-4) var(--space-4); }
+.advanced__summary { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; color: var(--ink-muted); font: var(--type-meta); cursor: pointer; }
+.advanced__summary:hover { color: var(--ink); }
+.advanced__chevron { margin-top: 0; }
+.advanced__body { display: grid; gap: var(--space-3); padding-top: var(--space-2); }
+@media (max-width: 640px), (pointer: coarse) {
+  .advanced__summary { min-height: 44px; }
+}

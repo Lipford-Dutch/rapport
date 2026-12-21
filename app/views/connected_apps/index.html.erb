@@ -1,6 +1,10 @@
 <% content_for :title, "Connected apps" %>
 
-<%= render "shared/page_heading", title: "Connected apps", subtitle: "Pair this install with another app so each can show previews of the other's records and send it updates. Nothing is shared until you pair." %>
+<%= render "shared/page_heading", title: "Connected apps", subtitle: "Pair this install with another app so each can show previews of the other's records and send it updates. Nothing is shared until you pair." do %>
+  <% if @local_origin %>
+    <%= link_to "Connect an app", "#connect", class: "button button--primary" %>
+  <% end %>
+<% end %>
 
 <% if @origin_problem %>
   <div class="flash flash--alert" role="alert"><%= icon("circle-alert") %><span><%= @origin_problem %></span></div>
@@ -88,38 +92,53 @@
 </section>
 
 <% if @local_origin %>
-  <section class="fact-group" aria-labelledby="connect-heading">
+  <section class="fact-group" id="connect" aria-labelledby="connect-heading">
     <h2 id="connect-heading" class="fact-group__title">Connect an app</h2>
-    <p class="hint">Paste the other app's address and the pairing code its owner made for you.</p>
-    <%= form_with url: connect_connected_apps_path, class: "form" do %>
-      <div class="form-grid">
-        <div class="field">
-          <%= label_tag :origin, "App address" %>
-          <%= url_field_tag :origin, nil, required: true, placeholder: "https://app.example.com", class: "input" %>
-        </div>
-        <div class="field">
-          <%= label_tag :code, "Pairing code" %>
-          <%= text_field_tag :code, nil, required: true, placeholder: "ldpair_…", autocomplete: "off", class: "input mono" %>
-        </div>
-      </div>
-      <%= render "connected_apps/pairing_options", prefix: "connect" %>
-      <div class="actions">
-        <%= submit_tag "Connect", class: "button button--primary" %>
-      </div>
-    <% end %>
-  </section>
+    <p class="hint">One app makes a code and the other pastes it. Which side are you on?</p>
 
-  <section class="fact-group" aria-labelledby="pair-heading">
-    <h2 id="pair-heading" class="fact-group__title">Pair an app</h2>
-    <p class="hint">Make a one-use code for another app's owner to paste there with this install's address, <code><%= @local_origin %></code>.</p>
-    <% if @open_codes.any? %>
-      <p class="hint"><%= pluralize(@open_codes.size, "code") %> waiting to be used; each expires 10 minutes after it was made.</p>
-    <% end %>
-    <%= form_with url: pairing_codes_connected_apps_path, class: "form" do %>
-      <%= render "connected_apps/pairing_options", prefix: "pair" %>
-      <div class="actions">
-        <%= submit_tag "Make a pairing code", class: "button button--primary" %>
-      </div>
-    <% end %>
+    <div class="connect-paths">
+      <details class="connect-path" name="connect-path" id="connect-with-code">
+        <summary class="connect-path__choice">
+          <%= icon("chevron-right", size: :sm, class: "connect-path__chevron") %>
+          <span>
+            <strong>I have a code from the other app</strong>
+            <span class="hint">Its owner made a pairing code there and gave it to you.</span>
+          </span>
+        </summary>
+        <%= form_with url: connect_connected_apps_path, class: "form connect-path__form" do %>
+          <div class="field">
+            <%= label_tag :origin, "The other app's address" %>
+            <%= url_field_tag :origin, nil, required: true, placeholder: "https://app.example.com", class: "input" %>
+          </div>
+          <div class="field">
+            <%= label_tag :code, "Pairing code" %>
+            <%= text_field_tag :code, nil, required: true, placeholder: "ldpair_…", autocomplete: "off", class: "input mono" %>
+          </div>
+          <%= render "connected_apps/pairing_options", prefix: "connect" %>
+          <div class="actions">
+            <%= submit_tag "Connect", class: "button button--primary" %>
+          </div>
+        <% end %>
+      </details>
+
+      <details class="connect-path" name="connect-path" id="make-a-code"<%= " open" if @minted_code %>>
+        <summary class="connect-path__choice">
+          <%= icon("chevron-right", size: :sm, class: "connect-path__chevron") %>
+          <span>
+            <strong>Make a code for the other app</strong>
+            <span class="hint">You give the code and this install's address, <code><%= @local_origin %></code>, to the other app's owner.</span>
+          </span>
+        </summary>
+        <%= form_with url: pairing_codes_connected_apps_path, class: "form connect-path__form" do %>
+          <% if @open_codes.any? %>
+            <p class="hint"><%= pluralize(@open_codes.size, "code") %> waiting to be used; each expires 10 minutes after it was made.</p>
+          <% end %>
+          <%= render "connected_apps/pairing_options", prefix: "pair" %>
+          <div class="actions">
+            <%= submit_tag "Make a pairing code", class: "button button--primary" %>
+          </div>
+        <% end %>
+      </details>
+    </div>
   </section>
 <% end %>
