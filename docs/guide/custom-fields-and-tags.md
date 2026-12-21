@@ -15,7 +15,7 @@ has a type:
 | Text | One line of text. |
 | Long text | Several lines of text, shown with its line breaks. |
 | Number | A plain number. |
-| Currency | An amount, shown as `$1,234.56`. Type `1234.56` or `$1,234.56`. |
+| Currency | An amount, shown in the workspace currency, such as `$1,234.56`. Type the number, such as `1234.56`. |
 | Date | A date. |
 | Select | One choice from a list you set. |
 | Multi-select | Any number of choices from a list you set, ticked in the form and shown as chips. |

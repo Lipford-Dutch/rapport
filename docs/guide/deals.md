@@ -53,9 +53,10 @@ above it picks which.
 ## The list
 
 The deals list has tabs for **Open**, **Won**, **Lost** and **Archived**
-deals, then any [saved views](saved-views.md). It has the same Import,
-Export, Filter, Tag, Columns and Save view buttons as the
-[contact list](contacts-and-companies.md#the-lists).
+deals, then the **Views** menu of [saved views](saved-views.md). It has the
+same Filter, Tag, Columns and Save view buttons as the
+[contact list](contacts-and-companies.md#the-lists), and **Import CSV** and
+**Export CSV** in its **...** menu.
 
 Pick deals with the boxes beside their names to
 [change many at once](contacts-and-companies.md#changing-many-at-once). As
@@ -88,8 +89,8 @@ click opens it. A group with a value, or a required field, is always open.
 The **Stage** bar at the top shows how far the deal has come ("Stage 4 of 4 ·
 Negotiation"). Under it:
 
-- **Stage list**: pick any stage of the deal's pipeline and the deal moves
-  there at once.
+- **Move to stage**: pick any stage of the deal's pipeline and the deal
+  moves there at once.
 - **Advance to** *next stage*: one step forward. It is not shown at the last
   stage.
 - **Mark as won**.
@@ -151,7 +152,8 @@ stages it has that you do not, and leaves yours as they are.
 
 A second way of selling, such as renewals or projects, gets its own pipeline.
 Owners add one at the foot of the **Pipelines** page, under **Add a
-pipeline**: a name and its first stages, one per line. It belongs to no pack
+pipeline**: a **Name** and its **First stages**, one per line, then **Add
+pipeline**. It belongs to no pack
 and shows "made in rapport"; add, rename, reorder and hide its stages like any
 other. A pack can also add its own pipeline. When there is more than one, the
 board, the deals list, the new-deal form and Reports have a **pipeline

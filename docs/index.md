@@ -9,8 +9,9 @@ else holds your data.
 The core knows nothing about any one trade. A **pack**, a folder of plain
 files, shapes it to your line of work: the stages a deal goes through, the
 extra fields you keep, the views you look at, and message templates. Scripts
-and AI agents can read and change the same records through a command line
-and an MCP server.
+and AI agents can read and change the same records through a command line,
+an MCP server and a REST API. A desktop app runs it in its own window on one
+computer.
 
 ![The deal board with the general pack's sample data: four stages from Lead to Negotiation, each column with its deals, their contacts, values and owners](assets/screens/deal-board.png)
 
@@ -29,10 +30,10 @@ and an MCP server.
 
 - **Install it**
 
-    Put rapport on a computer with Docker, or run it on your laptop, then
-    create the owner's account and pick a pack.
+    Put rapport on a computer with Docker, run it on your laptop, or install
+    the desktop app, then create the owner's account and pick a pack.
 
-    [Install](DEPLOY.md) · [First run](getting-started/first-run.md)
+    [Install](DEPLOY.md) · [Desktop app](DESKTOP.md) · [First run](getting-started/first-run.md)
 
 - **Use it**
 
@@ -49,9 +50,10 @@ and an MCP server.
 
 - **Connect agents**
 
-    Work the CRM from a shell, or give an AI agent the MCP server.
+    Work the CRM from a shell, give an AI agent the MCP server, or call the
+    REST API with a token.
 
-    [Command line](reference/command-line.md) · [MCP](MCP.md)
+    [Command line](reference/command-line.md) · [MCP](MCP.md) · [REST API](API.md)
 
 </div>
 
@@ -66,14 +68,15 @@ and an MCP server.
 | Stage | One step of a pipeline. Won and lost are not stages: they are how a deal ends. |
 | Activity | A note, call, meeting or message logged on a contact, company or deal. |
 | Timeline | A record's activities, newest first. |
-| Task | Something to do by a date, owned by one member, often about a record. |
-| Custom field | An extra typed field (text, number, date or a choice) on contacts, companies or deals. |
+| Task | Something to do by a date (and, if you like, a time), owned by one member, often about a record. |
+| Custom field | An extra typed field (text, number, money, date, a choice, a link and more) on contacts, companies or deals. |
 | Tag | A short label on a record, such as `vip`. |
-| Saved view | A named list with its own filters, sort and columns, shown as a tab. |
-| Pack | A folder of plain files that adds pipelines, fields, views, templates and sample data. |
+| Saved view | A named list with its own filters, sort and columns, kept in the list's Views menu and the sidebar. |
+| Pack | A folder of plain files that adds pipelines, fields, views, templates, task schedules and sample data. |
 | Member | A person who signs in. Each is an owner or a member. |
 
 !!! note "Status"
-    rapport is at version 0.1.2, an early release. Every feature planned
-    for the first version is built and passes its tests on Linux and macOS,
-    but no real team has used it yet. Expect bugs, and keep backups.
+    The latest release of rapport is 0.2.3, an early one. Every feature
+    planned for the first version is built and passes its tests on Linux and
+    macOS, but no real team has used it yet. Expect bugs, and keep backups.
+    The [changelog](reference/changelog.md) lists each release.

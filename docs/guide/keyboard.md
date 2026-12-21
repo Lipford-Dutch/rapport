@@ -28,6 +28,10 @@ In the search box:
 | ++enter++ | Open the result, or the full results page from the box |
 | ++esc++ | Close search |
 
+In a record picker, such as **Contact** on a deal form or **About** on a
+task, the same ++arrow-down++, ++arrow-up++, ++enter++ and ++esc++ move
+through the matches, pick one and close the list.
+
 Every button and menu can also be reached with ++tab++ and used with
 ++enter++ or ++space++. On the deal board, each card's **...** menu moves the
 deal without dragging.

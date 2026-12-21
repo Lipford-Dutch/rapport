@@ -37,7 +37,9 @@ The auto-dealer pack turns rapport into a sales CRM for a car dealership.
   (started by hand, days 1, 2, 3, 7, 14, 30, 60 and 90) and **Sold
   follow-up** (starts when a deal is won, days 1, 3, 7, 30, 60 and 90).
 - **Sample data** for an invented store, Larkspur Motors: 11 companies, 64
-  contacts and 60 deals, 48 open across every stage, 6 won and 6 lost.
+  contacts and 60 deals, 48 open across every stage, 6 won and 6 lost, with
+  open tasks, logged calls, notes and messages, and stage history, all dated
+  from the day the sample is loaded.
 
 ## What it does not hold
 

@@ -5,7 +5,7 @@ Each account has one of two roles.
 
 | Role | Can |
 |---|---|
-| **Owner** | Everything a member can, plus permanently erasing contacts, companies or deals (with typed `DELETE <name>` confirmation), managing all team views, and managing **Users**, **Custom fields**, **Pipelines**, **Packs**, **Webhooks** and **Connected apps** under **Settings** in the sidebar. |
+| **Owner** | Everything a member can, plus permanently erasing contacts, companies or deals (with typed `DELETE <name>` confirmation), managing all team views, and managing **General**, **Users**, **Custom fields**, **Pipelines**, **Packs**, **Webhooks** and **Connected apps** under **Settings** in the sidebar. |
 | **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; create private or team views and manage their own views; use templates and search; make their own API tokens under **Settings**, **API & Agents**. |
 
 A member who opens a page only owners may use (from an old link, say) gets a
@@ -32,7 +32,9 @@ bin/rapport user add --name "Pat Lee" --email pat@example.com --role owner
 ```
 
 It asks for the password; passwords are never typed as part of the command.
-`bin/rapport user list` lists every account.
+`bin/rapport user list` lists every account, and `bin/rapport user role
+<email> owner|member`, `user deactivate <email>` and `user reactivate <email>`
+do what the buttons on the **Users** page do, with the same rules.
 
 ## Passwords
 
@@ -69,7 +71,10 @@ A browser stays signed in until it has gone 30 days unused. **Your account**
 
 ## Agents
 
-Scripts and AI agents do not sign in. They work through the
-[command line](../reference/command-line.md) and the [MCP server](../MCP.md)
-on the computer rapport runs on, acting for a named member (`--as`). Whatever
-they write is recorded under that member, with the agent's name beside it.
+Scripts and AI agents do not use the sign-in page. On the computer rapport
+runs on they work through the [command line](../reference/command-line.md)
+and the [MCP server](../MCP.md), acting for a named member (`--as`). From
+anywhere else they use an API token a member makes under **Settings**,
+**API & Agents**, for the [REST API](../API.md), the remote MCP endpoint or
+the command line after `bin/rapport login`, and act as that member. Whatever
+they write is recorded under the member, with the agent's name beside it.

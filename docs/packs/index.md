@@ -9,7 +9,10 @@ folder of plain files, YAML, Markdown and CSV, that can hold:
 - **Custom fields** for contacts, companies and deals, in groups.
 - **Saved views**: the lists people in that trade look at every day.
 - **Message templates** for emails, texts, calls and notes.
-- **Sample data**: invented companies, contacts and deals to try it with.
+- **Task schedules**: follow-up cadences, a task for each step.
+- **Sample data**: invented companies, contacts and deals to try it with,
+  with open tasks, timeline entries and stage history dated from the day the
+  sample is loaded, so Today and Reports have something to show at once.
 
 A pack never runs code and never changes how the app looks. Installing one
 only adds; it never deletes anything.

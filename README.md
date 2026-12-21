@@ -7,7 +7,7 @@ plain files shapes it to one.
 
 Documentation: <https://lipfordutch.com/rapport/docs/> (built from [docs/](docs/)).
 
-![The deal board with the auto-dealer pack's invented sample store: ten pipeline stages from Lead received onward, each with its deals](docs/images/deal-board.png)
+![The deal board with the auto-dealer pack's invented sample store: the Road to the sale pipeline from Lead received onward, an owner filter, and each stage's deals with their values and owners](docs/images/deal-board.png)
 
 ## Industry packs
 
@@ -34,7 +34,7 @@ Two packs ship with rapport:
   [SOURCES.md](packs/auto-dealer/SOURCES.md).
 
 Choose a pack on the first-run screen, on the Packs page, or with
-`bin/rapport pack install <dir> [--sample] [--primary]`. Writing your own:
+`bin/rapport pack install <name|dir> [--sample] [--primary]`. Writing your own:
 [docs/PACKS.md](docs/PACKS.md).
 
 ## Quick start on localhost
@@ -58,6 +58,14 @@ The first visit asks for the owner account and offers the sample data. Later,
 live (default `storage/`), and "today" for due dates follows `RAPPORT_TIME_ZONE`,
 then `TZ`, then your machine's time zone (falling back to UTC).
 
+## Desktop app
+
+For one computer, the desktop app for macOS (Apple silicon), Windows and
+Linux runs rapport in its own window with nothing else to install, and can
+also open a rapport server you run elsewhere. Download it from the
+[latest release](https://github.com/Lipford-Dutch/rapport/releases/latest);
+see [docs/DESKTOP.md](docs/DESKTOP.md).
+
 ## Quick start in Docker
 
 ```bash
@@ -70,7 +78,7 @@ front of it. [docs/DEPLOY.md](docs/DEPLOY.md) goes from a clean machine to a
 signed-in session over HTTPS through a Cloudflare Tunnel, with notes for Caddy
 and nginx, updating, and backup and restore.
 
-## Agents: CLI and MCP
+## Agents: CLI, MCP and the REST API
 
 `bin/rapport` reads and writes the same records as the web UI, through the
 same rules, so a script or an agent with a shell can work the CRM:
@@ -88,15 +96,21 @@ bin/rapport pack install packs/auto-dealer --primary
 `bin/rapport mcp` runs a local stdio [MCP](https://modelcontextprotocol.io)
 server for agents such as Claude Code or Codex: search, list and read records,
 and (when started `--as` a team member) create and update them, with every
-write attributed to that member. There are no API tokens or remote endpoints in
-v1. See [docs/MCP.md](docs/MCP.md).
+write attributed to that member. See [docs/MCP.md](docs/MCP.md).
+
+From another computer, an agent or script uses an API token a member makes
+under **Settings**, **API & Agents**: the same tools over HTTP at `/mcp`, a
+[REST API](docs/API.md) at `/api/v1`, signed outgoing and incoming webhooks,
+and `bin/rapport login` to point the command line at a server. Whatever a
+token writes is recorded as its member's.
 
 ## Status
 
 v1 is feature-complete: every feature marked v1 in
 [docs/PLAN.md](docs/PLAN.md) §3 passes `scripts/accept.sh` on Linux and macOS.
-The current release is 0.1.2 (2026-12-05; the first was 0.1.0), and
-[CHANGELOG.md](CHANGELOG.md) lists what it contains. It is new and no team has
+The latest release is 0.2.3 (2026-12-15; the first was 0.1.0), and
+[CHANGELOG.md](CHANGELOG.md) lists what each release contains and what is on
+`main` since. It is new and no team has
 used it for real work yet, so expect bugs and keep backups. The auto-dealer pack is
 built from published sources and untested with a dealership. Not in v1:
 sending email or SMS, a hosted service, mobile apps. New to Rails? Start with

@@ -19,8 +19,9 @@ rule; this page is the walk-through.
 
 ## Importing in the app
 
-Press **Import** above the contacts, companies or deals list. There are three
-steps:
+Open the **...** menu above the contacts, companies or deals list and choose
+**Import CSV** (on a new install, **Import CSV** on Today's **Get started**
+panel does the same). There are three steps:
 
 1. **Upload**: pick the record type and the CSV file, and press **Upload and
    map columns**.
@@ -52,9 +53,10 @@ bin/rapport import contacts customers.csv
 
 ## Exporting
 
-**Export** above any list (contacts, companies, deals, tasks) downloads a CSV
-of exactly what the list shows: the tab or saved view, the filters on top of
-it, its sort, and any custom columns you added.
+**Export CSV** in the **...** menu above the contacts, companies and deals
+lists, and **Export** on the Tasks page, download a CSV of exactly what the
+list shows: the tab or saved view, the filters on top of it, its sort, and the
+columns you chose.
 
 From the command line, `bin/rapport export contacts` writes every active
 contact with every custom field; `--json` writes JSON, `--all` adds archived

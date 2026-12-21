@@ -9,8 +9,8 @@ Amounts are written in the workspace currency
 
 ## Choosing what to look at
 
-- **Pipeline**: with more than one pipeline, tabs at the top pick which one.
-  The main pipeline is shown first.
+- **Pipeline**: with more than one pipeline, the **Pipeline** select in the
+  heading picks which one. The main pipeline is shown first.
 - **Period**: **Last 30 days**, **Last 90 days** (the default),
   **Last 12 months** or **All time**. The period counts deals by the day they
   were won or lost, and activities by the day they happened. The open
