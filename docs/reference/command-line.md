@@ -7,6 +7,8 @@ accounts, installs packs and takes backups.
 
 It works on the data directly, with no sign-in: anyone who can run it has
 full control, so keep that computer's accounts to the people who should.
+After [`login`](#local-and-remote-mode) it can work on a rapport server
+instead, through the API.
 
 From the rapport folder:
 
@@ -20,6 +22,11 @@ With Docker, run each command inside the container:
 docker compose exec rapport bin/rapport help
 ```
 
+The image sets `RAPPORT_LOCAL=1`, so a command in the container always works
+on the container's data, even though `RAPPORT_URL` is set for the app's own
+links. Each command that works on the local data folder says which folder on
+standard error (`rapport: using the local data folder /data`).
+
 It uses `RAPPORT_DATA` if set (see [Settings](settings.md)). Each command
 prints its own usage with `--help`.
 
@@ -28,17 +35,20 @@ prints its own usage with `--help`.
 | Code | Means |
 |---|---|
 | 0 | It worked. |
-| 1 | It failed, for example a restore that would replace data without `--force`. |
-| 2 | The command was typed wrong: an unknown option or a missing argument (including a missing `--as` / `RAPPORT_USER` on a write). |
+| 1 | It failed, for example a restore that would replace data without `--force`, a restore while the app or an MCP server runs, or a `login` to a server that is not rapport. |
+| 2 | The command was typed wrong: an unknown option, a missing argument (including a missing `--as` / `RAPPORT_USER` on a write), a `--limit` outside 1 to 200, an empty search, or a local-only command run in remote mode. |
 | 3 | Something named was not found: a record id, a file, a saved view key, or an unknown or deactivated member. |
 | 4 | The input was refused: a record that does not validate, a bad pack, a damaged backup, an import row that failed. |
 | 5 | Remote authentication or authorization failed (`401`/`403`) or token-origin pinning refused a cross-host request. |
 
-## Remote mode (`login`, `logout`, `whoami`)
+## Local and remote mode
 
-When `RAPPORT_URL` is set or a profile is saved in `~/.config/rapport/config.toml`
-(override with `RAPPORT_CONFIG`), `bin/rapport` skips booting Rails and talks
-directly to `/api/v1` over stdlib `Net::HTTP`:
+With no login, every command works on the local data folder (`RAPPORT_DATA`,
+else `storage/`). After `bin/rapport login`, or with `RAPPORT_URL` **and**
+`RAPPORT_TOKEN` set, record commands work on that server instead: `bin/rapport`
+skips booting Rails and talks to `/api/v1`. The profile is saved in
+`~/.config/rapport/config.toml` (override with `RAPPORT_CONFIG`), readable by
+you only.
 
 ```sh
 bin/rapport login --url https://crm.example.com --token rap_YOUR_TOKEN
@@ -48,10 +58,24 @@ bin/rapport events list --since-id 0 --types "deal.*" --json
 bin/rapport logout
 ```
 
+`login` saves nothing unless the server answers `/api/v1/me` as rapport does,
+with the member's email; otherwise it exits `1`. A plain `http://` address to
+another computer prints a warning, since the token would cross the network
+unencrypted.
+
+`RAPPORT_URL` on its own, with no token and no saved login, never means remote
+mode: a server sets it for its own links.
+
+These commands work only on the local data folder, and `bin/rapport help`
+marks them with `*`: `import`, `export`, `backup`, `restore`, `pack`, `user`,
+`token` and `mcp`, and `merge` and `erase` on records. In remote mode they
+refuse with exit code `2` rather than quietly change local data. Run one with
+`RAPPORT_LOCAL=1` to use the local data folder anyway, or `bin/rapport logout`
+to stop using the server.
+
 Saved tokens are origin-pinned (`scheme://host:port`): overriding `RAPPORT_URL`
 to a different host without an explicit `RAPPORT_TOKEN` exits with code `5`
-rather than sending your saved token to another server. Set `RAPPORT_LOCAL=1`
-to force local database mode.
+rather than sending your saved token to another server.
 
 Additional CLI parity commands (supported in both local and remote modes):
 
@@ -95,9 +119,12 @@ bin/rapport contacts create [--as EMAIL] [--set key=value ...] [--json-input] [-
 bin/rapport contacts update <id> [--as EMAIL] [--set key=value ...] [--json-input] [--json]
 ```
 
-- `list` shows active records; `--all` adds archived ones (and, for tasks,
-  done ones). `--view` uses a saved view's filters and sort. `--json` prints
-  JSON instead of tab-separated lines.
+- `list` shows active records, 50 at a time (`--limit` up to 200). When there
+  are more it says so on standard error with the `--offset` of the next page.
+  `--all` lists every record, archived ones too (and, for tasks, done ones),
+  page after page. `--view` uses a saved view's filters and sort. `--json`
+  prints JSON instead of tab-separated lines. Local and remote lists print the
+  same lines: a contact's company, a deal's contact and stage by name.
 - `create` and `update` take fields as `--set key=value`, a custom field as
   `--set custom.<key>=value`, and tags as `--set tags=vip,new` (this replaces
   the record's tags). `--json-input` reads one JSON object from standard input
@@ -122,7 +149,8 @@ schedules, files, tags and, for a company, its contacts) to the record given
 by `--into`, fills that record's blank fields, writes the duplicate's other
 values and notes into its notes, then deletes the duplicate, as the web page
 does. `--dry-run` prints the plan and changes nothing. It runs on the local
-data folder only, not against a remote `RAPPORT_URL`.
+data folder only: in remote mode it refuses (see
+[Local and remote mode](#local-and-remote-mode)).
 
 ### Erasing a record permanently (owners only)
 
@@ -139,7 +167,7 @@ earlier event, webhook delivery and connected-app outbox payloads, notifying
 connected apps that the link was removed, and emitting a minimal non-PII
 `*.erased` event. Requires an active workspace owner (`--as` or
 `RAPPORT_USER`) and an exact case-insensitive match for `DELETE <name>`. Runs
-only against the local data folder, never against a remote `RAPPORT_URL`.
+only against the local data folder, never in remote mode.
 
 A new deal without a stage starts in the main pipeline's first stage.
 `--set expected_close_on=2026-06-30` sets the day it should close.
@@ -176,7 +204,8 @@ bin/rapport search --rebuild
 
 Searches contacts, companies, deals, activities and tasks, best match first, as the
 [search box](../guide/search.md) does. Archived records are included and
-marked. `--rebuild` fills the search index again from the records.
+marked. An empty query is refused. `--rebuild` fills the search index again
+from the records.
 
 ## import and export
 
@@ -195,19 +224,27 @@ See [Import and export](../guide/import-export.md) and the
 bin/rapport user add --name <name> --email <email> [--role owner|member]
 bin/rapport user list [--json]
 bin/rapport user passwd <email>
+bin/rapport user role <email> owner|member
+bin/rapport user deactivate <email>
+bin/rapport user reactivate <email>
 ```
 
 Passwords are read from a prompt or standard input, never from the command
-line. See [Members and roles](../guide/members.md).
+line. The first account is an owner unless `--role` says otherwise; later ones
+are members. `role`, `deactivate` and `reactivate` follow the Users page's
+rules: the last active owner cannot be made a member or deactivated, and
+deactivating ends the member's sessions and revokes their API tokens. See [Members and roles](../guide/members.md).
 
 ## pack
 
 ```sh
 bin/rapport pack list
 bin/rapport pack validate <dir>
-bin/rapport pack install <dir> [--sample] [--primary] [--force]
+bin/rapport pack install <name|dir> [--sample] [--primary] [--force]
 bin/rapport pack export <dir> [--force] [--name <name>]
 ```
+
+`install` takes a pack's name as `pack list` shows it, or a pack's folder.
 
 See [Installing a pack](../packs/installing.md) and the
 [pack format reference](../PACKS.md).
@@ -220,7 +257,20 @@ bin/rapport restore <file.tar.gz> [--force] [--keep-connections]
 bin/rapport restore - [--force] [--keep-connections]
 ```
 
-See [Backup and restore](../getting-started/backup.md).
+A restore is refused while the app or a `bin/rapport mcp` server runs on the
+same data folder, and names what is running. See
+[Backup and restore](../getting-started/backup.md).
+
+## token
+
+```sh
+bin/rapport token create --user <email> --name <name> [--agent <label>] [--read-only] [--expires <date|time|Nd>] [--json]
+bin/rapport token list [--user <email>] [--all] [--json]
+bin/rapport token revoke <id> [--json]
+```
+
+`--expires` takes a date (`2027-01-01`, the start of that day), an ISO 8601
+time or a number of days (`30d`); a time already past is refused.
 
 ## mcp
 
