@@ -319,6 +319,7 @@ Rails.application.routes.draw do
       post "schedule_runs/:id/stop" => "schedule_runs#stop"
       post "bulk" => "bulk#create"
       get "events" => "events#index"
+      match "*path" => "base#not_found", via: :all
     end
   end
 

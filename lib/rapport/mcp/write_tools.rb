@@ -427,10 +427,16 @@ module Rapport
       end
 
       def merge_attributes(fields, extra, custom:, tags:)
+        if !fields.nil? && !fields.is_a?(Hash)
+          raise Rapport::Records::ValidationError.new("fields must be an object")
+        end
+
         attrs = {}
         attrs.merge!(extra.transform_keys(&:to_s)) if extra.is_a?(Hash)
         attrs.merge!(fields.transform_keys(&:to_s)) if fields.is_a?(Hash)
-        attrs["custom"] = custom.transform_keys(&:to_s) if custom.is_a?(Hash)
+        unless custom.nil?
+          attrs["custom"] = custom.is_a?(Hash) ? custom.transform_keys(&:to_s) : custom
+        end
         attrs["tags"] = tags unless tags.nil?
         attrs
       end

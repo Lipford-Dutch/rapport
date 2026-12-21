@@ -17,7 +17,7 @@ class Activity < ApplicationRecord
   normalizes :body, with: ->(v) { v.strip }
   normalizes :agent_name, with: ->(v) { v.strip.presence }
 
-  before_validation { self.occurred_at ||= Time.current }
+  before_validation :default_occurred_at
 
   validates :kind, inclusion: { in: KINDS }
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }
@@ -25,6 +25,7 @@ class Activity < ApplicationRecord
   validates_length_when_changed :body, maximum: LONG_TEXT_MAX
   validates_length_when_changed :agent_name, maximum: SHORT_TEXT_MAX
   validates :link_url, format: { with: %r{\Ahttps?://[^\s]+\z} }, length: { maximum: 2048 }, allow_nil: true
+  validate :occurred_at_is_a_timestamp
   validate :system_entry_unchanged, on: :update
   validate :pinned_limit, if: -> { pinned_at.present? && will_save_change_to_pinned_at? }
 
@@ -114,6 +115,18 @@ class Activity < ApplicationRecord
 
   def search_body
     body
+  end
+
+  def default_occurred_at
+    self.occurred_at = Time.current if occurred_at.nil? && occurred_at_before_type_cast.blank?
+  end
+
+  def occurred_at_is_a_timestamp
+    raw = occurred_at_before_type_cast
+    return if raw.blank?
+    return if occurred_at.present? && (raw.is_a?(Time) || raw.is_a?(DateTime) || raw.is_a?(ActiveSupport::TimeWithZone) || raw.is_a?(Date) || raw.is_a?(String))
+
+    errors.add(:occurred_at, "is not a valid timestamp")
   end
 
   # A system entry is the record of what happened to a deal; nobody edits it.

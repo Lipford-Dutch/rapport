@@ -31,7 +31,9 @@ module Rapport
           - Send `Authorization: Bearer <token>` on every `/mcp` and `/api/v1` request.
           - Records are **archived, never deleted** (except member-written activities, which may be deleted by their author or an owner).
           - Deals change stage through `move` / `advance` and close through `win` / `lose` / `reopen`; never set `stage_id` or `status` directly in an update.
-          - Pass `Idempotency-Key: <unique-key>` on mutating `/api/v1` requests when retrying.
+          - Pass `Idempotency-Key: <unique-key>` on mutating `/api/v1` requests when retrying (concurrent in-progress duplicates return `409`; completed keys replay with `Idempotency-Replayed: true`).
+          - JSON request bodies on `/api/v1` and `/mcp` are limited to 1 MiB (`413` if exceeded); rate limits apply per member across all tokens (`429`).
+          - When polling `/api/v1/events`, store both `next_since_id` and `epoch` (also in `/api/v1/me`). If `epoch` changes after a backup restore, reset `since_id` to `0` or re-sync from list endpoints.
         HEADER
 
         sections << format_pipelines(schema[:pipelines])

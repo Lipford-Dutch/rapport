@@ -49,7 +49,7 @@ codex mcp add rapport --url https://crm.example.com/mcp --bearer-token-env-var R
 }
 ```
 
-Pre-transport authentication (`401`), authorization (`403`), and rate-limit (`429`) errors return valid JSON-RPC 2.0 error frames. Read-only tokens (`access_level: "read_only"`) omit every write tool from `tools/list` and refuse write calls.
+Pre-transport authentication (`401`), authorization (`403`), payload-size (`413`, 1 MiB limit), and per-member rate-limit (`429`) errors return valid JSON-RPC 2.0 error frames. Read-only tokens (`access_level: "read_only"`) omit every write tool from `tools/list` and refuse write calls.
 
 ## Starting the local stdio server
 

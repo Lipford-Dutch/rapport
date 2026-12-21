@@ -131,10 +131,19 @@ class BulkEdit
       found
     end
 
-    # Comma-separated, as in a record's Tags field, so "a, b" is two tags and
-    # no tag ever holds a comma.
+    # Accepts a comma-separated string or an array of tag strings.
     def tag_names
-      @tag_names ||= @tag.to_s.split(",").map { |name| Tag.normalize_name(name) }.reject(&:blank?).uniq
+      @tag_names ||= begin
+        raw_items = case @tag
+        when Array
+          @tag.flat_map { |item| item.is_a?(String) ? item.split(",") : raise(Invalid, "Tags must be strings.") }
+        when String, nil
+          @tag.to_s.split(",")
+        else
+          raise Invalid, "Tags must be strings."
+        end
+        raw_items.map { |name| Tag.normalize_name(name) }.reject(&:blank?).uniq
+      end
     end
 
     def new_owner

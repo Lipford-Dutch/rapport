@@ -12,6 +12,20 @@ module Api
       before_action :require_write_access!, unless: :read_only_request?
       around_action :handle_idempotency_key, if: :idempotent_request?
 
+      skip_before_action :authenticate_api_token!, only: :not_found
+      skip_before_action :enforce_api_rate_limit, only: :not_found
+      skip_before_action :require_write_access!, only: :not_found
+      skip_around_action :handle_idempotency_key, only: :not_found
+
+      def not_found
+        render_problem(
+          status: :not_found,
+          title: "Not Found",
+          detail: "No API endpoint matches #{request.request_method} #{request.path}.",
+          type: "urn:rapport:problem:not_found"
+        )
+      end
+
       rescue_from Rapport::Records::NotFound, ActiveRecord::RecordNotFound do |e|
         render_problem(status: :not_found, title: "Not Found", detail: e.message, type: "urn:rapport:problem:not_found")
       end
@@ -84,54 +98,52 @@ module Api
             raw_body: request.raw_post
           )
 
-          existing = Current.api_token.idempotency_keys.find_by(idempotency_key: key)
-          if existing && existing.expires_at <= Time.current
-            existing.destroy
-            existing = nil
-          end
+          reservation = ApiIdempotencyKey.reserve!(
+            api_token: Current.api_token,
+            idempotency_key: key,
+            http_method: request.request_method,
+            request_path: request.path,
+            request_fingerprint: fingerprint
+          )
 
-          if existing
-            if existing.request_fingerprint != fingerprint
-              render_problem(
-                status: :unprocessable_content,
-                title: "Idempotency-Key Conflict",
-                detail: "Idempotency-Key was already used with a different request method, path, or payload.",
-                type: "urn:rapport:problem:idempotency_conflict"
-              )
-              return
-            end
-
+          case reservation.state
+          when :conflict
+            render_problem(
+              status: :unprocessable_content,
+              title: "Idempotency-Key Conflict",
+              detail: "Idempotency-Key was already used with a different request method, path, or payload.",
+              type: "urn:rapport:problem:idempotency_conflict"
+            )
+            return
+          when :in_progress
+            render_problem(
+              status: :conflict,
+              title: "Request In Progress",
+              detail: "A request with this Idempotency-Key is already in progress.",
+              type: "urn:rapport:problem:idempotency_in_progress"
+            )
+            return
+          when :replay
+            existing = reservation.record
             response.headers["Idempotency-Replayed"] = "true"
             render plain: existing.response_body, status: existing.response_status, content_type: existing.response_content_type
             return
           end
 
-          yield
-
-          return if response.status >= 500
-
-          Current.api_token.idempotency_keys.create!(
-            idempotency_key: key,
-            http_method: request.request_method,
-            request_path: request.path,
-            request_fingerprint: fingerprint,
-            response_status: response.status,
-            response_content_type: response.media_type.presence || "application/json",
-            response_body: response.body.to_s,
-            expires_at: ApiIdempotencyKey::TTL.from_now
-          )
-        rescue ActiveRecord::RecordNotUnique
-          replayed = Current.api_token.idempotency_keys.find_by(idempotency_key: key)
-          if replayed && replayed.request_fingerprint == fingerprint
-            response.headers["Idempotency-Replayed"] = "true"
-            render plain: replayed.response_body, status: replayed.response_status, content_type: replayed.response_content_type
-          else
-            render_problem(
-              status: :unprocessable_content,
-              title: "Idempotency-Key Conflict",
-              detail: "Idempotency-Key was already used with a different request.",
-              type: "urn:rapport:problem:idempotency_conflict"
-            )
+          record = reservation.record
+          completed = false
+          begin
+            yield
+            if response.status < 500
+              record.complete!(
+                status: response.status,
+                content_type: response.media_type.presence || "application/json",
+                body: response.body.to_s
+              )
+              completed = true
+            end
+          ensure
+            record.release! unless completed
           end
         end
 
@@ -164,6 +176,15 @@ module Api
           )
         end
 
+        def render_payload_too_large(limit)
+          render_problem(
+            status: :content_too_large,
+            title: "Payload Too Large",
+            detail: "Request body exceeds the #{limit} byte limit.",
+            type: "urn:rapport:problem:payload_too_large"
+          )
+        end
+
         def render_problem(status:, title:, detail:, type: nil, errors: nil)
           code = Rack::Utils.status_code(status)
           payload = {
@@ -180,39 +201,21 @@ module Api
         def parse_pagination(default_limit: Rapport::Records::DEFAULT_LIMIT)
           limit = params[:limit].present? ? params[:limit].to_i : default_limit
           limit = limit.clamp(1, Rapport::Records::MAX_LIMIT)
-          offset = if params[:cursor].present?
-            decode_cursor(params[:cursor])
+          if params[:cursor].present?
+            [ limit, 0, Rapport::Records::Keyset.decode(params[:cursor]) ]
           elsif params[:offset].present?
-            [ params[:offset].to_i, 0 ].max
+            [ limit, [ params[:offset].to_i, 0 ].max, nil ]
           else
-            0
+            [ limit, 0, nil ]
           end
-          [ limit, offset ]
         end
 
-        def encode_cursor(offset)
-          Base64.urlsafe_encode64(JSON.generate({ offset: offset }), padding: false)
-        end
-
-        def decode_cursor(raw)
-          decoded = Base64.urlsafe_decode64(raw.to_s)
-          data = JSON.parse(decoded)
-          offset = data.is_a?(Hash) ? data["offset"] : nil
-          unless offset.is_a?(Integer) && offset >= 0
-            raise Rapport::Records::ValidationError.new("Invalid pagination cursor")
-          end
-
-          offset
-        rescue ArgumentError, JSON::ParserError
-          raise Rapport::Records::ValidationError.new("Invalid pagination cursor")
-        end
-
-        def render_list(result, limit:, offset:)
+        def render_list(result, limit:)
           render json: {
             data: result.rows,
             pagination: {
               limit: limit,
-              next_cursor: result.has_more ? encode_cursor(offset + limit) : nil,
+              next_cursor: result.has_more ? result.next_cursor : nil,
               has_more: result.has_more
             },
             notes: result.notes

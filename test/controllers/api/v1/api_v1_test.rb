@@ -267,6 +267,7 @@ class ApiV1Test < ActionDispatch::IntegrationTest
     api_routes = Rails.application.routes.routes.filter_map do |r|
       path = r.path.spec.to_s.sub(/\(\.:format\)\z/, "")
       next unless path.start_with?("/api/v1/")
+      next if path == "/api/v1/*path"
 
       path.gsub(/:(\w+)/, '{\1}')
     end.uniq

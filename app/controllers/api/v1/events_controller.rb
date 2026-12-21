@@ -11,9 +11,12 @@ module Api
         limit = limit.clamp(1, MAX_LIMIT)
 
         scope = DomainEvent.ordered
-        if params[:since_id].present?
-          since_id = parse_since_id(params[:since_id])
-          scope = scope.since(since_id)
+        since_id = if params[:since_id].present?
+          parsed = parse_since_id(params[:since_id])
+          scope = scope.since(parsed)
+          parsed
+        else
+          0
         end
         if params[:types].present?
           scope = scope.matching_types(params[:types])
@@ -22,9 +25,10 @@ module Api
         fetched = scope.limit(limit + 1).to_a
         has_more = fetched.size > limit
         events = fetched.first(limit)
-        next_since_id = events.last&.id
+        next_since_id = events.last&.id || since_id
 
         render json: {
+          epoch: Rapport::Api.events_epoch,
           data: events.map(&:to_cli_hash),
           pagination: {
             limit: limit,

@@ -22,7 +22,8 @@ module Api
           instance: {
             version: Rapport::VERSION,
             base_url: request.base_url,
-            time_zone: Time.zone.name
+            time_zone: Time.zone.name,
+            events_epoch: Rapport::Api.events_epoch
           }
         }
       end

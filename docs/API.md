@@ -34,7 +34,8 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 - Every active member can create unlimited personal tokens (`read_only` or `read_write`, optional `agent_label` and expiration).
 - Owners can view and revoke any token across the workspace.
 - Deactivating a user automatically revokes all of their active tokens.
-- Requests are rate-limited (default 300/min per token, configurable via `RAPPORT_API_RATE_LIMIT`).
+- Requests are rate-limited (default 300/min per member across all of that member's tokens, configurable via `RAPPORT_API_RATE_LIMIT`).
+- JSON request bodies on `/api/v1` and `/mcp` are limited to 1 MiB (rejected on `Content-Length` with `413` before parsing; file uploads keep their own 25 MB per-file limit).
 
 ## Public discovery & dynamic documentation
 
@@ -44,9 +45,10 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 
 ## Errors, pagination & idempotency
 
-- **Errors**: RFC 9457 `application/problem+json` with `type`, `title`, `status`, `detail`, `instance`, and optional `errors`.
-- **Pagination**: List endpoints return `{ data, pagination: { limit, next_cursor, has_more }, notes }` using opaque Base64 cursors (`?limit=50&cursor=<token>`).
-- **Idempotency**: Pass `Idempotency-Key: <unique-key>` on any mutating request (`POST`, `PATCH`, `PUT`, `DELETE`). Request JSON bodies are canonicalized before fingerprinting so key ordering or whitespace differences replay cleanly with `Idempotency-Replayed: true`, while reusing a key with a different payload returns `422`.
+- **Errors**: Every `/api/v1/*` error — including unknown paths or methods (`404`), malformed JSON (`400`), oversized request bodies (`413`), malformed cursors or validation failures (`422`), concurrent idempotency conflicts (`409`), and rate limits (`429`) — returns RFC 9457 `application/problem+json` with `type`, `title`, `status`, `detail`, `instance`, and optional `errors`.
+- **Pagination**: List endpoints (and `/api/v1/companies/:id/timeline`) return `{ data, pagination: { limit, next_cursor, has_more }, notes }` using opaque Base64 **keyset** cursors (`?limit=50&cursor=<token>`). Keyset cursors never skip or repeat records when an item is archived, merged, or erased between pages, including under saved-view sorts. Legacy offset cursors remain accepted for one release.
+- **Idempotency**: Pass `Idempotency-Key: <unique-key>` on any mutating request (`POST`, `PATCH`, `PUT`, `DELETE`). The key is reserved before the action runs: a second concurrent request with the same key and body receives `409` (`application/problem+json`) while the first is in progress. Once the first finishes, replays return the stored response with `Idempotency-Replayed: true`. Request JSON bodies are canonicalized before fingerprinting; reusing a key with a different method, path, or payload returns `422`.
+- **Events feed (`GET /api/v1/events`)**: Returns `{ epoch, data, pagination: { limit, next_since_id, has_more } }`. When a page is empty, `next_since_id` echoes the `since_id` you passed (or `0` when omitted), never `null`. `epoch` (also exposed at `GET /api/v1/me` under `instance.events_epoch`) changes whenever the database is restored from backup. Poll clients should store `epoch` alongside `since_id`; if `epoch` changes, discard the old `since_id` (reset to `0` or re-sync state from list endpoints) because event IDs may have rewound.
 
 ## Endpoints
 

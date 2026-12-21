@@ -112,6 +112,7 @@ module Rapport
         end
 
         validate_custom_keys!(type, attrs["custom"], errors) if attrs.key?("custom") && EXTENSIBLE_MODELS.key?(type)
+        validate_tags!(attrs["tags"], errors) if attrs.key?("tags") && EXTENSIBLE_MODELS.key?(type)
 
         raise ValidationError.new(errors) if errors.any?
       end
@@ -157,10 +158,14 @@ module Rapport
         "#{key} is not a settable field on #{type}"
       end
 
+      def hash_like?(value)
+        value.is_a?(Hash) || value.is_a?(ActionController::Parameters)
+      end
+
       def validate_custom_keys!(type, raw_custom, errors)
         return if raw_custom.nil?
 
-        unless raw_custom.respond_to?(:to_h)
+        unless hash_like?(raw_custom)
           errors << "custom must be an object of key/value pairs"
           return
         end
@@ -183,8 +188,16 @@ module Rapport
         end
       end
 
+      def validate_tags!(raw_tags, errors)
+        return if raw_tags.nil? || raw_tags.is_a?(String)
+        return if raw_tags.is_a?(Array) && raw_tags.all? { |item| item.is_a?(String) }
+
+        errors << "tags must be an array of strings or a comma-separated string"
+      end
+
       def stringify_attrs(raw_attrs)
-        return {} unless raw_attrs.respond_to?(:to_h)
+        return {} if raw_attrs.nil?
+        raise ValidationError.new("Attributes must be a JSON object") unless hash_like?(raw_attrs)
 
         raw_attrs.to_h.transform_keys(&:to_s)
       end
@@ -195,7 +208,7 @@ module Rapport
       end
 
       def assign_extensions(record, attrs)
-        if record.respond_to?(:custom_fields=) && attrs.key?("custom") && attrs["custom"].respond_to?(:to_h)
+        if record.respond_to?(:custom_fields=) && attrs.key?("custom") && hash_like?(attrs["custom"])
           record.custom_fields = attrs["custom"]
         end
 
