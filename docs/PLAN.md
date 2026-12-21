@@ -1,8 +1,10 @@
 # rapport — Build Plan
 
-Status: **v0.1.2 released** (2026-12-05), after v0.1.0 (2026-12-04) and
-v0.1.1, as an early release: M0 to M8 are done and every v1 row in §3 passes
-`scripts/accept.sh` on Linux and macOS; `CHANGELOG.md` lists what it contains.
+Status: **v0.2.3 released** (2026-12-15); `CHANGELOG.md` lists each release
+since v0.1.0 (2026-12-04) and what is on `main` for the next one. M0 to M8 are
+the first version and every v1 row in §3 passes `scripts/accept.sh` on Linux
+and macOS. Work after that is planned in `docs/features/`, most recently the
+whole-app review of 2026-12-21 (`docs/features/review-2026-12-21/PLAN.md`).
 The sceptical review in §10 was run after the v0.1.0 tag, on Linux (fixes in
 v0.1.1) and on macOS (fixes in v0.1.2); bugs are still expected. Written from the
 original idea brief,
@@ -54,7 +56,7 @@ with no code. That is the gap rapport is aimed at.
 | 3 | Deals in a pipeline: board by stage and list, move between stages, won and lost | v1 | M2 | Stages come from the pack |
 | 4 | Activities (call, note, meeting, message) on any record, as a timeline | v1 | M2 | |
 | 5 | Tasks with due dates and an owner; a "needs attention" list | v1 | M2 | |
-| 6 | Typed custom fields (text, number, date, single-select) and tags on every record | v1 | M3 | The mechanism packs are built on |
+| 6 | Typed custom fields (text, long text, number, currency, date, select, multi-select, checkbox, URL, email, phone) and tags on every record | v1 | M3, M18 | The mechanism packs are built on |
 | 7 | Pack format: pipelines, custom fields, default views, templates, sample data; validated | v1 | M4 | Plain files, versioned |
 | 8 | Install a pack into an empty or existing install; export the current setup as a pack | v1 | M4 | |
 | 9 | Saved views: filters and sorts, including on custom fields | v1 | M4 | |
@@ -67,13 +69,14 @@ with no code. That is the gap rapport is aimed at.
 | 16 | Roles and per-record permissions | Later | | v1 has owner and member only |
 | 17 | Email sync over IMAP | Later | | Free, but large |
 | 18 | Import from HubSpot and Salesforce exports | Later | | |
-| 19 | Reports and dashboards | Later | | |
+| 19 | Reports: pipeline by stage, forecast, won and lost, lost reasons, with rows that open their deals and CSV | v1 | M18 | Shipped in 0.2.2; drill-down, owner filter and CSV in the 2026-12-21 run. Custom dashboards stay Later |
 | 20 | Inventory (vehicles in stock) as a pack-defined record type | Later | | Needs packs to define new record types, not only fields |
 | 20a | Lead import from a structured file with a pack-supplied mapping | Later | | Dealers receive leads as ADF XML by email. The core would read XML or JSON by a mapping file the pack ships, so no dealership code enters the core |
 | 20b | Storing credit applications, Social Security numbers or ID scans | Drop | | Holding that data brings the FTC Safeguards Rule's security obligations onto whoever hosts it. The pack records a financing status, never the application |
 | 21 | Sending marketing email or SMS | Later | | Needs a paid service, so not in v1 |
 | 22 | A hosted or managed service, billing | Later | | Not ruled out. The licence lets anyone offer one |
-| 23 | A native mobile or desktop app | Later | | Not ruled out |
+| 23 | A desktop app | v1 | | Shipped in 0.2.3: a Tauri window around the web app with a bundled Ruby (`docs/DESKTOP.md`) |
+| 23a | A native mobile app | Later | | Not ruled out |
 
 ## 4. Architecture
 

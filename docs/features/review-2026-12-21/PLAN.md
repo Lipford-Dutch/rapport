@@ -1,6 +1,9 @@
 # Build run from the 2026-12-21 review
 
-**Status:** in progress. Started 2026-12-21 from `main` at `547c2f7`.
+**Status:** done. Ran on 2026-12-21 from `main` at `547c2f7`; every package
+below is merged (pull requests #106, #113, #121, #125 to #128 and #130 to
+#140). `CHANGELOG.md` "Unreleased" lists what changed. Still open: the list
+under "Not in this run".
 
 A full review of the application on 2026-12-21 found 38 bugs, a list of
 interface defects and a set of feature gaps. The maintainers decided to fix all
@@ -105,3 +108,15 @@ Intel build of the macOS desktop app.
 
 Every package merged, `scripts/accept.sh` green on `main` on Linux and macOS,
 and the interface walked again at laptop and phone widths.
+
+Outcome, 2026-12-21: all sixteen packages merged, and two more came out of the
+run. The plan's own pull request (#106) raised the wall-clock limit of the
+10,000-row import test (B34), registered the Stimulus controllers before the
+page finishes loading, and added the `WorkspaceSetting` model the later
+packages share. Issue #129 found why browser tests failed at random (chiefly
+Chrome's password warning after a sign-in with a fixture password, which
+swallowed later clicks) and fixed it in the test setup. The acceptance passed
+on Linux in CI and on macOS by hand; 28 pages were walked at 1280 and 390 px,
+four of them in the dark theme, and none scrolls sideways. The desktop
+window's new menu items and save dialog are covered by `cargo check` and
+`cargo test` only: try them in a window before the release.

@@ -9,11 +9,25 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.2.2 released 2026-12-08 (tag `v0.2.2`, M14–M18: activities/tasks ergonomics,
-company activity roll-up, `.ics` feed, Today command center & deal rotting,
-interactive message templates with merge variables, `schedules.yml` task
-cadences, `/reports` & richer custom field types), following v0.2.1 (M9–M13,
-visual modernization & live-usage fixes), v0.1.2, v0.1.1, and v0.1.0.
+On `main`, not yet released (for v0.3.0): the whole-app review of 2026-12-21
+and its build run. 38 bugs fixed and the interface gone over screen by screen
+(issues #107 to #124 and #129, one pull request each); added in the same run:
+owners on contacts and companies, pipelines made and renamed in the app, typed
+filters and a column chooser, a duplicates page, the board's owner filter and
+Won/Lost drop zones, report rows that open their deals, task time and notes,
+one Settings page, a workspace currency and business name, and template
+variables for the member, the business and custom fields. The plan, its
+decisions and what was deferred are in `docs/features/review-2026-12-21/PLAN.md`;
+`CHANGELOG.md` "Unreleased" lists every change. Packs: `general` 1.5.0,
+`auto-dealer` 1.5.0.
+
+v0.2.3 released 2026-12-15 (tag `v0.2.3`: desktop app, API tokens, REST API v1,
+HTTP MCP, webhooks, remote CLI, stage history, Pipelines page), following
+v0.2.2 (2026-12-08, M14–M18: activities/tasks ergonomics, company activity
+roll-up, `.ics` feed, Today command center & deal rotting, interactive message
+templates with merge variables, `schedules.yml` task cadences, `/reports` &
+richer custom field types), v0.2.1 (M9–M13, visual modernization & live-usage
+fixes), v0.1.2, v0.1.1, and v0.1.0.
 
 Sceptical review round 1, 2026-12-05: main at `5f8652e` (v0.1.0) on Linux
 (Gemini 4 Neon, a fresh session); 16 bugs confirmed and fixed in PR #43, each
@@ -72,9 +86,13 @@ bin/setup                            # install gems, prepare the database, start
 bin/dev                              # serve the app on http://localhost:3000
 bin/rails test                       # unit, controller, CLI and helper tests
 bin/rails test:system                # browser tests in headless Chrome or Chromium
+RAPPORT_SYSTEM_TEST_CPU_THROTTLE=6 bin/rails test:system   # run the browser 6x slower, as on a busy CI runner
+RAPPORT_SYSTEM_TEST_RETRIES=1 bin/rails test:system        # run a failing browser test once more before it counts (off by default)
 bin/rapport version                  # the CLI; commands live under lib/rapport/cli/
-bin/rapport user add|list|passwd     # manage local user accounts
-bin/rapport pack list|validate|install|export  # manage industry packs (install --sample --primary)
+bin/rapport help                     # every command; marks the ones that work only on the local data folder
+bin/rapport user add|list|passwd|role <email> owner|member|deactivate <email>|reactivate <email>   # manage local user accounts
+bin/rapport pack list|validate|install <name|dir>|export   # manage industry packs (install --sample --primary)
+RAPPORT_LOCAL=1 bin/rapport <command>   # local data folder even after login; set in the Docker image
 bin/rapport contacts|companies|deals|tasks|activities list|show <id>|create|update <id> [--json]
 bin/rapport deals list [--pipeline <key>] [--view <key> [--as <email>]]   # one pipeline; @me is the acting member
 bin/rapport deals move <id> --stage <key> | win <id> | lose <id> --reason <text>
@@ -100,6 +118,7 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 ## Pointers
 - `mkdocs.yml`, `docs/` — the documentation site served at https://lipfordutch.com/rapport/docs/; new user pages go in `docs/getting-started/`, `docs/guide/`, `docs/packs/` and `docs/reference/`, screenshots in `docs/assets/screens/`.
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
+- `docs/features/review-2026-12-21/PLAN.md` — the 2026-12-21 review run: decisions, work packages, what was deferred.
 - `docs/PACKS.md` — pack format reference, every key, install rules, worked example, and CLI workflow.
 - `packs/auto-dealer/` — the auto-dealer pack; its `README.md`, `SOURCES.md` and `PROPOSALS.md`.
 - `docs/DESIGN.md` — visual principles, language, tokens, and component patterns; raw assets (CSS, font, icons, logos, app icons) are staged in `docs/design/` for M0+.
@@ -107,6 +126,7 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 - `docs/IMPORT.md` — CSV shape, the map file, `external_id`, limits, export escaping.
 - `docs/MCP.md` — the stdio MCP server, its tools, and connecting agents.
 - `docs/reference/link-v1.md`, `docs/guide/connected-apps.md` — Link v1 (app-to-app pairing, previews, signed events; the rapport <-> cairn profile). Code in `lib/rapport/link/`, `app/controllers/link_api/`; the link-protocol schemas, fixtures and vectors are pinned in `lib/rapport/link/schemas/` and `test/fixtures/files/link_v1/`.
+- `docs/API.md`, `docs/DESKTOP.md` — the REST API v1 and the desktop app (`desktop/`, Tauri v2).
 - `docs/DEPLOY.md` — Docker, Cloudflare Tunnel, reverse proxies, updating, backup and restore.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 
@@ -137,7 +157,7 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 None of these is ruled out for good; each is simply not part of the first version.
 - A hosted or managed service, billing or licence keys.
 - Sending marketing email or SMS, which needs a paid service.
-- A native mobile or desktop app.
+- A native mobile app. (The desktop app in `desktop/` is a window around the web app; see `docs/DESKTOP.md`.)
 
 ## Never
 - Storing credit applications, Social Security numbers or ID scans.
