@@ -84,54 +84,52 @@ module Api
             raw_body: request.raw_post
           )
 
-          existing = Current.api_token.idempotency_keys.find_by(idempotency_key: key)
-          if existing && existing.expires_at <= Time.current
-            existing.destroy
-            existing = nil
-          end
+          reservation = ApiIdempotencyKey.reserve!(
+            api_token: Current.api_token,
+            idempotency_key: key,
+            http_method: request.request_method,
+            request_path: request.path,
+            request_fingerprint: fingerprint
+          )
 
-          if existing
-            if existing.request_fingerprint != fingerprint
-              render_problem(
-                status: :unprocessable_content,
-                title: "Idempotency-Key Conflict",
-                detail: "Idempotency-Key was already used with a different request method, path, or payload.",
-                type: "urn:rapport:problem:idempotency_conflict"
-              )
-              return
-            end
-
+          case reservation.state
+          when :conflict
+            render_problem(
+              status: :unprocessable_content,
+              title: "Idempotency-Key Conflict",
+              detail: "Idempotency-Key was already used with a different request method, path, or payload.",
+              type: "urn:rapport:problem:idempotency_conflict"
+            )
+            return
+          when :in_progress
+            render_problem(
+              status: :conflict,
+              title: "Request In Progress",
+              detail: "A request with this Idempotency-Key is already in progress.",
+              type: "urn:rapport:problem:idempotency_in_progress"
+            )
+            return
+          when :replay
+            existing = reservation.record
             response.headers["Idempotency-Replayed"] = "true"
             render plain: existing.response_body, status: existing.response_status, content_type: existing.response_content_type
             return
           end
 
-          yield
-
-          return if response.status >= 500
-
-          Current.api_token.idempotency_keys.create!(
-            idempotency_key: key,
-            http_method: request.request_method,
-            request_path: request.path,
-            request_fingerprint: fingerprint,
-            response_status: response.status,
-            response_content_type: response.media_type.presence || "application/json",
-            response_body: response.body.to_s,
-            expires_at: ApiIdempotencyKey::TTL.from_now
-          )
-        rescue ActiveRecord::RecordNotUnique
-          replayed = Current.api_token.idempotency_keys.find_by(idempotency_key: key)
-          if replayed && replayed.request_fingerprint == fingerprint
-            response.headers["Idempotency-Replayed"] = "true"
-            render plain: replayed.response_body, status: replayed.response_status, content_type: replayed.response_content_type
-          else
-            render_problem(
-              status: :unprocessable_content,
-              title: "Idempotency-Key Conflict",
-              detail: "Idempotency-Key was already used with a different request.",
-              type: "urn:rapport:problem:idempotency_conflict"
-            )
+          record = reservation.record
+          completed = false
+          begin
+            yield
+            if response.status < 500
+              record.complete!(
+                status: response.status,
+                content_type: response.media_type.presence || "application/json",
+                body: response.body.to_s
+              )
+              completed = true
+            end
+          ensure
+            record.release! unless completed
           end
         end
 
