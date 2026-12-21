@@ -127,7 +127,7 @@ module HasCustomFields
   end
 
   def custom_fields=(incoming)
-    return unless incoming.respond_to?(:to_h)
+    return unless incoming.is_a?(Hash) || incoming.is_a?(ActionController::Parameters)
 
     allowed = self.class.active_custom_field_keys
     updated = custom_values_hash.dup

@@ -5,6 +5,7 @@ module Taggable
     has_many :taggings, as: :taggable, dependent: :destroy
     has_many :tags, through: :taggings
 
+    validate :pending_tags_valid
     validate :pending_tags_within_length
     after_save :sync_pending_tags
 
@@ -27,7 +28,17 @@ module Taggable
   end
 
   def tag_list=(value)
-    raw_items = value.is_a?(Array) ? value : value.to_s.split(",")
+    @invalid_tag_list = false
+    if value.nil? || value.is_a?(String)
+      raw_items = value.to_s.split(",")
+    elsif value.is_a?(Array) && value.all? { |item| item.is_a?(String) }
+      raw_items = value
+    else
+      @invalid_tag_list = true
+      @tag_list_changed = false
+      return
+    end
+
     @pending_tag_names = raw_items
       .map { |name| Tag.normalize_name(name) }
       .reject(&:blank?)
@@ -43,6 +54,10 @@ module Taggable
   end
 
   private
+    def pending_tags_valid
+      errors.add(:tags, "must be an array of strings or a comma-separated string") if @invalid_tag_list
+    end
+
     def pending_tags_within_length
       return unless @tag_list_changed
 

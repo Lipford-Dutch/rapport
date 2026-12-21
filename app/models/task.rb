@@ -5,6 +5,7 @@ class Task < ApplicationRecord
 
   SUBJECT_TYPES = %w[Contact Company Deal].freeze
   RESCHEDULE_PRESETS = %w[tomorrow next_week].freeze
+  ISO_DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
 
   belongs_to :owner, class_name: "User"
   belongs_to :subject, polymorphic: true, optional: true
@@ -16,7 +17,8 @@ class Task < ApplicationRecord
 
   validates :title, presence: true
   validates_length_when_changed :title, maximum: SHORT_TEXT_MAX
-  validates :due_on, presence: true
+  validates :due_on, presence: true, unless: :invalid_due_on?
+  validate :due_on_is_a_date
   validates_length_when_changed :template_key, maximum: SHORT_TEXT_MAX
   validates :subject_type, inclusion: { in: SUBJECT_TYPES }, allow_nil: true
   validate :subject_must_exist, if: -> { (new_record? || will_save_change_to_subject_type? || will_save_change_to_subject_id?) && (subject_type.present? || subject_id.present?) }
@@ -104,6 +106,19 @@ class Task < ApplicationRecord
   end
 
   private
+    def invalid_due_on?
+      raw = due_on_before_type_cast
+      return false if raw.blank?
+      return false if raw.is_a?(Date) || raw.is_a?(Time) || raw.is_a?(ActiveSupport::TimeWithZone)
+      return false if raw.is_a?(String) && due_on.present? && ISO_DATE_FORMAT.match?(raw.strip)
+
+      true
+    end
+
+    def due_on_is_a_date
+      errors.add(:due_on, "is not a valid date") if invalid_due_on?
+    end
+
     def subject_must_exist
       return if subject_type.present? && !SUBJECT_TYPES.include?(subject_type)
 
