@@ -30,7 +30,7 @@ class PipelinesReportsCurrencyTest < ApplicationSystemTestCase
     find("button[aria-label='Make Contract renewals the main pipeline']").click
     assert_text "Contract renewals is now the main pipeline."
     visit deal_board_path
-    assert_selector ".pipeline-tabs a[aria-current='page']", text: "Contract renewals"
+    assert_selector "#pipeline-picker option[selected]", text: "Contract renewals"
     assert_selector ".board-column", count: 3
   end
 

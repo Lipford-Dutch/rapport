@@ -1,12 +1,11 @@
 <% content_for :title, "Reports" %>
 
 <%= render "shared/page_heading", title: "Reports",
-  subtitle: "The open pipeline, what was won and lost, and the work logged. Archived deals are left out. Each row opens the deals behind it." %>
-
-<% if @pipeline %>
-  <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline,
-    path: ->(key) { report_path_with(pipeline: key) },
-    form_url: reports_path, hidden: { range: (@range if params[:range].present?), owner: @owner_param.presence }.compact %>
+  subtitle: "The open pipeline, what was won and lost, and the work logged. Archived deals are left out. Each row opens the deals behind it." do %>
+  <% if @pipeline %>
+    <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline, form_url: reports_path,
+      hidden: { range: (@range if params[:range].present?), owner: @owner_param.presence }.compact %>
+  <% end %>
 <% end %>
 
 <%= render "reports/controls" %>

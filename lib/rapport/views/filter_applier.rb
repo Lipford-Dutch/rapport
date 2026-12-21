@@ -203,12 +203,10 @@ module Rapport
         # A calendar day given for a moment ("Closed is after 2026-10-31") means
         # the whole day in the app's zone; any other value compares as before.
         def apply_datetime(scope, attr, op, value)
-          day = Date.iso8601(value.to_s.strip) if %w[eq lt gt].include?(op) && value.to_s.strip.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+          day = FilterValues.date(value) if %w[eq lt gt].include?(op)
           return apply_day(scope, attr, op, day) if day
 
           apply_arel_op(scope, attr, op, value.to_s, :datetime)
-        rescue Date::Error
-          scope.none
         end
 
         def apply_association(scope, assoc, column, op, value)
