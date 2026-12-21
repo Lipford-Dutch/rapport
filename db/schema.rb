@@ -171,7 +171,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
     t.integer "stage_id", null: false
     t.string "status", default: "open", null: false
     t.datetime "closed_at"
-    t.string "lost_reason"
+    t.text "lost_reason"
     t.string "external_id"
     t.datetime "archived_at"
     t.datetime "created_at", null: false
@@ -459,8 +459,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "hidden", default: false, null: false
-    t.integer "probability"
     t.integer "rotting_days"
+    t.integer "probability"
     t.index ["pipeline_id", "key"], name: "index_stages_on_pipeline_id_and_key", unique: true
     t.index ["pipeline_id", "position"], name: "index_stages_on_pipeline_id_and_position"
   end

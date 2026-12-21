@@ -23,12 +23,15 @@ RUN apt-get update -qq && \
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 # Every database and upload lives under RAPPORT_DATA, the one volume; jobs run inside Puma.
+# RAPPORT_LOCAL: bin/rapport in the container always works on that volume, even
+# though RAPPORT_URL is set for the app's own links.
 ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
     RAPPORT_DATA="/data" \
+    RAPPORT_LOCAL="1" \
     SOLID_QUEUE_IN_PUMA="1"
 
 # Throw-away build stage to reduce size of final image

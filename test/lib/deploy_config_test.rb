@@ -42,6 +42,7 @@ class DeployConfigTest < ActiveSupport::TestCase
     dockerfile = Rails.root.join("Dockerfile").read
     assert_includes dockerfile, 'RAPPORT_DATA="/data"'
     assert_includes dockerfile, 'SOLID_QUEUE_IN_PUMA="1"'
+    assert_includes dockerfile, 'RAPPORT_LOCAL="1"', "bin/rapport in the container works on /data even with RAPPORT_URL set"
     refute_includes dockerfile, "RAILS_MASTER_KEY"
     ignored = Rails.root.join(".dockerignore").read
     assert_includes ignored, "/.env*"
