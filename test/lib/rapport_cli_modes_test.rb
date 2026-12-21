@@ -146,12 +146,13 @@ class RapportCliModesTest < ActiveSupport::TestCase
       env = { "RAPPORT_URL" => url, "RAPPORT_TOKEN" => "rap_x", "RAPPORT_CONFIG" => File::NULL }
       code, out, err = run_cli("deals", "list", "--limit", "1", env: env)
       assert_equal Rapport::CLI::OK, code, err
-      assert_equal "1\tFirst\tAva Ng\tProposal\t10.00\n", out
+      # Amounts in the workspace currency; this server names none, so USD.
+      assert_equal "1\tFirst\tAva Ng\tProposal\t$10.00\n", out
       assert_match "note: there are more; run again with --offset 1", err
 
       code, out, err = run_cli("deals", "list", "--all", "--limit", "1", env: env)
       assert_equal Rapport::CLI::OK, code, err
-      assert_equal [ "1\tFirst\tAva Ng\tProposal\t10.00", "2\tSecond\tAva Ng\twon\t5.00" ], out.lines.map(&:chomp)
+      assert_equal [ "1\tFirst\tAva Ng\tProposal\t$10.00", "2\tSecond\tAva Ng\twon\t$5.00" ], out.lines.map(&:chomp)
       assert_no_match(/there are more/, err)
       assert_includes requests, "/api/v1/deals?include_all=true&limit=1&cursor=c2"
 
