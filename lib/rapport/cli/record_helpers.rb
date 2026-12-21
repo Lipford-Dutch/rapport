@@ -5,70 +5,7 @@ module Rapport
       module_function
 
       def run_list(type, args, cli, usage_text:, &formatter)
-        opts = { json: false, include_all: false, limit: nil, offset: 0, subject_type: nil, subject_id: nil, view: nil,
-                 pipeline: nil, as: cli.env["RAPPORT_USER"] }
-        parser = OptionParser.new do |o|
-          o.on("--json") { opts[:json] = true }
-          o.on("--all") { opts[:include_all] = true }
-          o.on("--limit N", Integer) { |v| opts[:limit] = v }
-          o.on("--offset N", Integer) { |v| opts[:offset] = v }
-          if %w[contacts companies deals].include?(type)
-            o.on("--view KEY") { |v| opts[:view] = v }
-            o.on("--as EMAIL") { |v| opts[:as] = v }
-          end
-          o.on("--pipeline KEY") { |v| opts[:pipeline] = v } if type == "deals"
-          if type == "activities"
-            o.on("--subject-type TYPE") { |v| opts[:subject_type] = v }
-            o.on("--subject-id ID") { |v| opts[:subject_id] = v }
-          end
-        end
-
-        parsed = parse_args(parser, args, cli, usage_text)
-        return parsed if parsed.is_a?(Integer)
-        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: usage_text) if args.any?
-
-        if cli.remote?
-          query = {
-            include_all: opts[:include_all],
-            limit: opts[:limit],
-            offset: opts[:offset].positive? ? opts[:offset] : nil,
-            view: opts[:view],
-            pipeline: opts[:pipeline],
-            subject_type: opts[:subject_type],
-            subject_id: opts[:subject_id]
-          }
-          body = cli.remote_client.get("/api/v1/#{type}", query: query)
-          Array(body["notes"]).each { |note| cli.err.puts "note: #{note}" }
-          rows = Array(body["data"]).map { |r| symbolize_keys(r) }
-          if opts[:json]
-            cli.out.puts JSON.pretty_generate(rows)
-          else
-            rows.each { |row| cli.out.puts formatter.call(row) }
-          end
-          return OK
-        end
-
-        with_records(cli) do
-          result = Rapport::Records.list_result(
-            type,
-            include_all: opts[:include_all],
-            limit: opts[:limit],
-            offset: opts[:offset],
-            subject_type: opts[:subject_type],
-            subject_id: opts[:subject_id],
-            view: opts[:view],
-            pipeline: opts[:pipeline],
-            actor: (opts[:as].presence if opts[:view])
-          )
-          result.notes.each { |note| cli.err.puts "note: #{note}" }
-          rows = result.rows
-          if opts[:json]
-            cli.out.puts JSON.pretty_generate(rows)
-          else
-            rows.each { |row| cli.out.puts formatter.call(row) }
-          end
-          OK
-        end
+        ListRunner.run(type, args, cli, usage_text: usage_text, &formatter)
       end
 
       def run_show(type, args, cli, usage_text:)
@@ -80,7 +17,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.get("/api/v1/#{type}/#{args.first}")
+          body = cli.remote_client.get("/api/v1/#{type}/#{RemoteClient.escape(args.first)}")
           render_record(body["data"] || body, cli, json: json)
           return OK
         end
@@ -123,7 +60,7 @@ module Rapport
         return attrs if attrs.is_a?(Integer)
 
         if cli.remote?
-          body = cli.remote_client.patch("/api/v1/#{type}/#{args.first}", body: attrs)
+          body = cli.remote_client.patch("/api/v1/#{type}/#{RemoteClient.escape(args.first)}", body: attrs)
           render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -151,10 +88,7 @@ module Rapport
         return cli.usage_error("record id is required", text: usage_text) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
         return cli.usage_error("--into is required", text: usage_text) if opts[:into].to_s.strip.empty?
-        if cli.remote?
-          cli.err.puts "rapport: merge runs only against the local data folder; unset RAPPORT_URL"
-          return USAGE
-        end
+        return LocalMode.refuse_remote("merge", cli) if cli.remote?
 
         with_records(cli) do
           result = Rapport::Records.merge(type, args.first, into: opts[:into], actor: opts[:as],
@@ -195,10 +129,7 @@ module Rapport
         return cli.usage_error("record id is required", text: usage_text) if args.empty?
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: usage_text) if args.length > 1
         return cli.usage_error("--confirm is required", text: usage_text) if opts[:confirm].to_s.strip.empty?
-        if cli.remote?
-          cli.err.puts "rapport: erase runs only against the local data folder; unset RAPPORT_URL"
-          return USAGE
-        end
+        return LocalMode.refuse_remote("erase", cli) if cli.remote?
 
         with_records(cli) do
           result = Rapport::Records.erase(type, args.first, confirm: opts[:confirm], actor: opts[:as],
@@ -281,6 +212,11 @@ module Rapport
             cli.out.puts "#{key}: #{formatted}"
           end
         end
+      end
+
+      # Remote mode needs no Rails; its errors are mapped by CLI#run.
+      def with_records_or_remote(cli, &block)
+        cli.remote? ? block.call : with_records(cli, &block)
       end
 
       def with_records(cli)

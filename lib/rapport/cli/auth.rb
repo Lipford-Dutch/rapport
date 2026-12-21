@@ -48,8 +48,14 @@ module Rapport
         token = cli.read_password("API token: ").strip if token.empty?
         return cli.usage_error("API token is required", text: LOGIN_USAGE) if token.empty?
 
+        warn_plain_http(url, cli)
         client = RemoteClient.new(base_url: url, token: token)
         me = client.get("/api/v1/me")
+        email = me.is_a?(Hash) && me["user"].is_a?(Hash) ? me["user"]["email_address"].to_s : ""
+        unless email.include?("@")
+          cli.err.puts "rapport: #{url} answered, but not as a rapport server (no member email from /api/v1/me); nothing was saved"
+          return ERROR
+        end
 
         profile_name = opts[:profile] || cli.cli_config.active_profile_name
         cli.cli_config.save_profile(profile_name, url: url, token: token)
@@ -69,6 +75,18 @@ module Rapport
           cli.out.puts "Logged in as #{user['name']} (#{user['email_address']}) on #{result[:url]} [profile: #{profile_name}]"
         end
         OK
+      end
+
+      LOOPBACK = /\A(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)\z/i
+
+      # The token would cross the network in the clear.
+      def warn_plain_http(url, cli)
+        uri = URI.parse(url)
+        return unless uri.scheme == "http" && !LOOPBACK.match?(uri.host.to_s)
+
+        cli.err.puts "rapport: warning: #{uri.host} is plain http, so the token is sent unencrypted; use https"
+      rescue URI::InvalidURIError
+        nil
       end
 
       def logout(args, cli)

@@ -73,7 +73,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.get("/api/v1/templates/#{args.first}")
+          body = cli.remote_client.get("/api/v1/templates/#{RemoteClient.escape(args.first)}")
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -106,7 +106,7 @@ module Rapport
         return cli.usage_error("--subject-type and --subject-id are required", text: USAGE_TEXT) if opts[:subject_type].to_s.empty? || opts[:subject_id].to_s.empty?
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/templates/#{args.first}/render", body: {
+          body = cli.remote_client.post("/api/v1/templates/#{RemoteClient.escape(args.first)}/render", body: {
             subject_type: opts[:subject_type],
             subject_id: opts[:subject_id]
           })

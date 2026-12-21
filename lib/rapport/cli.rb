@@ -17,14 +17,16 @@ module Rapport
 
     class MissingDatabase < StandardError; end
 
-    Command = Struct.new(:name, :summary, :usage, :action)
+    Command = Struct.new(:name, :summary, :usage, :local_only, :action)
     HELP_FLAGS = %w[-h --help].freeze
 
     COMMANDS = {}
 
     # usage: the command's own help, printed for -h or --help anywhere on its line.
-    def self.command(name, summary, usage: nil, &action)
-      COMMANDS[name] = Command.new(name, summary, usage, action)
+    # local_only: works on the local data folder alone, so it refuses to run
+    # while the command line is pointed at a server (LocalMode).
+    def self.command(name, summary, usage: nil, local_only: false, &action)
+      COMMANDS[name] = Command.new(name, summary, usage, local_only, action)
     end
 
     attr_reader :out, :err, :input, :env
@@ -68,6 +70,11 @@ module Rapport
       if command.usage && HELP_FLAGS.include?(args.find { |arg| arg.start_with?("-") })
         out.puts command.usage
         return OK
+      end
+
+      if command.local_only
+        refused = LocalMode.check(command.name, self)
+        return refused if refused
       end
 
       command.action.call(args, self)
@@ -162,6 +169,7 @@ module Rapport
   end
 end
 
+require_relative "data_dir"
 require_relative "cli/config"
 require_relative "cli/remote_client"
 require_relative "cli/record_helpers"

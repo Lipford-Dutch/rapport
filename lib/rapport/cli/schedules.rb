@@ -75,7 +75,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.get("/api/v1/schedules/#{args.first}")
+          body = cli.remote_client.get("/api/v1/schedules/#{RemoteClient.escape(args.first)}")
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -113,7 +113,7 @@ module Rapport
           payload = { subject_type: opts[:subject_type], subject_id: opts[:subject_id] }
           payload[:owner_id] = opts[:owner_id] if opts[:owner_id]
           payload[:start_date] = opts[:start_date] if opts[:start_date]
-          body = cli.remote_client.post("/api/v1/schedules/#{args.first}/start", body: payload)
+          body = cli.remote_client.post("/api/v1/schedules/#{RemoteClient.escape(args.first)}/start", body: payload)
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end
@@ -147,7 +147,7 @@ module Rapport
         return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
 
         if cli.remote?
-          body = cli.remote_client.post("/api/v1/schedule_runs/#{args.first}/stop", body: {})
+          body = cli.remote_client.post("/api/v1/schedule_runs/#{RemoteClient.escape(args.first)}/stop", body: {})
           RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
           return OK
         end

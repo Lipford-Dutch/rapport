@@ -34,17 +34,9 @@ module Rapport
       end
 
       def list(args, cli)
-        companies_by_id = nil
-        remote = cli.remote?
-        RecordHelpers.run_list("contacts", args, cli, usage_text: USAGE_TEXT) do |row|
-          company_name = if remote
-            row[:company_id] ? "company##{row[:company_id]}" : nil
-          else
-            companies_by_id ||= Company.pluck(:id, :name).to_h
-            companies_by_id[row[:company_id]]
-          end
+        RecordHelpers.run_list("contacts", args, cli, usage_text: USAGE_TEXT) do |row, names|
           full_name = [ row[:first_name], row[:last_name] ].compact.map(&:to_s).reject(&:empty?).join(" ")
-          [ row[:id], full_name, row[:email], company_name ].compact.join("\t")
+          [ row[:id], full_name, row[:email], names.company(row[:company_id]) ].compact.join("\t")
         end
       end
     end

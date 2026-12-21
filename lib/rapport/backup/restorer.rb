@@ -7,7 +7,7 @@ module Rapport
     # (with force, after a safety copy of the current data) swaps the files in
     # and hands over to the database step (migrations, search index).
     class Restorer
-      Result = Data.define(:manifest, :safety_copy)
+      Result = Data.define(:manifest, :safety_copy, :events_epoch, :event_ids_after)
 
       def self.restore(location, archive, **options)
         new(location, archive, **options).restore
@@ -31,12 +31,20 @@ module Rapport
         # a server already running refuses it, and none can take the lock
         # while the files are being replaced.
         result = Rapport::ServerLock.exclusively(@location.data_dir) { restore_locked }
-        raise Refused, "a server is running against #{@location.data_dir}; stop it first" unless result
+        raise Refused, refused_message unless result
 
         result.first
       end
 
       private
+        # Names what holds the lock when it registered itself (bin/rapport mcp,
+        # a web server); a desktop MCP client keeps one running all day.
+        def refused_message
+          running = Rapport::ServerLock.holders(@location.data_dir)
+          what = running.any? ? "#{running.join(', ')} #{running.size == 1 ? 'is' : 'are'} running" : "a server is running"
+          "#{what} against #{@location.data_dir}; stop it first"
+        end
+
         def restore_locked
           Dir.mktmpdir(".restore-", @location.data_dir) do |staging|
             manifest = Reader.extract(@archive, staging, label: @archive_label)
@@ -44,10 +52,13 @@ module Rapport
             refuse_overwrite! if @location.database? && !@force
             pause_webhooks(File.join(staging, DATABASE)) unless @keep_connections
             safety = safety_copy if @location.database?
+            before = Sequences.high_water(@location.database)
             @database.disconnect
             swap(staging)
             @database.prepare
-            Result.new(manifest: manifest, safety_copy: safety)
+            epoch = Sequences.advance!(@location.database, before)
+            Result.new(manifest: manifest, safety_copy: safety, events_epoch: epoch,
+              event_ids_after: before["domain_events"].to_i)
           end
         end
 

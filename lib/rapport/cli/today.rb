@@ -46,7 +46,7 @@ module Rapport
       def print_text(data, cli)
         summary = data["summary"] || {}
         cli.out.puts "Today (#{data['date']}, scope: #{data['scope']})"
-        cli.out.puts "Open deals: #{summary['open_count']} ($#{summary['open_value']})  |  Due/overdue tasks: #{summary['attention_count']}  |  Taskless deals: #{summary['taskless_count']}"
+        cli.out.puts "Open deals: #{summary['open_count']} (#{money(summary['open_value'])})  |  Due/overdue tasks: #{summary['attention_count']}  |  Taskless deals: #{summary['taskless_count']}"
 
         tasks = Array(data["tasks"])
         if tasks.any?
@@ -59,8 +59,17 @@ module Rapport
         if rotting.any?
           cli.out.puts ""
           cli.out.puts "Rotting deals:"
-          rotting.each { |d| cli.out.puts "  #{d['id']}\t#{d['name']}\t#{d['stage_key']}\t#{d['value']}" }
+          rotting.each { |d| cli.out.puts "  #{d['id']}\t#{d['name']}\t#{d['stage_key']}\t#{money(d['value'])}" }
         end
+      end
+
+      # As the web app shows money: $1,452,990.00.
+      def money(value)
+        amount = value.to_s.empty? ? 0.0 : Float(value)
+        whole, cents = format("%.2f", amount.abs).split(".")
+        "#{'-' if amount.negative?}$#{whole.reverse.scan(/\d{1,3}/).join(',').reverse}.#{cents}"
+      rescue ArgumentError, TypeError
+        value.to_s
       end
     end
   end
