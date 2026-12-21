@@ -178,10 +178,32 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
     end
   end
 
-  test "phone task touch targets are at least 44x44 px at 390 px width (B19)" do
-    task = Task.create!(title: "Phone touch check", due_on: Date.current, owner: users(:owner))
+  test "phone task touch targets are at least 44x44 px and pages do not scroll sideways at 390 px (B19)" do
+    deal = deals(:renewal)
+    task = Task.create!(
+      title: "Phone touch check",
+      due_on: Date.current,
+      due_time: "14:30",
+      notes: "Long follow-up note with details about pricing, delivery schedule, and a_very_long_unbroken_reference_token_1234567890.",
+      owner: users(:owner),
+      subject: deal
+    )
     original_size = page.current_window.size
     page.current_window.resize_to(390, 844)
+
+    [ today_path, tasks_path, deal_path(deal) ].each do |path|
+      visit path
+      assert_selector "#task_#{task.id}"
+
+      closed_overflow = page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+      assert closed_overflow, "Expected no horizontal overflow on #{path} with notes closed (scrollWidth=#{page.evaluate_script('document.documentElement.scrollWidth')}, innerWidth=#{page.evaluate_script('window.innerWidth')})"
+
+      find("#task_#{task.id} .task__note-trigger").click
+      assert_selector "#task_#{task.id} .task__note-body", text: "Long follow-up note"
+      open_overflow = page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+      assert open_overflow, "Expected no horizontal overflow on #{path} with notes open (scrollWidth=#{page.evaluate_script('document.documentElement.scrollWidth')}, innerWidth=#{page.evaluate_script('window.innerWidth')})"
+    end
+
     visit tasks_path
     assert_selector "#task_#{task.id}"
 

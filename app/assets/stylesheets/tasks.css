@@ -1,7 +1,7 @@
 /* Hairline-first tasks, the quick-add form, Today panel/summary line, and composer remind row. */
 
 .tasks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); background: var(--surface-100); }
-.task { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); transition: background-color var(--duration-fast) var(--ease-out); }
+.task { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); transition: background-color var(--duration-fast) var(--ease-out); }
 .task:hover { background: var(--surface-hover); }
 .task__toggle { display: contents; }
 .task__check { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
@@ -20,10 +20,11 @@
 
 /* Optional task notes: a quiet icon that opens a floating panel with the full text. */
 .task__note { position: relative; display: inline-flex; }
+.task__note:not([open]) .task__note-panel { display: none; }
 .task__note-trigger { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-sm); color: var(--ink-muted); cursor: pointer; list-style: none; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
 .task__note-trigger::-webkit-details-marker { display: none; }
 .task__note-trigger:hover, .task__note[open] .task__note-trigger { background: var(--surface-300); color: var(--ink); }
-.task__note-panel { left: 0; right: auto; min-width: 240px; max-width: 360px; padding: var(--space-3); }
+.task__note-panel { left: 0; right: auto; min-width: 220px; max-width: min(340px, calc(100vw - 48px)); padding: var(--space-3); }
 .task__note-body { margin: 0; color: var(--ink-secondary); font: var(--type-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Dates align in one column whether or not a row carries a chip. */
@@ -33,13 +34,11 @@
 .task__time { color: var(--ink-secondary); }
 .task__owner { display: inline-flex; }
 
-/* One-click snooze and edit, quiet until the row is hovered or focused. */
-.task__actions { display: inline-flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
-.task:hover .task__actions, .task:focus-within .task__actions { opacity: 1; }
+/* One-click snooze and edit, always visible in a quiet style. */
+.task__actions { display: inline-flex; align-items: center; gap: 2px; }
 .task__snooze-form { display: contents; }
 .task__snooze, .task__edit { display: inline-flex; align-items: center; justify-content: center; min-height: 26px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font: var(--type-meta); text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
 .task__snooze:hover, .task__edit:hover { background: var(--surface-300); color: var(--ink); }
-@media (hover: none) { .task__actions { opacity: 1; } }
 
 /* Grouped tasks on the Tasks page and Coming up days on Today. */
 .task-groups { display: grid; gap: var(--space-4); }
@@ -78,12 +77,12 @@
 .calendar-feed__row form { display: contents; }
 .calendar-feed__url { flex: 1 1 320px; min-width: 0; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
 
-.task-form { align-items: flex-end; }
+.task-form { align-items: flex-end; gap: var(--space-3); }
 .task-form .field { min-width: 0; }
-.task-form__title { flex: 1 1 200px; }
-.task-form__title .input { width: 100%; }
-.task-form__about { flex: 1 1 200px; }
-.task-form__time { flex: 0 1 120px; }
+.task-form .input { min-width: 0; width: 100%; }
+.task-form__title { flex: 1 1 220px; }
+.task-form__about { flex: 1 1 220px; }
+.task-form__time { flex: 0 0 132px; }
 
 /* A scheduled task's template, and the schedules running on a record. */
 .task__template { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 180px; min-height: 22px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-full); color: var(--ink-muted); font: var(--type-meta); text-decoration: none; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
@@ -119,11 +118,14 @@
   .task__main { flex-basis: calc(100% - 44px - var(--space-2)); }
   .task__meta { margin-left: calc(34px + var(--space-2)); }
   .task__when { min-width: 0; justify-content: flex-start; }
-  .task__actions { width: 100%; margin-left: calc(34px + var(--space-2) - var(--space-2)); opacity: 1; gap: var(--space-1); }
+  .task__actions { width: 100%; margin-left: calc(34px + var(--space-2) - var(--space-2)); gap: var(--space-1); }
   .task__snooze { min-width: 44px; min-height: 44px; padding: 0 var(--space-3); }
   .task__edit { min-width: 44px; min-height: 44px; width: 44px; }
+  .task__note { position: static; }
   .task__note-trigger { min-width: 44px; min-height: 44px; }
+  .task__note-panel { left: var(--space-3); right: var(--space-3); top: auto; min-width: 0; max-width: none; width: auto; }
   .task-form .field { flex: 1 1 100%; }
+  .task-form__time { flex: 1 1 100%; }
   .task-form .input { width: 100%; }
 }
 

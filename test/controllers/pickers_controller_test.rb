@@ -84,5 +84,14 @@ class PickersControllerTest < ActionDispatch::IntegrationTest
       get record_picker_path(kind: "companies", q: q), as: :json
       assert_equal [ odd_co.id ], JSON.parse(response.body)["results"].map { |r| r["id"] }, q
     end
+
+    odd_deal = Deal.create!(name: "50% off_plan", contact: contacts(:jordan), owner: users(:owner), stage: stages(:lead), pipeline: pipelines(:default))
+    Deal.create!(name: "500 offXplan", contact: contacts(:jordan), owner: users(:owner), stage: stages(:lead), pipeline: pipelines(:default))
+    [ "50%", "off_" ].each do |q|
+      get record_picker_path(kind: "subjects", q: q), as: :json
+      ids = JSON.parse(response.body)["results"].map { |r| r["id"] }
+      assert_includes ids, "Deal:#{odd_deal.id}", q
+      assert_not_includes ids, "Deal:#{Deal.find_by!(name: '500 offXplan').id}", q
+    end
   end
 end

@@ -10,7 +10,7 @@
   default_placeholder = case kind
   when "contacts" then "Search contacts..."
   when "companies" then "Search companies..."
-  else "Search contacts, companies, deals..."
+  else "Search records..."
   end
   placeholder = local_assigns.fetch(:placeholder, default_placeholder)
   selected_label =

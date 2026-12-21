@@ -87,10 +87,10 @@ class PickersController < ApplicationController
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
         prefix = "#{ActiveRecord::Base.sanitize_sql_like(query.downcase)}%"
         rank = ActiveRecord::Base.sanitize_sql_array([
-          "CASE WHEN LOWER(name) LIKE ? THEN 0 ELSE 1 END",
+          "CASE WHEN LOWER(name) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END",
           prefix
         ])
-        scope = scope.where("LOWER(name) LIKE :q", q: pattern)
+        scope = scope.where("LOWER(name) LIKE :q ESCAPE '\\'", q: pattern)
           .order(Arel.sql(rank), Deal.arel_table[:name].lower.asc, id: :asc)
       else
         scope = scope.order(Deal.arel_table[:name].lower.asc, id: :asc)
