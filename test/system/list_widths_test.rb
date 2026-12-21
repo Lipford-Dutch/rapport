@@ -48,7 +48,7 @@ class ListWidthsTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(1280, 900)
     visit contacts_path
     email = "maximiliana.featherstonehaugh-worthington@an-extremely-long-company-domain-name.example.com"
-    clip = find("td[data-label='Email'] .table__clip[title='#{email}']")
+    clip = find("td[data-label='Email'] .table__clip[title='#{email}'] .table__clip-text > span")
     assert page.evaluate_script("arguments[0].scrollWidth > arguments[0].clientWidth", clip)
     assert_equal "ellipsis", page.evaluate_script("getComputedStyle(arguments[0]).textOverflow", clip)
   end
@@ -96,13 +96,51 @@ class ListWidthsTest < ApplicationSystemTestCase
     assert_operator opacity.call("Email"), :>, 0.2
   end
 
-  test "on a phone a long name ends in an ellipsis inside the row" do
+  test "with the auto-dealer sample at 1280 px, the longest email, a 40-character deal name and every stage show whole" do
+    before = Contact.pluck(:id)
+    Rapport::Packs::Installer.install(Rails.root.join("packs/auto-dealer"), sample: true, owner: users(:owner), primary: true)
+    name = "Northstar fleet renewal for spring 2027".ljust(40, "!")
+    Deal.create!(name: name, contact: contacts(:jordan), value: 125_000, owner: users(:owner),
+      pipeline: Pipeline.current, stage: Pipeline.current.offered_stages.first)
+    page.driver.browser.manage.window.resize_to(1280, 900)
+    cut = ->(selector) { page.evaluate_script("[...document.querySelectorAll(#{selector.to_json})].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent.trim())") }
+
+    longest = Contact.active.where.not(id: before).where.not(email: nil).pluck(:email).max_by(&:length)
+    assert_operator longest.length, :>=, 30
+    visit contacts_path(sort: "email", dir: "asc", f: [ "email|eq|#{longest}" ])
+    assert_selector "td[data-label='Email']", text: longest
+    assert_empty cut.call("td[data-label='Email'] .table__clip-text > span, .table__name > span:last-child")
+
+    visit deals_path
+    assert_selector "a.table__name", text: name
+    assert_empty cut.call("a.table__name > span:last-child"), "deal names are cut"
+    assert_empty cut.call(".stage-label"), "stage names are cut"
+  end
+
+  test "on a phone a long name ends in an ellipsis at the row's edge" do
+    Contact.create!(first_name: "Bartholomew-Maximilian Alexander", last_name: "Featherstonehaugh-Worthington-Smythe")
     page.driver.browser.manage.window.resize_to(390, 844)
     visit contacts_path
-    name = find("tr.table__row--clickable", text: "Maximiliana").find(".table__name")
+    row = find("tr.table__row--clickable", text: "Bartholomew")
+    name = row.find(".table__name > span:last-child")
     assert page.evaluate_script("arguments[0].scrollWidth > arguments[0].clientWidth", name)
     assert_equal "ellipsis", page.evaluate_script("getComputedStyle(arguments[0]).textOverflow", name)
     assert_equal 0, page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert_in_delta row.evaluate_script("this.getBoundingClientRect().right"), name.evaluate_script("this.getBoundingClientRect().right"), 2,
+      "the name runs to the row's edge"
+  end
+
+  test "on a phone a 22-character name shows whole, with or without a long email beside it" do
+    Contact.create!(first_name: "Fitzgerald", last_name: "Applewhites")
+    Contact.create!(first_name: "Cuthbertine", last_name: "Brackenrig", company: companies(:northstar),
+      email: "cuthbertine.brackenrig@an-extremely-long-domain.example.com")
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit contacts_path
+    [ "Fitzgerald Applewhites", "Cuthbertine Brackenrig" ].each do |full|
+      assert_equal 22, full.length
+      name = find("tr.table__row--clickable", text: full).find(".table__name > span:last-child")
+      assert page.evaluate_script("arguments[0].scrollWidth <= arguments[0].clientWidth", name), "#{full} is cut"
+    end
   end
 
   private

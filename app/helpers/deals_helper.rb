@@ -25,4 +25,9 @@ module DealsHelper
       title: "No activity for #{pluralize(days, "day")}; #{deal.stage.name} allows #{pluralize(deal.stage.rotting_days, "day")}",
       data: { rot: bad ? "rotting" : "idle" })
   end
+
+  # Whether a deals page shows the pipeline select: more than one pipeline, or an archived one open.
+  def pipeline_select?(pipelines, current)
+    pipelines.size > 1 || current.archived?
+  end
 end

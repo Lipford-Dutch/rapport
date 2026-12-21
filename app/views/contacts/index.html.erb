@@ -80,10 +80,11 @@
                 <span><%= contact.full_name %></span>
               <% end %>
               </span>
+              <%= cell_floor(contact.full_name, name: true) %>
             </td>
             <td data-label="Company" class="table__sub"><%= cell_link(contact.company&.name, contact.company) %></td>
             <td data-label="Title"><%= cell_text(contact.title) %></td>
-            <td data-label="Email" class="table__note"><%= cell_text(contact.email) %></td>
+            <td data-label="Email" class="table__note"><%= cell_text(contact.email, size: :wide) %></td>
             <td data-label="Phone"><%= cell_phone(contact.phone) %></td>
             <td data-label="Tags"><%= cell_tags(contact.tags, path_helper: ->(name) { contacts_path(base_params.merge(tag: name)) }) %></td>
             <% @selected_custom_fields.each do |field| %>

@@ -55,6 +55,9 @@
 .table__sort[aria-current="true"] { color: var(--ink); font-weight: 600; }
 /* Every sortable header shows a quiet arrow on hover and focus; the sorted one keeps it solid. */
 .table__sort .icon { opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
+/* In a list that fits a laptop the arrow sits in the cell's padding, so it costs no width. */
+.table--fit .table__sort { position: relative; }
+.table--fit .table__sort .icon { position: absolute; left: 100%; margin-left: 2px; }
 .table__sort:hover .icon, .table__sort:focus-visible .icon { opacity: 0.45; }
 .table__sort[aria-current="true"] .icon { opacity: 1; }
 .table tbody td { height: 44px; }
@@ -70,21 +73,35 @@
 .table__link:focus-visible { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 .table .table__end { text-align: right; }
 
-/* Record lists that fit a laptop: fixed columns with a floor, long values cut
-   short with an ellipsis (the full value in a title), and with more columns
-   than fit, the table scrolls sideways under an edge shadow. */
-.table--fit { table-layout: fixed; }
-.table--fit thead th { width: 7rem; overflow: hidden; text-overflow: ellipsis; }
-.table--fit thead th.table__col--name { width: 13rem; }
-.table--fit thead th.table__col--amount { width: 8.5rem; }
-.table--fit tbody td { overflow: hidden; text-overflow: ellipsis; }
-.table--fit .table__pick { display: flex; min-width: 0; }
-.table--fit tbody .table__name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.table--fit tbody .table__name .avatar { margin-right: var(--space-2); vertical-align: middle; }
-.table__clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Record lists that fit a laptop. Columns size to what they hold. A long cell
+   (.table__clip, a record name) asks for its whole text but may give way, as a
+   grid track of minmax(0, max-content), down to its hidden floor: a few
+   characters, or for a name or an email its whole text up to 16rem to 19rem (17rem for an email, 7rem for a
+   phone or an owner). So company,
+   title and tags give way first, and a cell is cut (with an ellipsis and its
+   full value in a title) only when the columns do not fit. Values, dates and
+   stages keep their width; headers may wrap. With more
+   columns than can give way, the table scrolls sideways under an edge shadow. */
+.table--fit th, .table--fit td { padding-right: 10px; padding-left: 10px; }
+.table--fit thead th { white-space: normal; }
+.table--fit tbody td { overflow: hidden; }
+.table__clip { display: block; }
+.table__clip-text { display: grid; grid-template-columns: minmax(0, max-content); }
+.table__clip-text > span, .table--fit .table__name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table__clip-floor { display: block; height: 0; max-width: 2.5rem; overflow: hidden; visibility: hidden; white-space: nowrap; }
+.table__clip-floor::before { content: attr(data-floor); }
+.table__clip--short .table__clip-floor { max-width: 7rem; }
+.table__clip--wide .table__clip-floor { max-width: 17rem; }
+.table__clip-floor--name { max-width: 16rem; }
+.table--fit td:not(:has(.avatar)) .table__clip-floor--name { max-width: 19rem; }
+.table__clip-floor--name { font-weight: 600; }
+.table--fit td:has(.avatar) .table__clip-floor--name { padding-left: 60px; box-sizing: content-box; }
+.table--fit td:not(:has(.avatar)) .table__clip-floor--name { padding-left: 24px; box-sizing: content-box; }
 .table__clip .tags { display: inline; }
 .table__clip .tag + .tag { margin-left: var(--space-2); }
-.stage-label { overflow: hidden; text-overflow: ellipsis; }
+.table--fit .table__pick { display: flex; min-width: 0; }
+.table--fit tbody .table__name { display: grid; grid-template-columns: minmax(0, max-content); align-items: center; column-gap: var(--space-2); min-width: 0; }
+.table--fit tbody .table__name:has(> .avatar) { grid-template-columns: auto minmax(0, max-content); }
 
 .table-wrap:has(> .table--fit) { display: flex; }
 .table-wrap > .table--fit { flex: none; width: 100%; }
@@ -148,11 +165,16 @@
   .table--responsive.table--compact tbody td.table__note { display: block; grid-column: 2; max-width: 46vw; overflow: hidden; text-align: right; text-overflow: ellipsis; }
   .table--responsive.table--compact tbody td:first-child, .table--responsive.table--compact tbody td.table__lead { grid-row: 1; }
   .table--responsive.table--compact tbody td.table__sub, .table--responsive.table--compact tbody td.table__note { grid-row: 2; color: var(--ink-muted); font: var(--type-meta); }
-  .table--compact .table__name { display: block; overflow: hidden; text-overflow: ellipsis; }
-  .table--compact .table__name .avatar { margin-right: var(--space-2); vertical-align: middle; }
+  .table--compact:not(.table--fit) .table__name { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .table--compact:not(.table--fit) .table__name .avatar { margin-right: var(--space-2); vertical-align: middle; }
   .table--compact .table__sub .table__link { color: inherit; }
   .table--compact .table__clip { display: inline; }
+  .table--compact .table__clip-text, .table--compact .table__clip-text > span { display: inline; }
+  .table--compact .table__clip-floor { display: none; }
+  .table--compact .table__name > span:last-child { min-width: 0; }
   .table--compact .table__pick { display: flex; min-width: 0; }
+  /* With no figure beside it, a row's name takes the row's whole width. */
+  .table--responsive.table--compact tr.table__row--clickable:not(:has(.table__lead)) td:first-child { grid-column: 1 / -1; }
   .table--compact .table__name { min-width: 0; }
 }
 

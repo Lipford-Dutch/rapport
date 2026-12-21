@@ -3,7 +3,7 @@
 
 <%= render "shared/page_heading",
   title: "Deal board",
-  subtitle: @pipeline.name,
+  subtitle: (@pipeline.name unless pipeline_select?(@pipelines, @pipeline)),
   breadcrumb: safe_join([ link_to("Deals", deals_path), " / Board" ]) do %>
   <%= render "shared/pipeline_tabs", pipelines: @pipelines, current: @pipeline, form_url: deal_board_path, hidden: {} %>
   <%= link_to deals_path(pipeline_param), class: "button" do %>

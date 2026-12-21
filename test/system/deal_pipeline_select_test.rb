@@ -26,7 +26,8 @@ class DealPipelineSelectTest < ApplicationSystemTestCase
     click_link "Board"
     assert_equal "long", find(".page-heading #pipeline-picker").value
     select "Sales pipeline", from: "Pipeline"
-    assert_selector ".page-heading__sub", text: "Sales pipeline"
+    assert_current_path(/pipeline=default/)
+    assert_no_selector ".page-heading__sub"
     assert_selector ".board-column", count: 4
 
     visit new_deal_path

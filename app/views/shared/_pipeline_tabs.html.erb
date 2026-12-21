@@ -2,7 +2,7 @@
     same control on every width); nothing when there is one pipeline. Choosing
     one opens it; without JavaScript, Show does.
     Locals: pipelines, current, form_url, hidden (params to keep); path is unused. %>
-<% if pipelines.size > 1 || current.archived? %>
+<% if pipeline_select?(pipelines, current) %>
   <div class="pipeline-switch">
     <%= form_with url: form_url, method: :get, class: "pipeline-picker", data: { controller: "auto-submit", turbo_action: "advance" } do %>
       <% hidden.each do |name, value| %>

@@ -103,11 +103,15 @@ class DealBoardPipelinesTest < ActionDispatch::IntegrationTest
     assert_select ".board-column", count: 4
   end
 
-  test "with one active pipeline there are no tabs" do
+  test "with one active pipeline there is no select, and the heading names the pipeline" do
+    get deal_board_path
+    assert_select ".page-heading__sub", count: 0
+
     deals(:long_deal).win!(by: users(:owner))
     pipelines(:long).archive!
     get deal_board_path
     assert_select ".pipeline-switch", count: 0
+    assert_select ".page-heading__sub", text: "Sales pipeline"
   end
 
   test "a move from another pipeline's board returns to that board" do

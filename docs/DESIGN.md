@@ -273,16 +273,23 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   one plain sentence and a clear primary action (`Add a contact`, `Import CSV`,
   or `Load pack sample data`).
   - **Fit a laptop (`.table--fit`):** the default columns of Contacts,
-    Companies and Deals fit at `1280px` without sideways scrolling. The table
-    uses `table-layout: fixed` with a floor per column (`7rem`, the name
-    `13rem`, an amount `8.5rem`) and shares out the rest; a long cell ends in
-    an ellipsis with its full value in a `title`. More columns than fit scroll
-    sideways under a soft edge shadow (a scroll-driven animation on the
-    wrapper's `::before`/`::after`, from `backdrop`) at the side with more.
-    Updated is not a default column; it shows when sorted by or chosen.
+    Companies and Deals fit at `1280px` without sideways scrolling. Columns
+    size to what they hold (cells `10px` each side here, headers may wrap). A
+    long cell asks for its whole text but gives way, down to a floor, when the
+    columns do not fit: company, title, a deal's contact and tags first (floor
+    `2.5rem`), then a phone or an owner (`7rem`), an email (`17rem`) and the
+    record name (`16rem`, `19rem` on deals) last. A cut cell ends in an
+    ellipsis with its full value in a `title`. Values, dates and stages are
+    never cut. More columns than can give way scroll sideways under a soft edge
+    shadow (a scroll-driven animation on the wrapper's `::before`/`::after`,
+    from `backdrop`) at the side with more. Updated is not a default column;
+    it shows when sorted by or chosen.
+  - **Phones:** a row with no figure beside the name gives the name the row's
+    whole width; a name too long for it ends in an ellipsis at the row's edge.
   - **Sortable headers** carry an `arrow-up-down` icon: hidden until the
     heading is hovered or focused (`opacity: 0.45`), solid on the sorted
-    column, which also carries `aria-sort`.
+    column, which also carries `aria-sort`. In a `.table--fit` list it sits in
+    the cell's padding, so it costs no width.
   - **The bulk bar** lies over the toolbar above the table in a slot of no
     height, and sticks to the top of the window once the table scrolls up:
     ticking a row never moves the rows.

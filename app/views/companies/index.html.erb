@@ -74,6 +74,7 @@
                 <span><%= company.name %></span>
               <% end %>
               </span>
+              <%= cell_floor(company.name, name: true) %>
             </td>
             <td data-label="Website" class="table__note"><%= cell_clip(cell_website(company.website), title: company.website) if company.website.present? %></td>
             <td data-label="Phone" class="table__sub"><%= cell_phone(company.phone) %></td>
