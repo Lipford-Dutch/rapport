@@ -3,12 +3,20 @@ require "csv"
 module Rapport
   module Importer
     # A CSV file read as untrusted input: size and row caps, UTF-8 only (a BOM is
-    # dropped), unique headers. Rows keep their spreadsheet line number: the
-    # header is line 1, the first data row line 2. Fully blank rows are skipped.
+    # dropped), comma/semicolon/tab separator detected from the header line,
+    # unique headers, and export formula-guard apostrophes removed. Rows keep
+    # their spreadsheet line number: the header is line 1, the first data row
+    # line 2. Fully blank rows are skipped.
     class CsvFile
       MAX_BYTES = 10 * 1024 * 1024
       MAX_ROWS = 50_000
       BOM = "\xEF\xBB\xBF".b
+      FORMULA_GUARD = /\A'(?=[=+\-@\t\r])/
+      SEPARATORS = {
+        "," => "comma",
+        ";" => "semicolon",
+        "\t" => "tab"
+      }.freeze
 
       Row = Data.define(:line, :values) do
         def [](header)
@@ -18,7 +26,7 @@ module Rapport
 
       class Error < StandardError; end
 
-      attr_reader :headers, :rows
+      attr_reader :headers, :rows, :col_sep
 
       def self.read(path)
         raise Error, "The file #{path} was not found." unless File.file?(path)
@@ -50,7 +58,8 @@ module Rapport
       end
 
       def initialize(text)
-        table = CSV.parse(text, liberal_parsing: false)
+        @col_sep = detect_col_sep(text)
+        table = CSV.parse(text, col_sep: @col_sep, liberal_parsing: false)
         raise Error, "The file is empty." if table.empty?
 
         @headers = unique_headers(table.first)
@@ -62,10 +71,14 @@ module Rapport
         @rows = data.each_with_index.filter_map do |cells, index|
           next if cells.all? { |c| c.to_s.strip.empty? }
 
-          Row.new(line: index + 2, values: @headers.each_with_index.to_h { |h, i| [ h, cells[i]&.strip ] })
+          Row.new(line: index + 2, values: @headers.each_with_index.to_h { |h, i| [ h, clean_cell(cells[i]) ] })
         end
       rescue CSV::MalformedCSVError => e
         raise Error, "The file is not valid CSV: #{e.message}"
+      end
+
+      def separator_name
+        SEPARATORS.fetch(@col_sep, "comma")
       end
 
       def sample(count = 3)
@@ -73,6 +86,27 @@ module Rapport
       end
 
       private
+        def detect_col_sep(text)
+          header_line = text.each_line.first.to_s
+          counts = SEPARATORS.transform_values { 0 }
+          in_quotes = false
+          header_line.each_char do |ch|
+            if ch == '"'
+              in_quotes = !in_quotes
+            elsif !in_quotes && counts.key?(ch)
+              counts[ch] += 1
+            end
+          end
+          best, count = counts.max_by { |_, n| n }
+          count.positive? ? best : ","
+        end
+
+        def clean_cell(cell)
+          return nil if cell.nil?
+
+          cell.strip.sub(FORMULA_GUARD, "")
+        end
+
         def unique_headers(raw)
           seen = Hash.new(0)
           raw.each_with_index.map do |header, index|

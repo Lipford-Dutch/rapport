@@ -38,4 +38,23 @@ class Rapport::Importer::ExportTest < ActiveSupport::TestCase
     assert_equal [ 0, 0, 2 ], [ report.created, report.updated, report.unchanged ]
     assert_equal %w[vip wholesale], contacts(:jordan).reload.tag_names
   end
+
+  test "formula-guarded values like international phone numbers round-trip cleanly" do
+    contacts(:jordan).update!(phone: "+1 555 0100", notes: "=SUM(A1)")
+    contacts(:maya).update!(phone: "-555-0101", notes: "@handle")
+
+    csv = Export.new("Contact", Contact.active.includes(:company, :tags).order(:id)).to_csv
+    assert_includes csv, "'+1 555 0100"
+    assert_includes csv, "'=SUM(A1)"
+
+    file = Rapport::Importer::CsvFile.parse(csv)
+    report = Rapport::Importer::Runner.new(file, Rapport::Importer::Mapping.guess("Contact", file.headers)).call
+
+    assert report.ok?, report.error_lines.inspect
+    assert_equal [ 0, 0, 2 ], [ report.created, report.updated, report.unchanged ]
+    assert_equal "+1 555 0100", contacts(:jordan).reload.phone
+    assert_equal "=SUM(A1)", contacts(:jordan).notes
+    assert_equal "-555-0101", contacts(:maya).reload.phone
+    assert_equal "@handle", contacts(:maya).notes
+  end
 end
