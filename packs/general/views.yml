@@ -1,5 +1,14 @@
 ---
 contact:
+- key: my_contacts
+  name: My contacts
+  filters:
+  - field: owner
+    op: eq
+    value: "@me"
+  sort:
+    field: name
+    direction: asc
 - key: referrals
   name: Referrals
   filters:
@@ -24,6 +33,15 @@ contact:
     field: updated_at
     direction: desc
 company:
+- key: my_companies
+  name: My companies
+  filters:
+  - field: owner
+    op: eq
+    value: "@me"
+  sort:
+    field: name
+    direction: asc
 - key: small_teams
   name: Small teams
   filters:

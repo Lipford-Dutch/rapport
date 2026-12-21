@@ -43,6 +43,11 @@
       </div>
 
       <div class="field">
+        <%= form.label :owner_id, "Owner" %>
+        <%= owner_select(form, contact) %>
+      </div>
+
+      <div class="field">
         <%= form.label :external_id, "External ID" %>
         <%= form.text_field :external_id, class: "input mono" %>
         <p class="hint">Optional unique identifier for imports.</p>

@@ -8,8 +8,9 @@ class Contact < ApplicationRecord
   include HasPicture
   include DuplicateDetectable
   include EmitsDomainEvents
+  include HasOwner
 
-  SORT_COLUMNS = %w[name email phone title company created_at updated_at last_activity_at].freeze
+  SORT_COLUMNS = %w[name email phone title company owner created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
 
   belongs_to :company, optional: true
@@ -39,6 +40,8 @@ class Contact < ApplicationRecord
         order(arel_table[:last_name].send(dir), arel_table[:first_name].send(dir), id: :asc)
       when "company"
         left_outer_joins(:company).order(Company.arel_table[:name].send(dir), arel_table[:id].asc)
+      when "owner"
+        left_outer_joins(:owner).order(User.arel_table[:name].send(dir), arel_table[:id].asc)
       else
         order(arel_table[col].send(dir), id: :asc)
       end
@@ -97,6 +100,7 @@ class Contact < ApplicationRecord
       title: title,
       notes: notes,
       company_id: company_id,
+      owner_id: owner_id,
       custom: sorted_custom_values,
       tags: tag_names,
       archived_at: archived_at&.utc&.iso8601,

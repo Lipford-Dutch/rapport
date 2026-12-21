@@ -109,6 +109,7 @@
       <div class="field">
         <%= form.label :default_owner_id, "Default owner" %>
         <%= form.collection_select :default_owner_id, @users, :id, :name, { include_blank: "Workspace owner" }, class: "input" %>
+        <p class="hint">Owns each deal a lead creates. When a member is chosen, also owns a new contact or company, and one already there with no owner.</p>
       </div>
 
       <div class="field">

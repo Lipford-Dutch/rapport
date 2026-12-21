@@ -200,7 +200,7 @@ module Rapport
           properties: {
             "id" => int, "external_id" => opt_str, "first_name" => str, "last_name" => opt_str,
             "email" => opt_str, "phone" => opt_str, "title" => opt_str, "notes" => opt_str,
-            "company_id" => opt_int, "custom" => custom_fields_object_schema("Contact"),
+            "company_id" => opt_int, "owner_id" => opt_int, "custom" => custom_fields_object_schema("Contact"),
             "tags" => tags_prop, "archived_at" => opt_dt, "created_at" => dt,
             "updated_at" => dt, "last_activity_at" => opt_dt, "url" => url_prop
           },
@@ -213,8 +213,8 @@ module Rapport
           type: "object",
           properties: {
             "first_name" => str, "last_name" => opt_str, "email" => opt_str, "phone" => opt_str,
-            "title" => opt_str, "notes" => opt_str, "company_id" => opt_int, "external_id" => opt_str,
-            "custom" => custom_fields_object_schema("Contact"), "tags" => tags_prop
+            "title" => opt_str, "notes" => opt_str, "company_id" => opt_int, "owner_id" => opt_int,
+            "external_id" => opt_str, "custom" => custom_fields_object_schema("Contact"), "tags" => tags_prop
           }
         }
       end
@@ -224,7 +224,7 @@ module Rapport
           type: "object",
           properties: {
             "id" => int, "external_id" => opt_str, "name" => str, "website" => opt_str,
-            "phone" => opt_str, "address" => opt_str, "notes" => opt_str,
+            "phone" => opt_str, "address" => opt_str, "notes" => opt_str, "owner_id" => opt_int,
             "custom" => custom_fields_object_schema("Company"), "tags" => tags_prop,
             "archived_at" => opt_dt, "created_at" => dt, "updated_at" => dt,
             "last_activity_at" => opt_dt, "url" => url_prop
@@ -238,7 +238,7 @@ module Rapport
           type: "object",
           properties: {
             "name" => str, "website" => opt_str, "phone" => opt_str, "address" => opt_str,
-            "notes" => opt_str, "external_id" => opt_str,
+            "notes" => opt_str, "owner_id" => opt_int, "external_id" => opt_str,
             "custom" => custom_fields_object_schema("Company"), "tags" => tags_prop
           }
         }

@@ -46,6 +46,12 @@ class InboundWebhook < ApplicationRecord
     User.active.where(role: "owner").order(:id).first || User.active.order(:id).first
   end
 
+  # Who owns a contact or company a lead creates: the default owner when one
+  # is chosen and still active, else nobody.
+  def lead_owner
+    default_owner if default_owner&.active?
+  end
+
   def resolved_pipeline
     return default_pipeline if default_pipeline && !default_pipeline.archived?
 

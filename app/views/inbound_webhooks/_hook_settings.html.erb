@@ -10,6 +10,12 @@
 
   <%= form_with model: hook, url: inbound_webhook_path(hook), method: :patch, class: "form" do |form| %>
     <div class="form-grid">
+      <div class="field">
+        <%= form.label :default_owner_id, "Default owner", for: dom_id(hook, :default_owner_id) %>
+        <%= form.collection_select :default_owner_id, Array(@users) | [ hook.default_owner ].compact, :id, :name,
+              { include_blank: "Workspace owner" }, { class: "input", id: dom_id(hook, :default_owner_id) } %>
+      </div>
+
       <%= render "existing_contact_field", form: form, field_id: dom_id(hook, :on_existing_contact), explain_choices: false %>
 
       <% if hook.signing_secret.present? %>

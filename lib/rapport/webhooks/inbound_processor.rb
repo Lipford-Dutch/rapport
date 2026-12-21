@@ -45,7 +45,7 @@ module Rapport
 
           existing = Rapport::Records.find_upsert_by_field("company", attrs, "website") if attrs["website"].present?
           existing ||= Rapport::Records.find_upsert_by_field("company", attrs, "name")
-          return Rapport::Records.create("company", attrs, actor: @actor, agent_name: @agent_name)[:id] unless existing
+          return Rapport::Records.create("company", with_owner(attrs), actor: @actor, agent_name: @agent_name)[:id] unless existing
 
           merge_into(existing, attrs, prefix: "Company #{existing.name}: ")
           existing.id
@@ -57,7 +57,7 @@ module Rapport
           attrs.delete("tags") if attrs["tags"].empty?
 
           existing = Rapport::Records.find_upsert_by_field("contact", attrs, "email") if attrs["email"]
-          return [ "created", Rapport::Records.create("contact", attrs, actor: @actor, agent_name: @agent_name)[:id] ] unless existing
+          return [ "created", Rapport::Records.create("contact", with_owner(attrs), actor: @actor, agent_name: @agent_name)[:id] ] unless existing
 
           attrs.delete("first_name") if derived_name
           [ merge_into(existing, attrs) ? "updated" : "unchanged", existing.id ]
@@ -68,11 +68,20 @@ module Rapport
           merge = LeadMerge.new(record, attrs, policy: @hook.on_existing_contact)
           @differences.concat(merge.differences.map { |d| d.with(label: "#{prefix}#{d.label}") })
           @matched = true if record.is_a?(Contact)
-          return false unless merge.changed?
+          changes = merge.changes
+          changes = with_owner(changes) if record.owner_id.nil? && @hook.on_existing_contact != "never"
+          return false if changes.empty?
 
           kind = record.is_a?(Contact) ? "contact" : "company"
-          Rapport::Records.update(kind, record.id, merge.changes, actor: @actor, agent_name: @agent_name)
+          Rapport::Records.update(kind, record.id, changes, actor: @actor, agent_name: @agent_name)
           true
+        end
+
+        # The webhook's default owner on a contact or company: set on one the
+        # lead creates, and on a matched one only when it has no owner.
+        def with_owner(attrs)
+          owner = @hook.lead_owner
+          owner ? attrs.merge("owner_id" => owner.id) : attrs
         end
 
         def create_deal_if_configured(contact_id:, company_id:)

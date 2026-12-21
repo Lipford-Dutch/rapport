@@ -1,6 +1,6 @@
 # One change applied to many contacts, companies or deals at once, picked from
-# a list: add or remove a tag, archive or restore, and for deals hand them to
-# another owner or move them to another stage.
+# a list: add or remove a tag, archive or restore, hand them to another owner,
+# and for deals move them to another stage.
 #
 # Each record is changed on its own, through the same model methods a single
 # edit uses, so every rule still holds (a closed or archived deal keeps its
@@ -20,8 +20,8 @@ class BulkEdit
 
   COMMON_ACTIONS = %w[add_tag remove_tag archive restore].freeze
   ACTIONS = {
-    "contacts" => COMMON_ACTIONS,
-    "companies" => COMMON_ACTIONS,
+    "contacts" => COMMON_ACTIONS + %w[change_owner],
+    "companies" => COMMON_ACTIONS + %w[change_owner],
     "deals" => COMMON_ACTIONS + %w[change_owner move_stage]
   }.freeze
 

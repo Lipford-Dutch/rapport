@@ -83,6 +83,13 @@
         <% end %>
       </dd>
 
+      <dt>Owner</dt>
+      <dd>
+        <%= render "shared/inline_field", record: @contact, field_key: "owner_id", label: "Owner", empty: @contact.owner.nil? do %>
+          <%= @contact.owner.name %>
+        <% end %>
+      </dd>
+
       <% if @contact.external_id.present? %>
         <dt>External ID</dt>
         <dd class="mono"><%= @contact.external_id %></dd>

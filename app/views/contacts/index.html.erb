@@ -26,8 +26,8 @@
 
 <% if @contacts.any? %>
   <%= render "shared/sort_picker", sort: @sort, direction: @direction, base_params: base_params, path: ->(p) { contacts_path(p) },
-        options: [ %w[Name name], %w[Company company], %w[Title title], %w[Email email], %w[Phone phone], %w[Updated updated_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
-  <%= render layout: "shared/bulk_select", locals: { record_type: "contacts", archived: @show_archived } do %>
+        options: [ %w[Name name], %w[Company company], %w[Title title], %w[Email email], %w[Phone phone], %w[Owner owner], %w[Updated updated_at] ] + [ [ "Last activity", "last_activity_at" ] ] + @selected_custom_fields.map { |field| [ field.label, "custom:#{field.key}" ] } %>
+  <%= render layout: "shared/bulk_select", locals: { record_type: "contacts", archived: @show_archived, owners: @bulk_owners } do %>
   <div class="table-wrap">
     <table class="table table--responsive table--compact table--fit" data-controller="row-link">
       <thead>
@@ -78,6 +78,8 @@
                 <td data-label="Email" class="table__note"><%= cell_text(contact.email, size: :wide) %></td>
               <% when "phone" %>
                 <td data-label="Phone"><%= cell_phone(contact.phone) %></td>
+              <% when "owner" %>
+                <td data-label="Owner"><%= cell_text(contact.owner&.name, size: :short) %></td>
               <% when "tags" %>
                 <td data-label="Tags"><%= cell_tags(contact.tags, path_helper: ->(name) { contacts_path(base_params.merge(tag: name)) }) %></td>
               <% when "updated_at" %>

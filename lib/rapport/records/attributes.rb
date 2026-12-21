@@ -4,8 +4,8 @@ module Rapport
     # each record type. Business rules and validations stay in the ActiveRecord models.
     module Attributes
       ALLOWED = {
-        "contact" => %w[first_name last_name email phone title notes company_id external_id].freeze,
-        "company" => %w[name website phone address notes external_id].freeze,
+        "contact" => %w[first_name last_name email phone title notes company_id owner_id external_id].freeze,
+        "company" => %w[name website phone address notes owner_id external_id].freeze,
         "deal" => %w[name contact_id company_id value owner_id pipeline_id stage_id expected_close_on external_id].freeze,
         "task" => %w[title due_on due_time notes owner_id subject_type subject_id].freeze,
         "activity" => %w[subject_type subject_id kind body occurred_at].freeze

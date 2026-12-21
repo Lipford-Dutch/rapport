@@ -36,7 +36,8 @@
           autofocus: true,
           placeholder: "Search contacts..." %>
       <% elsif spec[:kind] == :select_owner %>
-        <%= form.collection_select :owner_id, spec[:owners], :id, :name, {}, { autofocus: true, class: "input", required: true } %>
+        <%= form.collection_select :owner_id, spec[:owners], :id, :name,
+              { include_blank: (spec[:optional] ? "None" : false) }, { autofocus: true, class: "input", required: !spec[:optional] } %>
       <% elsif spec[:kind] == :currency %>
         <%= form.number_field spec[:field_key], step: "0.01", min: 0, autofocus: true, class: "input num" %>
       <% elsif spec[:kind] == :date %>
