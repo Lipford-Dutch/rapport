@@ -1,6 +1,8 @@
 <% content_for :title, "API & Agents" %>
 
-<%= render "shared/page_heading", title: "API & Agents", subtitle: "Connect Claude Code, Codex, scripts, and custom agents over Streamable HTTP MCP or REST API v1." %>
+<%= render "shared/page_heading", title: "API & Agents", subtitle: "Tokens let Claude Code, Codex, scripts and other agents work as you, over MCP or the REST API." do %>
+  <%= link_to "Create a token", "#add-token", class: "button button--primary" %>
+<% end %>
 
 <% base_url = request.base_url %>
 <% snippet_token = @created_plaintext.presence || "rap_YOUR_TOKEN_HERE" %>
@@ -18,118 +20,6 @@
     <pre class="token-reveal__code" data-copy-target="source"><%= @created_plaintext %></pre>
   </section>
 <% end %>
-
-<section class="fact-group" aria-labelledby="create-token-heading">
-  <h2 id="create-token-heading" class="fact-group__title">Create an API token</h2>
-
-  <%= render "shared/form_errors", record: @new_token %>
-
-  <%= form_with model: @new_token, url: api_tokens_path, class: "form" do |form| %>
-    <div class="form-grid">
-      <div class="field">
-        <%= form.label :name, "Token name" %>
-        <%= form.text_field :name, required: true, placeholder: "e.g. Claude Code (laptop)", class: "input" %>
-      </div>
-
-      <div class="field">
-        <%= form.label :agent_label, "Agent label (optional)" %>
-        <%= form.text_field :agent_label, placeholder: "e.g. Claude Code, Codex, Sync Script", class: "input" %>
-        <p class="hint">Shown beside your name on timeline entries written with this token.</p>
-      </div>
-
-      <div class="field">
-        <%= form.label :access_level, "Access level" %>
-        <%= form.select :access_level, [ [ "Read & write", "read_write" ], [ "Read-only", "read_only" ] ], {}, class: "input" %>
-      </div>
-
-      <div class="field">
-        <%= label_tag :expires_in, "Expiration" %>
-        <%= select_tag :expires_in, options_for_select([ [ "Never", "never" ], [ "30 days", "30d" ], [ "90 days", "90d" ], [ "1 year", "365d" ] ], "never"), class: "input" %>
-      </div>
-    </div>
-
-    <div class="actions">
-      <%= form.submit "Generate token", class: "button button--primary" %>
-    </div>
-  <% end %>
-</section>
-
-<section class="fact-group" aria-labelledby="snippets-heading">
-  <div class="fact-group__head">
-    <h2 id="snippets-heading" class="fact-group__title">Quick connect snippets</h2>
-    <span class="hint"><%= @created_plaintext.present? ? "Pre-filled with your new token" : "Generate a token above to pre-fill" %></span>
-  </div>
-
-  <div class="snippet-grid">
-    <article class="snippet-card" data-controller="copy">
-      <div class="snippet-card__head">
-        <h3 class="snippet-card__title">Claude Code (HTTP MCP)</h3>
-        <button type="button" class="button button--quiet" data-action="click->copy#copy">
-          <%= icon("copy", size: :sm) %>
-          <span data-copy-target="label">Copy</span>
-        </button>
-      </div>
-      <pre class="snippet-card__code" data-copy-target="source">claude mcp add --transport http rapport <%= base_url %>/mcp --header "Authorization: Bearer <%= snippet_token %>"</pre>
-    </article>
-
-    <article class="snippet-card" data-controller="copy">
-      <div class="snippet-card__head">
-        <h3 class="snippet-card__title">Codex (HTTP MCP)</h3>
-        <button type="button" class="button button--quiet" data-action="click->copy#copy">
-          <%= icon("copy", size: :sm) %>
-          <span data-copy-target="label">Copy</span>
-        </button>
-      </div>
-      <pre class="snippet-card__code" data-copy-target="source">export RAPPORT_TOKEN="<%= snippet_token %>"
-codex mcp add rapport --url <%= base_url %>/mcp --bearer-token-env-var RAPPORT_TOKEN</pre>
-    </article>
-
-    <article class="snippet-card" data-controller="copy">
-      <div class="snippet-card__head">
-        <h3 class="snippet-card__title">.mcp.json</h3>
-        <button type="button" class="button button--quiet" data-action="click->copy#copy">
-          <%= icon("copy", size: :sm) %>
-          <span data-copy-target="label">Copy</span>
-        </button>
-      </div>
-      <pre class="snippet-card__code" data-copy-target="source"><%= JSON.pretty_generate({
-        mcpServers: {
-          rapport: {
-            type: "http",
-            url: "#{base_url}/mcp",
-            headers: {
-              Authorization: "Bearer #{snippet_token}"
-            }
-          }
-        }
-      }) %></pre>
-    </article>
-
-    <article class="snippet-card" data-controller="copy">
-      <div class="snippet-card__head">
-        <h3 class="snippet-card__title">REST API (curl) &amp; Skill</h3>
-        <button type="button" class="button button--quiet" data-action="click->copy#copy">
-          <%= icon("copy", size: :sm) %>
-          <span data-copy-target="label">Copy</span>
-        </button>
-      </div>
-      <pre class="snippet-card__code" data-copy-target="source">curl -H "Authorization: Bearer <%= snippet_token %>" <%= base_url %>/api/v1/me
-curl -H "Authorization: Bearer <%= snippet_token %>" <%= base_url %>/api/v1/skill.md</pre>
-    </article>
-
-    <article class="snippet-card" data-controller="copy">
-      <div class="snippet-card__head">
-        <h3 class="snippet-card__title">Local CLI (token &amp; stdio MCP)</h3>
-        <button type="button" class="button button--quiet" data-action="click->copy#copy">
-          <%= icon("copy", size: :sm) %>
-          <span data-copy-target="label">Copy</span>
-        </button>
-      </div>
-      <pre class="snippet-card__code" data-copy-target="source">bin/rapport mcp --as <%= current_user.email_address %>
-bin/rapport token list --user <%= current_user.email_address %></pre>
-    </article>
-  </div>
-</section>
 
 <section class="fact-group" aria-labelledby="your-tokens-heading">
   <div class="fact-group__head">
@@ -242,3 +132,115 @@ bin/rapport token list --user <%= current_user.email_address %></pre>
     </div>
   </section>
 <% end %>
+
+<section class="fact-group" id="add-token" aria-labelledby="create-token-heading">
+  <h2 id="create-token-heading" class="fact-group__title">Create an API token</h2>
+
+  <%= render "shared/form_errors", record: @new_token %>
+
+  <%= form_with model: @new_token, url: api_tokens_path, class: "form" do |form| %>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :name, "Token name" %>
+        <%= form.text_field :name, required: true, placeholder: "e.g. Claude Code (laptop)", class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= form.label :agent_label, "Agent label (optional)" %>
+        <%= form.text_field :agent_label, placeholder: "e.g. Claude Code, Codex, Sync Script", class: "input" %>
+        <p class="hint">Shown beside your name on timeline entries written with this token.</p>
+      </div>
+
+      <div class="field">
+        <%= form.label :access_level, "Access level" %>
+        <%= form.select :access_level, [ [ "Read & write", "read_write" ], [ "Read-only", "read_only" ] ], {}, class: "input" %>
+      </div>
+
+      <div class="field">
+        <%= label_tag :expires_in, "Expiration" %>
+        <%= select_tag :expires_in, options_for_select([ [ "Never", "never" ], [ "30 days", "30d" ], [ "90 days", "90d" ], [ "1 year", "365d" ] ], "never"), class: "input" %>
+      </div>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Generate token", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>
+
+<section class="fact-group" aria-labelledby="snippets-heading">
+  <div class="fact-group__head">
+    <h2 id="snippets-heading" class="fact-group__title">Quick connect snippets</h2>
+    <span class="hint"><%= @created_plaintext.present? ? "Pre-filled with your new token" : "Create a token to pre-fill them" %></span>
+  </div>
+
+  <div class="snippet-grid">
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">Claude Code (HTTP MCP)</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">claude mcp add --transport http rapport <%= base_url %>/mcp --header "Authorization: Bearer <%= snippet_token %>"</pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">Codex (HTTP MCP)</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">export RAPPORT_TOKEN="<%= snippet_token %>"
+codex mcp add rapport --url <%= base_url %>/mcp --bearer-token-env-var RAPPORT_TOKEN</pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">.mcp.json</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source"><%= JSON.pretty_generate({
+        mcpServers: {
+          rapport: {
+            type: "http",
+            url: "#{base_url}/mcp",
+            headers: {
+              Authorization: "Bearer #{snippet_token}"
+            }
+          }
+        }
+      }) %></pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">REST API (curl) &amp; Skill</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">curl -H "Authorization: Bearer <%= snippet_token %>" <%= base_url %>/api/v1/me
+curl -H "Authorization: Bearer <%= snippet_token %>" <%= base_url %>/api/v1/skill.md</pre>
+    </article>
+
+    <article class="snippet-card" data-controller="copy">
+      <div class="snippet-card__head">
+        <h3 class="snippet-card__title">Local CLI (token &amp; stdio MCP)</h3>
+        <button type="button" class="button button--quiet" data-action="click->copy#copy">
+          <%= icon("copy", size: :sm) %>
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+      <pre class="snippet-card__code" data-copy-target="source">bin/rapport mcp --as <%= current_user.email_address %>
+bin/rapport token list --user <%= current_user.email_address %></pre>
+    </article>
+  </div>
+</section>

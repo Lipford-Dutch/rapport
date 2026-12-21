@@ -1,6 +1,6 @@
 <% content_for :title, @webhook.name %>
 
-<%= render "shared/page_heading", title: @webhook.name, subtitle: @webhook.url do %>
+<%= render "shared/page_heading", title: @webhook.name, subtitle: @webhook.url, breadcrumb: link_to("Webhooks", webhooks_path) do %>
   <%= link_to "All webhooks", webhooks_path, class: "button button--quiet" %>
   <%= button_to "Test ping", ping_webhook_path(@webhook), method: :post, class: "button button--primary" %>
 <% end %>

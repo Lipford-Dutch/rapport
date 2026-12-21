@@ -1,0 +1,5 @@
+<%# Outbound and inbound webhooks are one Settings section: two tabs over two pages. %>
+<nav class="view-tabs" aria-label="Webhook direction">
+  <%= link_to "Outbound", webhooks_path, "aria-current": (controller_name == "webhooks" ? "page" : nil) %>
+  <%= link_to "Inbound", inbound_webhooks_path, "aria-current": (controller_name == "inbound_webhooks" ? "page" : nil) %>
+</nav>
