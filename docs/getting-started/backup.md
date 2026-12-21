@@ -84,7 +84,9 @@ restored copy can never post as the live install. Review destinations at
 **Connected apps** (on a restored copy, such as staging, use **Forget on this
 install only** instead). Only pass `--keep-connections` when the restored
 instance is the live install and should send live deliveries to the original
-destinations. Previously paused hooks stay paused.
+destinations. Previously paused hooks stay paused. Events raised while a
+webhook is paused wait and are sent, in order, when you resume it, so check
+the destination first.
 
 The restore also refuses while a server is running against that data folder
 (each running server holds a lock on `server.lock` in its data folder, released
