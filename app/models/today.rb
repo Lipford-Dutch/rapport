@@ -3,6 +3,10 @@
 class Today
   SCOPES = %w[mine team].freeze
   TASKLESS_LIMIT = 10
+  COMING_UP_DAYS = 7
+  GETTING_STARTED_DONE_KEY = "getting_started_done".freeze
+
+  GettingStartedStep = Data.define(:key, :label, :done, :owner_only)
 
   attr_reader :member, :scope, :date
 
@@ -18,6 +22,53 @@ class Today
 
   def tasks
     @tasks ||= owned(Task.needs_attention(date)).ordered.includes(:owner, :subject).to_a
+  end
+
+  def coming_up_tasks
+    @coming_up_tasks ||= owned(Task.coming_up(date, days: COMING_UP_DAYS)).ordered.includes(:owner, :subject).to_a
+  end
+
+  def coming_up_by_day
+    @coming_up_by_day ||= coming_up_tasks.group_by(&:due_on)
+  end
+
+  def has_crm_data?
+    return @has_crm_data if defined?(@has_crm_data)
+
+    @has_crm_data = Contact.exists? || Deal.exists?
+  end
+
+  def getting_started_steps
+    @getting_started_steps ||= begin
+      steps = [
+        GettingStartedStep.new(key: :contacts, label: "Add or import contacts", done: Contact.exists?, owner_only: false),
+        GettingStartedStep.new(key: :deal, label: "Add a deal", done: Deal.exists?, owner_only: false),
+        GettingStartedStep.new(key: :teammate, label: "Add a teammate", done: User.active.count >= 2, owner_only: true),
+        GettingStartedStep.new(key: :agent, label: "Connect an agent or the command line", done: ApiToken.exists?, owner_only: false)
+      ]
+      member.owner? ? steps : steps.reject(&:owner_only)
+    end
+  end
+
+  def show_getting_started?
+    return false if WorkspaceSetting.get(GETTING_STARTED_DONE_KEY) == "1"
+    return false if WorkspaceSetting.get(self.class.dismissed_key_for(member)) == "1"
+
+    steps = getting_started_steps
+    if steps.all?(&:done)
+      WorkspaceSetting.set(GETTING_STARTED_DONE_KEY, "1") if member.owner?
+      return false
+    end
+
+    true
+  end
+
+  def self.dismiss_getting_started!(member)
+    WorkspaceSetting.set(dismissed_key_for(member), "1")
+  end
+
+  def self.dismissed_key_for(member)
+    "getting_started_dismissed_#{member.id}"
   end
 
   def rotting_deals
@@ -39,7 +90,7 @@ class Today
   end
 
   def caught_up?
-    tasks.empty? && rotting_deals.empty? && taskless_count.zero?
+    has_crm_data? && tasks.empty? && rotting_deals.empty? && taskless_count.zero?
   end
 
   def open_count = open_totals.first

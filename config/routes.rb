@@ -81,6 +81,7 @@ Rails.application.routes.draw do
   end
 
   get "today" => "needs_attention#show", as: :today
+  patch "today/dismiss_getting_started" => "needs_attention#dismiss_getting_started", as: :dismiss_getting_started
   get "attention" => "needs_attention#show", as: :needs_attention
   get "attention/deals" => "needs_attention#deals", as: :deals_without_next_task
   get "reports" => "reports#show", as: :reports

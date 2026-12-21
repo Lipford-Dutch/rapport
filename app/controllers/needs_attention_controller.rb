@@ -14,6 +14,14 @@ class NeedsAttentionController < ApplicationController
     @page = Page.paginate(@today.taskless_deals, page: params[:page])
   end
 
+  def dismiss_getting_started
+    Today.dismiss_getting_started!(Current.user)
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: turbo_stream.remove("getting_started") }
+      format.html { redirect_to today_path(owner: params[:owner].presence), status: :see_other }
+    end
+  end
+
   private
     def set_today
       @today = Today.new(member: Current.user, scope: params[:owner])

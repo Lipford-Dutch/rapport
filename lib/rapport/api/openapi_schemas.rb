@@ -256,6 +256,8 @@ module Rapport
           type: "object",
           properties: {
             "id" => int, "title" => str, "due_on" => { type: "string", format: "date" },
+            "due_time" => { type: [ "string", "null" ], pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+            "notes" => opt_str,
             "owner_id" => int, "subject_type" => opt_str, "subject_id" => opt_int,
             "schedule_run_id" => opt_int, "template_key" => opt_str,
             "completed_at" => opt_dt, "created_at" => dt, "updated_at" => dt, "url" => url_prop
@@ -269,6 +271,8 @@ module Rapport
           type: "object",
           properties: {
             "title" => str, "due_on" => { type: "string", format: "date" },
+            "due_time" => { type: [ "string", "null" ], pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+            "notes" => opt_str,
             "owner_id" => opt_int, "subject_type" => opt_str, "subject_id" => opt_int
           }
         }

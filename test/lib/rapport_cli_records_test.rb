@@ -295,4 +295,29 @@ class RapportCliRecordsTest < ActiveSupport::TestCase
     assert_equal Rapport::CLI::NOT_FOUND, run_cli(%W[contacts list --view #{view.key} --as owner@example.com]).last
     assert_equal Rapport::CLI::OK, run_cli(%W[contacts list --view #{view.key} --as member@example.com]).last
   end
+
+  test "CLI tasks create, update and list carry due_time and notes" do
+    out, err, code = run_cli([
+      "tasks", "create", "--as", "owner@example.com", "--json",
+      "--set", "title=Call supplier", "--set", "due_on=2026-03-20",
+      "--set", "due_time=10:15", "--set", "notes=Ask for lead time"
+    ])
+    assert_equal Rapport::CLI::OK, code, err
+    task = JSON.parse(out)
+    assert_equal "10:15", task["due_time"]
+    assert_equal "Ask for lead time", task["notes"]
+
+    out, err, code = run_cli([
+      "tasks", "update", task["id"].to_s, "--as", "owner@example.com", "--json",
+      "--set", "due_time=16:00", "--set", "notes=Updated note"
+    ])
+    assert_equal Rapport::CLI::OK, code, err
+    updated = JSON.parse(out)
+    assert_equal "16:00", updated["due_time"]
+    assert_equal "Updated note", updated["notes"]
+
+    list_out, err, code = run_cli(%w[tasks list])
+    assert_equal Rapport::CLI::OK, code, err
+    assert_includes list_out, "2026-03-20 16:00"
+  end
 end

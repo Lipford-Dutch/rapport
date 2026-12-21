@@ -125,4 +125,143 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
     assert_selector "#task_#{task.id} time[datetime='#{(Date.current + 1).iso8601}']"
     assert_equal Date.current + 1, task.reload.due_on
   end
+
+  test "Tasks page groups open tasks, adds a task with searchable About picker, and shows time and notes" do
+    today = Date.current
+    Task.create!(title: "Overdue item", due_on: today - 2, owner: users(:owner))
+    Task.create!(title: "Today item", due_on: today, due_time: "10:00", owner: users(:owner))
+    Task.create!(title: "This week item", due_on: today + 3, owner: users(:owner))
+    Task.create!(title: "Later item", due_on: today + 14, owner: users(:owner))
+
+    visit tasks_path
+    assert_no_selector ".page-heading a", text: "Add a task"
+    assert_selector "#tasks-group-overdue", text: "Overdue"
+    assert_selector "#tasks-group-today", text: "Today"
+    assert_selector "#tasks-group-this-week", text: "This week"
+    assert_selector "#tasks-group-later", text: "Later"
+
+    fill_in "Task", with: "Review renewal contract"
+    fill_in "About", with: "Jordan"
+    find(".combobox__option", text: "Jordan Ellis").click
+    page.execute_script("document.querySelector('.task-form input[type=\"time\"]').value = '14:30'")
+    click_button "Add a task"
+
+    assert_selector ".task", text: "Review renewal contract"
+    created = Task.find_by!(title: "Review renewal contract")
+    assert_equal contacts(:jordan), created.subject
+    assert_equal "14:30", created.due_time
+    assert_selector "#task_#{created.id} .task__about", text: "Jordan Ellis"
+    assert_selector "#task_#{created.id} .task__time", text: "2:30 PM"
+
+    find("#task_#{created.id}").hover
+    find("#task_#{created.id} .task__edit").click
+    fill_in "Notes", with: "Confirm annual pricing tier before calling."
+    click_button "Save"
+
+    assert_selector "#task_#{created.id} .task__note-trigger"
+    find("#task_#{created.id} .task__note-trigger").click
+    assert_selector "#task_#{created.id} .task__note-body", text: "Confirm annual pricing tier before calling."
+  end
+
+  test "activity composer Remind me creates a follow-up task in the same submit" do
+    visit contact_path(contacts(:jordan))
+    remind_date = (Date.current + 4).iso8601
+    fill_in "What happened", with: "Sent updated quote for review."
+    page.execute_script("document.querySelector('.composer__remind-input').value = '#{remind_date}'")
+    click_button "Log activity"
+
+    within "#timeline_contact_#{contacts(:jordan).id}" do
+      assert_selector ".activity:first-child", text: "Sent updated quote for review."
+    end
+    within "#tasks_contact_#{contacts(:jordan).id}" do
+      assert_selector ".task", text: "Follow up: Sent updated quote for review."
+    end
+  end
+
+  test "phone task touch targets are at least 44x44 px and pages do not scroll sideways at 390 px (B19)" do
+    deal = Deal.create!(
+      name: "Tabitha Wickersham 2020 Halden Kestrel Touring AWD",
+      contact: contacts(:jordan),
+      owner: users(:owner),
+      stage: stages(:lead),
+      pipeline: pipelines(:default)
+    )
+    task = Task.create!(
+      title: "Confirm today's showroom appointment with Tabitha!",
+      due_on: Date.current,
+      due_time: "14:30",
+      notes: "Long follow-up note with details about pricing, delivery schedule, and a_very_long_unbroken_reference_token_1234567890.",
+      owner: users(:owner),
+      subject: deal
+    )
+    { 390 => [ today_path, tasks_path, deal_path(deal) ], 320 => [ today_path, tasks_path ] }.each do |width, paths|
+      page.driver.browser.execute_cdp(
+        "Emulation.setDeviceMetricsOverride",
+        width: width, height: 844, deviceScaleFactor: 1, mobile: true
+      )
+
+      overflow_probe = <<~JS
+        (() => {
+          const limit = #{width};
+          const offenders = [];
+          for (const el of document.querySelectorAll('body *')) {
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            if (el.closest('[hidden], .sr-only, .sidebar')) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            if (r.right > limit + 0.5) {
+              offenders.push(`${el.tagName.toLowerCase()}.${[...el.classList].join('.')}: right=${Math.round(r.right)}`);
+            }
+          }
+          return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, offenders: offenders.slice(0, 10) };
+        })()
+      JS
+
+      paths.each do |path|
+        visit path
+        assert_selector "#task_#{task.id}"
+
+        closed = page.evaluate_script(overflow_probe)
+        assert_equal width, closed["scrollWidth"], "Overflow at #{width}px on #{path} (notes closed): #{closed.inspect}"
+        assert_empty closed["offenders"], "Elements past #{width}px on #{path} (notes closed): #{closed['offenders'].inspect}"
+
+        find("#task_#{task.id} .task__note-trigger").click
+        assert_selector "#task_#{task.id} .task__note-body", text: "Long follow-up note"
+        opened = page.evaluate_script(overflow_probe)
+        assert_equal width, opened["scrollWidth"], "Overflow at #{width}px on #{path} (notes open): #{opened.inspect}"
+        assert_empty opened["offenders"], "Elements past #{width}px on #{path} (notes open): #{opened['offenders'].inspect}"
+      end
+    end
+
+    page.driver.browser.execute_cdp(
+      "Emulation.setDeviceMetricsOverride",
+      width: 390, height: 844, deviceScaleFactor: 1, mobile: true
+    )
+    visit tasks_path
+    assert_selector "#task_#{task.id}"
+
+    rects = page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector('#task_#{task.id}');
+        const selectors = [
+          ['check', '.task__check'],
+          ['tomorrow', 'button[aria-label*="tomorrow"]'],
+          ['next_week', 'button[aria-label*="next week"]'],
+          ['edit', '.task__edit']
+        ];
+        return Object.fromEntries(selectors.map(([name, sel]) => {
+          const r = row.querySelector(sel).getBoundingClientRect();
+          return [name, { width: Math.round(r.width), height: Math.round(r.height) }];
+        }));
+      })()
+    JS
+
+    rects.each do |name, box|
+      assert_operator box["width"], :>=, 44, "#{name} width was #{box['width']}px (expected >= 44)"
+      assert_operator box["height"], :>=, 44, "#{name} height was #{box['height']}px (expected >= 44)"
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
 end

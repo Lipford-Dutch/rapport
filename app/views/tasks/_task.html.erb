@@ -2,6 +2,7 @@
     record it is about), sent with its buttons so the answer redraws that page. %>
 <% from = local_assigns[:from] || ("record" if task.subject && task.subject == local_assigns[:context]) %>
 <% origin = { from: from, owner: local_assigns[:owner] }.compact %>
+<% chip = task_due_chip(task, today) %>
 <li id="<%= dom_id(task) %>" class="task<%= " task--done" if task.done? %>">
   <%= button_to (task.done? ? reopen_task_path(task) : complete_task_path(task)),
         method: :patch,
@@ -10,12 +11,26 @@
         form_class: "task__toggle",
         role: "checkbox",
         aria: { checked: task.done?, label: "Done: #{task.title}" } do %>
-    <%= icon("check") %>
+    <span class="task__check-box"><%= icon("check") %></span>
   <% end %>
-  <span class="task__title"><%= task.title %></span>
-  <% if task.subject && from != "record" %>
-    <%= link_to subject_name(task.subject), task.subject, class: "task__about" %>
-  <% end %>
+  <div class="task__main">
+    <span class="task__title-row">
+      <span class="task__title"><%= task.title %></span>
+      <% if task.notes.present? %>
+        <details class="menu task__note">
+          <summary class="task__note-trigger" aria-label="Task notes for <%= task.title %>" title="View notes">
+            <%= icon("notebook-pen", size: :sm) %>
+          </summary>
+          <div class="menu__panel task__note-panel">
+            <p class="task__note-body"><%= task.notes %></p>
+          </div>
+        </details>
+      <% end %>
+    </span>
+    <% if task.subject && from != "record" %>
+      <%= link_to subject_name(task.subject), task.subject, class: "task__about" %>
+    <% end %>
+  </div>
   <span class="task__meta">
     <% if (template = task_message_template(task)) %>
       <%= link_to task_template_path(task, template), class: "task__template", title: "Template: #{template.name}",
@@ -24,8 +39,18 @@
         <span class="task__template-name"><%= template.name %></span>
       <% end %>
     <% end %>
-    <%= task_due_chip(task, today) %>
-    <%= task_due_date(task.due_on) %>
+    <% if from == "today" %>
+      <span class="task__when task__when--today">
+        <%= chip || task_due_date(task.due_on) %>
+        <%= task_due_time(task) %>
+      </span>
+    <% else %>
+      <%= chip %>
+      <span class="task__when">
+        <%= task_due_date(task.due_on) %>
+        <%= task_due_time(task) %>
+      </span>
+    <% end %>
     <span class="task__owner" title="<%= task.owner.name %>"><%= avatar(task.owner.name) %><span class="sr-only"><%= task.owner.name %></span></span>
   </span>
   <span class="task__actions">

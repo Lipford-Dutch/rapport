@@ -29,7 +29,7 @@ class TasksController < ApplicationController
     @task = Task.new(task_params.merge(subject: @subject))
     @task.owner ||= Current.user
 
-    if @task.save
+    if (@subject || assign_subject_choice) && @task.save
       respond_to do |format|
         # On a record's page only its task list is redrawn, so the page keeps its place.
         format.turbo_stream { @subject ? render(:create) : redirect_to(tasks_path, notice: added_notice, status: :see_other) }
@@ -112,7 +112,7 @@ class TasksController < ApplicationController
     end
 
     def task_params
-      params.require(:task).permit(:title, :due_on, :owner_id)
+      params.require(:task).permit(:title, :due_on, :due_time, :notes, :owner_id)
     end
 
     # The "About" picker sends "Contact:201" (or blank for none); the class

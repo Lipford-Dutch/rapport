@@ -3,14 +3,10 @@
 
 <%= render "shared/page_heading", title: "Tasks" do %>
   <%= render "shared/owner_filter", current: @owner, path: ->(owner) { tasks_path(view: @view, owner: owner) } %>
-  <%= link_to new_task_path, class: "button button--primary" do %>
-    <%= icon("plus") %>
-    <span>Add a task</span>
-  <% end %>
 <% end %>
 
 <% if @view == "open" %>
-  <%= render "tasks/quick_form", task: Task.new(owner: Current.user, due_on: @today), url: tasks_path %>
+  <%= render "tasks/quick_form", task: Task.new(owner: Current.user, due_on: @today), url: tasks_path, show_about: true %>
 <% end %>
 
 <div class="view-bar">
@@ -30,9 +26,26 @@
 </div>
 
 <% if @tasks.any? %>
-  <ul class="tasks" aria-label="<%= @view.capitalize %> tasks">
-    <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
-  </ul>
+  <% if @view == "open" %>
+    <div class="task-groups" aria-label="Open tasks">
+      <% task_groups(@tasks, @today).each do |label, group_tasks| %>
+        <% heading_id = "tasks-group-#{label.parameterize}" %>
+        <section class="fact-group task-group" aria-labelledby="<%= heading_id %>">
+          <div class="fact-group__head">
+            <h2 id="<%= heading_id %>" class="fact-group__title"><%= label %></h2>
+            <span class="meta num"><%= pluralize(group_tasks.size, "task") %></span>
+          </div>
+          <ul class="tasks">
+            <%= render partial: "tasks/task", collection: group_tasks, locals: { today: @today } %>
+          </ul>
+        </section>
+      <% end %>
+    </div>
+  <% else %>
+    <ul class="tasks" aria-label="Done tasks">
+      <%= render partial: "tasks/task", collection: @tasks, locals: { today: @today } %>
+    </ul>
+  <% end %>
   <%= render "shared/pagination", page: @page, base_params: { view: @view, owner: @owner } %>
 <% else %>
   <div class="empty">

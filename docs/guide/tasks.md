@@ -1,18 +1,21 @@
 # Tasks
 
 A **task** is something to do by a date: "Send the revised proposal", "Call
-back Tuesday". Each has a title, a due date and an owner, the member who
-should do it. A task can be about a contact, a company or a deal, or about
-nothing in particular.
+back Tuesday". Each has a title, a due date, an owner (the member who should
+do it), and optionally a time of day and notes. A task can be about a contact,
+a company or a deal, or about nothing in particular.
 
 ## Adding a task
 
 - **On a record**: every contact, company and deal page has an **Open tasks**
-  section with a short form: **Task**, **Due** (today unless you change it)
-  and **Owner** (you unless you change it). Press **Add a task**. The task is
-  about that record.
-- **On the Tasks page**: the same form sits at the top of the **Open** tab.
-  **Add a task** at the top right, or ++c++, opens it as a page of its own.
+  section with a short form: **Task**, **Due** (today unless you change it),
+  optional **Time**, and **Owner** (you unless you change it). Press **Add a
+  task**. The task is about that record.
+- **When logging an activity**: the composer's optional **Remind me** date
+  creates a follow-up task for you about that record in the same submit.
+- **On the Tasks page**: the inline form sits at the top of the **Open** tab
+  and includes a searchable **About** picker so you can attach a task to a
+  contact, company or deal. Press ++c++ to open the full form with **Notes**.
 
 ## Doing a task
 
@@ -20,10 +23,13 @@ Tick the box in front of a task to mark it done. It leaves the open list and
 moves to the **Done** tab of the Tasks page. Tick it again there to reopen
 it.
 
-Each task shows its due date and its owner's initials. One that is due today
-is marked **Today**; one that is late is marked **Overdue** with the number of
-days, such as "Overdue · 2d". "Today" follows the app's time zone (see
-[Settings](../reference/settings.md)).
+Open tasks on the Tasks page are grouped into **Overdue**, **Today**, **This
+week** and **Later**, sorted within a day by time of day (tasks without a time
+last). Each task shows its due date (and time when set), a note icon that opens
+its notes when present, and its owner's initials. One that is due today is
+marked **Today**; one that is late is marked **Overdue** with the number of
+days, such as "Overdue · 2d". "Today" and task times follow the app's time
+zone (see [Settings](../reference/settings.md)).
 
 The Tasks page opens on your own tasks; **Team** shows everyone's. On it each task about a record links to it.
 
@@ -34,9 +40,10 @@ snoozes: **Tomorrow** moves it to tomorrow, **Next week** to the Monday of
 next week. They work on the Tasks page, on Today and in a record's
 **Open tasks**.
 
-The pencil opens the whole task to change its title, due date, owner or what
-it is **About** (a contact, company or deal, or nothing in particular). From
-the command line, `bin/rapport tasks update <id> --set due_on=2026-12-15`
+The pencil opens the whole task to change its title, due date, time, owner,
+notes or what it is **About** (a contact, company or deal, or nothing in
+particular). From the command line,
+`bin/rapport tasks update <id> --set due_on=2026-12-15 --set due_time=14:30`
 does the same; see the [command line](../reference/command-line.md).
 
 ## Follow-up schedules
@@ -70,7 +77,9 @@ records it is already running on keep their tasks.
 ## Your tasks in a calendar app
 
 At the bottom of the Tasks page, **Calendar feed (.ics)** holds a private
-link to your open tasks as all-day events on their due dates. **Copy URL** and
+link to your open tasks. Tasks without a time appear as all-day events on
+their due dates; tasks with a time appear as timed events in the workspace's
+time zone, with any task notes in the event description. **Copy URL** and
 subscribe to it in Google Calendar, Apple Calendar, Outlook or any app that
 takes an iCalendar link; the app refreshes it on its own schedule, and a
 finished task drops off.
@@ -89,11 +98,16 @@ land on after signing in. It opens on your own work; **Team** shows everyone's.
 Its count in the sidebar adds up your overdue and due-today tasks and your
 rotting deals. The page shows:
 
-- **Four tiles**: the open pipeline (deals and value), deals won this month,
-  tasks overdue or due today, and rotting deals (tinted when there are any).
+- **Four tiles** (a single summary line on phones): the open pipeline (deals
+  and value), deals won this month, tasks overdue or due today, and rotting
+  deals (tinted when there are any).
+- **Get started**: on a new install, a checklist that ticks off as you add or
+  import contacts, add a deal, add a teammate (owners only), and connect an
+  agent or the command line. Dismiss it any time.
 - **Overdue and due today**: tasks, with the same complete,
   **Tomorrow** and **Next week** buttons as the Tasks page. Ticked one by
   mistake? **Undo** appears at the top.
+- **Coming up**: open tasks due in the next seven days, grouped by day.
 - **Rotting deals**: open deals that have gone longer than their stage's
   rotting limit with no activity, oldest first, with the stage, the days idle,
   the value and the owner. It appears only when a deal is rotting; see
@@ -104,8 +118,8 @@ rotting deals. The page shows:
 - **Recent team activity**: the last ten calls, notes, meetings and messages
   logged by anyone, with who, when and on which record.
 
-When there are no due tasks, no rotting deals and no deals without a next task,
-the page says **You are caught up.**
+When you have contacts or deals and there are no due tasks, no rotting deals
+and no deals without a next task, the page says **You are caught up.**
 
 ## Exporting tasks
 

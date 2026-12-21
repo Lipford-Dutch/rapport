@@ -5,13 +5,17 @@ class NeedsAttentionControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:member))
   end
 
-  test "lists overdue and due-today tasks and deals with no next task" do
+  test "lists overdue and due-today tasks, coming up tasks, and deals with no next task" do
     travel_to Time.utc(2026, 2, 10, 12) do
       get needs_attention_path(owner: "team")
       assert_response :success
       assert_select "#task_401 .chip--overdue"
+      assert_select "#task_401 time", 0, "overdue row on Today shows chip only, not a second date"
       assert_select "#task_402 .chip--attention", "Today"
-      assert_select "#task_405", 0
+      assert_select "#task_402 time", 0, "due-today row on Today shows chip only, not a second date"
+      assert_select "#coming_up #task_405"
+      assert_select "#coming_up #task_405 time"
+      assert_select "#task_404", 0
       assert_select "a.table__name", text: "Harbor catalog project"
       assert_select "a.table__name", text: "Northstar renewal", count: 0
       assert_select ".nav a[aria-current='page'] .nav__count--attention", "1"
@@ -130,5 +134,45 @@ class NeedsAttentionControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:owner))
     get deals_without_next_task_path
     assert_select "#taskless-deals", 0
+  end
+
+  test "fresh install shows getting-started panel and never says You are caught up" do
+    Task.delete_all
+    Activity.delete_all
+    Deal.delete_all
+    Contact.delete_all
+    ApiToken.delete_all
+    users(:member).update!(deactivated_at: Time.current)
+
+    sign_in_as(users(:owner))
+    get today_path
+    assert_response :success
+    assert_select "#getting_started"
+    assert_select "#getting_started .getting-started__progress", "0 of 4 done"
+    assert_select "#getting_started [data-step='teammate']"
+    assert_select ".today-caught-up", 0
+
+    patch dismiss_getting_started_path
+    assert_redirected_to today_path
+    get today_path
+    assert_select "#getting_started", 0
+    assert_select ".today-caught-up", 0, "still never caught up with no contacts and no deals"
+  end
+
+  test "members see the shorter getting-started panel without owner-only steps and dismiss is per member" do
+    ApiToken.delete_all
+    sign_in_as(users(:member))
+    get today_path
+    assert_select "#getting_started"
+    assert_select "#getting_started [data-step='teammate']", 0
+    assert_select "#getting_started [data-step='agent']"
+
+    patch dismiss_getting_started_path
+    get today_path
+    assert_select "#getting_started", 0
+
+    sign_in_as(users(:owner))
+    get today_path
+    assert_select "#getting_started"
   end
 end

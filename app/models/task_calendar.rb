@@ -1,15 +1,18 @@
-# Writes a member's tasks as an iCalendar document (RFC 5545): one all-day
-# VEVENT per task on its due date, with a UID that stays the same for the
-# task's whole life so calendar apps update an event rather than add another.
+# Writes a member's tasks as an iCalendar document (RFC 5545): one VEVENT per
+# task (timed in the workspace time zone when it has a time of day, otherwise
+# all-day), with a UID that stays the same for the task's whole life so
+# calendar apps update an event rather than add another.
 class TaskCalendar
   PRODUCT_ID = "-//rapport//Tasks//EN".freeze
   LINE_LIMIT = 75 # octets, before folding (RFC 5545 §3.1)
+  TIMED_DURATION = 30.minutes
 
-  def initialize(user, tasks, url_options: nil, now: Time.current)
+  def initialize(user, tasks, url_options: nil, now: Time.current, time_zone: Time.zone)
     @user = user
     @tasks = tasks
     @url_options = url_options
     @now = now
+    @time_zone = time_zone
   end
 
   def to_ics
@@ -20,6 +23,7 @@ class TaskCalendar
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
       "X-WR-CALNAME:#{escape("rapport tasks: #{@user.name}")}",
+      "X-WR-TIMEZONE:#{tzid}",
       "X-PUBLISHED-TTL:PT1H",
       "REFRESH-INTERVAL;VALUE=DURATION:PT1H"
     ]
@@ -31,21 +35,43 @@ class TaskCalendar
   private
     def event_lines(task)
       about = task.subject && subject_summary(task.subject)
-      description = [ ("About: #{about}" if about), ("Open: #{task_url}" if task_url) ].compact.join("\n")
+      description = [
+        task.notes.presence,
+        ("About: #{about}" if about),
+        ("Open: #{task_url}" if task_url)
+      ].compact.join("\n\n")
 
       lines = [
         "BEGIN:VEVENT",
         "UID:rapport-task-#{task.id}@rapport",
         "DTSTAMP:#{utc_stamp(task.updated_at || @now)}",
         "LAST-MODIFIED:#{utc_stamp(task.updated_at || @now)}",
-        "DTSTART;VALUE=DATE:#{task.due_on.strftime('%Y%m%d')}",
-        "DTEND;VALUE=DATE:#{(task.due_on + 1).strftime('%Y%m%d')}",
+        *timing_lines(task),
         "SUMMARY:#{escape(about ? "#{task.title} (#{about})" : task.title)}",
         "TRANSP:TRANSPARENT"
       ]
       lines << "DESCRIPTION:#{escape(description)}" if description.present?
       lines << "URL:#{task_url}" if task_url
       lines << "END:VEVENT"
+    end
+
+    def timing_lines(task)
+      if (start_time = task.due_at_in_zone(@time_zone))
+        end_time = start_time + TIMED_DURATION
+        [
+          "DTSTART;TZID=#{tzid}:#{start_time.strftime('%Y%m%dT%H%M%S')}",
+          "DTEND;TZID=#{tzid}:#{end_time.strftime('%Y%m%dT%H%M%S')}"
+        ]
+      else
+        [
+          "DTSTART;VALUE=DATE:#{task.due_on.strftime('%Y%m%d')}",
+          "DTEND;VALUE=DATE:#{(task.due_on + 1).strftime('%Y%m%d')}"
+        ]
+      end
+    end
+
+    def tzid
+      @time_zone.tzinfo.identifier
     end
 
     def subject_summary(subject)

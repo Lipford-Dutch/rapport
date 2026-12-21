@@ -1,0 +1,42 @@
+<% steps = today.getting_started_steps %>
+<% done_count = steps.count(&:done) %>
+<section id="getting_started" class="getting-started" aria-labelledby="getting-started-heading">
+  <div class="getting-started__head">
+    <div>
+      <h2 id="getting-started-heading" class="getting-started__title">Get started</h2>
+      <p class="getting-started__progress meta num"><%= done_count %> of <%= steps.size %> done</p>
+    </div>
+    <%= button_to dismiss_getting_started_path(owner: today.scope), method: :patch, class: "button button--quiet getting-started__dismiss", aria: { label: "Dismiss getting started" } do %>
+      <%= icon("x", size: :sm) %>
+      <span>Dismiss</span>
+    <% end %>
+  </div>
+  <ol class="getting-started__steps">
+    <% steps.each do |step| %>
+      <li class="getting-started__step<%= " getting-started__step--done" if step.done %>" data-step="<%= step.key %>">
+        <span class="getting-started__check" aria-hidden="true">
+          <% if step.done %>
+            <%= icon("check", size: :sm) %>
+          <% end %>
+        </span>
+        <span class="getting-started__label">
+          <%= step.label %>
+          <span class="sr-only"><%= step.done ? " (done)" : " (to do)" %></span>
+        </span>
+        <span class="getting-started__links">
+          <% case step.key %>
+          <% when :contacts %>
+            <%= link_to "Add a contact", new_contact_path, class: "button button--quiet" %>
+            <%= link_to "Import CSV", new_import_path, class: "button button--quiet" %>
+          <% when :deal %>
+            <%= link_to "Add a deal", new_deal_path, class: "button button--quiet" %>
+          <% when :teammate %>
+            <%= link_to "Add a teammate", users_path, class: "button button--quiet" %>
+          <% when :agent %>
+            <%= link_to "API & Agents", api_tokens_path, class: "button button--quiet" %>
+          <% end %>
+        </span>
+      </li>
+    <% end %>
+  </ol>
+</section>
