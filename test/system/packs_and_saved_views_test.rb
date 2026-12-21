@@ -25,7 +25,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
       check "Load sample data"
       click_button "Install pack"
     end
-    assert_text "Installed general 1.4.0."
+    assert_text "Installed general 1.5.0."
     assert_no_selector ".sidebar__pack"
     assert_selector ".sidebar__brand .sidebar__version", text: "v#{Rapport::VERSION}"
 

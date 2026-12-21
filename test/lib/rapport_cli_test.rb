@@ -146,7 +146,7 @@ class RapportCliTest < ActiveSupport::TestCase
     out, err, code = run_cli([ "pack", "validate", Rails.root.join("packs/general").to_s ])
     assert_equal Rapport::CLI::OK, code
     assert_empty err
-    assert_match "Valid pack: general 1.4.0", out
+    assert_match "Valid pack: general 1.5.0", out
 
     out, err, code = run_cli([ "pack", "validate", Rails.root.join("test/fixtures/packs/invalid_field_type").to_s ])
     assert_equal Rapport::CLI::INVALID, code
