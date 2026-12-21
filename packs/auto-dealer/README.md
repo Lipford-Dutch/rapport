@@ -184,9 +184,13 @@ on an opt-out or a "bought elsewhere": press **Stop** on the running schedule
 (its open tasks go, the done ones stay) and set the follow-up step to Stopped.
 
 Every template meant as a text names the store and the person and ends with
-"Reply STOP to opt out." None uses pressure tactics. Words in double braces,
-like `{{vehicle}}`, are for you to fill in before sending; rapport does not send
-messages.
+"Reply STOP to opt out." None uses pressure tactics. The templates fill in
+from the deal and the person sending: the customer's first name, the vehicle
+from the deal's Year, Make and Model, the stock number and appointment date,
+your name, and the store's name and phone from **Settings**, **General**
+(set them there first). What only you know at send time is in square brackets,
+like `[appointment time]` or `[what changed]`, and the preview lists each one
+before you send; rapport does not send messages.
 
 ## Sample data
 

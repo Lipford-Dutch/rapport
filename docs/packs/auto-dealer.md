@@ -29,7 +29,10 @@ The auto-dealer pack turns rapport into a sales CRM for a car dealership.
   reasons, OK to text and Do not call.
 - **19 message templates**: a first response, appointment confirmation and
   reminder, a missed appointment, and follow-up schedules for unsold and sold
-  customers, named by day (`unsold-day-1`, `sold-day-30`).
+  customers, named by day (`unsold-day-1`, `sold-day-30`). They fill in from
+  the deal (the customer, the vehicle's year, make and model, the stock
+  number, the appointment date), from you, and from the store's name and
+  phone; see [Before you send a template](#before-you-send-a-template).
 - **2 follow-up schedules** built on those templates: **Unsold follow-up**
   (started by hand, days 1, 2, 3, 7, 14, 30, 60 and 90) and **Sold
   follow-up** (starts when a deal is won, days 1, 3, 7, 30, 60 and 90).
@@ -45,6 +48,23 @@ added.
 
 The consent fields record what the customer said, when and how. They are not
 legal advice, and do not by themselves make a call or a text lawful.
+
+## Before you send a template
+
+Set the store's name and phone once, as an owner, in **Settings**,
+**General**, under **Business**: the templates sign off with them. Use a
+template from the deal rather than the contact, so the vehicle fills in.
+Words in square brackets, such as `[appointment time]` or `[what changed]`,
+are for you to write; the preview lists every one, and any field the deal
+leaves empty, before **Open in Mail** or **Open in SMS**. See
+[Message templates](../guide/activities.md#message-templates).
+
+Pack version 1.5.0 rewrote the templates onto these variables. Installing
+never changes a template that already exists, so an install from before keeps
+its own copies, with words such as `{{store}}` that stay as written (the
+preview lists them). To take the new text, edit each template on the
+**Templates** page, copying from the pack's
+[`templates/` folder](https://github.com/Lipford-Dutch/rapport/tree/main/packs/auto-dealer/templates).
 
 ## Installing it
 

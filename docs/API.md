@@ -60,7 +60,7 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 - `GET|POST /api/v1/activities`, `GET|PATCH|DELETE /api/v1/activities/:id`, `POST /api/v1/activities/:id/pin|unpin`
 - `GET /api/v1/search?q=...`, `GET /api/v1/today?scope=mine|team`, `GET /api/v1/reports/summary?pipeline=...&range=90d`
 - `GET /api/v1/saved_views`, `GET /api/v1/saved_views/:id`
-- `GET /api/v1/templates`, `GET /api/v1/templates/:id`, `POST /api/v1/templates/:id/render`
+- `GET /api/v1/templates`, `GET /api/v1/templates/:id`, `POST /api/v1/templates/:id/render` (the result lists what is left `unfilled`)
 - `GET /api/v1/schedules`, `GET /api/v1/schedules/:id`, `POST /api/v1/schedules/:id/start`, `POST /api/v1/schedule_runs/:id/stop`
 - `GET|POST /api/v1/{contacts|companies|deals}/:id/files`, `GET|DELETE /api/v1/{contacts|companies|deals}/:id/files/:file_id`
 - `POST /api/v1/bulk` (up to 100 operations per request, optional `atomic: true`)
