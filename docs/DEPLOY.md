@@ -85,8 +85,8 @@ docker compose exec rapport bin/rapport pack install packs/auto-dealer --sample 
 ```
 
 `--primary` makes that pack's pipeline the one the board and new deals open on;
-the general pipeline stays as a second tab, and the owner can archive it on the
-Packs page while it holds no deals. Leave out `--sample` for an empty install.
+the general pipeline stays as a second one in the **Pipeline** select, and the
+owner can archive it on the **Pipelines** page while it holds no open deals. Leave out `--sample` for an empty install.
 The auto-dealer pack is built from published sources and has not been used by a
 dealership; see `packs/auto-dealer/README.md`.
 

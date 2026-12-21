@@ -48,6 +48,10 @@ one, an add button.
   taking lists out.
 - [Keyboard shortcuts](keyboard.md).
 - [Members and roles](members.md): who can sign in and what they can do.
+- [Webhooks](webhooks.md): sending changes to other services, and taking
+  leads in from a website form.
+- [Connected apps](connected-apps.md): pairing with another app so records
+  link to each other.
 
 ## Nothing is deleted
 

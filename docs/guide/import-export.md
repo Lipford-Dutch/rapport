@@ -55,8 +55,9 @@ bin/rapport import contacts customers.csv
 
 **Export CSV** in the **...** menu above the contacts, companies and deals
 lists, and **Export** on the Tasks page, download a CSV of exactly what the
-list shows: the tab or saved view, the filters on top of it, its sort, and the
-columns you chose.
+list shows: the tab or saved view, the filters on top of it and its sort. The
+file has every built-in field, so it imports back, plus the custom fields
+shown as columns.
 
 From the command line, `bin/rapport export contacts` writes every active
 contact with every custom field; `--json` writes JSON, `--all` adds archived

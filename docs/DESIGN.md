@@ -407,11 +407,11 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   live region says "Moved *deal* to *stage*". An Owner select (Everyone, Mine,
   each member) sits beside the pipeline select and narrows cards, counts and
   totals.
-- **Tasks & Needs attention (M2):** edge-to-edge hairline rows on
+- **Tasks & Today (M2):** edge-to-edge hairline rows on
   `surface-100` (no outer box): checkbox, title, linked record, due date,
   owner. Overdue tasks carry a `danger` on `danger-tint` exception chip
   (`Overdue · 2d`); tasks due today carry `attention` on `attention-tint`
-  (`Today`). The Today page (`/attention`, M15; "Needs attention" before)
+  (`Today`). The Today page (`/today` and `/`, M15; "Needs attention" before)
   leads with four `report-metric` tiles (a tile with work waiting takes
   `attention-tint`; on a phone the tiles become one summary line on
   `surface-200`), then the Get started panel on a new install, overdue and

@@ -118,6 +118,6 @@ the whole list, not only the page shown. Records with no value fall in a
 
 ## Exporting a view
 
-**Export** on a list downloads what the list shows: the view or tab, the
+**Export CSV** on a list downloads what the list shows: the view or tab, the
 filter chips on top of it, its sort and its custom columns. See
 [Import and export](import-export.md).

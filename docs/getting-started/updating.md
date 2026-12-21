@@ -40,6 +40,12 @@ bin/dev
 
 `bin/setup --skip-server` installs any new gems and runs the migrations.
 
+## The desktop app
+
+Choose **Workspace → Back up now…** first, then download the new release and
+install it over the old one (see [Desktop app](../DESKTOP.md)). The Local
+Workspace keeps its data folder and updates its databases when it starts.
+
 ## Going back
 
 To go back to the version you had:
