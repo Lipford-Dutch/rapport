@@ -38,7 +38,7 @@
           <span data-copy-target="label">Copy</span>
         </button>
       </div>
-      <pre class="snippet-card__code" data-copy-target="source"><%= render "form_snippet", url: inbound_hook_url(token: hook.token) %></pre>
+      <pre class="snippet-card__code" data-copy-target="source"><%= String.new(render("form_snippet", url: inbound_hook_url(token: hook.token))).strip %></pre>
       <p class="hint">Paste it into a page of your site. After sending, the visitor's browser shows rapport's short reply (one line of JSON) instead of a page of your site; to keep them on your site, send the form from a script and show your own thank-you message.</p>
     </article>
   <% end %>
