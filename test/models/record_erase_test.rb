@@ -243,4 +243,116 @@ class RecordEraseTest < ActiveSupport::TestCase
     assert_equal 0, DomainEvent.where(event_type: "contact.erased", subject_id: contact.id).count
     foreign_keys_hold
   end
+
+  test "scrubs earlier domain events, webhook deliveries, and link outbox rows for the erased record and its activities and tasks" do
+    webhook = Webhook.create!(name: "Audit hook", url: "https://hooks.example/events", event_types: [ "*" ], active: true)
+    contact = Contact.create!(
+      first_name: "Priya", last_name: "Nair", email: "priya.nair@secret.example",
+      notes: "SecretEraseNote441"
+    )
+    contact.update!(notes: "SecretEraseNoteUpdated442")
+    activity = contact.activities.create!(kind: "call", body: "SecretEraseCall443", user: @owner)
+    task = Task.create!(title: "SecretEraseTask444", due_on: Date.current + 1, owner: @owner, subject: contact)
+
+    # Also test a linked deal with a Link v1 outbox event
+    conn = create_link_connection
+    conn.update!(scopes_granted_to_peer: [ "events:read", "previews:read" ], peer_receives_push: true)
+    deal = Deal.create!(
+      name: "SecretEraseDeal445", contact: contact, company: companies(:northstar),
+      owner: @owner, pipeline: pipelines(:default), stage: stages(:lead)
+    )
+    LinkedRecord.create!(
+      link_connection: conn, subject: deal, remote_app: "cairn",
+      remote_type: "project", remote_id: "proj_scrub_1", remote_url: "https://cairn.example/projects/proj_scrub_1",
+      remote_title: "SecretRemoteProject446"
+    )
+    deal.win!(by: @owner)
+    outbox_before = LinkOutboxEvent.where(subject_type: "Deal", subject_id: deal.id).pluck(:id)
+    assert outbox_before.any?, "deal.won should have written a link outbox event"
+
+    contact_events_before = DomainEvent.where(subject_type: "Contact", subject_id: contact.id).pluck(:id)
+    activity_events_before = DomainEvent.where(subject_type: "Activity", subject_id: activity.id).pluck(:id)
+    task_events_before = DomainEvent.where(subject_type: "Task", subject_id: task.id).pluck(:id)
+    all_event_ids = contact_events_before + activity_events_before + task_events_before
+    assert all_event_ids.size >= 4
+    assert WebhookDelivery.where(domain_event_id: all_event_ids).exists?
+
+    RecordErase.new(record: contact, by: @owner).perform!(confirmation: "DELETE Priya Nair")
+
+    DomainEvent.where(id: all_event_ids).each do |ev|
+      raw = ev.payload.to_json
+      assert_not_includes raw, "Priya"
+      assert_not_includes raw, "priya.nair@secret.example"
+      assert_not_includes raw, "SecretEraseNote"
+      assert_not_includes raw, "SecretEraseCall443"
+      assert_not_includes raw, "SecretEraseTask444"
+      assert_equal ev.subject_id, ev.payload["id"]
+      assert_equal ev.subject_type, ev.payload["record_type"]
+    end
+
+    WebhookDelivery.where(domain_event_id: all_event_ids).each do |delivery|
+      raw = delivery.payload.to_json
+      assert_not_includes raw, "Priya"
+      assert_not_includes raw, "priya.nair@secret.example"
+      assert_not_includes raw, "SecretEraseNote"
+      assert_not_includes raw, "SecretEraseCall443"
+      assert_not_includes raw, "SecretEraseTask444"
+      assert_equal delivery.event_type, delivery.payload["event_type"]
+      assert_equal({}, delivery.payload["data"])
+    end
+
+    RecordErase.new(record: deal, by: @owner).perform!(confirmation: "DELETE SecretEraseDeal445")
+
+    LinkOutboxEvent.where(id: outbox_before).each do |ev|
+      assert_not_includes ev.body, "SecretEraseDeal445"
+      assert_not_includes ev.body, "SecretRemoteProject446"
+      doc = ev.document
+      assert_equal ev.event_type, doc["type"]
+      assert_equal ev.event_id, doc["id"]
+      assert_equal({}, doc["data"])
+    end
+
+    # Webhook record itself is untouched
+    assert Webhook.exists?(webhook.id)
+  end
+
+  test "erasing a linked deal or company notifies the connected app with link.deleted without leaking the erased name" do
+    conn = create_link_connection
+    conn.update!(scopes_granted_to_peer: [ "events:read", "previews:read" ], peer_receives_push: true)
+    deal = Deal.create!(
+      name: "Confidential Link Deal", contact: contacts(:jordan), company: companies(:northstar),
+      owner: @owner, pipeline: pipelines(:default), stage: stages(:lead)
+    )
+    LinkedRecord.create!(
+      link_connection: conn, subject: deal, remote_app: "cairn",
+      remote_type: "project", remote_id: "proj_del_1", remote_url: "https://cairn.example/projects/proj_del_1",
+      remote_title: "Cairn Project"
+    )
+
+    RecordErase.new(record: deal, by: @owner).perform!(confirmation: "DELETE Confidential Link Deal")
+
+    deleted_event = conn.outbox_events.where(event_type: "link.deleted", subject_type: "Deal", subject_id: deal.id).last
+    assert_not_nil deleted_event, "expected a link.deleted outbox event for the peer"
+    doc = deleted_event.document
+    assert_equal "link.deleted", doc["type"]
+    assert_equal deal.id.to_s, doc.dig("subject", "id")
+    assert_equal "proj_del_1", doc.dig("links", 0, "id")
+    assert_not_includes deleted_event.body, "Confidential Link Deal"
+  end
+
+  test "erasing a company's contact keeps company last_activity_at accurate and removes the contact from rolled_up_timeline" do
+    company = Company.create!(name: "Rollup Check Co")
+    direct_time = 2.days.ago.change(usec: 0)
+    company.activities.create!(kind: "call", body: "Direct company call", user: @owner, occurred_at: direct_time)
+    contact = Contact.create!(first_name: "Temp", last_name: "Person", company: company)
+    contact.activities.create!(kind: "call", body: "Contact call after direct", user: @owner, occurred_at: 1.hour.ago)
+
+    assert_equal direct_time, company.reload.last_activity_at
+    assert_includes company.rolled_up_timeline.map(&:body), "Contact call after direct"
+
+    RecordErase.new(record: contact, by: @owner).perform!(confirmation: "DELETE Temp Person")
+
+    assert_equal direct_time, company.reload.last_activity_at
+    assert_not_includes company.rolled_up_timeline.map(&:body), "Contact call after direct"
+  end
 end
