@@ -12,7 +12,8 @@ be won from any stage, and a lost deal keeps the stage it reached.
 
 **Deals**, then **Board**, shows the open deals of one pipeline as columns,
 one per stage, with the number of deals and their total value at the top of
-each.
+each. Amounts are written in the workspace currency, which an owner sets in
+[General settings](../reference/settings.md#in-the-app).
 
 ![The deal board of the general pack's sample data: Lead and Proposal empty, one deal in Qualified, two in Negotiation, each card with the deal name, contact, value and owner](../assets/screens/deal-board.png)
 
@@ -126,10 +127,15 @@ stages it has that you do not, and leaves yours as they are.
 
 ## More than one pipeline
 
-A pack can add its own pipeline. When there is more than one, the board, the
-deals list and the new-deal form have a **pipeline select** at the top right,
-beside the page's buttons: pick a pipeline and the page shows it. It is the
-same select on a phone. Each deal stays in the pipeline it was made in.
+A second way of selling, such as renewals or projects, gets its own pipeline.
+Owners add one at the foot of the **Pipelines** page, under **Add a
+pipeline**: a name and its first stages, one per line. It belongs to no pack
+and shows "made in rapport"; add, rename, reorder and hide its stages like any
+other. A pack can also add its own pipeline. When there is more than one, the
+board, the deals list, the new-deal form and Reports have a **pipeline
+select** at the top right, beside the page's buttons: pick a pipeline and the
+page shows it. It is the same select on a phone. Each deal stays in the
+pipeline it was made in.
 
 On a list or board for one pipeline, the **Views** menu and the sidebar's
 saved views for deals leave out the views a pack made for another pipeline;
@@ -139,8 +145,13 @@ pipeline.
 The **main pipeline** is the one the board and new deals open on. Owners
 manage pipelines on the **Pipelines** page:
 
-- The main pipeline is marked **Main**. Installing a pack with **Make this
-  the main pipeline** ticked moves that pack's pipeline to the front.
+- **Pipeline name** renames it; **Save stages** keeps the new name. Its key
+  (shown under the name, such as `renewals`) never changes, so saved
+  addresses, views and the command line (`--pipeline renewals`) keep working,
+  and installing a pack again never renames it back.
+- The main pipeline is marked **Main**. **Make main** moves another one to the
+  front. Installing a pack with **Make this the main pipeline** ticked does
+  the same for that pack's pipeline.
 - **Archive** hides a pipeline you do not use from the pipeline select and forms. It is
   refused while the pipeline still has open deals. Its won and lost deals
   stay readable through **Won and lost deals**, and **Restore** brings the

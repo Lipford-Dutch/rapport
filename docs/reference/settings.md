@@ -1,8 +1,8 @@
 # Settings
 
 rapport needs no settings to start on your own computer. The few it has are
-environment variables, read when the app starts. There are no settings pages
-in the app beyond the owner's **Users**, **Custom fields** and **Packs**.
+environment variables, read when the app starts, and a short list an owner
+sets in the app.
 
 With Docker, put them in a file named `.env` beside `compose.yml` (copy
 `.env.example`), one per line, and run `docker compose up -d` again. See
@@ -12,6 +12,15 @@ set them in the shell that runs `bin/dev` or `bin/rapport`.
 A setting rapport cannot use stops it from starting, with a sentence that
 says which and why: a missing or short `SECRET_KEY_BASE`, or a time zone it
 does not know.
+
+## In the app
+
+Owners open **Pipelines** and follow **Change the currency in General
+settings**, or go to `/settings/general`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Currency | US dollar (USD) | How every amount is written: on lists, deal pages, the board, Today, reports and their CSV downloads, message templates and `bin/rapport`'s printed output. Pick from a list of common currencies; each is written its usual way (`$4,200.00`, `4.200,00 €`, `£4,200.00`, `¥4,200`). It never converts a value. The REST API and MCP keep returning plain numbers and name the currency once, as `instance.currency` in `GET /api/v1/me` and `currency` in the schema. A deal value shared with a connected app carries it too. |
 
 ## rapport's own
 
