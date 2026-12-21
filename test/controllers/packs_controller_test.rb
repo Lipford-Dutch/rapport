@@ -24,7 +24,7 @@ class PacksControllerTest < ActionDispatch::IntegrationTest
 
     post install_packs_path, params: { name: "general", sample: "1" }
     assert_redirected_to packs_path
-    assert InstalledPack.exists?(name: "general", version: "1.3.0")
+    assert InstalledPack.exists?(name: "general", version: "1.4.0")
     assert Contact.exists?(external_id: "gen-c-1")
   end
 

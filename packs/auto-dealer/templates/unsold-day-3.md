@@ -3,7 +3,7 @@ name: "Unsold, day 3: check-in call"
 kind: call
 ---
 
-Call {{contact_name}} about the {{vehicle}}.
+Call {{contact.first_name}} about the {{deal.custom.vehicle_year}} {{deal.custom.vehicle_make}} {{deal.custom.vehicle_model}}.
 
 - Ask what has changed since the visit.
 - Ask what would need to be different for it to work: price, payment, trade-in, or the car itself.
