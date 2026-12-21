@@ -15,7 +15,7 @@ For what an owner and a member do, see [Connected apps](../guide/connected-apps.
 | `POST /api/link/v1/pair` | the one-use code | Pairing as the issuer. At most 10 attempts a minute per address; every code failure is the same `400 pairing_code_invalid`; a code is void after 5 wrong attempts. |
 | `GET /api/link/v1/connection` | bearer | The connection document. Works while paused. |
 | `DELETE /api/link/v1/connection` | bearer | Revoke, idempotently (`status_reason: peer_revoked`). |
-| `POST /api/link/v1/previews` | `previews:read` | Previews of 1 to 25 deals or companies **linked to this connection**; anything else, including contacts, is `null`. Title, status, company name and time only: never value, notes, emails, phones or people. |
+| `POST /api/link/v1/previews` | `previews:read` | Previews of 1 to 25 deals or companies with an **accepted link to this connection**; anything else — including pending peer-initiated links and contacts — is `null`. Title, status, company name and time only: never value, notes, emails, phones or people. |
 | `GET /api/link/v1/events` | `events:read` | The pull feed of what rapport sends this peer, oldest first, `limit` 1 to 100, kept 14 days (`410 cursor_expired` after). |
 | `POST /api/link/v1/events` | `events:write` | One pushed event, Standard Webhooks signed. |
 
@@ -55,8 +55,8 @@ never works on `/api/v1` or `/mcp`.
 
 | Direction | Events |
 |---|---|
-| Cairn to rapport | `project.created`, `todo_list.completed`, `hill_chart.milestone`, `project.archived`, `project.restored` become one system timeline note per linked deal or company (`system_entry: true`, `agent_name: "Cairn"`, at most one per event and record, never touching `last_activity_at`); `link.created`, `link.deleted` mirror links. An event whose `cause` is one of rapport's own is ignored. |
-| rapport to Cairn | `deal.won` (value only with `share_deal_value`), `deal.lost`, `deal.reopened`, `deal.stage_changed` for deals linked to a Cairn project or card; `link.created`, `link.deleted` when a member links or unlinks here. |
+| Cairn to rapport | `project.created`, `todo_list.completed`, `hill_chart.milestone`, `project.archived`, `project.restored` become one system timeline note per deal or company with an accepted link (`system_entry: true`, `agent_name: "Cairn"`, at most one per event and record, never touching `last_activity_at`); `link.created` and `project.created` auto-accept only for records this install already linked to that connection and otherwise wait as pending links for a member's approval; `link.deleted` removes links. An event whose `cause` is one of rapport's own is ignored. |
+| rapport to Cairn | `deal.won` (value only with `share_deal_value`), `deal.lost`, `deal.reopened`, `deal.stage_changed` for deals with an accepted link to a Cairn project or card; `link.created`, `link.deleted` when a member links, declines or unlinks here. |
 
 Pushes retry after 1 m, 5 m, 30 m, 2 h, 6 h and 12 h, honour `Retry-After`
 on `429` and `503`, stop on `400`, `401` and `403`, and pause the connection
@@ -64,9 +64,10 @@ on `429` and `503`, stop on `400`, `401` and `403`, and pause the connection
 on the pull feed.
 
 **Start project** sends `POST {cairn}/api/projects` with the connection's
-token, `Idempotency-Key: rapport:deal:<id>:won` and the closed body of
-`rapport-cairn-project-create-request.schema.json`, and links the deal to the
-project in the reply.
+token, an `Idempotency-Key` scoped to the win (`rapport:deal:<id>:won:<closed_at>`
+in UTC so each win can start one project while a double-click replays safely)
+and the closed body of `rapport-cairn-project-create-request.schema.json`, and
+links the deal to the project in the reply.
 
 ## Contract tests
 
