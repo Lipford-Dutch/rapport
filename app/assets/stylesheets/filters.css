@@ -1,0 +1,32 @@
+/* Typed filter controls, column chooser menu, and compact saved-view form. */
+
+.filter-menu { min-width: 280px; }
+.filter-menu-row { display: grid; gap: var(--space-2); }
+.filter-value-slot { display: grid; gap: var(--space-2); }
+.filter-value-slot:empty { display: none; }
+.filter-value-slot--date { grid-template-columns: minmax(0, 1fr); }
+
+.menu__list--columns { min-width: 240px; }
+.columns-form__list { display: grid; gap: var(--space-2); max-height: min(320px, 55vh); overflow-y: auto; padding-right: var(--space-1); }
+.columns-form__option--locked { color: var(--ink-muted); cursor: default; }
+.columns-form__option--locked input { cursor: default; }
+
+/* Compact saved-view form: wider canvas, 3-up sort/group row, multi-column checkboxes. */
+.saved-view-form { max-width: 860px; }
+.saved-view-form .filter-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.3fr) auto; align-items: start; }
+.saved-view-form .filter-row__actions { padding-top: 22px; }
+
+.form-grid--3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+
+.columns-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: var(--space-2) var(--space-4); }
+.columns-grid__heading { margin: var(--space-2) 0 0; font: var(--type-meta); color: var(--ink-muted); }
+
+@media (max-width: 960px) {
+  .form-grid--3 { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .saved-view-form .filter-row { grid-template-columns: minmax(0, 1fr); }
+  .saved-view-form .filter-row__actions { padding-top: 0; }
+  .columns-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

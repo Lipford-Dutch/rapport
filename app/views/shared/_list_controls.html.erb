@@ -15,22 +15,24 @@
 <% end %>
 
 <% @active_filters.each_with_index do |filter, idx| %>
+  <% phrase = filter_phrase_for(@record_type, filter, pipeline: @pipeline) %>
   <span class="chip chip--filter">
-    <span><%= filter_phrase_for(@record_type, filter) %></span>
-    <%= link_to list_path.call(params_without_filter(base_params, @active_filters, idx)), class: "chip__remove", aria: { label: "Remove filter #{filter_phrase_for(@record_type, filter)}" } do %>
+    <span><%= phrase %></span>
+    <%= link_to list_path.call(params_without_filter(base_params, @active_filters, idx)), class: "chip__remove", aria: { label: "Remove filter #{phrase}" } do %>
       <%= icon("x", size: :sm) %>
     <% end %>
   </span>
 <% end %>
 
 <div class="view-bar__end">
-  <details class="menu">
+  <details class="menu"<%= " open" if @filter_form_error.present? %>>
     <summary class="button button--quiet<%= " is-active" if @active_filters.any? %>">
       <%= icon("list-filter", size: :sm) %>
       <span>Filter</span>
     </summary>
-    <div class="menu__list">
-      <%= form_with url: list_path.call({}), method: :get, class: "columns-form" do %>
+    <div class="menu__list filter-menu">
+      <%= form_with url: list_path.call({}), method: :get, class: "columns-form", html: { novalidate: true },
+            data: { controller: "filters", filters_schema_value: (@filter_schema || {}).to_json } do %>
         <%= hidden_field_tag :archived, "1" if @show_archived %>
         <%= hidden_field_tag :view, @view if @view.present? && @active_saved_view.nil? %>
         <%= hidden_field_tag :saved_view, @active_saved_view.key if @active_saved_view %>
@@ -45,18 +47,34 @@
           <%= hidden_field_tag "f[]", encode_filter(f) %>
         <% end %>
 
-        <div class="field">
-          <label for="add_filter_field">Field</label>
-          <%= select_tag :add_field, options_for_select(Rapport::Views::Query.filter_fields_for(@record_type)), id: "add_filter_field", class: "input" %>
-        </div>
-        <div class="field">
-          <label for="add_filter_op">Condition</label>
-          <%= select_tag :add_op, options_for_select(filter_op_options), id: "add_filter_op", class: "input" %>
-        </div>
-        <div class="field">
-          <label for="add_filter_value">Value</label>
-          <%= text_field_tag :add_value, nil, id: "add_filter_value", class: "input", placeholder: "Leave blank for empty/present", list: "filter-value-tokens" %>
-          <%= render "shared/filter_value_tokens" %>
+        <div class="filter-menu-row" data-filter-row>
+          <div class="field">
+            <label for="add_filter_field">Field</label>
+            <%= select_tag :add_field,
+                  options_for_select(Rapport::Views::Query.filter_fields_for(@record_type), @filter_form_draft&.dig(:field)),
+                  id: "add_filter_field", class: "input",
+                  data: { filter_field: true, action: "change->filters#fieldChanged" } %>
+          </div>
+          <div class="field">
+            <label for="add_filter_op">Condition</label>
+            <%= select_tag :add_op,
+                  options_for_select(filter_op_options, @filter_form_draft&.dig(:op).presence || "eq"),
+                  id: "add_filter_op", class: "input",
+                  data: { filter_op: true, action: "change->filters#opChanged" } %>
+          </div>
+          <div class="field<%= " field--error" if @filter_form_error.present? %>" data-filter-value-field>
+            <label for="add_filter_value">Value</label>
+            <%= text_field_tag :add_value, @filter_form_draft&.dig(:value),
+                  id: "add_filter_value", class: "input",
+                  placeholder: "Leave blank for empty/present",
+                  list: "filter-value-tokens",
+                  data: { filter_value_input: true } %>
+            <div class="filter-value-slot" data-filter-value-slot></div>
+            <% if @filter_form_error.present? %>
+              <p class="hint hint--error" data-filter-error role="alert"><%= @filter_form_error %></p>
+            <% end %>
+            <%= render "shared/filter_value_tokens" %>
+          </div>
         </div>
         <div class="columns-form__actions">
           <%= submit_tag "Add filter", name: nil, class: "button button--primary" %>
@@ -82,42 +100,44 @@
     </details>
   <% end %>
 
-  <% if @available_custom_fields.any? %>
-    <details class="menu">
-      <summary class="button button--quiet<%= " is-active" if @selected_custom_fields.any? %>">
-        <%= icon("columns-3", size: :sm) %>
-        <span>Columns<%= " (#{@selected_custom_fields.size})" if @selected_custom_fields.any? %></span>
-      </summary>
-      <div class="menu__list">
-        <%= form_with url: list_path.call({}), method: :get, class: "columns-form" do %>
-          <%= hidden_field_tag :archived, "1" if @show_archived %>
-          <%= hidden_field_tag :view, @view if @view.present? && @active_saved_view.nil? %>
-          <%= hidden_field_tag :saved_view, @active_saved_view.key if @active_saved_view %>
+  <details class="menu">
+    <summary class="button button--quiet<%= " is-active" if @columns_customized %>">
+      <%= icon("columns-3", size: :sm) %>
+      <span>Columns</span>
+    </summary>
+    <div class="menu__list menu__list--columns">
+      <%= form_with url: list_path.call({}), method: :get, class: "columns-form" do %>
+        <%= hidden_field_tag :archived, "1" if @show_archived %>
+        <%= hidden_field_tag :view, @view if @view.present? && @active_saved_view.nil? %>
+        <%= hidden_field_tag :saved_view, @active_saved_view.key if @active_saved_view %>
         <%= hidden_field_tag :pipeline, base_params[:pipeline] if base_params[:pipeline] %>
-          <%= hidden_field_tag :sort, @sort if @sort.present? %>
-          <%= hidden_field_tag :dir, @direction if @direction.present? %>
-          <%= hidden_field_tag :tag, @tag_filter if @tag_filter.present? %>
-          <% @active_filters.each do |f| %>
-            <%= hidden_field_tag "f[]", encode_filter(f) %>
-          <% end %>
+        <%= hidden_field_tag :sort, @sort if @sort.present? %>
+        <%= hidden_field_tag :dir, @direction if @direction.present? %>
+        <%= hidden_field_tag :tag, @tag_filter if @tag_filter.present? %>
+        <% @active_filters.each do |f| %>
+          <%= hidden_field_tag "f[]", encode_filter(f) %>
+        <% end %>
+        <%= hidden_field_tag "cols[]", "name", id: nil %>
 
-          <% @available_custom_fields.each do |field| %>
-            <label class="columns-form__option">
-              <%= check_box_tag "cols[]", field.key, @selected_column_keys.include?(field.key), id: "col_#{field.key}" %>
-              <span><%= field.label %></span>
+        <div class="columns-form__list">
+          <% @column_choices.each do |choice| %>
+            <label class="columns-form__option<%= " columns-form__option--locked" if choice.locked %>">
+              <%= check_box_tag "cols[]", choice.key, choice.checked, id: "col_#{choice.key.tr('.', '_')}", disabled: choice.locked %>
+              <span><%= choice.label %></span>
             </label>
           <% end %>
+        </div>
 
-          <div class="columns-form__actions">
-            <%= submit_tag "Apply", name: nil, class: "button button--primary" %>
-            <% if @selected_custom_fields.any? %>
-              <%= link_to "Clear", list_path.call(base_params.merge(cols: [])), class: "button button--quiet" %>
-            <% end %>
-          </div>
-        <% end %>
-      </div>
-    </details>
-  <% end %>
+        <div class="columns-form__actions">
+          <%= submit_tag "Apply", name: nil, class: "button button--primary" %>
+          <% if @columns_customized || params.key?(:cols) %>
+            <% reset_params = @active_saved_view&.column_list&.any? ? base_params.merge(cols: @default_columns) : base_params.except(:cols) %>
+            <%= link_to "Reset to default", list_path.call(reset_params), class: "button button--quiet" %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </details>
 
   <% if @active_saved_view&.manageable_by?(current_user) %>
     <%= link_to edit_saved_view_path(@active_saved_view), class: "button button--quiet" do %>
@@ -132,7 +152,7 @@
           tag: @tag_filter,
           sort: @sort,
           dir: @direction,
-          cols: @selected_column_keys.presence,
+          cols: (@columns_customized ? @visible_columns : nil),
           pipeline: (@pipeline.key if @record_type == "Deal" && @pipeline && @pipelines.size > 1)
         ), class: "button button--quiet" do %>
       <%= icon("bookmark", size: :sm) %>

@@ -156,6 +156,11 @@ class SavedView < ApplicationRecord
         end
         if (token_error = Rapport::Views::Tokens.error(record_type, field, op, filter["value"]))
           errors.add(:filters, "entry #{idx + 1}: #{token_error}")
+        elsif OPS.include?(op) && !VALUELESS_OPS.include?(op) && filter["value"].present? &&
+              !Rapport::Views::Tokens.me?(filter["value"]) && !Rapport::Views::Tokens.today?(filter["value"])
+          if (value_error = Rapport::Views::FilterValues.value_problem(record_type, field, op, filter["value"]))
+            errors.add(:filters, "entry #{idx + 1}: #{value_error}")
+          end
         end
       end
     end

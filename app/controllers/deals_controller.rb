@@ -18,14 +18,18 @@ class DealsController < ApplicationController
   before_action :set_form_options, only: %i[ edit ]
 
   def index
-    prepare_list_options(Deal)
     @view = VIEWS.include?(params[:view]) ? params[:view] : "open"
+    prepare_list_options(Deal, view: @view, defer_filter_check: true)
     select_pipeline(saved_view_pipeline_key || params[:pipeline].presence || pack_view_pipeline_key, allow_archived: true)
     @pipeline_views = Rapport::Views::PipelineViews.new(@pipeline, pipelines: @pipelines)
     @saved_views = @pipeline_views.offer(@saved_views)
-    @outcome_columns = (@active_saved_view&.column_list || []) & %w[status lost_reason closed_at]
-    @show_expected_close = @sort == "expected_close_on" ||
-      (@active_saved_view ? @active_saved_view.column_list.include?("expected_close_on") : @view == "open")
+    resolve_added_filter(pipeline: @pipeline)
+    @filter_schema = Rapport::Views::FieldTypes.schema_for(
+      @record_type,
+      pipeline: @pipeline,
+      tags: @available_tags,
+      pipelines: @pipelines
+    )
 
     scope =
       if @active_saved_view

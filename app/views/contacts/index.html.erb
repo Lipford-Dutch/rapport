@@ -1,6 +1,7 @@
 <% content_for :title, "Contacts" %>
 <% content_for :shortcut_create_path, new_contact_path %>
 <% base_params = { archived: (@show_archived ? "1" : nil), saved_view: @active_saved_view&.key, sort: @sort, dir: @direction, tag: @tag_filter, cols: @selected_column_keys.presence, f: encoded_filters(@active_filters) }.compact %>
+<% sort_args = { current_sort: @sort, current_dir: @direction, base_params: base_params } %>
 
 <%= render "shared/page_heading", title: "Contacts" do %>
   <%= link_to new_contact_path, class: "button button--primary" do %>
@@ -31,40 +32,24 @@
     <table class="table table--responsive table--compact table--fit" data-controller="row-link">
       <thead>
         <tr>
-          <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
-            <span class="table__pick"><%= bulk_select_all("contacts") %><%= sort_link "Name", "name", current_sort: @sort, current_dir: @direction, base_params: base_params %></span>
-          </th>
-          <th scope="col" aria-sort="<%= aria_sort_for("company", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Company", "company", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-          </th>
-          <th scope="col" aria-sort="<%= aria_sort_for("title", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Title", "title", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-          </th>
-          <th scope="col" aria-sort="<%= aria_sort_for("email", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Email", "email", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-          </th>
-          <th scope="col" aria-sort="<%= aria_sort_for("phone", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Phone", "phone", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-          </th>
-          <th scope="col">Tags</th>
-          <% @selected_custom_fields.each do |field| %>
-            <th scope="col" aria-sort="<%= aria_sort_for("custom:#{field.key}", current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link field.label, "custom:#{field.key}", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-            </th>
-          <% end %>
-          <% if @show_updated %>
-            <th scope="col" aria-sort="<%= aria_sort_for("updated_at", current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link "Updated", "updated_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-            </th>
-          <% end %>
-          <% if @show_last_activity %>
-            <th scope="col" aria-sort="<%= aria_sort_for("last_activity_at", current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link "Last activity", "last_activity_at", current_sort: @sort, current_dir: @direction, base_params: base_params %>
-            </th>
+          <% @visible_columns.each do |col| %>
+            <% label = list_column_label("Contact", col, custom_fields_by_key: @custom_fields_by_key) %>
+            <% sort_key = list_column_sort_key("Contact", col) %>
+            <% if col == "name" %>
+              <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
+                <span class="table__pick"><%= bulk_select_all("contacts") %><%= sort_link "Name", "name", **sort_args %></span>
+              </th>
+            <% elsif sort_key %>
+              <th scope="col" aria-sort="<%= aria_sort_for(sort_key, current_sort: @sort, current_dir: @direction) %>">
+                <%= sort_link label, sort_key, **sort_args %>
+              </th>
+            <% else %>
+              <th scope="col"><%= label %></th>
+            <% end %>
           <% end %>
         </tr>
       </thead>
-      <% columns = 6 + @selected_custom_fields.size + (@show_updated ? 1 : 0) + (@show_last_activity ? 1 : 0) %>
+      <% columns = @visible_columns.size %>
       <% list_sections(@contacts).each do |section| %>
       <tbody>
         <% if section.group %>
@@ -72,29 +57,38 @@
         <% end %>
         <% section.records.each do |contact| %>
           <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(contact) %>">
-            <td data-label="Name">
-              <span class="table__pick">
-              <%= bulk_checkbox("contacts", contact, label: contact.full_name) %>
-              <%= link_to contact, class: "table__name", title: contact.full_name do %>
-                <%= avatar(contact) %>
-                <span><%= contact.full_name %></span>
+            <% @visible_columns.each do |col| %>
+              <% case col %>
+              <% when "name" %>
+                <td data-label="Name">
+                  <span class="table__pick">
+                  <%= bulk_checkbox("contacts", contact, label: contact.full_name) %>
+                  <%= link_to contact, class: "table__name", title: contact.full_name do %>
+                    <%= avatar(contact) %>
+                    <span><%= contact.full_name %></span>
+                  <% end %>
+                  </span>
+                  <%= cell_floor(contact.full_name, name: true) %>
+                </td>
+              <% when "company" %>
+                <td data-label="Company" class="table__sub"><%= cell_link(contact.company&.name, contact.company) %></td>
+              <% when "title" %>
+                <td data-label="Title"><%= cell_text(contact.title) %></td>
+              <% when "email" %>
+                <td data-label="Email" class="table__note"><%= cell_text(contact.email, size: :wide) %></td>
+              <% when "phone" %>
+                <td data-label="Phone"><%= cell_phone(contact.phone) %></td>
+              <% when "tags" %>
+                <td data-label="Tags"><%= cell_tags(contact.tags, path_helper: ->(name) { contacts_path(base_params.merge(tag: name)) }) %></td>
+              <% when "updated_at" %>
+                <td data-label="Updated"><%= cell_date(contact.updated_at) %></td>
+              <% when "last_activity_at" %>
+                <td data-label="Last activity"><%= cell_date(contact.last_activity_at) %></td>
+              <% else %>
+                <% if (field = @custom_fields_by_key[Rapport::Views::Query.extract_custom_key(col)]) %>
+                  <td data-label="<%= field.label %>"><%= cell_custom(contact, field) %></td>
+                <% end %>
               <% end %>
-              </span>
-              <%= cell_floor(contact.full_name, name: true) %>
-            </td>
-            <td data-label="Company" class="table__sub"><%= cell_link(contact.company&.name, contact.company) %></td>
-            <td data-label="Title"><%= cell_text(contact.title) %></td>
-            <td data-label="Email" class="table__note"><%= cell_text(contact.email, size: :wide) %></td>
-            <td data-label="Phone"><%= cell_phone(contact.phone) %></td>
-            <td data-label="Tags"><%= cell_tags(contact.tags, path_helper: ->(name) { contacts_path(base_params.merge(tag: name)) }) %></td>
-            <% @selected_custom_fields.each do |field| %>
-              <td data-label="<%= field.label %>"><%= cell_custom(contact, field) %></td>
-            <% end %>
-            <% if @show_updated %>
-              <td data-label="Updated"><%= cell_date(contact.updated_at) %></td>
-            <% end %>
-            <% if @show_last_activity %>
-              <td data-label="Last activity"><%= cell_date(contact.last_activity_at) %></td>
             <% end %>
           </tr>
         <% end %>

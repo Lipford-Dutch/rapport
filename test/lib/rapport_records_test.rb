@@ -305,8 +305,8 @@ class RapportRecordsPipelinesTest < ActiveSupport::TestCase
   end
 
   test "a view whose value does not fit its field matches nothing and the note says which filter" do
-    SavedView.create!(shared: true, record_type: "Deal", name: "Odd value",
-      filters: [ { "field" => "value", "op" => "gt", "value" => "abc" } ])
+    view = SavedView.create!(shared: true, record_type: "Deal", name: "Odd value")
+    view.update_column(:filters, [ { "field" => "value", "op" => "gt", "value" => "abc" } ])
     result = Rapport::Records.list_result("deals", view: "odd_value", actor: users(:owner).email_address)
     assert_empty result.rows
     assert_equal [ "Value is greater than abc: abc is not a number, so this filter matches nothing" ], result.notes

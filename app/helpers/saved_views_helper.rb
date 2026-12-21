@@ -39,8 +39,31 @@ module SavedViewsHelper
     Array(filters).map { |f| encode_filter(f) }.presence
   end
 
-  def filter_phrase_for(record_type, filter)
-    Rapport::Views::Query.filter_phrase(record_type, filter)
+  def filter_phrase_for(record_type, filter, pipeline: nil)
+    Rapport::Views::Query.filter_phrase(record_type, filter, pipeline: pipeline)
+  end
+
+  def filter_row_error(saved_view, filter)
+    return nil unless saved_view.errors[:filters].any?
+    return nil if filter["field"].blank?
+
+    Rapport::Views::FilterValues.validate(saved_view.record_type, filter["field"], filter["op"], filter["value"])
+  end
+
+  def list_column_sort_key(record_type, col)
+    if (key = Rapport::Views::Query.extract_custom_key(col))
+      "custom:#{key}"
+    elsif Array(Rapport::Views::Query::CORE_SORT_FIELDS[record_type.to_s]).include?(col)
+      col
+    end
+  end
+
+  def list_column_label(record_type, col, custom_fields_by_key: nil)
+    if (key = Rapport::Views::Query.extract_custom_key(col))
+      custom_fields_by_key&.dig(key)&.label || Rapport::Views::Columns.label_for(record_type, col)
+    else
+      Rapport::Views::Columns.label_for(record_type, col)
+    end
   end
 
   def params_without_filter(base_params, filters, index)
