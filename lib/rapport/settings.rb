@@ -105,7 +105,7 @@ module Rapport
       !FALSE_WORDS.include?(env["RAPPORT_PUBLIC_DISCOVERY"].to_s.strip.downcase)
     end
 
-    # Requests per minute per API token (or IP before auth) for /api/v1 and /mcp.
+    # Requests per minute per member (or IP before auth) for /api/v1 and /mcp.
     DEFAULT_API_RATE_LIMIT = 300
     DEFAULT_EVENT_RETENTION_DAYS = 30
     DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT = 60
