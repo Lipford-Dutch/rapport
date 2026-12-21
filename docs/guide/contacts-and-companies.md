@@ -100,17 +100,21 @@ press **Merge into …**. Then, in one step that is undone whole if anything
 fails:
 
 - The kept record keeps every value it has. A blank field is filled from the
-  duplicate. A value it already has a different one for (another email, phone,
-  name or custom value) and the duplicate's notes are written at the end of its
-  notes under "--- Merged from contact #12, Jordan Ellis (date) ---", so
-  search still finds it, phone numbers by their digits too.
+  duplicate (a custom value that no longer validates for the field goes into
+  the notes instead). A value it already has a different one for (another
+  email, phone, name or custom value) and the duplicate's notes are written at
+  the end of its notes under "--- Merged from contact #12, Jordan Ellis (date) ---",
+  so search still finds it, phone numbers by their digits too.
 - Everything on the duplicate moves to the kept record: deals, timeline
   entries, tasks, follow-up schedules, files and, for a company, its contacts.
-  Tags are combined. Its photo or logo moves if the kept record has none, and
-  is kept as a file if it has one. Pinned entries stay within three, the kept
-  record's own first.
-- The duplicate is deleted, and the kept record's timeline says what was
-  merged into it. Outgoing webhooks and the event feed get one
+  If both records are running the same follow-up schedule, the duplicate's run
+  is stopped (its open tasks removed) before the rest moves. Tags are combined.
+  Its photo or logo moves if the kept record has none, and is kept as a file if
+  it has one. Pinned entries stay within three, the kept record's own first.
+- The duplicate is deleted, and the kept record's timeline records who merged
+  it as a system entry. Old links to the merged record redirect to the kept
+  record on the web, and the command line, REST API and MCP report which ID it
+  was merged into. Outgoing webhooks and the event feed get one
   `contact.merged` or `company.merged` event naming both.
 
 Any member can merge. From the command line:
@@ -142,8 +146,12 @@ Before anything changes, the confirmation page lists:
 To proceed, the owner must type `DELETE <record name>` (matching the contact's
 full name or company name, case-insensitive). Nothing is removed until that
 phrase matches. Erasing removes the record from search, reindexes any unlinked
-contacts or deals, and emits a minimal `contact.erased` or `company.erased`
-event with only the record type, ID and acting owner (no erased personal data).
+contacts or deals, scrubs earlier event payloads, webhook delivery payloads and
+connected-app outbox rows for the record and its deleted timeline entries and
+tasks (keeping only event types, IDs and timestamps), notifies connected apps
+that the link was removed, removes any merge redirects pointing to it, and
+emits a minimal `contact.erased` or `company.erased` event with only the record
+type, ID and acting owner (no erased personal data).
 
 Regular members do not see the option and cannot erase records. Permanent
 erasure is interactive-only and is not exposed over the REST API or MCP. From

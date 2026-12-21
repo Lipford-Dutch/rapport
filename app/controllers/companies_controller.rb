@@ -76,7 +76,14 @@ class CompaniesController < ApplicationController
 
   private
     def set_company
-      @company = Company.includes(:tags).find(params[:id])
+      @company = Company.includes(:tags).find_by(id: params[:id])
+      return if @company
+
+      if (survivor = MergedRecord.survivor_for("Company", params[:id]))
+        redirect_to survivor, notice: "This company was merged into #{survivor.name}.", status: :see_other
+      else
+        raise ActiveRecord::RecordNotFound
+      end
     end
 
     def company_params

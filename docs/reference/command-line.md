@@ -134,8 +134,10 @@ bin/rapport deals erase <id> --confirm "DELETE <name>" --as OWNER_EMAIL [--json]
 
 Permanently erases a contact, company or deal, unlinking child contacts or
 deals rather than deleting them, removing the record's own timeline entries,
-tasks, follow-up schedules, tags, connected-app links and files, and emitting a
-minimal non-PII `*.erased` event. Requires an active workspace owner (`--as` or
+tasks, follow-up schedules, tags, connected-app links and files, scrubbing
+earlier event, webhook delivery and connected-app outbox payloads, notifying
+connected apps that the link was removed, and emitting a minimal non-PII
+`*.erased` event. Requires an active workspace owner (`--as` or
 `RAPPORT_USER`) and an exact case-insensitive match for `DELETE <name>`. Runs
 only against the local data folder, never against a remote `RAPPORT_URL`.
 

@@ -50,6 +50,7 @@ class Deal < ApplicationRecord
   validate :stage_frozen_once_closed
   validate :put_away_while_archived, on: :update
   validate :pipeline_active, if: -> { new_record? || will_save_change_to_pipeline_id? }
+  validate :owner_must_be_active, if: -> { new_record? || will_save_change_to_owner_id? }
 
   scope :open, -> { where(status: "open") }
   scope :won, -> { where(status: "won") }
@@ -276,5 +277,11 @@ class Deal < ApplicationRecord
       return unless persisted? && will_save_change_to_stage_id? && status_in_database != "open"
 
       errors.add(:stage, "cannot change while the deal is #{status_in_database}; reopen it first")
+    end
+
+    def owner_must_be_active
+      return if owner.nil? || owner.active?
+
+      errors.add(:owner, "is deactivated")
     end
 end

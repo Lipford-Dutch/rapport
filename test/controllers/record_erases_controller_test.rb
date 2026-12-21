@@ -154,4 +154,50 @@ class RecordErasesControllerTest < ActionDispatch::IntegrationTest
     assert_empty tool_names.grep(/erase|delete_contact|delete_company|delete_deal/i)
     token.revoke!
   end
+
+  test "GET /api/v1/events for a member token shows erased events happened without leaking personal data" do
+    sign_in_as(@owner)
+    contact = Contact.create!(
+      first_name: "Sonia", last_name: "Vega", email: "sonia.vega@private.example",
+      notes: "Highly private note 7788"
+    )
+    contact.activities.create!(kind: "call", body: "Private call body 7789", user: @owner)
+    Task.create!(title: "Private task title 7790", due_on: Date.current + 1, owner: @owner, subject: contact)
+
+    post erase_contact_path(contact), params: { confirmation: "DELETE Sonia Vega" }
+    assert_redirected_to contacts_path
+
+    member_token = ApiToken.generate_for!(user: @member, name: "Member Feed Token", access_level: "read_only")
+    get "/api/v1/events", headers: { "Authorization" => "Bearer #{member_token.plaintext_token}" }
+    assert_response :success
+
+    body = response.body
+    assert_not_includes body, "Sonia"
+    assert_not_includes body, "sonia.vega@private.example"
+    assert_not_includes body, "Highly private note 7788"
+    assert_not_includes body, "Private call body 7789"
+    assert_not_includes body, "Private task title 7790"
+
+    events = JSON.parse(body)["data"]
+    types = events.select { |e| e["subject_type"] == "Contact" && e["subject_id"] == contact.id }.map { |e| e["event_type"] }
+    assert_includes types, "contact.created"
+    assert_includes types, "contact.erased"
+    member_token.revoke!
+  end
+
+  test "erase form uses submit-once and a second POST redirects to the list with a notice instead of 404" do
+    sign_in_as(@owner)
+
+    get erase_contact_path(@contact)
+    assert_response :success
+    assert_select "form[action='#{erase_contact_path(@contact)}'][method='post'][data-controller~='submit-once']"
+
+    post erase_contact_path(@contact), params: { confirmation: "DELETE Casey Morgan" }
+    assert_redirected_to contacts_path
+
+    # Second POST for the already-erased contact redirects to list with notice
+    post erase_contact_path(@contact.id), params: { confirmation: "DELETE Casey Morgan" }
+    assert_redirected_to contacts_path
+    assert_match(/already been erased/i, flash[:notice])
+  end
 end

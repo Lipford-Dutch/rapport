@@ -24,7 +24,7 @@
      data-combobox-blank-label-value="<%= blank_label %>"
      data-combobox-required-message-value="Choose a <%= kind.singularize %> from the list."
      data-action="focusout->combobox#onFocusout">
-  <%= form.hidden_field attribute, id: "#{field_id}_value", data: { combobox_target: "hidden" } %>
+  <%= form.hidden_field attribute, value: selected&.id, id: "#{field_id}_value", data: { combobox_target: "hidden" } %>
   <div class="combobox__control">
     <input type="text"
            id="<%= field_id %>"

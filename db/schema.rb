@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_173411) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -367,6 +367,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.index ["link_connection_id", "subject_type", "subject_id", "remote_type", "remote_id"], name: "index_linked_records_uniqueness", unique: true
     t.index ["link_connection_id"], name: "index_linked_records_on_link_connection_id"
     t.index ["subject_type", "subject_id"], name: "index_linked_records_on_subject_type_and_subject_id"
+  end
+
+  create_table "merged_records", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.integer "merged_id", null: false
+    t.integer "survivor_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["record_type", "merged_id"], name: "index_merged_records_on_record_type_and_merged_id", unique: true
+    t.index ["record_type", "survivor_id"], name: "index_merged_records_on_record_type_and_survivor_id"
   end
 
   create_table "message_templates", force: :cascade do |t|

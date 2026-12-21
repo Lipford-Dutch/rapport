@@ -102,6 +102,7 @@ class RecordErase
     deleted_activity_ids = []
     deleted_task_ids = []
     blob_ids = []
+    removed_links = []
 
     DomainEvent.suppress do
       Rapport::Search.deferring do
@@ -116,9 +117,11 @@ class RecordErase
           deleted_activity_ids = Activity.where(subject: record).pluck(:id)
           deleted_task_ids = Task.where(subject: record).pluck(:id)
           blob_ids = ActiveStorage::Attachment.where(record: record).distinct.pluck(:blob_id)
+          removed_links = capture_removed_links
 
           unlink_children!
           delete_owned_associations!(deleted_activity_ids)
+          scrub_events_and_deliveries!(deleted_activity_ids, deleted_task_ids)
           record.reload.destroy!
         end
       end
@@ -126,6 +129,7 @@ class RecordErase
 
     purge_orphaned_blobs!(blob_ids)
     cleanup_search!(result, deleted_activity_ids, deleted_task_ids, affected_contact_ids, affected_deal_ids)
+    notify_linked_peers!(removed_links)
     emit_event!(result)
     result
   rescue ActiveRecord::RecordNotDestroyed => e
@@ -190,6 +194,92 @@ class RecordErase
       LinkedRecord.where(subject: record).delete_all
       DealStageChange.where(deal_id: record.id).delete_all if record.is_a?(Deal)
       ActiveStorage::Attachment.where(record: record).delete_all
+      MergedRecord.erase_for!(record_type: record.class.name, record_id: record.id) if record.is_a?(Contact) || record.is_a?(Company)
+    end
+
+    def capture_removed_links
+      LinkedRecord.where(subject: record).includes(:link_connection).map do |link|
+        {
+          connection: link.link_connection,
+          subject_ref: link.local_ref.except(:title),
+          remote_ref: link.remote_ref.except(:title),
+          subject: record
+        }
+      end
+    end
+
+    # Scrubs earlier domain events, webhook deliveries, and Link outbox rows for
+    # the erased record and its deleted activities/tasks, keeping only event
+    # type, IDs, and timestamps.
+    def scrub_events_and_deliveries!(deleted_activity_ids, deleted_task_ids)
+      event_scope = DomainEvent.where(subject_type: record.class.name, subject_id: record.id)
+      if deleted_activity_ids.any?
+        event_scope = event_scope.or(DomainEvent.where(subject_type: "Activity", subject_id: deleted_activity_ids))
+      end
+      if deleted_task_ids.any?
+        event_scope = event_scope.or(DomainEvent.where(subject_type: "Task", subject_id: deleted_task_ids))
+      end
+
+      scrubbed_event_ids = []
+      event_scope.find_each do |ev|
+        scrubbed_event_ids << ev.id
+        ev.update_columns(payload: { "id" => ev.subject_id, "record_type" => ev.subject_type })
+      end
+
+      if scrubbed_event_ids.any?
+        WebhookDelivery.where(domain_event_id: scrubbed_event_ids).find_each do |delivery|
+          base = delivery.payload.is_a?(Hash) ? delivery.payload : {}
+          scrubbed = base.slice("id", "event_id", "event_type", "occurred_at", "subject_type", "subject_id").merge("data" => {})
+          delivery.update_columns(payload: scrubbed)
+        end
+      end
+
+      LinkOutboxEvent.where(subject_type: record.class.name, subject_id: record.id).find_each do |outbox_event|
+        outbox_event.update_columns(body: scrubbed_link_outbox_body(outbox_event))
+      end
+    end
+
+    def scrubbed_link_outbox_body(outbox_event)
+      parsed = JSON.parse(outbox_event.body)
+      ref_keys = %w[app instance_id type id url]
+      scrubbed = {
+        "protocol" => parsed["protocol"],
+        "id" => parsed["id"] || outbox_event.event_id,
+        "type" => parsed["type"] || outbox_event.event_type,
+        "occurred_at" => parsed["occurred_at"] || outbox_event.occurred_at.utc.iso8601,
+        "source" => parsed["source"],
+        "subject" => parsed["subject"].is_a?(Hash) ? parsed["subject"].slice(*ref_keys) : nil,
+        "links" => Array(parsed["links"]).map { |l| l.is_a?(Hash) ? l.slice(*ref_keys) : l },
+        "data" => {}
+      }.compact
+      JSON.generate(scrubbed)
+    rescue JSON::ParserError
+      JSON.generate({
+        "id" => outbox_event.event_id,
+        "type" => outbox_event.event_type,
+        "occurred_at" => outbox_event.occurred_at.utc.iso8601,
+        "data" => {}
+      })
+    end
+
+    def notify_linked_peers!(removed_links)
+      removed_links.each do |entry|
+        connection = entry[:connection]
+        next unless Rapport::Link::Outbox.writes_for?(connection)
+
+        envelope = Rapport::Link::Outbox.envelope(
+          connection,
+          type: "link.deleted",
+          subject: entry[:subject_ref],
+          links: [ entry[:remote_ref] ],
+          data: {},
+          actor: Rapport::Link::Outbox.actor(@by, @agent_name),
+          occurred_at: Time.current
+        )
+        Rapport::Link::Outbox.write(connection, envelope, subject: entry[:subject])
+      end
+    rescue StandardError => e
+      Rails.logger.error("[link] erase link.deleted failed: #{e.class}: #{e.message}")
     end
 
     def purge_orphaned_blobs!(blob_ids)

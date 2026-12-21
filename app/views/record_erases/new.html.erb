@@ -44,7 +44,7 @@
   </p>
 
   <%= form_with url: erase_path(@record), method: :post, class: "form",
-        data: { turbo: false, controller: "typed-confirm", typed_confirm_expected_value: @preview.expected_confirmation } do |form| %>
+        data: { turbo: false, controller: "typed-confirm submit-once", action: "submit->submit-once#submit", typed_confirm_expected_value: @preview.expected_confirmation } do |form| %>
     <div class="field">
       <%= form.label :confirmation do %>
         Type <code class="mono"><%= @preview.expected_confirmation %></code> to confirm

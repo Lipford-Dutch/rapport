@@ -74,7 +74,14 @@ class ContactsController < ApplicationController
 
   private
     def set_contact
-      @contact = Contact.includes(:company, :tags).find(params[:id])
+      @contact = Contact.includes(:company, :tags).find_by(id: params[:id])
+      return if @contact
+
+      if (survivor = MergedRecord.survivor_for("Contact", params[:id]))
+        redirect_to survivor, notice: "This contact was merged into #{survivor.full_name}.", status: :see_other
+      else
+        raise ActiveRecord::RecordNotFound
+      end
     end
 
     def contact_params

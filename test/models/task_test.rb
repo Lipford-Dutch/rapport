@@ -76,4 +76,23 @@ class TaskTest < ActiveSupport::TestCase
     assert_equal "2026-02-01", hash[:due_on]
     assert_equal "Deal", hash[:subject_type]
   end
+
+  test "a deactivated member cannot be made the owner of a task, while existing tasks owned by someone deactivated later stay valid" do
+    inactive = User.create!(name: "Former Member", email_address: "former-task@example.com", password: "password123", deactivated_at: 1.day.ago)
+
+    created = Task.new(title: "Follow up", due_on: TODAY, owner: inactive)
+    assert_not created.valid?
+    assert_includes created.errors.full_messages, "Owner is deactivated"
+
+    existing = tasks(:call_jordan)
+    assert_not existing.update(owner: inactive)
+    assert_includes existing.errors.full_messages, "Owner is deactivated"
+
+    # Existing task owned by someone who is later deactivated stays valid on other edits
+    member = users(:member)
+    owned = Task.create!(title: "Owned before deactivation", due_on: TODAY, owner: member)
+    member.update!(deactivated_at: Time.current)
+    assert owned.reload.update(title: "Still editable after owner deactivated")
+    assert owned.complete!
+  end
 end

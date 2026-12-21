@@ -31,13 +31,22 @@ class RecordMergesController < ApplicationController
   private
     def set_records
       @model = RecordMerge.model_for(params[:record_type])
-      @duplicate = @model.find(params[:id])
+      @duplicate = @model.find_by(id: params[:id])
+      unless @duplicate
+        if (survivor = MergedRecord.survivor_for(@model.name, params[:id]))
+          redirect_to survivor, notice: "This #{noun} was already merged into #{RecordMerge.label_for(survivor)}.", status: :see_other
+        else
+          redirect_to polymorphic_path(@model), notice: "That #{noun} no longer exists.", status: :see_other
+        end
+        return
+      end
+
       @survivor = @model.find_by(id: params[:into]) if params[:into].present?
       @candidates = @duplicate.possible_duplicates
     end
 
     def merger
-      RecordMerge.new(survivor: @survivor, duplicate: @duplicate)
+      RecordMerge.new(survivor: @survivor, duplicate: @duplicate, by: Current.user)
     end
 
     def noun
