@@ -65,10 +65,11 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     nil
   end
 
-  # A browser test that fails is run once more in a fresh browser session before
-  # it counts, and says so. Several of these tests fail about one run in ten on a
-  # busy runner, a different one each time (issue #129); a real break fails twice.
-  RETRIES = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_RETRIES", 1))
+  # RAPPORT_SYSTEM_TEST_RETRIES=1 runs a failing browser test once more in a
+  # fresh browser session before it counts, and says so. Off by default: the
+  # races behind issue #129 are fixed, so a failure is a failure. Kept for a
+  # maintainer chasing a new one.
+  RETRIES = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_RETRIES", 0))
 
   def run
     result = super
