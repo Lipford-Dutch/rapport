@@ -7,10 +7,10 @@ class ListWidthsTest < ApplicationSystemTestCase
 
   setup do
     company = Company.create!(name: "#{LONG} Holdings International", website: "https://www.an-extremely-long-company-domain-name.example.com",
-      phone: "+1 (555) 010-9999 ext. 1234", address: "12345 Very Long Boulevard Name, Suite 6789, Springfield Township", tag_list: "wholesale, priority-account, northeast-region")
+      phone: "+1 (555) 010-9999 ext. 1234", address: "12345 Very Long Boulevard Name, Suite 6789, Springfield Township", tag_list: "wholesale, priority-account, northeast-region", owner: users(:owner))
     contact = Contact.create!(first_name: "Maximiliana-Alexandra", last_name: "Featherstonehaugh-Worthington", company: company,
       title: "Senior Vice President of Strategic Partnerships", email: "maximiliana.featherstonehaugh-worthington@an-extremely-long-company-domain-name.example.com",
-      phone: "+1 (555) 010-9999 ext. 1234", tag_list: "decision-maker, priority-account, northeast-region")
+      phone: "+1 (555) 010-9999 ext. 1234", tag_list: "decision-maker, priority-account, northeast-region", owner: users(:owner))
     Deal.create!(name: "#{LONG} multi-year renewal and expansion", contact: contact, company: company, value: 1_234_567.89,
       pipeline: pipelines(:default), stage: stages(:lead), owner: users(:owner), tag_list: "renewal, strategic-account, northeast-region")
 

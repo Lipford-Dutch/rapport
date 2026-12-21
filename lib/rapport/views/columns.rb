@@ -12,7 +12,7 @@ module Rapport
         when "Contact"
           %w[name company title email phone tags]
         when "Company"
-          %w[name website phone tags]
+          %w[name website phone owner tags]
         when "Deal"
           case view.to_s
           when "won", "lost"
