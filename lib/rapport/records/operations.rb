@@ -149,18 +149,27 @@ module Rapport
         end
 
         string_attrs = Attributes.stringify_attrs(attrs)
-        existing = find_upsert_match(kind, string_attrs, match_by: match_by)
-        if existing
-          update_attrs = string_attrs.dup
-          update_attrs.delete("stage_id") if kind == "deal"
-          update_attrs.delete("stage_key") if kind == "deal"
-          update_attrs.delete("pipeline_id") if kind == "deal"
-          update_attrs.delete("pipeline_key") if kind == "deal"
-          updated = update(kind, existing.id, update_attrs, actor: user, agent_name: agent_name)
-          { action: "updated", record: updated }
-        else
-          created = create(kind, string_attrs, actor: user, agent_name: agent_name)
-          { action: "created", record: created }
+        attempts = 0
+        begin
+          attempts += 1
+          ActiveRecord::Base.transaction do
+            existing = find_upsert_match(kind, string_attrs, match_by: match_by)
+            if existing
+              update_attrs = string_attrs.dup
+              update_attrs.delete("stage_id") if kind == "deal"
+              update_attrs.delete("stage_key") if kind == "deal"
+              update_attrs.delete("pipeline_id") if kind == "deal"
+              update_attrs.delete("pipeline_key") if kind == "deal"
+              updated = update(kind, existing.id, update_attrs, actor: user, agent_name: agent_name)
+              { action: "updated", record: updated }
+            else
+              created = create(kind, string_attrs, actor: user, agent_name: agent_name)
+              { action: "created", record: created }
+            end
+          end
+        rescue ActiveRecord::RecordNotUnique
+          retry if attempts < 3
+          raise ValidationError.new("Concurrent upsert conflict; retry the request")
         end
       end
 

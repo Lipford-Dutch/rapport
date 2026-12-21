@@ -52,6 +52,17 @@ class McpController < ActionController::API
       render_jsonrpc_error(code: -32029, message: "Rate limit exceeded; retry after 60 seconds", status: :too_many_requests)
     end
 
+    def render_payload_too_large(limit)
+      render json: {
+        jsonrpc: "2.0",
+        id: nil,
+        error: {
+          code: -32013,
+          message: "Payload too large: request body exceeds the #{limit} byte limit"
+        }
+      }, status: :content_too_large, content_type: "application/json"
+    end
+
     def render_jsonrpc_error(code:, message:, status:)
       render json: {
         jsonrpc: "2.0",

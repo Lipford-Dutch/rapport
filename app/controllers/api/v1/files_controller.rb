@@ -3,6 +3,7 @@ module Api
     # Multipart upload, listing, sandboxed download, and deletion of files
     # attached to a contact, company, or deal.
     class FilesController < BaseController
+      skip_before_action :refuse_large_body, only: :create
       before_action :set_subject
       before_action :set_attachment, only: %i[ show destroy ]
 

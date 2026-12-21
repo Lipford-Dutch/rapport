@@ -12,6 +12,20 @@ module Api
       before_action :require_write_access!, unless: :read_only_request?
       around_action :handle_idempotency_key, if: :idempotent_request?
 
+      skip_before_action :authenticate_api_token!, only: :not_found
+      skip_before_action :enforce_api_rate_limit, only: :not_found
+      skip_before_action :require_write_access!, only: :not_found
+      skip_around_action :handle_idempotency_key, only: :not_found
+
+      def not_found
+        render_problem(
+          status: :not_found,
+          title: "Not Found",
+          detail: "No API endpoint matches #{request.request_method} #{request.path}.",
+          type: "urn:rapport:problem:not_found"
+        )
+      end
+
       rescue_from Rapport::Records::NotFound, ActiveRecord::RecordNotFound do |e|
         render_problem(status: :not_found, title: "Not Found", detail: e.message, type: "urn:rapport:problem:not_found")
       end
@@ -159,6 +173,15 @@ module Api
             title: "Too Many Requests",
             detail: "Rate limit exceeded; retry after 60 seconds.",
             type: "urn:rapport:problem:rate_limited"
+          )
+        end
+
+        def render_payload_too_large(limit)
+          render_problem(
+            status: :content_too_large,
+            title: "Payload Too Large",
+            detail: "Request body exceeds the #{limit} byte limit.",
+            type: "urn:rapport:problem:payload_too_large"
           )
         end
 

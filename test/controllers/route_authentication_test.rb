@@ -15,7 +15,8 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
     "discovery#well_known", # public zero-PII agent discovery
     "link_api/discovery#show", # Link v1 discovery: public, zero PII
     "link_api/pairings#create", # Link v1 pairing: authenticated by the one-use code, rate-limited
-    "link_api/base#not_found" # unknown /api/link/v1 routes: a 404 error document
+    "link_api/base#not_found", # unknown /api/link/v1 routes: a 404 error document
+    "api/v1/base#not_found" # unknown /api/v1 routes: a 404 problem+json error document
   ].freeze
 
   SAMPLE_IDS = {

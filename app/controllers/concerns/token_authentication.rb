@@ -7,11 +7,35 @@ module TokenAuthentication
   extend ActiveSupport::Concern
 
   included do
+    before_action :refuse_large_body
     before_action :authenticate_api_token!
     before_action :enforce_api_rate_limit
   end
 
   private
+    def refuse_large_body
+      limit = max_request_body_bytes
+      return unless limit
+
+      if request.content_length.to_i > limit
+        render_payload_too_large(limit)
+        return
+      end
+
+      return unless request.body
+
+      chunk = request.body.read(limit + 1)
+      request.body.rewind if request.body.respond_to?(:rewind)
+      render_payload_too_large(limit) if chunk && chunk.bytesize > limit
+    end
+
+    def max_request_body_bytes
+      Rapport::Api::MAX_BODY_BYTES
+    end
+
+    def render_payload_too_large(_limit)
+      head :content_too_large
+    end
     def authenticate_api_token!
       raw = extract_bearer_token
       token = raw.present? ? ApiToken.authenticate(raw) : nil
@@ -38,7 +62,7 @@ module TokenAuthentication
     end
 
     def api_rate_limit_key
-      Current.api_token ? "token:#{Current.api_token.id}" : "ip:#{request.remote_ip}"
+      Current.api_token ? "user:#{Current.api_token.user_id}" : "ip:#{request.remote_ip}"
     end
 
     def extract_bearer_token
