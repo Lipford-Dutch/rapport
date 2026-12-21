@@ -37,6 +37,26 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     super
   end
 
+  # A browser test that fails is run once more in a fresh browser session before
+  # it counts, and says so. Several of these tests fail about one run in ten on a
+  # busy runner, a different one each time (issue #129); a real break fails twice.
+  RETRIES = Integer(ENV.fetch("RAPPORT_SYSTEM_TEST_RETRIES", 1))
+
+  def run
+    result = super
+    return result if @retrying || result.passed? || result.skipped?
+
+    RETRIES.times do |attempt|
+      warn "\n[system test retry #{attempt + 1}] #{self.class}##{name}: #{result.failures.first&.message.to_s.lines.first.to_s.strip}"
+      Capybara.reset_sessions!
+      again = self.class.new(name)
+      again.instance_variable_set(:@retrying, true)
+      result = again.run
+      break if result.passed?
+    end
+    result
+  end
+
   # Opens a saved view from the list's Views menu.
   def open_saved_view(name)
     find(".view-switcher__menu > summary").click

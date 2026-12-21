@@ -120,8 +120,11 @@ class Rapport::Importer::RunnerTest < ActiveSupport::TestCase
   end
 
   # Batch plan: one transaction per 100 rows, a savepoint per row, and the search
-  # index written once per batch. About 15 seconds here; the bound below only
-  # catches a slowdown that grows with the row count.
+  # index written once per batch. About 15 seconds alone and over 70 on a machine
+  # busy with other test runs; the bound below only catches a slowdown that
+  # grows with the row count, so it is wide (RAPPORT_IMPORT_SECONDS_LIMIT moves it).
+  IMPORT_SECONDS_LIMIT = Integer(ENV.fetch("RAPPORT_IMPORT_SECONDS_LIMIT", 300))
+
   test "imports 10,000 rows in batches of 100" do
     csv = +"external_id,first_name,last_name,email,priority_score\n"
     10_000.times { |i| csv << "bulk-#{i},First#{i},Last#{i},bulk#{i}@example.com,#{i}\n" }
@@ -137,7 +140,7 @@ class Rapport::Importer::RunnerTest < ActiveSupport::TestCase
     assert report.ok?
     assert_equal 10_000, Contact.where("external_id LIKE 'bulk-%'").count
     assert_equal 9_999, Contact.find_by!(external_id: "bulk-9999").custom_values["priority_score"]
-    assert_operator elapsed, :<, 60, "10,000 rows took #{elapsed.round(1)}s"
+    assert_operator elapsed, :<, IMPORT_SECONDS_LIMIT, "10,000 rows took #{elapsed.round(1)}s"
     assert_equal 2 * (10_000 / Rapport::Importer::Runner::BATCH_SIZE), transactions
     assert_equal [ "Contact", Contact.find_by!(external_id: "bulk-9999").id ], Rapport::Search.query("First9999").map { |r| [ r.record_type, r.record_id ] }.first
   end

@@ -74,11 +74,13 @@ validation:
   anchors: warn
 
 # Only for building the site, not a page of it. docs/design/ holds the raw
-# design assets the app copies from; docs/images/ is the README's screenshot.
+# design assets the app copies from; docs/images/ is the README's screenshot;
+# docs/features/ holds build plans for the people working on rapport.
 exclude_docs: |
   requirements.txt
   /design/
   /images/
+  /features/
 
 # The planning documents stay in the repo and are built, but are not in the
 # navigation: they are for the people building rapport, not for its users.
