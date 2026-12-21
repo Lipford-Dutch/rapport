@@ -78,6 +78,164 @@ index empty and the first search (or `bin/rapport search --rebuild`) refills
 it. Creating, editing, clearing, archiving, restoring and deleting a record
 leave the index exactly as a rebuild would.
 
+Whole-app review of 2026-12-21 (#107 to #124, #129): every bug the review
+found is fixed, the interface was gone over screen by screen, and the smaller
+missing features were added. The plan and its decisions are in
+`docs/features/review-2026-12-21/PLAN.md`. Packs are now `general` 1.5.0 and
+`auto-dealer` 1.5.0.
+
+### Added
+
+Owners, lists and views:
+
+- Contacts and companies can have an owner: set it on the form (a new one starts as yours) or in place on the record page, see it in the side panel, and pick **None** to leave it empty. The lists can show, sort, filter and group by owner; the filter offers **Me**, the companies list shows Owner by default, and **Change owner** works on picked contacts and companies. The general pack adds **My contacts** and **My companies** views.
+- CSV import and export of contacts and companies carry `owner_email`; the command line, REST API (`owner_id`) and both MCP transports read and set the owner; MCP `describe_fields` lists the members an owner may be.
+- The Filter menu and the saved-view form match the Value control and Condition list to the chosen field: a date picker with relative dates (`@today`, `@today-7`, `@today+7` and more), a number box for numbers and money, lists of stages, owners (with Me), pipelines, statuses, tags and select options, and Yes/No for checkboxes, with a plain-text fallback when JavaScript is off.
+- The Columns menu on Contacts, Companies and Deals shows or hides any built-in or custom column (Name stays), saves the choice in a view, and resets to the default columns.
+- A `Deal` filter on the owner's email (`owner_email`), for one member exactly.
+- **Find duplicates** for contacts and companies (from the `⋯` menu on each list): likely duplicate pairs side by side, strongest match first, with **Merge…** and **Not duplicates**. Pickers and the duplicate warnings on the new-contact and new-company forms match phone numbers by their digits as well as email, website and name.
+
+Deals, board and reports:
+
+- Owners can add a pipeline on the Pipelines page with a name and its first stages, rename any pipeline (its key stays the same), and make any pipeline the main one.
+- The deal board has an Owner filter (Everyone, Mine, or one member) beside the pipeline. Counts and totals follow it, and it stays in the address.
+- Dragging a card on the board shows Won and Lost drop zones. Lost asks for the reason first, and suggests the reasons already used in the pipeline, most used first. The card's menu offers Mark as won and Mark as lost too.
+- Every row of the report's stage, forecast, won-and-lost and lost-reason tables opens the deals list filtered to exactly those deals, with the same count. Reports can show everyone's deals, only yours, or one member's, and each table downloads as CSV.
+- **Settings → General** sets the workspace currency (18 common currencies, USD by default). Every amount on screen, in report CSVs, in message templates and in `bin/rapport`'s printed output is written with it; values are never converted. `GET /api/v1/me` (`instance.currency`), `GET /api/v1/schema` and the MCP `describe_schema` tool name it; amounts stay plain numbers.
+
+Today and tasks:
+
+- A **Get started** panel on Today for new installs, ticking itself as contacts, deals, teammates and API tokens are added; each member can dismiss it, and members see a shorter list.
+- A **Coming up** section on Today: open tasks due in the next seven days, grouped by day, in both Mine and Team.
+- Optional **Time** (in the workspace time zone) and **Notes** on tasks, in the app, the `.ics` calendar feed, the command line, the REST API, MCP, CSV export and the OpenAPI document.
+- An optional **Remind me** date in the activity composer makes a follow-up task about the record in the same submit.
+- A searchable **About** record picker in the inline task form on the Tasks page.
+
+Templates:
+
+- Message templates can use your first name (`{{user.first_name}}`), your business (`{{business.name}}`, `{{business.phone}}`, set under **Settings → General**) and any custom field of the contact, company or deal by key (`{{deal.custom.vehicle_make}}`), written the way the record page shows them.
+- The template preview lists every blank still in the text (a variable with no value, an unknown `{{…}}` or a `[fill-in]`) before Open in Mail, Open in SMS or Copy; afterwards, "Log this message" logs the sent text on the timeline in one click. `render` on the command line, the REST API and MCP returns `unfilled`, the list of what is still blank.
+- The template form lists every merge variable, custom fields included, and inserts one at the cursor with a click. Templates can be searched and filtered by kind, and the picker lists templates of the kind chosen in the composer first, with a search box when there are more than eight.
+
+Settings and getting around:
+
+- One **Settings** entry in the sidebar opens a page of sections (General, Users, Custom fields, Pipelines, Packs, API & Agents, Webhooks, Connected apps); members see the sections they may use. Old addresses keep working.
+- `?` lists the keyboard shortcuts of the page.
+- Choose Member or Owner when adding someone on the Users page.
+
+Inbound webhooks, CSV and packs:
+
+- "When the contact already exists" on each inbound webhook: fill blank fields only (default), leave the contact as it is, or replace with what was sent. An inbound webhook's default owner also owns the contact and company a lead creates, and fills a matched one that has no owner.
+- A copy-and-paste HTML form for a website on each inbound webhook without a signing secret.
+- CSV import detects semicolon-separated and tab-separated files from the header row and shows which separator was read on the mapping step.
+- `bin/rapport pack validate` refuses custom field keys that collide with core record columns and reports pipeline keys already owned by an installed pack; `pack export` records the primary pipeline (`primary: true`); `pack install <name>` takes a pack's name from `pack list`.
+- Both packs' samples ship with open tasks, timeline entries of every kind, real stage-move history for Reports, and dates relative to install day (`today`, `today-N`, `today+N`), so Today, dated views and reports are populated on a fresh install.
+
+Command line:
+
+- `bin/rapport user role <email> owner|member`, `user deactivate <email>` and `user reactivate <email>`, with the Users page's rules. `user add` makes the first account an owner.
+- `bin/rapport help` explains local and remote mode and marks local-only commands.
+- A restore lists the API tokens and inbound webhooks that are active again in the restored data.
+
+Desktop app:
+
+- Plain `http://` server profiles for localhost, private LAN ranges and Tailscale (`100.64.0.0/10`, `*.ts.net`), after confirming an unencrypted-connection warning.
+- CSV exports and file downloads go through the system save dialog.
+- **Show data folder** and **Back up now…** in the **Workspace** menu.
+- Release builds verify the portable Ruby download against pinned SHA-256 checksums; CI runs `cargo check` and `cargo test` when `desktop/` changes.
+
+Documentation:
+
+- A Webhooks page in the user guide, and every environment setting the app reads on the Settings reference page.
+
+### Changed
+
+- Updated is no longer a default list column; sort by it or pick it in a view to show it. Empty cells in lists and tables are blank instead of "None"; detail pages keep "None".
+- On Deals, the board, the new-deal form and Reports, the pipeline is a select in the page heading instead of a row of tabs. The Views menu and the sidebar offer a pack's deal views only on that pack's pipelines.
+- Open stages in lists are plain text, without the grey dot, and every sortable column heading shows an arrow on hover and focus.
+- Filter values that do not fit their field are refused beside the field when adding a filter or saving a view; filter chips read naturally ("Expected close is before Jan 5, 2027", "Owner is me"). A date filter on a moment, such as "Closed is greater than 2026-01-31", counts whole days in the app's time zone.
+- The saved-view form is compact: typed filter rows, sort and grouping together, and a grid of built-in and custom columns.
+- Open tasks on the Tasks page are grouped into **Overdue**, **Today**, **This week** and **Later**, sorted within each day by time of day, with one inline form. Today's task rows show one date per row with the linked record beside the title, and the four tiles collapse into one summary line on phones. "You are caught up" no longer appears on an install with no contacts and no deals.
+- A board with no deals shows its columns open with "No deals yet" and an Add a deal button. Board cards show the owner as an avatar alone; after a move, focus stays on the moved card and screen readers hear where it went.
+- A record's notes field is called "About this contact" (or company), so it is not confused with a logged Note. Form buttons read "Add deal", "Save deal", "Add contact" and so on. On a deal form, field groups from a pack that does not own the deal's pipeline start folded.
+- The weighted forecast tile on Reports always shows, and explains why it is empty when no stage has a probability.
+- Search results show a clean summary for each record type and a labelled "Matched in" line when the match came from a custom field, tag or notes, never raw index text or external ids. An empty search shows what can be searched and the shortcuts.
+- The theme switch (Light, Dark, System) is on your account page; the sidebar footer no longer shows the pack name.
+- Packs lists each pack once, installed first, with Reinstall / update on its own card. Connected apps starts with two choices, "I have a code from the other app" and "Make a code for the other app"; network options sit under Advanced. Users, Webhooks, Inbound webhooks and API & Agents share one layout.
+- `/api/v1` and `/mcp` refuse a JSON body over 1 MiB from its `Content-Length`, before parsing (`413`; file uploads keep their 25 MB limit). API and MCP rate limits count per member across all of a member's tokens.
+- `--all` on `contacts|companies|deals|tasks|activities list` lists every record, archived (or done) ones included, page after page.
+- A deal value shared with a connected app carries the workspace currency instead of always USD.
+- The documentation matches the app: settings, lists and their Views and `...` menus, typed filters and columns, owners, duplicates, tasks, the board, pipelines, currency, templates, webhooks, the command line's local and remote mode and the desktop app, with new screenshots.
+
+### Fixed
+
+Inbound and outbound webhooks:
+
+- A lead sent to an inbound webhook no longer overwrites an existing contact or company. It matches by email (a company by website or name, never by an `external_id` in the payload) and by default only fills fields that are empty. Whatever was sent is kept as a note on the contact's timeline.
+- Signed inbound webhooks refuse a request whose `X-Rapport-Timestamp` is missing or more than five minutes old, so a captured request cannot be replayed. Webhooks made before this release keep accepting the old signatures until "Accept legacy signatures" is turned off.
+- The inbound endpoint refuses an oversized body, or an unknown token, without reading the body into memory. Inbound webhook and calendar feed tokens no longer appear in the request log.
+- A delivery whose host does not resolve is retried instead of failing for good; outbound webhooks also refuse NAT64, 6to4, IPv4-compatible and discard-only addresses.
+- Events raised while an outbound webhook is paused, including after a restore, are held and sent in order on resume instead of being dropped; the webhook's page says how many are waiting. Delivery logs are pruned with events, after `RAPPORT_EVENT_RETENTION_DAYS`.
+
+Erase and merge:
+
+- Permanent erase scrubs earlier event feed rows, webhook delivery logs and connected-app outbox entries for the erased record and its deleted activities and tasks, and tells connected apps the link was removed.
+- Merging contacts or companies no longer doubles follow-up schedules running on both records, and no longer fails on a custom field value that is no longer valid (it moves to the "Merged from" notes). Old links to a merged record redirect to the survivor, and command line, REST API and MCP lookups say which record it was merged into.
+- Merge and erase confirmation forms guard against a double submit and redirect cleanly when already done; the merge preview formats dates and yes/no fields consistently.
+- Deactivated members can no longer be made the owner of a task or deal.
+
+Lists and filters:
+
+- A "contains" filter, and the contact and company pickers, find `%`, `_` and `\` as typed instead of treating them as wildcards.
+- "Contact is empty" and "Contact is not …" on deals include deals with no contact; "Owner is not me" includes records with no owner.
+- A filter whose value does not fit its field says so above the list, and in the command line, API and MCP notes, instead of being silently ignored.
+- The contacts, companies and deals lists show their default columns on a 1280 px laptop; long values end in "…" with the full value on hover. Ticking a row no longer pushes the table down. Long names on phone lists end in an ellipsis.
+- An inline edit refused because of a linked record now says why.
+
+REST API and MCP:
+
+- Concurrent requests with the same `Idempotency-Key` reserve the key before running and return `409` while in progress, instead of creating duplicates or returning `500`. Concurrent contact and company upserts no longer create duplicates.
+- List endpoints and company timelines page by keyset cursor, so archiving, merging or erasing between pages never skips or repeats a record (old offset cursors are accepted for one more release).
+- `GET /api/v1/events` echoes `since_id` as `next_since_id` on an empty page instead of `null`, and gives an `epoch` (also on `GET /api/v1/me`) so a poller can tell a restore happened.
+- A `custom` that is not an object, an unparseable `occurred_at`, `tags` that are not strings and impossible dates such as `2026-02-31` are refused with `422` over REST, MCP and per item in `/api/v1/bulk`.
+- Unknown `/api/v1/*` paths and unsupported methods return `404` `application/problem+json` instead of HTML.
+- The OpenAPI 3.1 document at `/api/v1/openapi.json` matches the live API: request bodies, `200`/`201` upsert responses, real field types and the error responses.
+
+Command line, backup and restore:
+
+- A restore refuses while `bin/rapport mcp` is running on the same data folder, and says what is running. After a restore, new events never reuse an id a poller has already seen, and the events feed starts a new epoch.
+- After `bin/rapport login`, the commands `import`, `export`, `backup`, `restore`, `pack`, `user`, `token` and `mcp` no longer quietly work on local data: they refuse and say how to run them locally (`RAPPORT_LOCAL=1`, which the Docker image sets). `RAPPORT_URL` without a token never means remote mode.
+- Command-line lists say when there are more records and give the next `--offset`; a `--limit` outside 1 to 200 is refused.
+- `bin/rapport login` saves nothing unless the server is rapport, warns about plain `http` to another computer, and never leaves the config file readable by others.
+- Remote lists show names instead of `contact#12`; an HTML error page prints one line; `token create --expires 2027-01-01` works and a past time is refused; `today` shows money as money; an empty search is refused.
+- Database files are created readable by their owner only (0600). `db/schema.rb` matches a fresh migrate, and the acceptance checks it.
+
+Packs and CSV:
+
+- Reinstalling or upgrading a pack keeps in-app edits to pipeline names and custom fields (label, required, group, position, added options) and only adds the pack's missing options.
+- Export to CSV and import back round-trips values starting with `+`, `-`, `=`, `@`, a tab or a carriage return (such as international phone numbers).
+- Invalid UTF-8, a byte-order mark and deeply nested YAML in pack files give clear validation errors instead of stack traces.
+- The auto-dealer pack's templates no longer send raw `{{store}}`, `{{salesperson}}` or `{{vehicle}}`: they fill in from the business, the member and the deal, and what only you can know is a `[fill-in]`.
+
+Pages:
+
+- A member who opens an owners-only page gets a page that says so, names the owners and links back, instead of the browser's error page. Error pages are rapport's own; a record that does not exist shows a not-found page inside the app.
+- A click or key press right after a page loads is no longer lost.
+- Task row controls (checkbox, Tomorrow, Next week, edit) are at least 44 px on phones, and Today, Tasks and deal pages no longer scroll sideways there.
+- The phone stage picker's counts update after a move on the board; a wide board no longer makes the whole page scroll sideways.
+- The Packs page no longer lists an installed pack twice; the photo field on a new contact or company no longer shows two placeholder circles.
+
+For contributors:
+
+- Browser tests no longer fail at random (#129): Chrome's password warning after a sign-in swallowed the next clicks, a merge test acted on a page that was being replaced, and a settings test could pick a hovered menu's button. They no longer retry a failure unless `RAPPORT_SYSTEM_TEST_RETRIES=1` is set, and `RAPPORT_SYSTEM_TEST_CPU_THROTTLE=6` runs the browser six times slower to bring out a test that acts too early.
+- The 10,000-row import test's time limit is 300 seconds (`RAPPORT_IMPORT_SECONDS_LIMIT`), so the acceptance passes on a busy machine.
+
+Connected apps and desktop:
+
+- The desktop app's Local Workspace runs background jobs, so webhooks, connected-app deliveries and daily events happen while the app is open.
+- A second Cairn project can be started when a deal is reopened and won again.
+- A paired app needs a member's approval before it can link itself to an unlinked deal or company, read its preview or receive its events.
+
 ## 0.2.3 (2026-12-15)
 
 Desktop app, AI-forward API/MCP/webhooks, pipeline foundations, and UX hardening:
