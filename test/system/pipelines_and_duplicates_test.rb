@@ -14,9 +14,11 @@ class PipelinesAndDuplicatesTest < ApplicationSystemTestCase
   end
 
   test "an owner edits a pipeline's stages without YAML" do
+    within(".sidebar") { click_link "Settings" }
     click_link "Pipelines"
     assert_selector "h1", text: "Pipelines"
-    assert_selector ".sidebar a[aria-current='page']", text: "Pipelines"
+    assert_selector ".sidebar a[aria-current='page']", text: "Settings"
+    assert_selector ".settings-nav a[aria-current='page']", text: "Pipelines"
 
     within "#pipeline_1" do
       fill_in "stage_name_11", with: "Enquiry"

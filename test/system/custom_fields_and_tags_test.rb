@@ -12,6 +12,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
   end
 
   test "owner adds a field of each type and fills them in on a contact" do
+    within(".sidebar") { click_link "Settings" }
     click_link "Custom fields"
     assert_selector "h1", text: "Custom fields"
 
@@ -103,6 +104,7 @@ class CustomFieldsAndTagsTest < ApplicationSystemTestCase
   end
 
   test "owner adds a field of each type to Deal and fills them in on a deal" do
+    within(".sidebar") { click_link "Settings" }
     click_link "Custom fields"
     assert_selector "h1", text: "Custom fields"
     click_link "Deals"

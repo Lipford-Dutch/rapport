@@ -9,6 +9,21 @@ class PacksControllerTest < ActionDispatch::IntegrationTest
     assert_match "Preview what this pack adds", response.body
   end
 
+  test "each pack is listed once, installed first, with Reinstall / update on its own card" do
+    sign_in_as(users(:owner))
+    get packs_path
+    assert_response :success
+    assert_select "article.pack#pack_general", count: 1
+    assert_select "article.pack:first-child#pack_general" do
+      assert_select ".chip", /Installed|Update available/
+      assert_select ".meta", /Installed v#{InstalledPack.find_by!(name: "general").version} on/
+      assert_select "input[type=submit][value='Reinstall / update']"
+    end
+    assert_select "article.pack#pack_auto-dealer input[type=submit][value='Install pack']"
+    assert_select "article.pack input[type=submit][value='Reinstall / update']", count: 1
+    assert_match "never changes the fields, stages or names you edited in the app", response.body
+  end
+
   test "member is forbidden from packs admin" do
     sign_in_as(users(:member))
     get packs_path

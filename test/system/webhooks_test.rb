@@ -9,8 +9,9 @@ class WebhooksSystemTest < ApplicationSystemTestCase
     assert_selector ".sidebar"
 
     within ".sidebar" do
-      click_link "Webhooks"
+      click_link "Settings"
     end
+    click_link "Webhooks"
     assert_selector "h1", text: "Webhooks"
 
     fill_in "Name", with: "System Hook"

@@ -43,7 +43,10 @@ class SetupAndSigninTest < ApplicationSystemTestCase
     click_button "Sign in"
 
     assert_selector "h1", text: "Today"
-    click_button "Dark"
+    assert_no_selector ".sidebar .theme-switcher"
+    find(".sidebar__account").click
+    within(".theme-switcher") { click_button "Dark" }
+    assert_selector ".theme-switcher button[aria-pressed='true']", text: "Dark"
     assert_equal "dark", evaluate_script("document.documentElement.dataset.theme")
     assert_equal "dark", evaluate_script("window.localStorage.getItem('rapport:theme')")
   end

@@ -41,6 +41,7 @@ class ReportsAndFieldTypesTest < ApplicationSystemTestCase
   end
 
   test "an owner adds a multi-select and a checkbox and fills them in inline" do
+    within(".sidebar") { click_link "Settings" }
     click_link "Custom fields"
     fill_in "Label", with: "Channels"
     fill_in "Key", with: "channels"

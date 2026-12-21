@@ -1,0 +1,78 @@
+<%# What a pack adds, listed before anyone installs it. %>
+<details class="pack__preview">
+  <summary>
+    <%= icon("chevron-right", size: :sm) %>
+    <span>Preview what this pack adds</span>
+  </summary>
+  <div class="pack__preview-body">
+    <% if Array(pack.pipelines).any? %>
+      <div>
+        <p class="meta">Pipelines and stages</p>
+        <ul class="pack__preview-list">
+          <% pack.pipelines.each do |p| %>
+            <li><strong><%= p["name"] %></strong>: <%= Array(p["stages"]).map { |s| s["hidden"] == true ? "#{s["name"]} (hidden)" : s["name"] }.join(" → ") %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if pack.fields.is_a?(Hash) && pack.fields.any? %>
+      <div>
+        <p class="meta">Custom fields</p>
+        <ul class="pack__preview-list">
+          <% pack.fields.each do |type_key, list| %>
+            <% Array(list).each do |f| %>
+              <li><%= type_key.capitalize %>: <strong><%= f["label"] %></strong> (<%= f["type"] %><%= ", #{f['group']}" if f["group"].present? %>)</li>
+            <% end %>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if pack.views.is_a?(Hash) && pack.views.any? %>
+      <div>
+        <p class="meta">Saved views</p>
+        <ul class="pack__preview-list">
+          <% pack.views.each do |type_key, list| %>
+            <% Array(list).each do |v| %>
+              <li><%= type_key.capitalize %>: <strong><%= v["name"] %></strong></li>
+            <% end %>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if Array(pack.templates).any? %>
+      <div>
+        <p class="meta">Message templates</p>
+        <ul class="pack__preview-list">
+          <% pack.templates.each do |t| %>
+            <li><strong><%= t["front"]["name"] %></strong> (<%= t["front"]["kind"] %>)</li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if pack.schedule_count.positive? %>
+      <div>
+        <p class="meta">Task schedules</p>
+        <ul class="pack__preview-list">
+          <% pack.schedules.each do |s| %>
+            <li><strong><%= s["name"] %></strong>: <%= TaskSchedule.trigger_label(s["start"]).downcase %>, days <%= Array(s["steps"]).map { |step| step["day"] }.join(", ") %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if pack.sample_count.positive? %>
+      <div>
+        <p class="meta">Sample data (opt-in)</p>
+        <ul class="pack__preview-list">
+          <% pack.samples.each do |filename, entry| %>
+            <li><%= filename %>: <%= pluralize(Array(entry["rows"]).size, "row") %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+  </div>
+</details>
