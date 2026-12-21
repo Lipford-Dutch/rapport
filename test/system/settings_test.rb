@@ -81,6 +81,8 @@ class SettingsSystemTest < ApplicationSystemTestCase
     find(".sidebar__account").click
     within(".theme-switcher") { click_button "Light" }
     assert_equal "light", evaluate_script("document.documentElement.dataset.theme")
+  ensure
+    execute_script("window.localStorage.clear()")
   end
 
   test "on a phone the sections are tabs and the current one is in view" do
@@ -111,6 +113,8 @@ class SettingsSystemTest < ApplicationSystemTestCase
     overflow = evaluate_script("(() => { const el = document.querySelector('.sidebar__scroll'); return el.scrollHeight - el.clientHeight })()")
     assert_operator overflow, :<=, 0
   ensure
+    # Only cookies are cleared between tests; the folded group is remembered in localStorage.
+    execute_script("window.localStorage.clear()")
     page.driver.browser.manage.window.resize_to(1400, 900)
   end
 end
