@@ -99,6 +99,8 @@ class SetupAndSigninTest < ApplicationSystemTestCase
     assert_text "Password reset for Sam Chen."
 
     click_button "Sign out"
+    # Typed before Turbo shows the sign-in page, the email is lost (issue #129).
+    assert_selector ".auth-card__title", text: "Sign in"
     fill_in "Email address", with: users(:member).email_address
     fill_in "Password", with: "fresh-password"
     click_button "Sign in"
