@@ -47,6 +47,14 @@ class LinkJobsTest < ActiveSupport::TestCase
     assert_empty Rapport::Link::Contract.errors("rapport-cairn-events", document)
   end
 
+  test "the shared deal value carries the workspace currency" do
+    @connection.update!(share_deal_value: true)
+    Rapport::Money.code = "EUR"
+    document = win_deal!.document
+    assert_equal({ "amount" => "4200.00", "currency" => "EUR" }, document.dig("data", "value"))
+    assert_empty Rapport::Link::Contract.errors("rapport-cairn-events", document)
+  end
+
   test "an unlinked deal, a contact or a revoked connection produces no Link event" do
     Deal.open.active.where.not(id: @deal.id).first.win!(by: users(:owner))
     contacts(:maya).update!(first_name: "Maya B")

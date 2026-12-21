@@ -1,0 +1,40 @@
+<section class="fact-group report-section" aria-labelledby="report-stages-heading">
+  <%= render "reports/section_head", id: "report-stages-heading", title: "Open pipeline by stage",
+    meta: tag.span(number_to_currency(report.open_value), class: "meta num"), table: ("stages" if report.stage_rows.any?) %>
+  <% if report.stage_rows.any? %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="stages">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Share of value</span></th>
+            <th scope="col" class="table__end">Deals</th>
+            <th scope="col" class="table__end">Value</th>
+            <th scope="col" class="table__end report-table__optional">Share</th>
+            <th scope="col" class="table__end">Probability</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.stage_rows.each do |row| %>
+            <tr>
+              <th scope="row"><%= report_deals_link(row.stage.name, @drill.stage(row), label: "#{pluralize(row.count, "open deal")} in #{row.stage.name}") %></th>
+              <td class="report-table__bar-col"><%= report_bar(row.share) %></td>
+              <td class="table__end num"><%= row.count %></td>
+              <td class="table__end num"><%= number_to_currency(row.value) %></td>
+              <td class="table__end num report-table__optional"><%= report_percent(row.share) %></td>
+              <td class="table__end num">
+                <% if row.stage.probability.nil? %>
+                  <span class="muted" title="No probability set; counted at 100%">—</span>
+                <% else %>
+                  <%= row.stage.probability %>%
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">There is no pipeline to report on yet.</p>
+  <% end %>
+</section>

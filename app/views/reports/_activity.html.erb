@@ -1,0 +1,36 @@
+<section class="fact-group report-section" aria-labelledby="report-activity-heading">
+  <%= render "reports/section_head", id: "report-activity-heading", title: "Activity by member",
+    meta: tag.span("#{pluralize(report.activity_total, "entry")} on every record", class: "meta num"), table: ("activity" if report.member_rows.any?) %>
+  <% if report.member_rows.any? %>
+    <% max_total = report.member_rows.first.total %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="activity">
+        <thead>
+          <tr>
+            <th scope="col">Member</th>
+            <th scope="col" class="table__end">Calls</th>
+            <th scope="col" class="table__end">Notes</th>
+            <th scope="col" class="table__end">Meetings</th>
+            <th scope="col" class="table__end">Messages</th>
+            <th scope="col" class="table__end">Total</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Compared with the busiest</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.member_rows.each do |row| %>
+            <tr>
+              <th scope="row"><%= row.name %></th>
+              <% Rapport::Reports::Tables::KINDS.each_key do |kind| %>
+                <td class="table__end num"><%= row.counts[kind] %></td>
+              <% end %>
+              <td class="table__end num"><strong><%= row.total %></strong></td>
+              <td class="report-table__bar-col"><%= report_bar(report_share(row.total, max_total)) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">Nobody logged a call, note, meeting or message in this period.</p>
+  <% end %>
+</section>

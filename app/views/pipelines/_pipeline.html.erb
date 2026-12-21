@@ -3,11 +3,12 @@
 <section class="fact-group pipeline-editor" id="<%= dom_id(pipeline) %>" aria-labelledby="<%= heading_id %>">
   <div class="fact-group__head">
     <div class="pipeline-editor__name">
-      <h2 id="<%= heading_id %>" class="fact-group__title"><%= pipeline.name %></h2>
+      <h2 id="<%= heading_id %>" class="fact-group__title"><%= pipeline.name_in_database %></h2>
       <% if primary %><span class="chip chip--won">Main</span><% end %>
       <% if pipeline.archived? %><span class="chip">Archived</span><% end %>
       <span class="meta">
-        <%= pluralize(pipeline.stages.size, "stage") %> · <%= pluralize(open_count, "open deal") %><%= " · from the #{pipeline.pack_name} pack" if pipeline.pack_name.present? %>
+        <%= pluralize(pipeline.stages.size, "stage") %> · <%= pluralize(open_count, "open deal") %> ·
+        <%= pipeline.pack_name.present? ? "from the #{pipeline.pack_name} pack" : "made in rapport" %>
       </span>
     </div>
     <div class="actions">
@@ -15,7 +16,11 @@
         <%= link_to "Won and lost deals", deals_path(pipeline: pipeline.key, view: "won"), class: "button button--quiet" %>
         <%= button_to "Restore", restore_pipeline_path(pipeline), method: :patch, class: "button" %>
       <% else %>
-        <%= button_to "Archive", archive_pipeline_path(pipeline), method: :patch, class: "button button--quiet", "aria-label": "Archive #{pipeline.name}" %>
+        <% unless primary %>
+          <%= button_to "Make main", make_primary_pipeline_path(pipeline), method: :patch, class: "button button--quiet",
+            "aria-label": "Make #{pipeline.name_in_database} the main pipeline" %>
+        <% end %>
+        <%= button_to "Archive", archive_pipeline_path(pipeline), method: :patch, class: "button button--quiet", "aria-label": "Archive #{pipeline.name_in_database}" %>
       <% end %>
     </div>
   </div>
@@ -24,6 +29,12 @@
     <%= form_with url: pipeline_path(pipeline), method: :patch, class: "stage-editor" do %>
       <%# First in the form, so pressing Enter in a field saves rather than moving a stage. %>
       <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save</button>
+      <div class="field form--narrow">
+        <%= label_tag "pipeline_name_#{pipeline.id}", "Pipeline name" %>
+        <%= text_field_tag "pipeline[name]", pipeline.name, id: "pipeline_name_#{pipeline.id}", class: "input", required: true,
+          maxlength: ApplicationRecord::SHORT_TEXT_MAX, "aria-describedby": "pipeline_key_#{pipeline.id}" %>
+        <p class="hint" id="pipeline_key_<%= pipeline.id %>">Its key, <code><%= pipeline.key %></code>, stays the same, so links, views and the command line keep working.</p>
+      </div>
       <div class="table-wrap">
         <table class="table table--responsive stage-editor__table">
           <thead>
@@ -77,7 +88,7 @@
         A hidden stage leaves the board and the stage lists once its last open deal moves on; its history and closed deals stay.
       </p>
       <div class="actions">
-        <button type="submit" class="button button--primary" aria-label="Save stages of <%= pipeline.name %>">Save stages</button>
+        <button type="submit" class="button button--primary" aria-label="Save stages of <%= pipeline.name_in_database %>">Save stages</button>
       </div>
     <% end %>
 
@@ -95,7 +106,7 @@
         <%= label_tag "new_stage_rotting_days_#{pipeline.id}", "Rotting after (days)" %>
         <%= number_field_tag "stage[rotting_days]", draft&.rotting_days, id: "new_stage_rotting_days_#{pipeline.id}", min: 1, max: Stage::MAX_ROTTING_DAYS, step: 1, class: "input num" %>
       </div>
-      <button type="submit" class="button" aria-label="Add a stage to <%= pipeline.name %>">
+      <button type="submit" class="button" aria-label="Add a stage to <%= pipeline.name_in_database %>">
         <%= icon("plus", size: :sm) %>
         <span>Add stage</span>
       </button>

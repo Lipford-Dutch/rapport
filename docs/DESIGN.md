@@ -71,7 +71,9 @@ component CSS) live in `docs/design/` until M0 installs them.
   Pair task due dates with explicit status text (`Overdue · 2d`, `Today`)
   rather than vague relative timestamps like "2 days ago".
 - Amounts carry their currency, use tabular figures and align right:
-  `$4,200.00`.
+  `$4,200.00`. The workspace currency (Settings > General) sets the symbol,
+  separators and decimals (`4.200,00 €`); views write amounts through
+  `number_to_currency` or `money`, never a literal `$`.
 - An empty value says "None" beside its label (detail pages, the rail); an
   empty cell in a list or table is blank. An empty list is one plain sentence plus a
   clear primary action (for example, "No deals in this stage." or "No

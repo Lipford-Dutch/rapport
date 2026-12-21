@@ -23,7 +23,8 @@ module Api
             version: Rapport::VERSION,
             base_url: request.base_url,
             time_zone: Time.zone.name,
-            events_epoch: Rapport::Api.events_epoch
+            events_epoch: Rapport::Api.events_epoch,
+            currency: Rapport::Money.code
           }
         }
       end

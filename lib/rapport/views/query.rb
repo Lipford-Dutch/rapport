@@ -30,6 +30,8 @@ module Rapport
           "stage" => { type: :association, assoc: :stage, column: :key, label: "Stage" },
           "value" => { type: :number, label: "Value" },
           "owner" => { type: :association, assoc: :owner, column: :name, label: "Owner" },
+          # One member exactly, where two share a name (the Reports page links by it).
+          "owner_email" => { type: :association, assoc: :owner, column: :email_address, label: "Owner email" },
           "pipeline" => { type: :association, assoc: :pipeline, column: :key, label: "Pipeline" },
           "lost_reason" => { type: :text, label: "Lost reason" },
           "expected_close_on" => { type: :date, label: "Expected close" },

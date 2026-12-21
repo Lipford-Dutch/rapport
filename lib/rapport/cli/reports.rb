@@ -47,11 +47,12 @@ module Rapport
         pipe = data["pipeline"] || {}
         open_pipe = data["open_pipeline"] || {}
         closed = data["closed"] || {}
+        money = MoneyText.formatter(cli)
         cli.out.puts "Pipeline: #{pipe['name']} (#{pipe['key']})  |  Range: #{data['range_label']}"
-        cli.out.puts "Open: #{open_pipe['count']} deals ($#{open_pipe['value']}, weighted $#{open_pipe['weighted_value']})"
-        cli.out.puts "Closed: #{closed['won_count']} won ($#{closed['won_value']})  |  #{closed['lost_count']} lost ($#{closed['lost_value']})"
+        cli.out.puts "Open: #{open_pipe['count']} deals (#{money.(open_pipe['value'])}, weighted #{money.(open_pipe['weighted_value'])})"
+        cli.out.puts "Closed: #{closed['won_count']} won (#{money.(closed['won_value'])})  |  #{closed['lost_count']} lost (#{money.(closed['lost_value'])})"
         Array(open_pipe["stages"]).each do |st|
-          cli.out.puts "  #{st['stage_key']}\t#{st['stage_name']}\t#{st['count']}\t$#{st['value']}"
+          cli.out.puts "  #{st['stage_key']}\t#{st['stage_name']}\t#{st['count']}\t#{money.(st['value'])}"
         end
       end
     end

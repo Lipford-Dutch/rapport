@@ -24,6 +24,15 @@ class Pipeline < ApplicationRecord
   validates_length_when_changed :name, maximum: SHORT_TEXT_MAX
   validates_length_when_changed :pack_name, maximum: SHORT_TEXT_MAX
 
+  # A pipeline made in the app: the names of its first stages, in order. Its
+  # key comes from its name and never changes; it belongs to no pack.
+  attribute :first_stage_names
+  MAX_FIRST_STAGES = 30
+
+  validate :first_stages_are_usable, on: :create, unless: -> { first_stage_names.nil? }
+  before_validation :assign_key_and_position, on: :create
+  after_create :add_first_stages, unless: -> { first_stage_names.nil? }
+
   scope :ordered, -> { order(:position, :id) }
 
   # The primary pipeline: the first active one, creating the default if none exists.
@@ -98,6 +107,36 @@ class Pipeline < ApplicationRecord
 
     super
   end
+
+  private
+    def first_stages
+      Array(first_stage_names).map { |name| name.to_s.strip }.compact_blank
+    end
+
+    def first_stages_are_usable
+      names = first_stages
+      errors.add(:base, "Give it at least one stage") if names.empty?
+      errors.add(:base, "Give it at most #{MAX_FIRST_STAGES} stages; add more later") if names.size > MAX_FIRST_STAGES
+      too_long = names.find { |name| name.length > SHORT_TEXT_MAX }
+      errors.add(:base, "The stage name #{too_long.truncate(40)} is too long (#{SHORT_TEXT_MAX} characters at most)") if too_long
+    end
+
+    def assign_key_and_position
+      return if key.present? || name.blank?
+
+      base = name.strip.parameterize(separator: "_").first(SHORT_TEXT_MAX - 10).presence || "pipeline"
+      # Pipelines are few; every key is read, archived ones included.
+      taken = self.class.pluck(:key).to_set
+      self.key = [ base, *(2..).lazy.map { |n| "#{base}_#{n}" }.first(taken.size) ].find { |candidate| taken.exclude?(candidate) }
+      self.position = self.class.maximum(:position).to_i + 1 if self.class.exists?
+    end
+
+    def add_first_stages
+      first_stages.each_with_index { |name, index| stages.create!(name: name, position: index) }
+      stages.reset
+    end
+
+  public
 
   # Idempotent: creates the default pipeline and its stages, or adds missing stages.
   def self.ensure_default!

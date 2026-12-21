@@ -42,9 +42,11 @@ module Rapport
       end
 
       def list(args, cli)
+        money = nil
         RecordHelpers.run_list("deals", args, cli, usage_text: USAGE_TEXT) do |row, names|
+          money ||= MoneyText.formatter(cli)
           state = row[:status] == "open" ? names.stage(row[:stage_id]) : row[:status]
-          [ row[:id], row[:name], names.contact(row[:contact_id]), state, row[:value] ].join("\t")
+          [ row[:id], row[:name], names.contact(row[:contact_id]), state, money.(row[:value]) ].join("\t")
         end
       end
 

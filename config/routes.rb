@@ -40,13 +40,18 @@ Rails.application.routes.draw do
 
   # Pipelines and their stages. One form saves every stage of a pipeline (and
   # moves or hides one, by the button pressed), so no edit is lost to another.
-  resources :pipelines, only: %i[ index update ] do
+  # A pipeline made here belongs to no pack; its name changes, its key never does.
+  resources :pipelines, only: %i[ index create update ] do
     member do
       patch :archive
       patch :restore
+      patch :make_primary
     end
     resources :stages, only: :create
   end
+
+  # Owner-only workspace settings: the currency amounts are written in.
+  resource :general_settings, path: "settings/general", only: %i[ show update ]
 
   resources :saved_views, only: %i[ new create edit update destroy ] do
     member do

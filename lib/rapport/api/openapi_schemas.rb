@@ -8,7 +8,9 @@ module Rapport
         {
           "Problem" => problem_schema,
           "MeResponse" => me_response_schema,
-          "SchemaResponse" => { type: "object" },
+          "SchemaResponse" => {
+            type: "object", properties: { currency: currency_prop }, required: %w[currency]
+          },
           "EventsResponse" => events_response_schema,
           "Contact" => contact_schema,
           "ContactInput" => contact_input_schema,
@@ -118,6 +120,12 @@ module Rapport
         }
       end
 
+      # The workspace currency's ISO code; amounts elsewhere are plain numbers in it.
+      def currency_prop
+        { type: "string", enum: Rapport::Money.codes,
+          description: "The workspace currency (ISO 4217); every amount is a plain number in it." }
+      end
+
       def me_response_schema
         {
           type: "object",
@@ -134,8 +142,8 @@ module Rapport
             },
             instance: {
               type: "object",
-              properties: { version: str, base_url: str, time_zone: str, events_epoch: str },
-              required: %w[version base_url time_zone events_epoch]
+              properties: { version: str, base_url: str, time_zone: str, events_epoch: str, currency: currency_prop },
+              required: %w[version base_url time_zone events_epoch currency]
             }
           },
           required: %w[user token instance]

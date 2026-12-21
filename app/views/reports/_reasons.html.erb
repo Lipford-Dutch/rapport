@@ -1,0 +1,32 @@
+<section class="fact-group report-section" aria-labelledby="report-reasons-heading">
+  <%= render "reports/section_head", id: "report-reasons-heading", title: "Why deals were lost",
+    meta: tag.span(pluralize(report.lost_count, "lost deal"), class: "meta num"), table: ("reasons" if report.lost_reasons.any?) %>
+  <% if report.lost_reasons.any? %>
+    <%# Bars compare each reason with the most common one, the longest bar. %>
+    <% max_reason = report.lost_reasons.map(&:count).max %>
+    <div class="table-wrap">
+      <table class="table report-table" data-report="reasons">
+        <thead>
+          <tr>
+            <th scope="col">Reason</th>
+            <th scope="col" class="report-table__bar-col"><span class="sr-only">Compared with the most common</span></th>
+            <th scope="col" class="table__end">Deals</th>
+            <th scope="col" class="table__end">Value lost</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.lost_reasons.each do |row| %>
+            <tr>
+              <th scope="row"><%= report_deals_link(row.reason, @drill.reason(row), label: "#{pluralize(row.count, "deal")} lost: #{row.reason}") %></th>
+              <td class="report-table__bar-col"><%= report_bar(report_share(row.count, max_reason), tone: :lost) %></td>
+              <td class="table__end num"><%= row.count %></td>
+              <td class="table__end num"><%= number_to_currency(row.value) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="muted">No deals were lost in this period.</p>
+  <% end %>
+</section>

@@ -3,7 +3,13 @@
 <%= render "shared/page_heading", title: "Pipelines",
   subtitle: "The stages a deal moves through. What you change here stays when a pack is installed again." %>
 
+<p class="hint">
+  Amounts are written in <%= Rapport::Money.label(Rapport::Money.code) %>. <%= link_to "Change the currency in General settings", general_settings_path %>.
+</p>
+
 <% primary = @pipelines.find(&:active?) %>
 <% @pipelines.each do |pipeline| %>
   <%= render "pipelines/pipeline", pipeline: pipeline, primary: pipeline == primary %>
 <% end %>
+
+<%= render "pipelines/new_pipeline", draft: @new_pipeline %>

@@ -89,9 +89,10 @@ class RapportCliLocalTest < ActiveSupport::TestCase
   end
 
   test "today prints money as money" do
-    assert_equal "$1,452,990.00", Rapport::CLI::TodayCommand.money(1452990.0)
-    assert_equal "$0.00", Rapport::CLI::TodayCommand.money(nil)
-    assert_equal "-$12.50", Rapport::CLI::TodayCommand.money("-12.5")
+    money = Rapport::CLI::MoneyText.formatter(Rapport::CLI.new(env: { "RAPPORT_CONFIG" => File::NULL }))
+    assert_equal "$1,452,990.00", money.(1452990.0)
+    assert_equal "$0.00", money.(nil)
+    assert_equal "-$12.50", money.("-12.5")
     out, err, code = run_cli("today", "--as", "owner@example.com")
     assert_equal Rapport::CLI::OK, code, err
     assert_match(/Open deals: \d+ \(\$[\d,]+\.\d\d\)/, out)

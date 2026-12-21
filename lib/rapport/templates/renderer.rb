@@ -22,7 +22,7 @@ module Rapport
         "company.website" => ->(c) { c.company&.website },
         "company.phone" => ->(c) { c.company&.phone },
         "deal.name" => ->(c) { c.deal&.name },
-        "deal.value" => ->(c) { c.deal && ActiveSupport::NumberHelper.number_to_currency(c.deal.value || 0) },
+        "deal.value" => ->(c) { c.deal && Rapport::Money.format(c.deal.value) },
         "deal.stage" => ->(c) { c.deal&.stage&.name },
         "user.name" => ->(c) { c.user&.name },
         "user.email" => ->(c) { c.user&.email_address }
