@@ -77,6 +77,11 @@ module Api
         %w[400 409 413 422 429].each do |code|
           assert create_responses.key?(code), "Expected POST /api/v1/contacts to document #{code}"
         end
+
+        %w[/api/v1/contacts/{id} /api/v1/companies/{id}].each do |path|
+          assert doc.dig("paths", path, "get", "responses", "410"),
+            "Expected GET #{path} to document 410 for merged records"
+        end
       end
 
       test "every operation in the served OpenAPI matches a real request and response" do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_173411) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_181500) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -70,6 +70,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_173411) do
     t.text "response_body", null: false
     t.datetime "expires_at", null: false
     t.datetime "created_at", null: false
+    t.boolean "in_progress", default: false, null: false
     t.index ["api_token_id", "idempotency_key"], name: "index_api_idempotency_keys_on_api_token_id_and_idempotency_key", unique: true
     t.index ["api_token_id"], name: "index_api_idempotency_keys_on_api_token_id"
     t.index ["expires_at"], name: "index_api_idempotency_keys_on_expires_at"

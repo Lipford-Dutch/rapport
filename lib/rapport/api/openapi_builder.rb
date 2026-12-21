@@ -45,9 +45,9 @@ module Rapport
             "post" => op("Upsert a contact by external_id or email", "Contacts", upsert_response("Contact"), body: json_body("ContactInput"), mutating: true)
           },
           "/api/v1/contacts/{id}" => {
-            "get" => op("Show a contact", "Contacts", item_response("Contact"), params: [ id_param ]),
-            "patch" => op("Update a contact", "Contacts", item_response("Contact"), params: [ id_param ], body: json_body("ContactInput"), mutating: true),
-            "put" => op("Update a contact", "Contacts", item_response("Contact"), params: [ id_param ], body: json_body("ContactInput"), mutating: true)
+            "get" => op("Show a contact", "Contacts", item_response("Contact"), params: [ id_param ], mergeable: true),
+            "patch" => op("Update a contact", "Contacts", item_response("Contact"), params: [ id_param ], body: json_body("ContactInput"), mutating: true, mergeable: true),
+            "put" => op("Update a contact", "Contacts", item_response("Contact"), params: [ id_param ], body: json_body("ContactInput"), mutating: true, mergeable: true)
           },
           "/api/v1/contacts/{id}/archive" => {
             "post" => op("Archive a contact", "Contacts", item_response("Contact"), params: [ id_param ], mutating: true)
@@ -66,9 +66,9 @@ module Rapport
             "post" => op("Upsert a company by external_id, website, or name", "Companies", upsert_response("Company"), body: json_body("CompanyInput"), mutating: true)
           },
           "/api/v1/companies/{id}" => {
-            "get" => op("Show a company", "Companies", item_response("Company"), params: [ id_param ]),
-            "patch" => op("Update a company", "Companies", item_response("Company"), params: [ id_param ], body: json_body("CompanyInput"), mutating: true),
-            "put" => op("Update a company", "Companies", item_response("Company"), params: [ id_param ], body: json_body("CompanyInput"), mutating: true)
+            "get" => op("Show a company", "Companies", item_response("Company"), params: [ id_param ], mergeable: true),
+            "patch" => op("Update a company", "Companies", item_response("Company"), params: [ id_param ], body: json_body("CompanyInput"), mutating: true, mergeable: true),
+            "put" => op("Update a company", "Companies", item_response("Company"), params: [ id_param ], body: json_body("CompanyInput"), mutating: true, mergeable: true)
           },
           "/api/v1/companies/{id}/archive" => {
             "post" => op("Archive a company", "Companies", item_response("Company"), params: [ id_param ], mutating: true)
@@ -191,8 +191,8 @@ module Rapport
         }
       end
 
-      def op(summary, tag, responses, params: nil, body: nil, mutating: false)
-        result = { summary: summary, tags: [ tag ], responses: responses.merge(error_responses(body: body.present?, mutating: mutating)) }
+      def op(summary, tag, responses, params: nil, body: nil, mutating: false, mergeable: false)
+        result = { summary: summary, tags: [ tag ], responses: responses.merge(error_responses(body: body.present?, mutating: mutating, mergeable: mergeable)) }
         result[:parameters] = params if params.present?
         result[:requestBody] = body if body.present?
         result
@@ -300,7 +300,7 @@ module Rapport
         { status => { description: "Success", content: { "application/json" => { schema: { type: "object" } } } } }
       end
 
-      def error_responses(body: false, mutating: false)
+      def error_responses(body: false, mutating: false, mergeable: false)
         problem = { content: { "application/problem+json" => { schema: { "$ref" => "#/components/schemas/Problem" } } } }
         errors = {
           "401" => problem.merge(description: "Unauthorized"),
@@ -311,6 +311,7 @@ module Rapport
         errors["400"] = problem.merge(description: "Bad Request") if body || mutating
         errors["403"] = problem.merge(description: "Forbidden (read-only token)") if mutating
         errors["409"] = problem.merge(description: "Conflict (Idempotency-Key request in progress)") if mutating
+        errors["410"] = problem.merge(description: "Gone (record was merged into another record)") if mergeable
         errors["413"] = problem.merge(description: "Payload Too Large") if body
         errors
       end
