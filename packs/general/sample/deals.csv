@@ -1,4 +1,9 @@
-external_id,name,contact_external_id,company_external_id,pipeline_key,stage_key,value,expected_close_on,tags
-gen-d-1,Alder & Pine annual retainer,gen-c-1,gen-co-1,default,proposal,8500.00,today+14,retainer
-gen-d-2,Redwood warehouse rollout,gen-c-2,gen-co-2,default,negotiation,24000.00,today+30,enterprise
-gen-d-3,Birch Creek seasonal order,gen-c-3,gen-co-3,default,qualified,3200.00,today+7,seasonal
+external_id,name,contact_external_id,company_external_id,pipeline_key,stage_key,value,expected_close_on,status,lost_reason,closed_on,tags
+gen-d-1,Alder & Pine annual retainer,gen-c-1,gen-co-1,default,proposal,8500.00,today+14,,,,retainer
+gen-d-2,Redwood warehouse rollout,gen-c-2,gen-co-2,default,negotiation,24000.00,today+30,,,,enterprise
+gen-d-3,Birch Creek seasonal order,gen-c-3,gen-co-3,default,qualified,3200.00,today+7,,,,seasonal
+gen-d-4,Marcus advisory discovery,gen-c-4,,default,lead,4500.00,today+21,,,,consulting
+gen-d-5,Alder & Pine brand refresh,gen-c-1,gen-co-1,default,qualified,6200.00,today+18,,,,design
+gen-d-6,Birch Creek wholesale expansion,gen-c-3,gen-co-3,default,proposal,9400.00,today+25,,,,retail
+gen-d-7,Redwood Q1 onboarding,gen-c-2,gen-co-2,default,negotiation,12000.00,,won,,today-12,enterprise
+gen-d-8,Marcus Q1 workshop,gen-c-4,,default,proposal,3500.00,,lost,Timing shifted to next quarter,today-8,consulting

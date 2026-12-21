@@ -63,7 +63,7 @@ hold no deals.
 |---|---|---|
 | `key` | yes | Unique within the pack (`a-z`, `0-9`, `_`, `-`), and not the key of another pack's pipeline (checked at validate and install time) |
 | `name` | yes | Display name (used when creating the pipeline; an existing pipeline keeps its name on reinstall or upgrade) |
-| `primary` | no | `true` or `false` (at most one pipeline in a pack). Written by `pack export` when exporting more than one active pipeline so installing the export restores the main pipeline |
+| `primary` | no | `true` or `false` (at most one pipeline in a pack). Written by `pack export` when exporting more than one active pipeline so installing the export onto a fresh setup restores the main pipeline; ignored on reinstall/upgrade when that pipeline already exists unless `--primary` is passed |
 | `stages` | yes | Non-empty ordered list of stage mappings |
 
 Each stage mapping has:

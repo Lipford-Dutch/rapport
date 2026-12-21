@@ -106,11 +106,29 @@ class PacksSampleLoaderTest < ActiveSupport::TestCase
         kinds = Activity.where(system_entry: false).distinct.pluck(:kind).sort
         assert_equal Activity::KINDS.sort, kinds, "#{pack_name}: expected all activity kinds"
 
-        # Stage conversion report shows real conversion from DealStageChange history
+        # Stage conversion report shows real conversion and multi-day stays from DealStageChange history
         summary = Rapport::Reports::Summary.new(pipeline: Pipeline.current, range: "90d", today: today)
         assert summary.conversion_any?, "#{pack_name}: expected stage conversion data"
         assert summary.conversion_rows.any? { |row| row.reached.positive? && row.moved_on.positive? && row.rate.to_f.positive? },
           "#{pack_name}: expected at least one stage with positive conversion rate"
+        assert summary.conversion_rows.any? { |row| row.seconds && row.seconds >= 1.day },
+          "#{pack_name}: expected average stage stay of at least 1 day in conversion report"
+
+        # Stage-change timestamps, system move entries and deal created_at agree and are oldest-first
+        multi_stage = Deal.open.active.find { |d| d.stage_changes.count > 1 }
+        assert multi_stage, "#{pack_name}: expected at least one multi-stage deal"
+        change_times = multi_stage.stage_changes.in_order.pluck(:changed_at)
+        assert_equal change_times.sort, change_times
+        assert_operator change_times.last - change_times.first, :>=, 1.day
+        assert_equal change_times.first, multi_stage.created_at
+        move_times = Activity.where(subject: multi_stage, system_entry: true).where("body LIKE 'Moved from %'").order(:id).pluck(:occurred_at)
+        assert_equal change_times.drop(1), move_times
+
+        # At least three open deals are rotting and at least one open deal is not
+        rotting = Deal.rotting(today).count
+        open_count = Deal.open.active.count
+        assert_operator rotting, :>=, 3, "#{pack_name}: expected at least 3 rotting deals, got #{rotting}"
+        assert_operator rotting, :<, open_count, "#{pack_name}: expected some open deals not rotting (#{rotting}/#{open_count})"
 
         # Every saved view of the pack returns rows on its own sample
         SavedView.where(pack_name: pack_name).find_each do |view|

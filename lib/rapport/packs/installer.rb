@@ -23,6 +23,7 @@ module Rapport
 
       def install
         @notes = []
+        @created_pipeline_keys = Set.new
         pack = Loader.load(@dir)
         errors = Validator.validate(pack, check_db: true)
         return failure(pack, errors) if errors.any?
@@ -71,14 +72,16 @@ module Rapport
           Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false, notes: [])
         end
 
-        # True when the pack's primary pipeline (marked primary: true, or the
-        # first pipeline when --primary is passed) was not already primary.
+        # True when the pack's primary pipeline was not already primary.
+        # --primary promotes the marked (or first) pipeline even if it already
+        # exists; primary: true in pipelines.yml promotes only when this install
+        # created that pipeline, so a reinstall never overrides an app choice.
         def make_primary(pack)
           marked = Array(pack.pipelines).find { |p| p.is_a?(Hash) && p["primary"] == true }
           key =
             if @primary
               (marked || Array(pack.pipelines).first)&.dig("key")
-            elsif marked
+            elsif marked && @created_pipeline_keys.include?(marked["key"])
               marked["key"]
             end
           pipeline = key && Pipeline.find_by(key: key)
@@ -105,6 +108,7 @@ module Rapport
               pipeline.name = pdata["name"]
               pipeline.position = next_position
               next_position += 1
+              @created_pipeline_keys << pipeline.key
             end
             pipeline.save! if pipeline.new_record? || pipeline.changed?
 

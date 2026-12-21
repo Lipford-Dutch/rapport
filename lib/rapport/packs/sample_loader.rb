@@ -90,9 +90,9 @@ module Rapport
           count
         end
 
-        # For newly created sample deals whose target stage is past the first
-        # stage of their pipeline, start them in stage 0 and replay each step
-        # through Deal#move_to! so Reports reads real stage history.
+        # For newly created sample deals, start them in stage 0 and replay each
+        # step through Deal#move_to! so Reports reads real stage history, then
+        # spread the stage-change and system-activity timestamps across days.
         def prepare_deal_stage_replays(csv, mapping)
           ext_col = header_for(mapping, "external_id")
           stage_col = header_for(mapping, "stage")
@@ -102,6 +102,7 @@ module Rapport
           status_col = header_for(mapping, "status")
           reason_col = header_for(mapping, "lost_reason")
           closed_col = header_for(mapping, "closed_on")
+          start_col = csv.headers.find { |h| h.match?(/\Acustom\..*(?:received|opened|created)_on\z/) }
 
           ext_ids = csv.rows.filter_map { |r| r[ext_col].presence }
           existing = Deal.where(external_id: ext_ids).pluck(:external_id).to_set
@@ -118,7 +119,7 @@ module Rapport
 
             stages = pipeline.stages.to_a
             target_idx = stages.index { |s| s.key == row[stage_col] }
-            next row unless target_idx && target_idx.positive?
+            next row unless target_idx
 
             messages = []
             outcome = Rapport::Importer::DealOutcome.read(
@@ -130,7 +131,18 @@ module Rapport
             )
             next row if messages.any?
 
-            replays[ext_id] = { stages: stages[1..target_idx], outcome: outcome }
+            start_date = parse_optional_date(start_col && row[start_col]) || (@today - 30)
+            closed_date = parse_optional_date(closed_col && row[closed_col])
+            end_date = closed_date && closed_date < @today ? closed_date : @today
+
+            replays[ext_id] = {
+              stages: target_idx.positive? ? stages[1..target_idx] : [],
+              outcome: outcome,
+              start_date: start_date,
+              end_date: end_date
+            }
+            next row unless target_idx.positive?
+
             values = row.values.dup
             values[stage_col] = stages.first.key
             values[status_col] = nil if status_col
@@ -149,10 +161,58 @@ module Rapport
               deal = deals[ext_id]
               next unless deal
 
-              plan[:stages].each { |stage| deal.move_to!(stage, by: @owner) }
-              plan[:outcome]&.apply(deal, by: @owner)
+              if plan[:stages].any?
+                plan[:stages].each { |stage| deal.move_to!(stage, by: @owner) }
+                plan[:outcome]&.apply(deal, by: @owner)
+              end
+              backdate_deal_history(deal, plan[:start_date], plan[:end_date])
             end
           end
+        end
+
+        # Spreads a newly created sample deal's stage changes and system
+        # timeline entries evenly from start_date to end_date (oldest first)
+        # so Reports shows multi-day stays and created_at agrees with history.
+        def backdate_deal_history(deal, start_date, end_date)
+          changes = deal.stage_changes.in_order.to_a
+          return if changes.empty?
+
+          effective_start = start_date < end_date ? start_date : end_date - [ changes.size, 1 ].max
+          start_time = effective_start.in_time_zone.change(hour: 10)
+          end_time = end_date.in_time_zone.change(hour: 10)
+
+          times =
+            if changes.size == 1
+              [ start_time ]
+            else
+              span = end_time - start_time
+              changes.each_index.map { |i| start_time + (span * i / (changes.size - 1)) }
+            end
+
+          changes.each_with_index do |change, i|
+            DealStageChange.where(id: change.id).update_all(changed_at: times[i])
+          end
+
+          move_entries = Activity.where(subject: deal, system_entry: true).where("body LIKE 'Moved from %'").order(:id).to_a
+          move_entries.each_with_index do |entry, i|
+            ts = times[i + 1] || times.last
+            Activity.where(id: entry.id).update_all(occurred_at: ts)
+          end
+
+          close_entries = Activity.where(subject: deal, system_entry: true).where("body LIKE 'Marked as %'").order(:id).to_a
+          close_entries.each do |entry|
+            Activity.where(id: entry.id).update_all(occurred_at: deal.closed_at || times.last)
+          end
+
+          Deal.where(id: deal.id).update_all(created_at: times.first)
+        end
+
+        def parse_optional_date(value)
+          return nil if value.to_s.strip.empty?
+
+          Date.iso8601(value.to_s.strip[0, 10])
+        rescue Date::Error
+          nil
         end
 
         def load_tasks(entry)

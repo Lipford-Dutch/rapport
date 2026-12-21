@@ -328,6 +328,17 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert result.success?, result.errors.inspect
       assert_equal [ [ "road_to_the_sale", "custom-pack" ], [ "default", "general" ] ], Pipeline.ordered.pluck(:key, :pack_name)
       assert_equal "road_to_the_sale", Pipeline.current.key
+
+      # Making another pipeline main in the app wins over force reinstall and version upgrade.
+      Pipeline.find_by!(key: "default").make_primary!
+      assert_equal "default", Pipeline.current.key
+
+      assert Rapport::Packs::Installer.install(out, force: true).success?
+      assert_equal "default", Pipeline.current.key
+
+      File.write(File.join(out, "pack.yml"), File.read(File.join(out, "pack.yml")).sub("version: 1.0.0", "version: 1.1.0"))
+      assert Rapport::Packs::Installer.install(out).success?
+      assert_equal "default", Pipeline.current.key
     end
 
     Dir.mktmpdir do |out|
