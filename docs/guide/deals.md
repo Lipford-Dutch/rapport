@@ -127,15 +127,21 @@ stages it has that you do not, and leaves yours as they are.
 ## More than one pipeline
 
 A pack can add its own pipeline. When there is more than one, the board, the
-deals list and the new-deal form show a **tab per pipeline**, and each deal
-stays in the pipeline it was made in.
+deals list and the new-deal form have a **pipeline select** at the top right,
+beside the page's buttons: pick a pipeline and the page shows it. It is the
+same select on a phone. Each deal stays in the pipeline it was made in.
+
+On a list or board for one pipeline, the **Views** menu and the sidebar's
+saved views for deals leave out the views a pack made for another pipeline;
+pick that pipeline to see them. Views members made are offered on every
+pipeline.
 
 The **main pipeline** is the one the board and new deals open on. Owners
 manage pipelines on the **Pipelines** page:
 
 - The main pipeline is marked **Main**. Installing a pack with **Make this
   the main pipeline** ticked moves that pack's pipeline to the front.
-- **Archive** hides a pipeline you do not use from the tabs and forms. It is
+- **Archive** hides a pipeline you do not use from the pipeline select and forms. It is
   refused while the pipeline still has open deals. Its won and lost deals
   stay readable through **Won and lost deals**, and **Restore** brings the
   pipeline back.

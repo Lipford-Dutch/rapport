@@ -16,14 +16,15 @@ component CSS) live in `docs/design/` until M0 installs them.
   button on a page, links, the current nav item and view tab, the current
   stage, and focus.
 - **A stage is a position, not a color.** A pack can define any number of
-  stages, so neutral stages render as plain text (or a subtle neutral dot +
-  text). Only the two endings have a color: `won` and `danger` (lost).
+  stages, so neutral stages render as plain text, with no dot (a dot of the
+  same grey on every stage carries nothing). Only the two endings have a
+  color: `won` and `danger` (lost).
 - **Attention is amber, overdue is red, and both carry words.** Never a
   colored dot alone.
 - **Restrain chips and pills.** Reserve bordered/capsule chips for
   **interactive controls** (removable filter chips, tag inputs) and
   **semantic exception states** (`Won`, `Lost`, `Overdue`, `Due today`).
-  Neutral stages render as plain text (or subtle dot + text); tags render as
+  Neutral stages render as plain text; tags render as
   quiet `#tag` inline text on cards and tables; agent attribution renders as
   quiet typographic metadata (`bot` icon in `agent` color + text), not a
   tinted pill on every timeline entry.
@@ -71,7 +72,8 @@ component CSS) live in `docs/design/` until M0 installs them.
   rather than vague relative timestamps like "2 days ago".
 - Amounts carry their currency, use tabular figures and align right:
   `$4,200.00`.
-- An empty value says "None". An empty list is one plain sentence plus a
+- An empty value says "None" beside its label (detail pages, the rail); an
+  empty cell in a list or table is blank. An empty list is one plain sentence plus a
   clear primary action (for example, "No deals in this stage." or "No
   contacts yet." with "Add a contact").
 - Errors name what to fix. From a pack: file, line and what to change, the
@@ -266,10 +268,31 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   Secondary links in a row (`.table__link`: a contact, a company, a website
   shown without `https://`) are `ink-secondary`, weight 500, and underline in
   `brand` only when hovered themselves. Row hover uses `surface-hover`;
-  selected rows use `brand-tint`. Neutral stages render as plain text (or subtle dot + text);
+  selected rows use `brand-tint`. Neutral stages render as plain text;
   tags render as quiet `#tag` inline text in `ink-muted`. Empty states show
   one plain sentence and a clear primary action (`Add a contact`, `Import CSV`,
   or `Load pack sample data`).
+  - **Fit a laptop (`.table--fit`):** the default columns of Contacts,
+    Companies and Deals fit at `1280px` without sideways scrolling. The table
+    uses `table-layout: fixed` with a floor per column (`7rem`, the name
+    `13rem`, an amount `8.5rem`) and shares out the rest; a long cell ends in
+    an ellipsis with its full value in a `title`. More columns than fit scroll
+    sideways under a soft edge shadow (a scroll-driven animation on the
+    wrapper's `::before`/`::after`, from `backdrop`) at the side with more.
+    Updated is not a default column; it shows when sorted by or chosen.
+  - **Sortable headers** carry an `arrow-up-down` icon: hidden until the
+    heading is hovered or focused (`opacity: 0.45`), solid on the sorted
+    column, which also carries `aria-sort`.
+  - **The bulk bar** lies over the toolbar above the table in a slot of no
+    height, and sticks to the top of the window once the table scrolls up:
+    ticking a row never moves the rows.
+  - **A filter that cannot work** (text on a number, a date that is not a
+    date) matches nothing, and a one-line note on `attention-tint` with
+    `circle-alert` above the table says which filter and why.
+- **Pipeline select (deals list, board, new-deal form):** with more than one
+  pipeline, a select at the right of the page heading, before the page's
+  buttons; the same control on a phone. Choosing opens the pipeline. One row
+  of tabs remains under the heading (Open, Won, Lost, Archived, Views).
 - **2-column record detail & inline edit (M1–M3):** a sticky `320px` left
   metadata rail separated from the main area by a single `1px solid var(--line)`
   vertical hairline (no boxed card around the rail). The rail holds core
