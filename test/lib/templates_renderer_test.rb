@@ -80,4 +80,10 @@ class TemplatesRendererTest < ActiveSupport::TestCase
   test "nil text renders as an empty string" do
     assert_equal "", Renderer.render(nil, Renderer.context_for(nil))
   end
+
+  test "deal.value is written in the workspace currency" do
+    Rapport::Money.code = "GBP"
+    out = Renderer.render("{{deal.value}}", Renderer.context_for(deals(:renewal), user: @user))
+    assert_equal "£4,200.00", out
+  end
 end

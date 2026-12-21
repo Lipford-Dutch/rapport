@@ -1,7 +1,11 @@
+require "active_support"
+require "active_support/number_helper"
+
 module Rapport
   # How amounts are written: the workspace currency (Settings > General, stored
   # as WorkspaceSetting "currency") picks the symbol, separators and decimals.
   # It never converts a value; the REST API and MCP keep plain numbers.
+  # Loaded before boot, so bin/rapport in remote mode formats without Rails.
   module Money
     SETTING_KEY = "currency".freeze
     DEFAULT = "USD".freeze

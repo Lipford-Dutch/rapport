@@ -11,6 +11,7 @@ require_relative "../lib/rapport/version"
 require_relative "../lib/rapport/data_dir"
 require_relative "../lib/rapport/server_lock"
 require_relative "../lib/rapport/settings"
+require_relative "../lib/rapport/money"
 
 module Rapport
   class Application < Rails::Application
@@ -20,7 +21,7 @@ module Rapport
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks rapport/version.rb rapport/data_dir.rb rapport/server_lock.rb rapport/settings.rb rapport/cli.rb rapport/cli rapport/link/schemas])
+    config.autoload_lib(ignore: %w[assets tasks rapport/version.rb rapport/data_dir.rb rapport/server_lock.rb rapport/settings.rb rapport/money.rb rapport/cli.rb rapport/cli rapport/link/schemas])
 
     server do
       Rapport::ServerLock.acquire!

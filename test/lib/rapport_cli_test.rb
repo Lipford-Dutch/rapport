@@ -128,7 +128,7 @@ class RapportCliTest < ActiveSupport::TestCase
     out, _err, code = run_cli(%w[deals list --all])
     assert_equal Rapport::CLI::OK, code
     assert_match "304\tCedar Mill expansion", out
-    assert_match "302\tHarbor spring order\tMaya Patel\twon\t1250.50", out
+    assert_match "302\tHarbor spring order\tMaya Patel\twon\t$1,250.50", out
 
     out, _err, code = run_cli(%w[tasks list --all])
     assert_equal Rapport::CLI::OK, code

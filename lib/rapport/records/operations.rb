@@ -216,6 +216,8 @@ module Rapport
       def describe_schema(record_type: nil, actor: nil)
         user = Rapport::Records.resolve_user(actor) if actor
         {
+          # Amounts stay plain numbers; this names the currency they are in.
+          currency: Rapport::Money.code,
           custom_fields: describe_fields(record_type),
           pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
             {

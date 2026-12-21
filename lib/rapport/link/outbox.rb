@@ -9,8 +9,6 @@ module Rapport
     # the peer takes pushes) and served on the pull feed.
     module Outbox
       DEAL_EVENTS = %w[deal.won deal.lost deal.reopened deal.stage_changed].freeze
-      # Rapport shows money as US dollars (number_to_currency's default).
-      CURRENCY = "USD".freeze
 
       module_function
 
@@ -121,7 +119,7 @@ module Rapport
         when "deal.won"
           data = { deal: deal_part, company: company, won_at: (deal.closed_at || domain_event.occurred_at).utc.iso8601 }
           if connection.share_deal_value? && deal.value
-            data[:value] = { amount: format("%.2f", deal.value), currency: CURRENCY }
+            data[:value] = { amount: format("%.2f", deal.value), currency: Rapport::Money.code }
           end
           data
         when "deal.stage_changed"

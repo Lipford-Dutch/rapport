@@ -1,0 +1,29 @@
+require "test_helper"
+
+# The workspace currency is named once in /me and the schema; amounts stay numbers.
+class ApiV1CurrencyTest < ActionDispatch::IntegrationTest
+  setup do
+    @token = ApiToken.generate_for!(user: users(:owner), name: "Currency", access_level: "read_only")
+    Rapport::Money.code = "EUR"
+  end
+
+  def headers = { "Authorization" => "Bearer #{@token.plaintext_token}", "Accept" => "application/json" }
+
+  test "me and schema name the workspace currency while deal values stay plain numbers" do
+    get "/api/v1/me", headers: headers
+    assert_equal "EUR", JSON.parse(response.body).dig("instance", "currency")
+
+    get "/api/v1/schema", headers: headers
+    assert_equal "EUR", JSON.parse(response.body)["currency"]
+
+    get "/api/v1/deals/#{deals(:renewal).id}", headers: headers
+    assert_equal 4200.0, JSON.parse(response.body).dig("data", "value").to_f
+    assert_no_match "€", response.body
+  end
+
+  test "the MCP schema names it too" do
+    tools = Rapport::Mcp::Server.build(actor: users(:owner)).tools
+    schema = JSON.parse(tools["describe_schema"].call.content.first[:text])
+    assert_equal "EUR", schema["currency"]
+  end
+end

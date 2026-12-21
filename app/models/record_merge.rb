@@ -193,7 +193,7 @@ class RecordMerge
         value == true ? "Yes" : (value == false ? "No" : raw.to_s)
       when "currency"
         value = record.custom_value(key, field: field)
-        value.is_a?(Numeric) ? ActiveSupport::NumberHelper.number_to_currency(value) : raw.to_s
+        value.is_a?(Numeric) ? Rapport::Money.format(value) : raw.to_s
       else
         raw.is_a?(Array) ? raw.join(", ") : raw.to_s
       end
