@@ -18,7 +18,7 @@ class RecordErasesController < ApplicationController
     flash.now[:alert] = e.message
     render :new, status: :unprocessable_entity
   rescue RecordErase::Forbidden
-    head :forbidden
+    refuse_as_owner_only
   end
 
   private

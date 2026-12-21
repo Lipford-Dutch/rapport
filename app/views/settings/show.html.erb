@@ -1,0 +1,29 @@
+<% content_for :title, "Settings" %>
+
+<%= render "shared/page_heading", title: "Settings",
+      subtitle: (current_user.owner? ? "Everything about how this workspace is set up." : "Owners set up the rest of the workspace. These are yours.") %>
+
+<ul class="settings-index">
+  <% settings_sections.each do |section| %>
+    <li>
+      <%= link_to settings_section_path(section), class: "settings-index__item" do %>
+        <%= icon(section.icon) %>
+        <span class="settings-index__text">
+          <span class="settings-index__label"><%= section.label %></span>
+          <span class="settings-index__description"><%= section.description %></span>
+        </span>
+        <%= icon("chevron-right", size: :sm, class: "settings-index__chevron") %>
+      <% end %>
+    </li>
+  <% end %>
+  <li>
+    <%= link_to account_path, class: "settings-index__item" do %>
+      <%= icon("user") %>
+      <span class="settings-index__text">
+        <span class="settings-index__label">Your account</span>
+        <span class="settings-index__description">Your password, signed-in browsers and the theme.</span>
+      </span>
+      <%= icon("chevron-right", size: :sm, class: "settings-index__chevron") %>
+    <% end %>
+  </li>
+</ul>

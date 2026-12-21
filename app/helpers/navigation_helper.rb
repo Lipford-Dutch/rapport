@@ -78,12 +78,6 @@ module NavigationHelper
     params[:saved_view] == view.key && controller_name == view.record_type.tableize
   end
 
-  def current_installed_pack
-    return @current_installed_pack if defined?(@current_installed_pack)
-
-    @current_installed_pack = InstalledPack.latest
-  end
-
   def keyboard_shortcut_routes(create_path: nil)
     routes = {}
     primary_navigation_items.each do |item|

@@ -2,6 +2,16 @@
 
 <%= render "shared/page_heading", title: "Your account", subtitle: "#{current_user.name} · #{current_user.email_address} · #{current_user.role.capitalize}" %>
 
+<section class="fact-group" aria-labelledby="theme-heading">
+  <h2 id="theme-heading" class="fact-group__title">Theme</h2>
+  <p class="hint" id="theme-hint">Kept in this browser. System follows your computer's light or dark setting.</p>
+  <div class="segmented theme-switcher" role="group" aria-labelledby="theme-heading" aria-describedby="theme-hint" data-controller="theme">
+    <button type="button" data-theme-target="option" data-theme-value="light" data-action="click->theme#select" aria-pressed="false">Light</button>
+    <button type="button" data-theme-target="option" data-theme-value="dark" data-action="click->theme#select" aria-pressed="false">Dark</button>
+    <button type="button" data-theme-target="option" data-theme-value="system" data-action="click->theme#select" aria-pressed="true">System</button>
+  </div>
+</section>
+
 <section class="fact-group" aria-labelledby="password-heading">
   <h2 id="password-heading" class="fact-group__title">Change your password</h2>
   <%= render "shared/form_errors", record: current_user %>

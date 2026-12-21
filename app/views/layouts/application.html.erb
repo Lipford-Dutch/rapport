@@ -60,7 +60,11 @@
 
       <main id="main" class="main" tabindex="-1" data-drawer-target="page">
         <%= render "shared/flash" %>
-        <%= yield %>
+        <% if current_settings_section %>
+          <%= render "shared/settings_frame", body: yield %>
+        <% else %>
+          <%= yield %>
+        <% end %>
       </main>
     </div>
 
