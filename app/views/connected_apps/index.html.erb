@@ -2,7 +2,7 @@
 
 <%= render "shared/page_heading", title: "Connected apps", subtitle: "Pair this install with another app so each can show previews of the other's records and send it updates. Nothing is shared until you pair." do %>
   <% if @local_origin %>
-    <%= link_to "Connect an app", "#connect", class: "button button--primary" %>
+    <%= link_to "Connect an app", "#connect", class: "button button--primary", data: { turbo: false } %>
   <% end %>
 <% end %>
 

@@ -78,7 +78,7 @@ class SettingsControllerTest < ActionDispatch::IntegrationTest
     { users_path => "add-member", webhooks_path => "add-webhook", inbound_webhooks_path => "add-inbound-webhook",
       api_tokens_path => "add-token" }.each do |path, anchor|
       get path
-      assert_select ".page-heading .actions a.button--primary[href='##{anchor}']", 1, path
+      assert_select ".page-heading .actions a.button--primary[href='##{anchor}'][data-turbo=false]", 1, path
       assert_select "section##{anchor} form", 1, path
     end
     get inbound_webhooks_path

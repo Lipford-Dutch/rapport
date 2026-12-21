@@ -1,7 +1,7 @@
 <% content_for :title, "Inbound webhooks" %>
 
 <%= render "shared/page_heading", title: "Inbound webhooks", subtitle: "Take leads in from a website form or another service: each one adds or updates a contact, and can open a deal." do %>
-  <%= link_to "Add an inbound webhook", "#add-inbound-webhook", class: "button button--primary" %>
+  <%= link_to "Add an inbound webhook", "#add-inbound-webhook", class: "button button--primary", data: { turbo: false } %>
 <% end %>
 
 <%= render "webhooks/tabs" %>

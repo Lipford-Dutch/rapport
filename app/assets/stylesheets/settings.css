@@ -21,7 +21,7 @@
 /* Below 960px the sections become one row of tabs that scrolls sideways. */
 @media (max-width: 960px) {
   .settings-frame { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .settings-nav { position: static; margin: 0 calc(-1 * var(--space-6)); padding: 0 var(--space-6); overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .settings-nav { position: relative; margin: 0 calc(-1 * var(--space-6)); padding: 0 var(--space-6); overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .settings-nav__list { display: flex; gap: var(--space-1); }
   .settings-nav__item { min-height: 40px; border-radius: 0; border-bottom: 2px solid transparent; }
   .settings-nav__item[aria-current="page"] { background: transparent; border-bottom-color: var(--brand); }

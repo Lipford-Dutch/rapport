@@ -1,7 +1,7 @@
 <% content_for :title, "API & Agents" %>
 
 <%= render "shared/page_heading", title: "API & Agents", subtitle: "Tokens let Claude Code, Codex, scripts and other agents work as you, over MCP or the REST API." do %>
-  <%= link_to "Create a token", "#add-token", class: "button button--primary" %>
+  <%= link_to "Create a token", "#add-token", class: "button button--primary", data: { turbo: false } %>
 <% end %>
 
 <% base_url = request.base_url %>

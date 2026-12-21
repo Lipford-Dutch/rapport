@@ -1,7 +1,7 @@
 <% content_for :title, "Users" %>
 
 <%= render "shared/page_heading", title: "Users", subtitle: "Who can sign in. Owners also set up the workspace; members work in it." do %>
-  <%= link_to "Add a member", "#add-member", class: "button button--primary" %>
+  <%= link_to "Add a member", "#add-member", class: "button button--primary", data: { turbo: false } %>
 <% end %>
 
 <section class="fact-group" aria-labelledby="users-list-heading">

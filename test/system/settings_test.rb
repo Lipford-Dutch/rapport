@@ -82,4 +82,35 @@ class SettingsSystemTest < ApplicationSystemTestCase
     within(".theme-switcher") { click_button "Light" }
     assert_equal "light", evaluate_script("document.documentElement.dataset.theme")
   end
+
+  test "on a phone the sections are tabs and the current one is in view" do
+    sign_in users(:owner)
+    page.driver.browser.manage.window.resize_to(500, 800)
+    visit connected_apps_path
+    assert_selector ".settings-nav a[aria-current='page']", text: "Connected apps"
+    in_view = evaluate_script(<<~JS)
+      (() => {
+        const nav = document.querySelector(".settings-nav").getBoundingClientRect()
+        const tab = document.querySelector(".settings-nav a[aria-current='page']").getBoundingClientRect()
+        return tab.left >= nav.left - 1 && tab.right <= nav.right + 1
+      })()
+    JS
+    assert in_view, "the current settings tab is scrolled into view"
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 900)
+  end
+
+  test "at 1366 by 768 the sidebar does not scroll with saved views folded" do
+    Rapport::Packs::Installer.install(Rails.root.join("packs/general"), sample: false, owner: users(:owner))
+    sign_in users(:owner)
+    page.driver.browser.manage.window.resize_to(1366, 768)
+    visit settings_path
+    details = find("details.sidebar-disclosure")
+    details.find("summary").click if details[:open]
+    assert_selector "details.sidebar-disclosure:not([open])"
+    overflow = evaluate_script("(() => { const el = document.querySelector('.sidebar__scroll'); return el.scrollHeight - el.clientHeight })()")
+    assert_operator overflow, :<=, 0
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 900)
+  end
 end

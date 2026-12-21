@@ -24,6 +24,7 @@ import PopoverController from "controllers/popover_controller"
 import RailController from "controllers/rail_controller"
 import RowLinkController from "controllers/row_link_controller"
 import SearchController from "controllers/search_controller"
+import SettingsNavController from "controllers/settings_nav_controller"
 import ShortcutsController from "controllers/shortcuts_controller"
 import SubmitOnceController from "controllers/submit_once_controller"
 import TemplatePickerController from "controllers/template_picker_controller"
@@ -50,6 +51,7 @@ application.register("popover", PopoverController)
 application.register("rail", RailController)
 application.register("row-link", RowLinkController)
 application.register("search", SearchController)
+application.register("settings-nav", SettingsNavController)
 application.register("shortcuts", ShortcutsController)
 application.register("submit-once", SubmitOnceController)
 application.register("template-picker", TemplatePickerController)

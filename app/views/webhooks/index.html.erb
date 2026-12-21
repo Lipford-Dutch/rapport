@@ -1,7 +1,7 @@
 <% content_for :title, "Webhooks" %>
 
 <%= render "shared/page_heading", title: "Webhooks", subtitle: "Send signed events to other services as things change in rapport." do %>
-  <%= link_to "Add a webhook", "#add-webhook", class: "button button--primary" %>
+  <%= link_to "Add a webhook", "#add-webhook", class: "button button--primary", data: { turbo: false } %>
 <% end %>
 
 <%= render "webhooks/tabs" %>
