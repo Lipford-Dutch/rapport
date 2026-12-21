@@ -10,7 +10,9 @@ class MessageTemplatesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Introduction email", response.body
     assert_match "Follow-up check-in", response.body
-    assert_match "From general pack", response.body
+    assert_select ".template-row__pack", text: "general pack"
+    assert_select "input[type=search]#template-search"
+    assert_select "select#template-kind option", text: "Call"
     assert_select "a.button--primary", text: /Add a template/
     assert_select "nav.view-tabs a[aria-current=page]", text: "Active"
     assert_select "button", text: /Copy/

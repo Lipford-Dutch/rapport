@@ -38,7 +38,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
 
     # Templates page
     visit templates_path
-    assert_text "Introduction email"
+    find(".template-row summary", text: "Introduction email").click
     assert_button "Copy"
   end
 

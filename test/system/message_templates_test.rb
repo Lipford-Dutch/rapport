@@ -34,24 +34,42 @@ class MessageTemplatesTest < ApplicationSystemTestCase
     click_button "Save template"
 
     assert_text "Added the template Price follow-up."
-    card = find(".template-card", text: "Price follow-up")
-    within(card) { click_link "Edit" }
+    find(".template-row summary", text: "Price follow-up").click
+    within(find(".template-row", text: "Price follow-up")) { click_link "Edit" }
     assert_selector "h1", text: "Edit Price follow-up"
     fill_in "Name", with: "Price check-in"
     click_button "Save template"
-    assert_selector ".template-card h2", text: "Price check-in"
+    assert_selector ".template-row__name", text: "Price check-in"
 
+    find(".template-row summary", text: "Price check-in").click
     accept_confirm do
-      within(find(".template-card", text: "Price check-in")) { click_button "Archive" }
+      within(find(".template-row", text: "Price check-in")) { click_button "Archive" }
     end
     assert_text "Archived the template Price check-in."
-    assert_no_selector ".template-card h2", text: "Price check-in"
+    assert_no_selector ".template-row__name", text: "Price check-in"
 
     click_link "Archived"
-    within(find(".template-card", text: "Price check-in")) { click_button "Restore" }
+    find(".template-row summary", text: "Price check-in").click
+    within(find(".template-row", text: "Price check-in")) { click_button "Restore" }
     assert_text "Restored the template Price check-in."
     click_link "Active"
-    assert_selector ".template-card h2", text: "Price check-in"
+    assert_selector ".template-row__name", text: "Price check-in"
+  end
+
+  test "search and the kind filter narrow the templates list" do
+    MessageTemplate.create!(name: "Voicemail script", kind: "call", body: "Hi, returning your call about pricing.")
+    visit templates_path
+    assert_selector ".template-row", minimum: 3
+    fill_in "Search templates", with: "voicemail"
+    assert_selector ".template-row", count: 1
+    assert_selector ".template-row__name", text: "Voicemail script"
+    fill_in "Search templates", with: ""
+    select "Call", from: "Kind"
+    assert_selector ".template-row", count: 1
+    select "Email", from: "Kind"
+    assert_no_selector ".template-row__name", text: "Voicemail script"
+    fill_in "Search templates", with: "nothing like this"
+    assert_text "No templates match."
   end
 
   test "use a template from a deal, insert it and log it" do

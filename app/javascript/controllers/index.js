@@ -15,6 +15,7 @@ import DrawerController from "controllers/drawer_controller"
 import DuplicateCheckController from "controllers/duplicate_check_controller"
 import FiltersController from "controllers/filters_controller"
 import ImportMappingController from "controllers/import_mapping_controller"
+import ListFilterController from "controllers/list_filter_controller"
 import LocalDatetimeController from "controllers/local_datetime_controller"
 import LocalTimeController from "controllers/local_time_controller"
 import MenuController from "controllers/menu_controller"
@@ -40,6 +41,7 @@ application.register("drawer", DrawerController)
 application.register("duplicate-check", DuplicateCheckController)
 application.register("filters", FiltersController)
 application.register("import-mapping", ImportMappingController)
+application.register("list-filter", ListFilterController)
 application.register("local-datetime", LocalDatetimeController)
 application.register("local-time", LocalTimeController)
 application.register("menu", MenuController)
