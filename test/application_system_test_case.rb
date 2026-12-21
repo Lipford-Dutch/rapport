@@ -34,7 +34,18 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     refused = page.driver.browser.logs.get(:browser).map(&:message).grep(/content security policy/i)
     assert_empty refused, "the browser refused something under the content security policy"
   ensure
+    clear_app_storage
     super
+  end
+
+  # Capybara's reset clears cookies only (support/chrome_storage_reset.rb), so
+  # what a page kept in localStorage or sessionStorage (a folded sidebar group,
+  # a theme) would reach the next test. Cleared here, while the page is still on
+  # the app's origin; a page elsewhere or already gone is left alone.
+  def clear_app_storage
+    page.execute_script("try { window.localStorage.clear(); window.sessionStorage.clear() } catch (error) {}")
+  rescue StandardError
+    nil
   end
 
   # A browser test that fails is run once more in a fresh browser session before

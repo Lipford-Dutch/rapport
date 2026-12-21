@@ -112,79 +112,16 @@
           <% end %>
         </li>
         <li>
-          <%= link_to api_tokens_path, "aria-current": (controller_name == "api_tokens" ? "page" : nil) do %>
-            <%= icon("bot") %>
-            <span>API &amp; Agents</span>
+          <%= link_to settings_path, "aria-current": (settings_page? ? "page" : nil) do %>
+            <%= icon("settings") %>
+            <span>Settings</span>
           <% end %>
         </li>
       </ul>
     </nav>
-
-    <% if current_user&.owner? %>
-      <nav class="nav-group" aria-label="Workspace">
-        <p class="nav__heading">Workspace</p>
-        <ul class="nav">
-          <li>
-            <%= link_to users_path, "aria-current": (controller_name == "users" ? "page" : nil) do %>
-              <%= icon("settings") %>
-              <span>Users</span>
-            <% end %>
-          </li>
-          <li>
-            <%= link_to custom_fields_path, "aria-current": (controller_name == "custom_fields" ? "page" : nil) do %>
-              <%= icon("type") %>
-              <span>Custom fields</span>
-            <% end %>
-          </li>
-          <li>
-            <%= link_to pipelines_path, "aria-current": (%w[pipelines stages].include?(controller_name) ? "page" : nil) do %>
-              <%= icon("square-kanban") %>
-              <span>Pipelines</span>
-            <% end %>
-          </li>
-          <li>
-            <%= link_to packs_path, "aria-current": (controller_name == "packs" ? "page" : nil) do %>
-              <%= icon("package") %>
-              <span>Packs</span>
-            <% end %>
-          </li>
-          <li>
-            <%= link_to webhooks_path, "aria-current": (%w[webhooks inbound_webhooks].include?(controller_name) ? "page" : nil) do %>
-              <%= icon("link") %>
-              <span>Webhooks</span>
-            <% end %>
-          </li>
-          <li>
-            <%= link_to connected_apps_path, "aria-current": (controller_name == "connected_apps" ? "page" : nil) do %>
-              <%= icon("handshake") %>
-              <span>Connected apps</span>
-            <% end %>
-          </li>
-        </ul>
-      </nav>
-    <% end %>
   </div>
 
   <div class="sidebar__foot">
-    <% if (pack = current_installed_pack) %>
-      <% if current_user&.owner? %>
-        <%= link_to packs_path, class: "sidebar__pack", title: "Installed pack" do %>
-          <%= icon("package", size: :sm) %>
-          <span><%= pack.name %></span>
-        <% end %>
-      <% else %>
-        <div class="sidebar__pack" title="Installed pack">
-          <%= icon("package", size: :sm) %>
-          <span><%= pack.name %></span>
-        </div>
-      <% end %>
-    <% end %>
-    <div class="segmented theme-switcher" role="group" aria-label="Theme" data-controller="theme">
-      <button type="button" data-theme-target="option" data-theme-value="light" data-action="click->theme#select" aria-pressed="false">Light</button>
-      <button type="button" data-theme-target="option" data-theme-value="dark" data-action="click->theme#select" aria-pressed="false">Dark</button>
-      <button type="button" data-theme-target="option" data-theme-value="system" data-action="click->theme#select" aria-pressed="true">System</button>
-    </div>
-
     <% if current_user %>
       <div class="sidebar__member">
         <%= link_to account_path, class: "sidebar__account", title: "Your account (#{current_user.email_address})", "aria-current": (controller_name == "accounts" ? "page" : nil) do %>

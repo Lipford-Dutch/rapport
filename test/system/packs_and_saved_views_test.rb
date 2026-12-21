@@ -14,7 +14,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
 
   test "owner previews and installs pack, uses saved views and templates" do
     visit packs_path
-    assert_text "Available packs"
+    assert_selector "article.pack", text: "Plain sales pipeline"
     within(find("article.pack", text: "Plain sales pipeline")) do
       summary = find("summary", text: "Preview what this pack adds")
       scroll_to(summary, align: :center)
@@ -26,8 +26,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
       click_button "Install pack"
     end
     assert_text "Installed general 1.4.0."
-    assert_selector "a.sidebar__pack[href='#{packs_path}']", text: "general"
-    assert_no_selector ".sidebar__pack-version"
+    assert_no_selector ".sidebar__pack"
     assert_selector ".sidebar__brand .sidebar__version", text: "v#{Rapport::VERSION}"
 
     # Saved view tab and filter chip on Contacts
@@ -39,7 +38,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
 
     # Templates page
     visit templates_path
-    assert_text "Introduction email"
+    find(".template-row summary", text: "Introduction email").click
     assert_button "Copy"
   end
 

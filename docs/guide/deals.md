@@ -133,7 +133,7 @@ rotting deal.
 
 ## Changing a pipeline's stages
 
-Owners open **Workspace**, **Pipelines**. Each pipeline lists its stages:
+Owners open **Settings**, **Pipelines**. Each pipeline lists its stages:
 
 - **Rename** a stage by typing over its name. Set its **Probability**, the
   chance a deal in it is won, and the days it is **Rotting after**. **Save

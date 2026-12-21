@@ -20,20 +20,23 @@ your browser, which works only when it is `https://` or `http://localhost`.
 
 One app makes a code and the other one pastes it. Either side can go first.
 
-**To let another app connect to rapport**, open **Workspace**, **Connected
-apps**, and under **Pair an app** press **Make a pairing code**. Give the
-other app's owner the code and rapport's address shown with it. The code
-works once and lasts 10 minutes.
+Open **Settings**, **Connected apps**. Under **Connect an app** pick the side
+you are on; each opens its own short form.
 
-**To connect rapport to another app**, ask that app's owner for a pairing
-code. Under **Connect an app** paste the app's address and the code and press
+**Make a code for the other app** lets another app connect to rapport. Press
+**Make a pairing code** and give the other app's owner the code and rapport's
+address shown with it. The code works once and lasts 10 minutes.
+
+**I have a code from the other app** connects rapport to another app whose
+owner made a code there. Paste the app's address and the code and press
 **Connect**.
 
-Both forms ask the same things:
+Both forms ask the same things. The last two sit under **Advanced**, and most
+installs leave them alone:
 
 | Option | Meaning |
 |---|---|
-| **The other app may** | What the other app may do here: see previews of records linked to it, read updates about them, and send updates about its own records. |
+| **The other app may** | What the other app may do here: see previews of records linked to it, read updates about them, and send updates about its own records. Under **Advanced** the same permissions are named as the protocol's scopes (`previews:read`, `events:read`, `events:write`). |
 | **The other app can reach this install to send updates** | Untick for an install on `localhost` or behind a firewall. The other app then reads rapport's updates from its feed, and rapport reads the other app's every 5 minutes. |
 | **Allow private addresses** | Needed for an app on the same machine, a LAN, a Docker network or Tailscale. Otherwise rapport refuses to call any loopback, private, link-local or cloud metadata address. |
 | **This install's server address** | Optional. Where the other app's server should call rapport, when that differs from the address people use, such as `http://rapport:3000` on a Docker network. |

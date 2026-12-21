@@ -1,0 +1,65 @@
+<%# One pack, once: what is installed (version and date) and, when its files are here, what it adds and Install or Reinstall / update. %>
+<article class="pack" id="pack_<%= (pack || installed).name.parameterize %>">
+  <div class="pack__head">
+    <%= icon("package") %>
+    <h3><%= (pack || installed).name %></h3>
+    <span class="meta num">v<%= (pack || installed).version %></span>
+    <% if installed && pack && installed.version != pack.version %>
+      <span class="chip chip--attention">Update available</span>
+    <% elsif installed %>
+      <span class="chip chip--won">Installed</span>
+    <% end %>
+  </div>
+
+  <% if installed %>
+    <p class="meta num">Installed v<%= installed.version %> on <%= format_date(installed.installed_at) %></p>
+  <% end %>
+
+  <% description = pack&.description.presence || installed&.description %>
+  <% if description.present? %>
+    <p class="muted"><%= description %></p>
+  <% end %>
+
+  <% if pack %>
+    <div class="pack__counts">
+      <span><%= pluralize(Array(pack.pipelines).size, "pipeline") %> (<%= pluralize(pack.stage_count, "stage") %>)</span>
+      <span><%= pluralize(pack.field_count, "custom field") %></span>
+      <span><%= pluralize(pack.view_count, "saved view") %></span>
+      <span><%= pluralize(pack.template_count, "template") %></span>
+      <% if pack.schedule_count.positive? %>
+        <span><%= pluralize(pack.schedule_count, "task schedule") %></span>
+      <% end %>
+      <% if pack.sample_count.positive? %>
+        <span><%= pluralize(pack.sample_count, "sample record") %></span>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% note = pack&.source_note.presence || installed&.source_note %>
+  <% if note.present? %>
+    <p class="pack__note"><%= note %></p>
+  <% end %>
+
+  <% if pack %>
+    <%= render "packs/preview", pack: pack %>
+
+    <%= form_with url: install_packs_path, method: :post, class: "pack__actions" do %>
+      <%= hidden_field_tag :name, pack.name %>
+      <% if pack.sample_count.positive? %>
+        <label class="columns-form__option">
+          <%= check_box_tag :sample, "1", false, id: "sample_#{pack.name}" %>
+          <span>Load sample data (<%= pluralize(pack.sample_count, "record") %>)</span>
+        </label>
+      <% end %>
+      <% if Array(pack.pipelines).any? %>
+        <label class="columns-form__option">
+          <%= check_box_tag :primary, "1", !installed, id: "primary_#{pack.name}" %>
+          <span>Make this the main pipeline</span>
+        </label>
+      <% end %>
+      <%= submit_tag(installed ? "Reinstall / update" : "Install pack", class: installed ? "button" : "button button--primary") %>
+    <% end %>
+  <% else %>
+    <p class="hint">This pack's files are no longer under <code>packs/</code>, so it cannot be reinstalled from here. What it added stays.</p>
+  <% end %>
+</article>

@@ -72,7 +72,10 @@ class SavedViewsController < ApplicationController
   private
     def set_saved_view
       @saved_view = SavedView.visible_to(Current.user).find(params[:id])
-      head :forbidden unless action_name == "duplicate" || @saved_view.manageable_by?(Current.user)
+      return if action_name == "duplicate" || @saved_view.manageable_by?(Current.user)
+
+      refuse_as_owner_only("Only the member who made this view, or an owner, can change it. You can duplicate it and change your copy.",
+        title: "You cannot change this view")
     end
 
     def prepare_form_data

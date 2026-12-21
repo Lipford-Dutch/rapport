@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Global keyboard shortcuts (c, g c, g o, and keys added by later milestones).
+// "?" opens the list of them (#shortcuts-dialog, shared/_shortcuts_dialog).
 // Each page's routes are in data-shortcut-routes on <body>: a JSON object
 // mapping key sequences ("c", "g c", "g o") to paths, read at key time.
 // "/" and Ctrl K (Cmd K) fire shortcuts:search on the current <body>, which
@@ -49,6 +50,12 @@ export default class extends Controller {
       return
     }
 
+    if (event.key === "?" && !this.prefix) {
+      event.preventDefault()
+      this.openHelp()
+      return
+    }
+
     const key = event.key.toLowerCase()
     const routes = this.routes()
 
@@ -81,6 +88,11 @@ export default class extends Controller {
   // Dispatched on the live <body>: this listener outlives the controller that installed it.
   openSearch() {
     document.body.dispatchEvent(new CustomEvent("shortcuts:search", { bubbles: true }))
+  }
+
+  openHelp() {
+    const dialog = document.getElementById("shortcuts-dialog")
+    if (dialog && !dialog.open && !document.querySelector("dialog[open]")) dialog.showModal()
   }
 
   hasPrefix(key, routes) {

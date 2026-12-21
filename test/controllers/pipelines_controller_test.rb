@@ -59,13 +59,14 @@ class PipelineStageEditorTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lead", nil ], stages(:lead).reload.values_at(:name, :probability)
   end
 
-  test "an owner finds it under Workspace and from Packs" do
+  test "an owner finds it under Settings and from Packs" do
     sign_in_as(users(:owner))
     get packs_path
-    assert_select ".sidebar a[href='#{pipelines_path}']", text: "Pipelines"
+    assert_select ".settings-nav a[href='#{pipelines_path}']", text: "Pipelines"
     assert_select "main a[href='#{pipelines_path}']"
     get pipelines_path
-    assert_select ".sidebar a[aria-current='page']", text: "Pipelines"
+    assert_select ".settings-nav a[aria-current='page']", text: "Pipelines"
+    assert_select ".sidebar a[aria-current='page']", text: "Settings"
     assert_select "#pipeline_1 input[name='stages[11][name]'][value='Lead']"
     assert_select "#pipeline_1 .chip", text: "Main"
   end

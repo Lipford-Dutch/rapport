@@ -5,23 +5,27 @@ Each account has one of two roles.
 
 | Role | Can |
 |---|---|
-| **Owner** | Everything a member can, plus permanently erasing contacts, companies or deals (with typed `DELETE <name>` confirmation), managing all team views, and managing **Users**, **Custom fields**, **Pipelines**, **Packs**, **Webhooks** and **Connected apps** under **Workspace** in the sidebar. |
-| **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; create private or team views and manage their own views; use templates and search. |
+| **Owner** | Everything a member can, plus permanently erasing contacts, companies or deals (with typed `DELETE <name>` confirmation), managing all team views, and managing **Users**, **Custom fields**, **Pipelines**, **Packs**, **Webhooks** and **Connected apps** under **Settings** in the sidebar. |
+| **Member** | Work every record: add, change and archive contacts, companies, deals, tasks and activities; import and export; create private or team views and manage their own views; use templates and search; make their own API tokens under **Settings**, **API & Agents**. |
+
+A member who opens a page only owners may use (from an old link, say) gets a
+page that says **Only owners can open this**, names the owners to ask, and
+links back to Today.
 
 The first account, made at [first run](../getting-started/first-run.md), is
 an owner.
 
 ## Adding a member
 
-Owners open **Workspace**, **Users**, and fill in **Add a member**: **Name**,
-**Email address**, a **Password** of at least 8 characters, and **Confirm
-password**. Press **Add member**, then give the person their email and
-password.
+Owners open **Settings**, **Users**, press **Add a member** and fill in the
+form: **Name**, **Email address**, a **Password** of at least 8 characters,
+**Confirm password**, and a **Role**: **Member** (the default) or **Owner**.
+Press **Add member**, then give the person their email and password.
 
-A member added here is always a member. **Make owner** beside their name
-promotes them, and **Make member** turns an owner back into a member; the last
-active owner can be neither demoted nor deactivated. Another owner can also be
-added from the command line on the computer rapport runs on:
+**Make owner** beside a name promotes a member, and **Make member** turns an
+owner back into a member; the last active owner can be neither demoted nor
+deactivated. An owner can also be added from the command line on the computer
+rapport runs on:
 
 ```sh
 bin/rapport user add --name "Pat Lee" --email pat@example.com --role owner
@@ -34,6 +38,8 @@ It asks for the password; passwords are never typed as part of the command.
 
 Change your own by clicking your name at the bottom of the sidebar: type the
 current password, then the new one twice. It signs you out everywhere else.
+The same page has the **Theme** switch: **Light**, **Dark** or **System**,
+kept in that browser.
 
 There is no "forgot password" email. An owner resets someone else's password on
 the **Users** page: **Reset password**, type the new one twice, **Save

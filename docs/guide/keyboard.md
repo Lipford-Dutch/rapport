@@ -13,6 +13,12 @@ shortcuts, press ++g++, let go, then press the second key within a moment.
 | ++g++ then ++d++ | Go to Deals |
 | ++g++ then ++t++ | Go to Tasks |
 | ++c++ | Create: a new contact, company, deal or task, on the lists, the board and record pages that have an add button |
+| ++"?"++ | List the shortcuts this page has |
+| ++esc++ | Close a dialog, a menu or the navigation drawer |
+
+Press ++"?"++ (++shift+slash++ on most keyboards) on any page for the same
+list in a small dialog; it shows ++c++ only where the page has an add button.
+The search box's footer reminds you of it.
 
 In the search box:
 

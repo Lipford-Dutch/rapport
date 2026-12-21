@@ -8,7 +8,7 @@ class UsersController < ApplicationController
   end
 
   def create
-    @new_user = User.new(user_params.merge(role: "member"))
+    @new_user = User.new(user_params.merge(role: new_user_role))
     if @new_user.save
       redirect_to users_path, notice: "Added #{@new_user.name}."
     else
@@ -73,5 +73,10 @@ class UsersController < ApplicationController
 
     def user_params
       params.require(:user).permit(:name, :email_address, :password, :password_confirmation)
+    end
+
+    # Member unless the form asks for an owner; any other value is a member.
+    def new_user_role
+      params.dig(:user, :role) == "owner" ? "owner" : "member"
     end
 end

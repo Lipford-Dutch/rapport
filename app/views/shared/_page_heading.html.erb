@@ -1,5 +1,6 @@
+<% breadcrumb = settings_breadcrumb(local_assigns[:breadcrumb]) %>
 <div>
-  <% if local_assigns[:breadcrumb].present? %>
+  <% if breadcrumb.present? %>
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <%= breadcrumb %>
     </nav>

@@ -37,8 +37,9 @@ class ConnectedAppsSystemTest < ApplicationSystemTestCase
     assert_link "Open in Cairn", href: "#{PEER_ORIGIN}/projects/3/todo_lists/31"
 
     within ".sidebar" do
-      click_link "Connected apps"
+      click_link "Settings"
     end
+    click_link "Connected apps"
     assert_selector "h1", text: "Connected apps"
     assert_text "Cairn at cairn.example.com"
   end

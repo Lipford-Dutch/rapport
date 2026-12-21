@@ -68,7 +68,7 @@ curl -H "Authorization: Bearer rap_YOUR_TOKEN" https://crm.example.com/api/v1/me
 
 ## Outbound webhooks (`/webhooks`)
 
-Workspace owners can manage outbound webhooks under **Workspace → Webhooks** (`/webhooks`), with delivery history, **Test Ping**, and **Replay**.
+Workspace owners can manage outbound webhooks under **Settings → Webhooks** (`/webhooks`), with delivery history, **Test Ping**, and **Replay**.
 
 - Events are emitted in `after_commit` for core CRM mutations (`contact.*`, `company.*`, `deal.*`, `task.*`, `activity.*`; a merge emits one `contact.merged` or `company.merged` on the kept record, with the deleted record's snapshot under `merged`; an owner-only permanent erase emits one minimal non-PII `contact.erased`, `company.erased` or `deal.erased` event with only `id`, `record_type` and `erased_by_id`) plus a daily recurring job (`DailyDomainEventsJob`) that emits deduplicated `deal.rotting` and `task.due` events and prunes old events and webhook delivery logs (default 30-day retention via `RAPPORT_EVENT_RETENTION_DAYS`).
 - Deliveries run on Solid Queue (`DeliverWebhookJob`) with exponential backoff retries (5 attempts) and a 4 KB response cap. A host that does not resolve is retried the same way; an invalid URL or a blocked address fails at once.
@@ -78,7 +78,7 @@ Workspace owners can manage outbound webhooks under **Workspace → Webhooks** (
 
 ## Inbound lead webhooks (`POST /hooks/in/:token`)
 
-Workspace owners can create inbound lead capture endpoints under **Workspace → Webhooks → Inbound webhooks** (`/inbound_webhooks`).
+Workspace owners can create inbound lead capture endpoints under **Settings → Webhooks → Inbound** (`/inbound_webhooks`).
 
 - Accepts `application/json` or `application/x-www-form-urlencoded` payloads (up to 256 KB, rate-limited via `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`, default 60/min). A larger `Content-Length`, a rate-limited caller and an unknown or paused token are refused before the body is read.
 - Finds the contact by `email` and the company by `website` host, then by `name`; creates them when there is no match. An `external_id` in the payload is ignored: a public form must not be able to name the record it lands on.

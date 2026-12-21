@@ -13,53 +13,70 @@
     <%= link_to "Active", templates_path, "aria-current": (@show_archived ? nil : "page") %>
     <%= link_to "Archived", templates_path(archived: "1"), "aria-current": (@show_archived ? "page" : nil) %>
   </nav>
-  <span class="view-bar__count"><%= pluralize(@templates.size, @show_archived ? "archived template" : "template") %></span>
+  <span class="view-bar__count" data-noun="<%= @show_archived ? "archived template" : "template" %>" id="templates-count"><%= pluralize(@templates.size, @show_archived ? "archived template" : "template") %></span>
 </div>
 
 <% if @templates.any? %>
-  <div class="pack-list">
-    <% @templates.each do |template| %>
-      <article class="template-card" id="<%= dom_id(template) %>" data-controller="copy">
-        <div class="template-card__head">
-          <div class="template-card__title">
-            <h2><%= template.name %></h2>
-            <span class="meta"><%= template.kind.capitalize %></span>
-            <% if template.from_pack? %>
-              <span class="from-pack">
-                <%= icon("package", size: :sm) %>
-                <span>From <%= template.pack_name %> pack</span>
-              </span>
-            <% end %>
-          </div>
-          <div class="actions">
-            <button type="button" class="button button--quiet" data-action="click->copy#copy">
-              <%= icon("copy", size: :sm) %>
-              <span data-copy-target="label">Copy</span>
-            </button>
-            <%= link_to edit_template_path(template), class: "button button--quiet" do %>
-              <%= icon("pencil", size: :sm) %>
-              <span>Edit</span>
-            <% end %>
-            <% if template.archived? %>
-              <%= button_to restore_template_path(template), method: :patch, class: "button" do %>
-                <%= icon("history", size: :sm) %>
-                <span>Restore</span>
-              <% end %>
-            <% else %>
-              <%= button_to archive_template_path(template), method: :patch, class: "button button--quiet",
-                    form: { data: { turbo_confirm: "Archive the template #{template.name}? It leaves the composer; you can restore it from Archived." } } do %>
-                <%= icon("archive", size: :sm) %>
-                <span>Archive</span>
-              <% end %>
-            <% end %>
-          </div>
-        </div>
-        <% if template.subject.present? %>
-          <p class="template-card__subject"><span class="muted">Subject:</span> <%= template.subject %></p>
+  <div class="template-list" data-controller="list-filter">
+    <div class="template-list__controls" role="search">
+      <label for="template-search" class="sr-only">Search templates</label>
+      <input type="search" id="template-search" class="input template-list__search" placeholder="Search templates" autocomplete="off"
+             data-list-filter-target="query" data-action="input->list-filter#filter">
+      <label for="template-kind" class="sr-only">Kind</label>
+      <select id="template-kind" class="input template-list__kind" data-list-filter-target="kind" data-action="change->list-filter#filter">
+        <option value="">All kinds</option>
+        <% MessageTemplate::KINDS.sort_by { |kind| %w[call email message note].index(kind) }.each do |kind| %>
+          <option value="<%= kind %>"><%= kind.capitalize %></option>
         <% end %>
-        <pre class="template-card__body" data-copy-target="source"><%= template.body %></pre>
-      </article>
-    <% end %>
+      </select>
+      <span class="sr-only" aria-live="polite" data-list-filter-target="count" data-noun="<%= @show_archived ? "archived template" : "template" %>"></span>
+    </div>
+
+    <ul class="template-rows">
+      <% @templates.each do |template| %>
+        <li id="<%= dom_id(template) %>" class="template-row" data-list-filter-target="item" data-list-filter-kind="<%= template.kind %>"
+            data-list-filter-text="<%= [ template.name, template.kind, template.pack_name, template.subject, template.body ].compact.join(" ") %>">
+          <details data-controller="copy">
+            <summary class="template-row__summary">
+              <%= icon("chevron-right", size: :sm, class: "template-row__chevron") %>
+              <span class="template-row__name"><%= template.name %></span>
+              <span class="template-row__kind meta"><%= template.kind.capitalize %></span>
+              <span class="template-row__pack meta"><%= "#{template.pack_name} pack" if template.from_pack? %></span>
+              <span class="template-row__first muted"><%= template.subject.presence || template.body.to_s.lines.map(&:strip).find(&:present?) %></span>
+            </summary>
+            <div class="template-row__body">
+              <% if template.subject.present? %>
+                <p class="template-card__subject"><span class="muted">Subject:</span> <%= template.subject %></p>
+              <% end %>
+              <pre class="template-card__body" data-copy-target="source"><%= template.body %></pre>
+              <div class="actions">
+                <button type="button" class="button" data-action="click->copy#copy">
+                  <%= icon("copy", size: :sm) %>
+                  <span data-copy-target="label">Copy</span>
+                </button>
+                <%= link_to edit_template_path(template), class: "button" do %>
+                  <%= icon("pencil", size: :sm) %>
+                  <span>Edit</span>
+                <% end %>
+                <% if template.archived? %>
+                  <%= button_to restore_template_path(template), method: :patch, class: "button" do %>
+                    <%= icon("history", size: :sm) %>
+                    <span>Restore</span>
+                  <% end %>
+                <% else %>
+                  <%= button_to archive_template_path(template), method: :patch, class: "button button--quiet",
+                        form: { data: { turbo_confirm: "Archive the template #{template.name}? It leaves the composer; you can restore it from Archived." } } do %>
+                    <%= icon("archive", size: :sm) %>
+                    <span>Archive</span>
+                  <% end %>
+                <% end %>
+              </div>
+            </div>
+          </details>
+        </li>
+      <% end %>
+    </ul>
+    <p class="muted" data-list-filter-target="empty" hidden>No templates match.</p>
   </div>
 <% elsif @show_archived %>
   <div class="empty">

@@ -1,0 +1,19 @@
+<%# Every settings page sits beside the list of settings sections (a row of tabs below 960px). %>
+<div class="settings-frame">
+  <nav class="settings-nav" aria-label="Settings" data-controller="settings-nav">
+    <ul class="settings-nav__list">
+      <% settings_sections.each do |section| %>
+        <li>
+          <%= link_to settings_section_path(section), class: "settings-nav__item",
+                "aria-current": (current_settings_section == section ? "page" : nil) do %>
+            <%= icon(section.icon, size: :sm) %>
+            <span><%= section.label %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </nav>
+  <div class="settings-frame__body">
+    <%= body %>
+  </div>
+</div>

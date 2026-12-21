@@ -15,6 +15,7 @@ import DrawerController from "controllers/drawer_controller"
 import DuplicateCheckController from "controllers/duplicate_check_controller"
 import FiltersController from "controllers/filters_controller"
 import ImportMappingController from "controllers/import_mapping_controller"
+import ListFilterController from "controllers/list_filter_controller"
 import LocalDatetimeController from "controllers/local_datetime_controller"
 import LocalTimeController from "controllers/local_time_controller"
 import MenuController from "controllers/menu_controller"
@@ -23,6 +24,7 @@ import PopoverController from "controllers/popover_controller"
 import RailController from "controllers/rail_controller"
 import RowLinkController from "controllers/row_link_controller"
 import SearchController from "controllers/search_controller"
+import SettingsNavController from "controllers/settings_nav_controller"
 import ShortcutsController from "controllers/shortcuts_controller"
 import SubmitOnceController from "controllers/submit_once_controller"
 import TemplatePickerController from "controllers/template_picker_controller"
@@ -40,6 +42,7 @@ application.register("drawer", DrawerController)
 application.register("duplicate-check", DuplicateCheckController)
 application.register("filters", FiltersController)
 application.register("import-mapping", ImportMappingController)
+application.register("list-filter", ListFilterController)
 application.register("local-datetime", LocalDatetimeController)
 application.register("local-time", LocalTimeController)
 application.register("menu", MenuController)
@@ -48,6 +51,7 @@ application.register("popover", PopoverController)
 application.register("rail", RailController)
 application.register("row-link", RowLinkController)
 application.register("search", SearchController)
+application.register("settings-nav", SettingsNavController)
 application.register("shortcuts", ShortcutsController)
 application.register("submit-once", SubmitOnceController)
 application.register("template-picker", TemplatePickerController)

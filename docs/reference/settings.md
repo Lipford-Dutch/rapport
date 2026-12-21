@@ -15,8 +15,7 @@ does not know.
 
 ## In the app
 
-Owners open **Pipelines** and follow **Change the currency in General
-settings**, or go to `/settings/general`.
+Owners open **Settings**, **General** (`/settings/general`).
 
 | Setting | Default | What it does |
 |---|---|---|

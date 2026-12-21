@@ -1,0 +1,11 @@
+<% content_for :title, "Not found" %>
+
+<section class="error-page" aria-labelledby="error-heading">
+  <%= icon("circle-alert", class: "error-page__icon") %>
+  <h1 id="error-heading">That page is not here</h1>
+  <p class="error-page__text">The record may have been erased, or the link may be wrong. Records that were merged open the record they were merged into.</p>
+  <div class="actions">
+    <%= link_to "Go to Today", root_path, class: "button button--primary" %>
+    <%= link_to "Search", search_path, class: "button", data: { action: "search#open" } %>
+  </div>
+</section>

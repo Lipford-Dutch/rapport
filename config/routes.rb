@@ -224,6 +224,9 @@ Rails.application.routes.draw do
   # Remote Streamable HTTP MCP endpoint (stateless, Bearer ApiToken auth).
   match "mcp" => "mcp#handle", via: %i[ get post delete ]
 
+  # The Settings page: a list of the sections the member may open (SettingsHelper).
+  get "settings" => "settings#show", as: :settings
+
   # Self-service API & agent tokens (Settings -> API & Agents).
   resources :api_tokens, path: "settings/api", only: %i[ index create ] do
     member do

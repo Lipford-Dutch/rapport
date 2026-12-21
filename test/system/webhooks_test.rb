@@ -9,8 +9,9 @@ class WebhooksSystemTest < ApplicationSystemTestCase
     assert_selector ".sidebar"
 
     within ".sidebar" do
-      click_link "Webhooks"
+      click_link "Settings"
     end
+    click_link "Webhooks"
     assert_selector "h1", text: "Webhooks"
 
     fill_in "Name", with: "System Hook"
@@ -31,7 +32,7 @@ class WebhooksSystemTest < ApplicationSystemTestCase
     assert_text "Queued replay of webhook.ping"
 
     click_link "All webhooks"
-    click_link "Inbound webhooks"
+    within("nav[aria-label='Webhook direction']") { click_link "Inbound" }
     assert_selector "h1", text: "Inbound webhooks"
 
     fill_in "Name", with: "Landing Page"

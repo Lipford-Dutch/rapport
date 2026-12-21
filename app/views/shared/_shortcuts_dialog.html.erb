@@ -1,0 +1,22 @@
+<%# Every keyboard shortcut this page has, opened with ? (shortcuts controller). Esc or Close shuts it. %>
+<dialog class="shortcuts-dialog" id="shortcuts-dialog" aria-labelledby="shortcuts-dialog-title">
+  <div class="shortcuts-dialog__head">
+    <h2 id="shortcuts-dialog-title">Keyboard shortcuts</h2>
+    <form method="dialog">
+      <button type="submit" class="button button--quiet button--icon" aria-label="Close" autofocus><%= icon("x") %></button>
+    </form>
+  </div>
+  <dl class="shortcuts-list">
+    <% if content_for?(:shortcut_create_path) %>
+      <dt><kbd class="kbd">c</kbd></dt><dd>Add a new one on this page</dd>
+    <% end %>
+    <% primary_navigation_items.each do |item| %>
+      <dt><% item.shortcut.split.each do |key| %><kbd class="kbd"><%= key %></kbd> <% end %></dt><dd>Go to <%= item.label %></dd>
+    <% end %>
+    <dt><kbd class="kbd">/</kbd></dt><dd>Search</dd>
+    <dt><kbd class="kbd">Ctrl</kbd> <kbd class="kbd">K</kbd> or <kbd class="kbd">⌘</kbd> <kbd class="kbd">K</kbd></dt><dd>Search, even while typing</dd>
+    <dt><kbd class="kbd">Esc</kbd></dt><dd>Close a dialog, menu or the navigation drawer</dd>
+    <dt><kbd class="kbd">?</kbd></dt><dd>Show this list</dd>
+  </dl>
+  <p class="hint">Shortcuts wait while you type in a field, except Ctrl K or ⌘ K.</p>
+</dialog>

@@ -31,7 +31,7 @@ record's page, click a value to change it in place. A field marked
 
 ### Managing fields
 
-Owners manage fields under **Workspace**, **Custom fields**. There is a tab
+Owners manage fields under **Settings**, **Custom fields**. There is a tab
 for each record type: Contacts, Companies, Deals.
 
 - **Add a field**: give a **Label** (what people see), a **Key** (lowercase

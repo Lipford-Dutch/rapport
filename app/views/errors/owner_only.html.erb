@@ -1,0 +1,18 @@
+<% title = @refusal_title.presence || "Only owners can open this" %>
+<% content_for :title, title %>
+
+<section class="error-page" aria-labelledby="error-heading">
+  <%= icon("circle-alert", class: "error-page__icon") %>
+  <h1 id="error-heading"><%= title %></h1>
+  <p class="error-page__text"><%= @refusal_reason.presence || "This page changes how the whole workspace is set up, so only an owner can use it." %></p>
+  <% if @owners.any? %>
+    <p class="error-page__text">
+      <%= @owners.one? ? "The owner is" : "The owners are" %>
+      <strong><%= @owners.map(&:name).to_sentence %></strong>. Ask them if you need something changed.
+    </p>
+  <% end %>
+  <div class="actions">
+    <%= link_to "Go to Today", root_path, class: "button button--primary" %>
+    <%= link_to "Settings", settings_path, class: "button" %>
+  </div>
+</section>

@@ -35,7 +35,21 @@ module Authentication
     end
 
     def require_owner
-      head :forbidden unless Current.user&.owner?
+      refuse_as_owner_only unless Current.user&.owner?
+    end
+
+    # A member who opens a page only owners may use gets a page in the app that
+    # says so, names the owners and offers a way back, still with status 403.
+    # JSON, Turbo Stream and other requests keep a bare 403.
+    def refuse_as_owner_only(reason = nil, title: nil)
+      if request.format.symbol == :html
+        @refusal_reason = reason
+        @refusal_title = title
+        @owners = User.owners.active.ordered
+        render "errors/owner_only", status: :forbidden, layout: "application"
+      else
+        head :forbidden
+      end
     end
 
     def resume_session
