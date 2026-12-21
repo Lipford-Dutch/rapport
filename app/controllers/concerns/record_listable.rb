@@ -18,6 +18,9 @@ module RecordListable
       @direction = model_class.sort_direction(params[:dir].presence || default_dir)
       @show_last_activity = @sort == "last_activity_at" ||
         Array(@active_saved_view&.column_list).include?("last_activity_at")
+      # Updated is not a default column: asked for as the sort or by a view, it shows.
+      @show_updated = (params[:sort].presence || default_sort) == "updated_at" ||
+        Array(@active_saved_view&.column_list).include?("updated_at")
       @grouping = @active_saved_view&.grouping
 
       @available_custom_fields = model_class.active_custom_fields.to_a

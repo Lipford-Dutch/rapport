@@ -54,12 +54,12 @@ module Rapport
         "Deal" => %w[name contact stage value owner tags status lost_reason expected_close_on closed_at updated_at last_activity_at]
       }.freeze
 
-      # Core columns a list shows only when a view asks for them; the rest of
-      # CORE_COLUMNS are always on screen.
+      # Core columns a list shows only when a view asks for them (or it is
+      # sorted by one); the rest of CORE_COLUMNS are the default columns.
       OPTIONAL_COLUMNS = {
-        "Contact" => %w[last_activity_at],
-        "Company" => %w[last_activity_at],
-        "Deal" => %w[status lost_reason expected_close_on closed_at last_activity_at]
+        "Contact" => %w[updated_at last_activity_at],
+        "Company" => %w[updated_at last_activity_at],
+        "Deal" => %w[status lost_reason expected_close_on closed_at updated_at last_activity_at]
       }.freeze
 
       OP_LABELS = {

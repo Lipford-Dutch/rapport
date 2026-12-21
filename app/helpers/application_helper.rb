@@ -102,11 +102,9 @@ module ApplicationHelper
     active = current_sort == column
     next_dir = (active && current_dir == "asc") ? "desc" : "asc"
     query = base_params.merge(sort: column, dir: next_dir, page: nil).compact
+    # Every sortable header carries the arrow: quiet until hovered or focused, solid once sorted.
     link_to(query, class: "table__sort", "aria-current": (active ? "true" : nil)) do
-      safe_join([
-        label,
-        (icon("arrow-up-down", size: :sm) if active)
-      ].compact)
+      safe_join([ label, icon("arrow-up-down", size: :sm) ])
     end
   end
 
