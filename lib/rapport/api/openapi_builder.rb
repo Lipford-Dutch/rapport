@@ -173,7 +173,7 @@ module Rapport
 
           "/api/v1/templates" => { "get" => op("List message templates", "Templates", ok_json) },
           "/api/v1/templates/{id}" => { "get" => op("Show a message template by id or key", "Templates", ok_json, params: [ id_param ]) },
-          "/api/v1/templates/{id}/render" => { "post" => op("Render a message template for a record", "Templates", ok_json, params: [ id_param ], body: json_body("TemplateRenderInput")) },
+          "/api/v1/templates/{id}/render" => { "post" => op("Render a message template for a record", "Templates", resp_ref("TemplateRenderResponse"), params: [ id_param ], body: json_body("TemplateRenderInput")) },
 
           "/api/v1/schedules" => { "get" => op("List follow-up task schedules", "Schedules", ok_json) },
           "/api/v1/schedules/{id}" => { "get" => op("Show a task schedule by id or key", "Schedules", ok_json, params: [ id_param ]) },

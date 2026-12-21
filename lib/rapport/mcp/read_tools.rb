@@ -233,7 +233,7 @@ module Rapport
       def render_template_tool(actor = nil)
         MCP::Tool.define(
           name: "render_template",
-          description: "Render a message template with merge variables filled in for a contact, company, or deal.",
+          description: "Render a message template with merge variables filled in for a contact, company, or deal. `unfilled` lists what is still to write before sending: a variable with no value (empty), one the renderer does not know (unknown, left as written), or a [fill-in] in the template.",
           annotations: READ_ANNOTATIONS,
           input_schema: {
             properties: {
