@@ -79,12 +79,10 @@ module Api
 
       test "rate limits count per member across multiple tokens" do
         original_limit = Rapport::Settings.method(:api_rate_limit)
-        memory_store = ActiveSupport::Cache::MemoryStore.new
-        original_cache = Api::V1::MetaController.cache_store
+        original_cache = ActionController::API.cache_store
 
         Rapport::Settings.singleton_class.define_method(:api_rate_limit) { |_env = ENV| 2 }
-        Api::V1::BaseController.cache_store = memory_store
-        Api::V1::MetaController.cache_store = memory_store
+        ActionController::API.cache_store = ActiveSupport::Cache::MemoryStore.new
 
         2.times do
           get "/api/v1/me", headers: { "Authorization" => "Bearer #{@token.plaintext_token}" }
@@ -101,8 +99,7 @@ module Api
         assert_response :success
       ensure
         Rapport::Settings.singleton_class.define_method(:api_rate_limit, original_limit) if original_limit
-        Api::V1::BaseController.cache_store = original_cache
-        Api::V1::MetaController.cache_store = original_cache
+        ActionController::API.cache_store = original_cache
       end
     end
   end
