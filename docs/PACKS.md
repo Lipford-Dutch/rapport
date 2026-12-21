@@ -184,10 +184,26 @@ front matter delimited by `---`:
 | `subject` | no | Subject line for an email template, a non-empty string |
 
 The text after the closing `---` is the template body (must be non-empty).
-The subject and body may use merge variables such as `{{contact.first_name}}`,
-`{{company.name}}`, `{{deal.stage}}` and `{{user.name}}`; the full list is in
-the user guide (Activities and the timeline, Merge variables). Any other
-`{{name}}` is left as written for the sender to fill in.
+The subject and body may use merge variables; the full list is in the user
+guide (Activities and the timeline, Merge variables):
+
+| Variable | Fills in |
+|---|---|
+| `{{contact.first_name}}`, `.last_name`, `.full_name`, `.email`, `.phone`, `.title` | The record's contact |
+| `{{company.name}}`, `.website`, `.phone` | The record's company |
+| `{{deal.name}}`, `.value`, `.stage` | The deal, when the template is used on one |
+| `{{contact.custom.<key>}}`, `{{company.custom.<key>}}`, `{{deal.custom.<key>}}` | A custom field by key, such as one in the pack's own `fields.yml`, written as the app shows it |
+| `{{user.name}}`, `{{user.first_name}}`, `{{user.email}}` | The member sending it |
+| `{{business.name}}`, `{{business.phone}}` | The business, from Settings, General |
+
+A variable with no value fills in blank; any other `{{name}}`, including the
+key of a field that is not active, is left as written. Both are listed before
+the text is sent, and `render` on the command line, the REST API and MCP
+returns them as `unfilled`. For words the sender writes at send time, use
+lowercase words in square brackets, such as `[appointment time]`: they are
+listed too, with the reason `fill_in`. A pack's templates should fill in
+completely on its own sample data; the repository's tests render every
+template of the shipped packs and fail on a leftover `{{`.
 
 Installing creates a template only when its key is missing; a template that
 already exists (edited, archived or written in the app) is never changed. An
@@ -384,7 +400,7 @@ name: Kickoff check-in
 kind: email
 ---
 
-Hi {{contact_name}},
+Hi {{contact.first_name}},
 
 Excited to get started on your project. Here is our agenda for the kickoff call.
 ```

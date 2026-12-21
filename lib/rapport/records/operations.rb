@@ -424,7 +424,8 @@ module Rapport
           subject: rendered.subject,
           body: rendered.body,
           recipient_email: rendered.email,
-          recipient_phone: rendered.phone
+          recipient_phone: rendered.phone,
+          unfilled: rendered.unfilled
         }
       end
 

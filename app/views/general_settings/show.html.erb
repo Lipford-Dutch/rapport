@@ -20,3 +20,21 @@
     </div>
   <% end %>
 </section>
+
+<section class="fact-group" aria-labelledby="business-settings-heading">
+  <h2 id="business-settings-heading" class="fact-group__title">Business</h2>
+  <%= form_with url: general_settings_path, method: :patch, scope: :settings, id: "business-settings", class: "form form--narrow" do |form| %>
+    <p class="hint">Message templates write these as <code>{{business.name}}</code> and <code>{{business.phone}}</code>. Nothing else in the app uses them.</p>
+    <div class="field">
+      <%= form.label :business_name, "Business name" %>
+      <%= form.text_field :business_name, value: @business_name, class: "input", maxlength: Rapport::Templates::Business::NAME_MAX, autocomplete: "organization" %>
+    </div>
+    <div class="field">
+      <%= form.label :business_phone, "Business phone" %>
+      <%= form.telephone_field :business_phone, value: @business_phone, class: "input", maxlength: Rapport::Templates::Business::PHONE_MAX, autocomplete: "tel" %>
+    </div>
+    <div class="actions">
+      <%= form.submit "Save business", class: "button button--primary" %>
+    </div>
+  <% end %>
+</section>

@@ -41,6 +41,20 @@ class MessageTemplatesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".merge-variables code", text: "{{user.email}}"
   end
 
+  test "the form lists every variable by record, with the workspace's active custom fields" do
+    get edit_template_path(message_templates(:intro_email))
+    assert_response :success
+    assert_select ".merge-variables__group[aria-label=?]", "Contact variables" do
+      assert_select "button.merge-variable[data-merge-variables-token-param=?]", "{{contact.first_name}}", text: /First name/
+      assert_select "button.merge-variable[data-merge-variables-token-param=?]", "{{contact.custom.account_tier}}", text: /Account tier/
+      assert_select "button.merge-variable[data-merge-variables-token-param=?]", "{{contact.custom.legacy_code}}", count: 0
+    end
+    assert_select ".merge-variables__group[aria-label=?] button[data-merge-variables-token-param=?]", "Company variables", "{{company.custom.region}}"
+    assert_select ".merge-variables__group[aria-label=?] button[data-merge-variables-token-param=?]", "Deal variables", "{{deal.custom.deal_priority}}"
+    assert_select ".merge-variables__group[aria-label=?] button[data-merge-variables-token-param=?]", "You variables", "{{user.first_name}}"
+    assert_select ".merge-variables__group[aria-label=?] button", "Business variables", count: 2
+  end
+
   test "creates a template" do
     assert_difference -> { MessageTemplate.count }, 1 do
       post templates_path, params: { message_template: { name: "Quote sent", kind: "email", subject: "Your quote", body: "Hi {{contact.first_name}}" } }

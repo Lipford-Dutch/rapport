@@ -18,6 +18,7 @@ import ImportMappingController from "controllers/import_mapping_controller"
 import LocalDatetimeController from "controllers/local_datetime_controller"
 import LocalTimeController from "controllers/local_time_controller"
 import MenuController from "controllers/menu_controller"
+import MergeVariablesController from "controllers/merge_variables_controller"
 import PopoverController from "controllers/popover_controller"
 import RailController from "controllers/rail_controller"
 import RowLinkController from "controllers/row_link_controller"
@@ -42,6 +43,7 @@ application.register("import-mapping", ImportMappingController)
 application.register("local-datetime", LocalDatetimeController)
 application.register("local-time", LocalTimeController)
 application.register("menu", MenuController)
+application.register("merge-variables", MergeVariablesController)
 application.register("popover", PopoverController)
 application.register("rail", RailController)
 application.register("row-link", RowLinkController)

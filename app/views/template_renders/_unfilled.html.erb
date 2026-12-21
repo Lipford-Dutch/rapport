@@ -1,0 +1,19 @@
+<%# Before the send buttons: what the filled-in text still leaves blank.
+    Locals: rendered, id. %>
+<% lines = template_unfilled_lines(rendered.unfilled) %>
+<% if lines.any? %>
+  <div class="template-preview__unfilled" id="<%= id %>" role="status" data-template-unfilled>
+    <%= icon("circle-alert", size: :sm) %>
+    <div>
+      <p>Check before sending. <%= lines.one? ? "One blank is" : "#{lines.size} blanks are" %> still in the text:</p>
+      <ul>
+        <% lines.each do |line| %>
+          <li><%= line %></li>
+        <% end %>
+      </ul>
+      <% if rendered.unfilled.any? { |u| u[:variable].start_with?("business.") && u[:reason] == "empty" } %>
+        <p class="meta">An owner sets the business name and phone in Settings, General.</p>
+      <% end %>
+    </div>
+  </div>
+<% end %>

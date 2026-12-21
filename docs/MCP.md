@@ -83,7 +83,7 @@ file the restore replaced. It will not start while a restore is in progress
 - `describe_schema`: inspect the full workspace schema — custom fields grouped by record type, pipelines and stages (with `probability`, `rotting_days`, and `hidden`), saved views, active users, message templates, follow-up schedules, and installed packs.
 - `get_today`: fetch the Today command center snapshot (`scope: "mine"` or `"team"`): overdue and due-today tasks, rotting deals, taskless open deals, and summary totals.
 - `get_report`: fetch the pipeline report summary (`pipeline`, `range`: `30d`, `90d`, `12m`, or `all`): open pipeline by stage, weighted forecast by expected close month, stage conversion and stay times, won/lost by month, lost reasons, and member activity.
-- `render_template`: render a message template (`template` key or id) with merge variables filled in for a contact, company, or deal.
+- `render_template`: render a message template (`template` key or id) with merge variables filled in for a contact, company, or deal. The result has `unfilled`: each variable left empty or unknown, and each `[fill-in]`, with its reason (`empty`, `unknown`, `fill_in`).
 
 ### Write tools (registered only with read-write access)
 

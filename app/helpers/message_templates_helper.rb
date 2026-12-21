@@ -19,4 +19,19 @@ module MessageTemplatesHelper
 
     "sms:#{number}?body=#{ERB::Util.url_encode(rendered.body)}"
   end
+
+  UNFILLED_REASONS = {
+    "empty" => "has no value here",
+    "unknown" => "is not a variable, so it stays as written",
+    "fill_in" => "is for you to write"
+  }.freeze
+
+  # One line per thing a rendered template left unfilled: the text as it
+  # appears in the template and why it is still there.
+  def template_unfilled_lines(unfilled)
+    Array(unfilled).map do |entry|
+      written = entry[:reason] == "fill_in" ? "[#{entry[:variable]}]" : "{{#{entry[:variable]}}}"
+      safe_join([ tag.code(written), " ", UNFILLED_REASONS.fetch(entry[:reason], "") ])
+    end
+  end
 end

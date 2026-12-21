@@ -21,6 +21,7 @@ settings**, or go to `/settings/general`.
 | Setting | Default | What it does |
 |---|---|---|
 | Currency | US dollar (USD) | How every amount is written: on lists, deal pages, the board, Today, reports and their CSV downloads, message templates and `bin/rapport`'s printed output. Pick from a list of common currencies; each is written its usual way (`$4,200.00`, `4.200,00 €`, `£4,200.00`, `¥4,200`). It never converts a value. The REST API and MCP keep returning plain numbers and name the currency once, as `instance.currency` in `GET /api/v1/me` and `currency` in the schema. A deal value shared with a connected app carries it too. |
+| Business name and phone | unset | What message templates write for `{{business.name}}` and `{{business.phone}}`. Nothing else uses them: page titles and the sidebar stay as they are. Unset, the variables fill in blank and the template preview says so. |
 
 ## rapport's own
 

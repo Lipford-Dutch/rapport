@@ -72,7 +72,9 @@ back. **Copy** puts a template's text on your clipboard.
 ### Merge variables
 
 Put a variable in double braces and it fills in from the record you use the
-template on:
+template on. The template form lists every variable under the message, by
+record, with your own custom fields; click one to put it where the cursor is,
+in the subject or the message.
 
 | Variable | Fills in |
 |---|---|
@@ -80,15 +82,21 @@ template on:
 | `{{contact.email}}`, `{{contact.phone}}`, `{{contact.title}}` | The contact's email, phone and title |
 | `{{company.name}}`, `{{company.website}}`, `{{company.phone}}` | The company's name, website and phone |
 | `{{deal.name}}`, `{{deal.value}}`, `{{deal.stage}}` | The deal's name, value and current stage |
-| `{{user.name}}`, `{{user.email}}` | You, the member using the template |
+| `{{contact.custom.<key>}}`, `{{company.custom.<key>}}`, `{{deal.custom.<key>}}` | A custom field, by its key (Custom fields lists the keys) |
+| `{{user.name}}`, `{{user.first_name}}`, `{{user.email}}` | You, the member using the template |
+| `{{business.name}}`, `{{business.phone}}` | Your business, as an owner set it in **Settings**, **General** |
 
-On a deal, the contact and company are the deal's; on a contact, the company
-is the contact's own. A variable with nothing to fill (a contact with no
-phone, a deal variable used on a contact) is left blank. Anything else in
-double braces, such as `{{appointment_time}}`, stays as written for you to
-fill in by hand. `{{contact_name}}` and `{{user_name}}`, used by older
-templates, mean the contact's first name and your name. Templates are plain
-text: nothing in one is ever run as code.
+Values are written as the record page shows them: an amount in the
+workspace currency, a date as "Mar 1, 2027", a checkbox as Yes or No, a
+multi-select as a list. On a deal, the contact and company are the deal's; on
+a contact, the company is the contact's own. A variable with nothing to fill
+(a contact with no phone, a deal variable used on a contact, a business name
+nobody set) is left blank. Anything else in double braces, such as
+`{{appointment_time}}` or the key of a retired field, stays as written. For
+something only you can write at send time, put lowercase words in square
+brackets, such as `[appointment time]`. `{{contact_name}}` and
+`{{user_name}}`, used by older templates, mean the contact's first name and
+your name. Templates are plain text: nothing in one is ever run as code.
 
 ### Using a template on a record
 
@@ -107,5 +115,14 @@ are left out. Pick one to see it filled in for that record, then:
   filled in, when the contact has an email address.
 - **Open in SMS** opens your messaging app with the number and text filled
   in, when the contact has a phone number.
+
+When the filled-in text still has a blank in it (a variable with no value, a
+`{{…}}` rapport does not know, or a `[fill-in]`), a note above these buttons
+lists each one before anything leaves. Insert the text into the composer to
+fill them in.
+
+After **Open in Mail** or **Open in SMS**, **Log this message** appears: one
+click logs the text you sent as a Message on the timeline. Nothing is logged
+unless you click it.
 
 rapport does not send email or text messages itself.

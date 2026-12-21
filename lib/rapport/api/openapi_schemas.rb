@@ -52,6 +52,7 @@ module Rapport
             },
             required: %w[subject_type subject_id]
           },
+          "TemplateRenderResponse" => template_render_response_schema,
           "ScheduleStartInput" => {
             type: "object",
             properties: {
@@ -105,6 +106,28 @@ module Rapport
       def opt_date = { type: [ "string", "null" ], format: "date" }
       def url_prop = { type: "string", format: "uri", readOnly: true }
       def tags_prop = { type: "array", items: { type: "string" } }
+
+      # A rendered template; unfilled lists what to write before sending.
+      def template_render_response_schema
+        unfilled = {
+          type: "object",
+          properties: {
+            variable: { type: "string", description: "The variable as written between the braces, or the words of a [fill-in]" },
+            reason: { type: "string", enum: %w[empty unknown fill_in] }
+          },
+          required: %w[variable reason]
+        }
+        data = {
+          type: "object",
+          properties: {
+            template_id: int, template_key: str, template_name: str, kind: str, activity_kind: str,
+            subject: opt_str, body: str, recipient_email: opt_str, recipient_phone: opt_str,
+            unfilled: { type: "array", items: unfilled }
+          },
+          required: %w[template_id template_key subject body unfilled]
+        }
+        { type: "object", properties: { data: data }, required: %w[data] }
+      end
 
       def problem_schema
         {
