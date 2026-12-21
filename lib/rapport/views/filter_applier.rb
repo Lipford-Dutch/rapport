@@ -56,7 +56,9 @@ module Rapport
           if Tokens.me?(value)
             return scope.none.tap { @notes << Tokens::NO_USER_NOTE unless @notes.include?(Tokens::NO_USER_NOTE) } unless @user
 
-            op == "eq" ? scope.where(owner_id: @user.id) : scope.where.not(owner_id: @user.id)
+            # "is not me" keeps a record with no owner (contacts and companies may have none).
+            owner = @model.arel_table[:owner_id]
+            op == "eq" ? scope.where(owner.eq(@user.id)) : scope.where(owner.eq(nil).or(owner.not_eq(@user.id)))
           elsif (key = Query.extract_custom_key(field))
             apply_custom(scope, key, op, Tokens.date(value).iso8601)
           elsif Query::CORE_FILTER_FIELDS.dig(@record_type, field, :type) == :date

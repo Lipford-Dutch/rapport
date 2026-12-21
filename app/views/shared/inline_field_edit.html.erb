@@ -1,6 +1,7 @@
 <% frame_id = inline_field_frame_id(record, spec[:field_key]) %>
 <% error_attr = spec[:kind] == :custom ? :"custom_#{spec[:custom_field].key}" : spec[:field_key].to_sym %>
-<% error_msg = record.errors[error_attr].first %>
+<%# A rule on an association (owner, company) files its error under the association's name. %>
+<% error_msg = record.errors[error_attr].first || record.errors[error_attr.to_s.delete_suffix("_id").to_sym].first %>
 
 <%= turbo_frame_tag frame_id do %>
   <%= form_with model: record, class: "inline-edit" do |form| %>

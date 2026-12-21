@@ -27,7 +27,7 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
     assert_equal 4, Stage.count
     assert_equal 2, CustomField.count
     assert_equal [ [ 10, 7 ], [ 25, 10 ], [ 50, 14 ], [ 75, 14 ] ], Pipeline.find_by!(key: "default").stages.pluck(:probability, :rotting_days)
-    assert_equal 6, SavedView.count
+    assert_equal 8, SavedView.count
     assert_equal 3, MessageTemplate.count
 
     Dir.mktmpdir do |out_dir|

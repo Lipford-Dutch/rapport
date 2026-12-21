@@ -9,6 +9,7 @@
     "title": "Operations Manager",
     "notes": "Prefers morning calls.",
     "company_id": 101,
+    "owner_id": null,
     "custom": {
       "account_tier": "Preferred",
       "priority_score": 80,
@@ -34,6 +35,7 @@
     "title": "Buyer",
     "notes": "Quarterly check-in.",
     "company_id": 102,
+    "owner_id": null,
     "custom": {
       "account_tier": "Standard",
       "priority_score": 50

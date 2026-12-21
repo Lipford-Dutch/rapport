@@ -106,7 +106,7 @@ class BulkEditTest < ActiveSupport::TestCase
     {
       [ "contacts", [], "archive", {} ] => "Select at least one contact",
       [ "contacts", ids, "explode", {} ] => "Choose what to do",
-      [ "contacts", ids, "change_owner", { owner_id: users(:member).id } ] => "Choose what to do",
+      [ "contacts", ids, "change_owner", { owner_id: 0 } ] => "Choose an active member",
       [ "companies", ids, "move_stage", { stage_id: stages(:lead).id } ] => "Choose what to do",
       [ "contacts", ids, "add_tag", { tag: "  #  " } ] => "Enter a tag",
       [ "contacts", ids, "add_tag", { tag: "x" * (Tag::MAX_NAME_LENGTH + 1) } ] => "at most",

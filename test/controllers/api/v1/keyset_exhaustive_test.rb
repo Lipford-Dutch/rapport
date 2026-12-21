@@ -123,6 +123,9 @@ module Api
             {}
           ]
 
+          # Owner sorts walk ties, two members and records with no owner.
+          owners = [ @user, nil, @other_user, @user, nil, @other_user ]
+
           @companies = [
             { name: "Alpha Co", website: "https://alpha.example.com", phone: "555-0100", last_activity_at: base_time },
             { name: "alpha co", website: nil, phone: "555-0100", last_activity_at: base_time },
@@ -131,7 +134,7 @@ module Api
             { name: "Gamma Co", website: nil, phone: nil, last_activity_at: base_time + 1.hour },
             { name: "Delta Co", website: "https://delta.example.com", phone: "555-0300", last_activity_at: nil }
           ].each_with_index.map do |attrs, i|
-            c = Company.create!(attrs.except(:last_activity_at).merge(custom_fields: custom_samples[i]))
+            c = Company.create!(attrs.except(:last_activity_at).merge(custom_fields: custom_samples[i], owner: owners[i]))
             c.update_columns(
               created_at: base_time + (i / 2).minutes,
               updated_at: base_time + ((i + 1) / 2).minutes,
@@ -148,7 +151,7 @@ module Api
             { first_name: "Dan", last_name: nil, email: nil, phone: nil, title: "VP", company: nil, last_activity_at: nil },
             { first_name: "Eve", last_name: "Adams", email: "eve@example.com", phone: "555-3000", title: "CTO", company: @companies[0], last_activity_at: base_time + 2.hours }
           ].each_with_index.map do |attrs, i|
-            c = Contact.create!(attrs.except(:last_activity_at).merge(custom_fields: custom_samples[i]))
+            c = Contact.create!(attrs.except(:last_activity_at).merge(custom_fields: custom_samples[i], owner: owners.rotate(1)[i]))
             c.update_columns(
               created_at: base_time + (i / 2).minutes,
               updated_at: base_time + ((i + 1) / 2).minutes,
