@@ -11,31 +11,42 @@ sits in the list's **Views** menu and in the sidebar.
 1. Press **Filter** above the list.
 2. Pick a **Field**: a core field such as Stage or Owner, Tag, or a custom
    field.
-3. Pick a **Condition**: **is**, **is not**, **contains**, **is greater
-   than**, **is less than**, **is empty** or **is present**.
-4. Type a **Value**. Leave it blank for **is empty** and **is present**.
+3. Pick a **Condition**. The choices fit the field: dates offer **is**,
+   **is before**, **is after**, **is empty** and **is present**; numbers offer
+   **is**, **is not**, **is greater than**, **is less than**, **is empty** and
+   **is present**; text fields offer **contains** as well.
+4. Pick or type a **Value**. The control fits the field: a date picker with
+   relative date choices (Today, 7 days ago, In 7 days and so on) for dates; a
+   number box for numbers and money; a list of stages (of the current
+   pipeline), owners (with **Me**), pipelines, statuses, tags, or a select
+   field's options; **Yes** or **No** for checkboxes; text otherwise. For
+   **is empty** and **is present**, no value is needed.
 5. Press **Add filter**.
 
-Each filter shows as a chip above the list, such as "Value is greater than
+Each filter shows as a chip above the list that reads as a phrase, such as
+"Expected close is before Jan 5, 2027", "Owner is me" or "Value is greater than
 10000". Add more and a record must match them all. The **x** on a chip
 removes that filter.
 
 A value that does not fit its field, such as text on **Value** or a date that
-is not a date, matches nothing, and a note above the list says which filter
-and why: "Value is greater than abc: abc is not a number, so this filter
-matches nothing". Dates are written `2026-12-31`. **contains** looks for the
-text as typed, so `50%` and `off_` find just those characters.
+is not a date, is refused beside the field before the filter is added. If a
+link or an older saved view already carries a value its field cannot compare
+with, it matches nothing and a note above the list says which filter and why:
+"Value is greater than abc: abc is not a number, so this filter matches
+nothing". Dates are written `2026-12-31`. **contains** looks for the text as
+typed, so `50%` and `off_` find just those characters.
 
 Two values change with who and when:
 
-- **`@me`** on **Owner** means whoever is looking at the list. "Owner is
-  @me" is "my deals" for every member.
-- **`@today`** on a date field means today, with **is**, **is less than**
-  (before today) or **is greater than** (after today). Add or take away days:
-  **`@today-3`** is three days ago and **`@today+7`** a week from now. The
-  chip reads "Last activity is before 3 days ago".
+- **`@me`** (shown as **Me** in the Owner list) means whoever is looking at
+  the list. "Owner is me" is "my deals" for every member.
+- **`@today`** (and offsets such as **`@today-3`** or **`@today+7`**, picked
+  from the relative date choices on any date field) means today, with **is**,
+  **is before** or **is after**. The chip reads "Last activity is before 3 days
+  ago".
 
-The Value box offers them as you type.
+Without JavaScript the form still works as plain text, and the CLI, REST API
+and MCP accept the same filter grammar.
 
 **Last activity** is a date field on contacts, companies and deals: when a
 member last logged a call, note, meeting or message there. Editing a field or
@@ -48,14 +59,17 @@ leaves it out; sort by Last activity instead to see those first.
 
 Click a column heading to sort by it, and again to reverse; an arrow shows on
 a heading you point at, and stays on the one the list is sorted by. **Columns**
-adds custom fields to the table; **Apply** shows them, **Clear** takes them
-away.
+lists every built-in and custom column in its current order; tick or untick
+columns and press **Apply** (**Name** always stays). Press **Reset to default**
+to return to the default columns. Your column choice stays in the page address
+and is saved when you press **Save view**.
 
 The lists show their usual columns within a laptop screen. A long name, email
 or company ends in "…"; point at it to read it all, or open the record. An
 empty cell is left blank. **Updated** is not one of the usual columns: sort by
-it, or tick it in a view's columns, and it shows. With more columns than fit,
-the table scrolls sideways and a shadow at its edge says there is more.
+it, or tick it in **Columns** or in a view, and it shows. With more columns
+than fit, the table scrolls sideways and a shadow at its edge says there is
+more.
 
 ## Saving a view
 
@@ -82,11 +96,11 @@ Existing views and views from packs stay on the team list.
 A deal view keeps the pipeline and the Open, Won or Lost status you saved.
 
 To change a view, open it and press **Edit view**, or use **Edit** in the
-**⋯** menu beside it in the sidebar. The form lists its filters (**Add
-filter** adds a row), the **Sort by** field and **Direction**, **Group by**,
-and the columns (Updated, Last activity, the outcome columns on deals, and
-custom fields). **Update view** saves it. A view a pack added says so ("From general
-pack"). Owners can edit pack views.
+**⋯** menu beside it in the sidebar. The form uses the same typed filter rows
+(**Add filter** adds a row), **Sort by**, **Direction**, **Group rows by**, and
+the full built-in and custom **Columns** list (with **Reset to default**).
+**Update view** saves it. A view a pack added says so ("From general pack").
+Owners can edit pack views.
 
 **Duplicate** (on the edit page and in the sidebar's **⋯** menu) makes a private copy
 named "... (copy)" and opens it for editing. **Delete view** removes the

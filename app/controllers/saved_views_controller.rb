@@ -17,7 +17,7 @@ class SavedViewsController < ApplicationController
 
     sort_field = params[:sort].to_s.tr(":", ".").presence
     sort = sort_field ? { "field" => sort_field, "direction" => (params[:dir] == "desc" ? "desc" : "asc") } : {}
-    columns = Array(params[:cols]).map { |c| c.to_s.start_with?("custom.") ? c.to_s : "custom.#{c}" }
+    columns = Rapport::Views::Columns.normalize(record_type, params[:cols])
 
     @saved_view = SavedView.new(
       record_type: record_type,
@@ -25,6 +25,7 @@ class SavedViewsController < ApplicationController
       sort: sort,
       columns: columns
     )
+    prepare_form_data
     # A blank view (from the sidebar) can switch record type; one saved from a
     # list keeps the list's filters, so its type is fixed.
     @type_switchable = filters.empty? && sort.empty? && columns.empty?
@@ -35,17 +36,20 @@ class SavedViewsController < ApplicationController
     if @saved_view.save
       redirect_to list_path_for(@saved_view), notice: "Saved view created."
     else
+      prepare_form_data
       render :new, status: :unprocessable_entity
     end
   end
 
   def edit
+    prepare_form_data
   end
 
   def update
     if @saved_view.update(build_attributes.except(:record_type))
       redirect_to list_path_for(@saved_view), notice: "Saved view updated."
     else
+      prepare_form_data
       render :edit, status: :unprocessable_entity
     end
   end
@@ -69,6 +73,15 @@ class SavedViewsController < ApplicationController
     def set_saved_view
       @saved_view = SavedView.visible_to(Current.user).find(params[:id])
       head :forbidden unless action_name == "duplicate" || @saved_view.manageable_by?(Current.user)
+    end
+
+    def prepare_form_data
+      pipeline_key = pipeline_of(@saved_view)[:pipeline]
+      pipeline = pipeline_key ? Pipeline.find_by(key: pipeline_key) : nil
+      @filter_schema = Rapport::Views::FieldTypes.schema_for(@saved_view.record_type, pipeline: pipeline)
+      @default_columns = Rapport::Views::Columns.default_for(@saved_view.record_type)
+      shown = @saved_view.column_list.any? ? @saved_view.column_list : @default_columns
+      @column_choices = Rapport::Views::Columns.ordered_choices(@saved_view.record_type, shown)
     end
 
     def saved_view_params

@@ -12,15 +12,16 @@ class ListFilterNotesTest < ActionDispatch::IntegrationTest
     assert_select "table tbody tr", count: 0
   end
 
-  test "a filter added from the menu with a value that is no date says so" do
+  test "a filter added from the menu with a value that is no date is refused beside the field" do
     get contacts_path(add_field: "created_at", add_op: "lt", add_value: "yesterday")
     assert_response :success
-    assert_select ".list-note", text: /Created is less than yesterday: yesterday is not a date/
+    assert_select "details.menu[open] .field--error .hint--error[role=alert]", text: /yesterday is not a date/
+    assert_select ".chip--filter", count: 0
   end
 
-  test "a saved view that carries one says so" do
-    view = SavedView.create!(shared: true, record_type: "Deal", name: "Odd",
-      filters: [ { "field" => "expected_close_on", "op" => "gt", "value" => "soon" } ])
+  test "a saved view that already carries a bad value says so" do
+    view = SavedView.create!(shared: true, record_type: "Deal", name: "Odd")
+    view.update_column(:filters, [ { "field" => "expected_close_on", "op" => "gt", "value" => "soon" } ])
     get deals_path(saved_view: view.key)
     assert_response :success
     assert_select ".list-note", text: /Expected close is greater than soon: soon is not a date/

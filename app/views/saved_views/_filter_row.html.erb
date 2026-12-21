@@ -3,21 +3,28 @@
     <label>Field
       <%= select_tag "saved_view[filters][][field]",
         options_for_select([ [ "None", "" ] ] + Rapport::Views::Query.filter_fields_for(record_type), filter["field"]),
-        class: "input" %>
+        class: "input",
+        data: { filter_field: true, action: "change->filters#fieldChanged" } %>
     </label>
   </div>
   <div class="field">
     <label>Condition
       <%= select_tag "saved_view[filters][][op]",
         options_for_select(filter_op_options, filter["op"].presence || "eq"),
-        class: "input" %>
+        class: "input",
+        data: { filter_op: true, action: "change->filters#opChanged" } %>
     </label>
   </div>
-  <div class="field">
-    <label>Value
-      <%= text_field_tag "saved_view[filters][][value]", filter["value"],
-        class: "input", placeholder: "Leave blank for empty/present", list: "filter-value-tokens" %>
-    </label>
+  <% value_id = "filter_value_#{SecureRandom.hex(4)}" %>
+  <div class="field<%= " field--error" if local_assigns[:error].present? %>" data-filter-value-field>
+    <label for="<%= value_id %>" data-filter-value-label>Value</label>
+    <%= text_field_tag "saved_view[filters][][value]", filter["value"],
+      id: value_id, class: "input", placeholder: "Leave blank for empty/present", list: "filter-value-tokens",
+      data: { filter_value_input: true } %>
+    <div class="filter-value-slot" data-filter-value-slot></div>
+    <% if local_assigns[:error].present? %>
+      <p class="hint hint--error" data-filter-error role="alert"><%= error %></p>
+    <% end %>
   </div>
   <div class="filter-row__actions">
     <button type="button" class="button button--quiet" data-action="click->filters#remove" aria-label="Remove filter">

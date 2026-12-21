@@ -52,7 +52,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
     find("summary", text: "Filter").click
     select "Source", from: "Field"
     select "is", from: "Condition"
-    fill_in "Value", with: "Referral"
+    select "Referral", from: "Value"
     click_button "Add filter"
     assert_selector ".chip--filter", text: "Source is Referral"
 
@@ -60,7 +60,7 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
     find("summary", text: "Filter").click
     select "Tag", from: "Field"
     select "is", from: "Condition"
-    fill_in "Value", with: "vip"
+    select "vip", from: "Value"
     click_button "Add filter"
     assert_selector ".chip--filter", text: "Source is Referral"
     assert_selector ".chip--filter", text: "Tag is vip"

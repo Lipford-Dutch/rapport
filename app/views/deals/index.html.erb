@@ -35,50 +35,28 @@
     <table class="table table--responsive table--compact table--fit" data-controller="row-link">
       <thead>
         <tr>
-          <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
-            <span class="table__pick"><%= bulk_select_all("deals") %><%= sort_link "Name", "name", **sort_args %></span>
-          </th>
-          <% [ %w[Contact contact], %w[Stage stage] ].each do |label, column| %>
-            <th scope="col" aria-sort="<%= aria_sort_for(column, current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link label, column, **sort_args %>
-            </th>
-          <% end %>
-          <th scope="col" class="table__end table__col--amount" aria-sort="<%= aria_sort_for("value", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Value", "value", **sort_args %>
-          </th>
-          <th scope="col" aria-sort="<%= aria_sort_for("owner", current_sort: @sort, current_dir: @direction) %>">
-            <%= sort_link "Owner", "owner", **sort_args %>
-          </th>
-          <% if @show_expected_close %>
-            <th scope="col" aria-sort="<%= aria_sort_for("expected_close_on", current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link "Expected close", "expected_close_on", **sort_args %>
-            </th>
-          <% end %>
-          <th scope="col">Tags</th>
-          <% [ %w[Status status], [ "Lost reason", "lost_reason" ] ].select { |_, c| @outcome_columns.include?(c) }.each do |label, column| %>
-            <th scope="col" aria-sort="<%= aria_sort_for(column, current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link label, column, **sort_args %>
-            </th>
-          <% end %>
-          <% @selected_custom_fields.each do |field| %>
-            <th scope="col" aria-sort="<%= aria_sort_for("custom:#{field.key}", current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link field.label, "custom:#{field.key}", **sort_args %>
-            </th>
-          <% end %>
-          <% date_column = %w[won lost].include?(@view) || @outcome_columns.include?("closed_at") ? %w[Closed closed_at] : (%w[Updated updated_at] if @show_updated) %>
-          <% if date_column %>
-            <th scope="col" aria-sort="<%= aria_sort_for(date_column.last, current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link date_column.first, date_column.last, **sort_args %>
-            </th>
-          <% end %>
-          <% if @show_last_activity %>
-            <th scope="col" aria-sort="<%= aria_sort_for("last_activity_at", current_sort: @sort, current_dir: @direction) %>">
-              <%= sort_link "Last activity", "last_activity_at", **sort_args %>
-            </th>
+          <% @visible_columns.each do |col| %>
+            <% label = list_column_label("Deal", col, custom_fields_by_key: @custom_fields_by_key) %>
+            <% sort_key = list_column_sort_key("Deal", col) %>
+            <% if col == "name" %>
+              <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
+                <span class="table__pick"><%= bulk_select_all("deals") %><%= sort_link "Name", "name", **sort_args %></span>
+              </th>
+            <% elsif col == "value" %>
+              <th scope="col" class="table__end table__col--amount" aria-sort="<%= aria_sort_for("value", current_sort: @sort, current_dir: @direction) %>">
+                <%= sort_link "Value", "value", **sort_args %>
+              </th>
+            <% elsif sort_key %>
+              <th scope="col" aria-sort="<%= aria_sort_for(sort_key, current_sort: @sort, current_dir: @direction) %>">
+                <%= sort_link label, sort_key, **sort_args %>
+              </th>
+            <% else %>
+              <th scope="col"><%= label %></th>
+            <% end %>
           <% end %>
         </tr>
       </thead>
-      <% columns = 6 + (@show_expected_close ? 1 : 0) + (@outcome_columns & %w[status lost_reason]).size + @selected_custom_fields.size + (date_column ? 1 : 0) + (@show_last_activity ? 1 : 0) %>
+      <% columns = @visible_columns.size %>
       <% list_sections(@deals).each do |section| %>
       <tbody>
         <% if section.group %>
@@ -86,32 +64,40 @@
         <% end %>
         <% section.records.each do |deal| %>
           <tr class="table__row--clickable" data-row-link-url="<%= polymorphic_path(deal) %>">
-            <td data-label="Name">
-              <span class="table__pick"><%= bulk_checkbox("deals", deal, label: deal.name) %><%= link_to tag.span(deal.name), deal, class: "table__name", title: deal.name %></span>
-              <%= cell_floor(deal.name, name: true) %>
-            </td>
-            <td data-label="Contact" class="table__sub"><%= cell_link(deal.contact&.full_name, deal.contact) %></td>
-            <td data-label="Stage" class="table__note"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
-            <td data-label="Value" class="table__lead table__end"><%= money(deal.value) %></td>
-            <td data-label="Owner"><%= cell_text(deal.owner.name, size: :short) %></td>
-            <% if @show_expected_close %>
-              <td data-label="Expected close"><%= cell_calendar_date(deal.expected_close_on) %></td>
-            <% end %>
-            <td data-label="Tags"><%= cell_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>
-            <% if @outcome_columns.include?("status") %>
-              <td data-label="Status"><%= deal.status.capitalize %></td>
-            <% end %>
-            <% if @outcome_columns.include?("lost_reason") %>
-              <td data-label="Lost reason"><%= cell_text(deal.lost_reason) %></td>
-            <% end %>
-            <% @selected_custom_fields.each do |field| %>
-              <td data-label="<%= field.label %>"><%= cell_custom(deal, field) %></td>
-            <% end %>
-            <% if date_column %>
-              <td data-label="<%= date_column.first %>"><%= cell_date(deal.public_send(date_column.last)) %></td>
-            <% end %>
-            <% if @show_last_activity %>
-              <td data-label="Last activity"><%= cell_date(deal.last_activity_at) %></td>
+            <% @visible_columns.each do |col| %>
+              <% case col %>
+              <% when "name" %>
+                <td data-label="Name">
+                  <span class="table__pick"><%= bulk_checkbox("deals", deal, label: deal.name) %><%= link_to tag.span(deal.name), deal, class: "table__name", title: deal.name %></span>
+                  <%= cell_floor(deal.name, name: true) %>
+                </td>
+              <% when "contact" %>
+                <td data-label="Contact" class="table__sub"><%= cell_link(deal.contact&.full_name, deal.contact) %></td>
+              <% when "stage" %>
+                <td data-label="Stage" class="table__note"><span class="deal-stage-cell"><%= deal_state(deal) %><%= deal_rot_badge(deal, today: today) %></span></td>
+              <% when "value" %>
+                <td data-label="Value" class="table__lead table__end"><%= money(deal.value) %></td>
+              <% when "owner" %>
+                <td data-label="Owner"><%= cell_text(deal.owner.name, size: :short) %></td>
+              <% when "expected_close_on" %>
+                <td data-label="Expected close"><%= cell_calendar_date(deal.expected_close_on) %></td>
+              <% when "tags" %>
+                <td data-label="Tags"><%= cell_tags(deal.tags, path_helper: ->(name) { deals_path(base_params.merge(tag: name)) }) %></td>
+              <% when "status" %>
+                <td data-label="Status"><%= deal.status.capitalize %></td>
+              <% when "lost_reason" %>
+                <td data-label="Lost reason"><%= cell_text(deal.lost_reason) %></td>
+              <% when "closed_at" %>
+                <td data-label="Closed"><%= cell_date(deal.closed_at) %></td>
+              <% when "updated_at" %>
+                <td data-label="Updated"><%= cell_date(deal.updated_at) %></td>
+              <% when "last_activity_at" %>
+                <td data-label="Last activity"><%= cell_date(deal.last_activity_at) %></td>
+              <% else %>
+                <% if (field = @custom_fields_by_key[Rapport::Views::Query.extract_custom_key(col)]) %>
+                  <td data-label="<%= field.label %>"><%= cell_custom(deal, field) %></td>
+                <% end %>
+              <% end %>
             <% end %>
           </tr>
         <% end %>

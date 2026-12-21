@@ -58,7 +58,7 @@ module Rapport
       # sorted by one); the rest of CORE_COLUMNS are the default columns.
       OPTIONAL_COLUMNS = {
         "Contact" => %w[updated_at last_activity_at],
-        "Company" => %w[updated_at last_activity_at],
+        "Company" => %w[address updated_at last_activity_at],
         "Deal" => %w[status lost_reason expected_close_on closed_at updated_at last_activity_at]
       }.freeze
 
@@ -146,17 +146,42 @@ module Rapport
         name.humanize
       end
 
-      def self.filter_phrase(record_type, filter)
-        field_name = field_label(record_type, filter["field"])
-        op_label = OP_LABELS[filter["op"]] || filter["op"]
-        if SavedView::VALUELESS_OPS.include?(filter["op"])
-          "#{field_name} #{op_label}"
-        elsif Tokens.me?(filter["value"])
-          "#{field_name} #{op_label} me"
-        elsif Tokens.today?(filter["value"])
-          "#{field_name} #{DATE_OP_LABELS.fetch(filter['op'], op_label)} #{Tokens.phrase(filter['value'])}"
+      def self.filter_phrase(record_type, filter, pipeline: nil)
+        field = filter["field"]
+        op = filter["op"]
+        value = filter["value"]
+        field_name = field_label(record_type, field)
+        op_label = OP_LABELS[op] || op
+        return "#{field_name} #{op_label}" if SavedView::VALUELESS_OPS.include?(op)
+        return "#{field_name} #{op_label} me" if Tokens.me?(value)
+
+        if Tokens.today?(value)
+          return "#{field_name} #{DATE_OP_LABELS.fetch(op, op_label)} #{Tokens.phrase(value)}"
+        end
+
+        kind = FieldTypes.kind_for(record_type, field)
+        if kind.in?(%i[date datetime]) && (parsed_date = FilterValues.date(value.to_s.first(10))) && (kind == :date || FilterValues.datetime?(value))
+          "#{field_name} #{DATE_OP_LABELS.fetch(op, op_label)} #{parsed_date.strftime('%b %-d, %Y')}"
         else
-          "#{field_name} #{op_label} #{filter['value']}"
+          "#{field_name} #{op_label} #{format_filter_value(kind, value, pipeline: pipeline)}"
+        end
+      end
+
+      def self.format_filter_value(kind, value, pipeline: nil)
+        str = value.to_s.strip
+        case kind
+        when :checkbox
+          word = str.downcase
+          return "Yes" if HasCustomFields::TRUE_WORDS.include?(word)
+          return "No" if HasCustomFields::FALSE_WORDS.include?(word)
+          str
+        when :stage
+          scope = pipeline ? pipeline.stages : Stage.all
+          scope.where("LOWER(key) = ?", str.downcase).pick(:name) || str
+        when :pipeline
+          Pipeline.where("LOWER(key) = ?", str.downcase).pick(:name) || str
+        else
+          value
         end
       end
 

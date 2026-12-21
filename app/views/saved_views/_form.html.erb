@@ -1,6 +1,7 @@
 <%= render "shared/form_errors", record: saved_view %>
 
-<%= form_with model: saved_view, class: "form" do |form| %>
+<%= form_with model: saved_view, class: "form saved-view-form",
+      data: { controller: "filters", filters_schema_value: (@filter_schema || {}).to_json } do |form| %>
   <% if saved_view.new_record? %>
     <%= form.hidden_field :record_type %>
     <% if local_assigns[:type_switchable] %>
@@ -26,11 +27,11 @@
   </div>
 
   <% unless saved_view.shared_in_database %>
-    <label><%= form.check_box :shared %> Save for everyone</label>
+    <label class="columns-form__option"><%= form.check_box :shared %> <span>Save for everyone</span></label>
     <p class="hint">Leave unchecked to keep this view private.</p>
   <% end %>
 
-  <div class="form-section" data-controller="filters">
+  <div class="form-section">
     <div class="form-section__head">
       <h2 class="form-section__title">Filters</h2>
       <button type="button" class="button" data-action="click->filters#add">
@@ -40,25 +41,24 @@
     </div>
 
     <%= render "shared/filter_value_tokens" %>
-    <p class="hint">Use <code>@me</code> on Owner for whoever opens the view, and <code>@today</code> on a date with is, is less than or is greater than. Add days with <code>@today-3</code> (three days ago) or <code>@today+7</code> (a week ahead).</p>
+    <p class="hint">Records must match every filter. Pick a field to see the conditions and choices that fit it.</p>
     <div class="filter-rows" data-filters-target="list">
-      <% blank_count = saved_view.filter_list.empty? ? 2 : 1 %>
-      <% rows = saved_view.filter_list + Array.new(blank_count) { { "field" => "", "op" => "eq", "value" => "" } } %>
+      <% rows = saved_view.filter_list + [ { "field" => "", "op" => "eq", "value" => "" } ] %>
       <% rows.each do |filter| %>
-        <%= render "filter_row", record_type: saved_view.record_type, filter: filter %>
+        <%= render "filter_row", record_type: saved_view.record_type, filter: filter, error: filter_row_error(saved_view, filter) %>
       <% end %>
     </div>
 
     <template data-filters-target="template">
-      <%= render "filter_row", record_type: saved_view.record_type, filter: { "field" => "", "op" => "eq", "value" => "" } %>
+      <%= render "filter_row", record_type: saved_view.record_type, filter: { "field" => "", "op" => "eq", "value" => "" }, error: nil %>
     </template>
   </div>
 
   <div class="form-section">
     <div class="form-section__head">
-      <h2 class="form-section__title">Sort</h2>
+      <h2 class="form-section__title">Sort and grouping</h2>
     </div>
-    <div class="form-grid">
+    <div class="form-grid--3">
       <div class="field">
         <label for="saved_view_sort_field">Sort by</label>
         <%= select_tag "saved_view[sort_field]",
@@ -71,45 +71,44 @@
           options_for_select([ [ "Ascending", "asc" ], [ "Descending", "desc" ] ], saved_view.sort_direction || "asc"),
           id: "saved_view_sort_direction", class: "input" %>
       </div>
+      <div class="field">
+        <label for="saved_view_group_by">Group rows by</label>
+        <% group_options = Rapport::Views::Grouping.options_for(saved_view.record_type) %>
+        <% group_options << [ saved_view.group_by, saved_view.group_by ] if saved_view.group_by.present? && group_options.none? { |_, v| v == saved_view.group_by } %>
+        <%= select_tag "saved_view[group_by]",
+          options_for_select([ [ "No grouping", "" ] ] + group_options, saved_view.group_by),
+          id: "saved_view_group_by", class: "input" %>
+      </div>
     </div>
   </div>
 
-  <div class="form-section">
-    <div class="form-section__head">
-      <h2 class="form-section__title">Group by</h2>
-    </div>
-    <div class="field">
-      <label for="saved_view_group_by">Group rows by</label>
-      <% group_options = Rapport::Views::Grouping.options_for(saved_view.record_type) %>
-      <% group_options << [ saved_view.group_by, saved_view.group_by ] if saved_view.group_by.present? && group_options.none? { |_, v| v == saved_view.group_by } %>
-      <%= select_tag "saved_view[group_by]",
-        options_for_select([ [ "No grouping", "" ] ] + group_options, saved_view.group_by),
-        id: "saved_view_group_by", class: "input" %>
-      <p class="hint">Each group shows how many rows it holds<%= " and their total value" if saved_view.record_type == "Deal" %>.</p>
-    </div>
-  </div>
-
-  <% optional_columns = Rapport::Views::Query::OPTIONAL_COLUMNS.fetch(saved_view.record_type, []) %>
-  <% custom_fields = CustomField.active_for(saved_view.record_type) %>
-  <%# Columns a pack names that are always shown anyway are kept as they are. %>
-  <% (saved_view.column_list - optional_columns).reject { |c| Rapport::Views::Query.extract_custom_key(c) }.each do |col| %>
-    <%= hidden_field_tag "saved_view[columns][]", col, id: nil %>
-  <% end %>
-  <div class="form-section">
+  <div class="form-section" data-filters-target="columns">
     <div class="form-section__head">
       <h2 class="form-section__title">Columns</h2>
+      <button type="button" class="button button--quiet" data-action="click->filters#resetColumns" data-defaults="<%= @default_columns.to_json %>">
+        Reset to default
+      </button>
     </div>
-    <% optional_columns.each do |col| %>
-      <label class="columns-form__option">
-        <%= check_box_tag "saved_view[columns][]", col, saved_view.column_list.include?(col), id: "sv_col_#{col}" %>
-        <span><%= Rapport::Views::Query.field_label(saved_view.record_type, col) %></span>
-      </label>
-    <% end %>
-    <% custom_fields.each do |field| %>
-      <label class="columns-form__option">
-        <%= check_box_tag "saved_view[columns][]", "custom.#{field.key}", saved_view.custom_column_keys.include?(field.key), id: "sv_col_#{field.key}" %>
-        <span><%= field.label %></span>
-      </label>
+    <%= hidden_field_tag "saved_view[columns][]", "name", id: nil %>
+    <% core_choices, custom_choices = @column_choices.partition { |c| !c.custom } %>
+    <div class="columns-grid">
+      <% core_choices.each do |choice| %>
+        <label class="columns-form__option<%= " columns-form__option--locked" if choice.locked %>">
+          <%= check_box_tag "saved_view[columns][]", choice.key, choice.checked, id: "sv_col_#{choice.key.tr('.', '_')}", disabled: choice.locked %>
+          <span><%= choice.label %></span>
+        </label>
+      <% end %>
+    </div>
+    <% if custom_choices.any? %>
+      <p class="columns-grid__heading">Custom fields</p>
+      <div class="columns-grid">
+        <% custom_choices.each do |choice| %>
+          <label class="columns-form__option">
+            <%= check_box_tag "saved_view[columns][]", choice.key, choice.checked, id: "sv_col_#{choice.key.tr('.', '_')}" %>
+            <span><%= choice.label %></span>
+          </label>
+        <% end %>
+      </div>
     <% end %>
   </div>
 
