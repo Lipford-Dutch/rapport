@@ -129,6 +129,9 @@ bin/rapport contacts update <id> [--as EMAIL] [--set key=value ...] [--json-inpu
   `--set custom.<key>=value`, and tags as `--set tags=vip,new` (this replaces
   the record's tags). `--json-input` reads one JSON object from standard input
   instead.
+- A contact or company has no owner unless one is set: `--set owner_id=<member
+  id>` sets it (`bin/rapport user list` shows the ids) and `--set owner_id=`
+  clears it. A deactivated member is refused.
 - Every value is checked as the web form checks it. A record that does not
   validate is refused with the reason (exit code 4).
 

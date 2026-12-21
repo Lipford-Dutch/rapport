@@ -39,7 +39,8 @@ typed, so `50%` and `off_` find just those characters.
 Two values change with who and when:
 
 - **`@me`** (shown as **Me** in the Owner list) means whoever is looking at
-  the list. "Owner is me" is "my deals" for every member.
+  the list. "Owner is me" is "my deals" (or my contacts, my companies) for
+  every member; "Owner is not me" includes records with no owner.
 - **`@today`** (and offsets such as **`@today-3`** or **`@today+7`**, picked
   from the relative date choices on any date field) means today, with **is**,
   **is before** or **is after**. The chip reads "Last activity is before 3 days
