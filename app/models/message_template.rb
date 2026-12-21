@@ -36,14 +36,16 @@ class MessageTemplate < ApplicationRecord
   end
 
   # The subject and body with merge variables filled for a contact, company
-  # or deal, as plain text (see Rapport::Templates::Renderer).
+  # or deal, as plain text, and what was left unfilled (see
+  # Rapport::Templates::Renderer).
   def render_for(record, user: Current.user)
     context = Rapport::Templates::Renderer.context_for(record, user: user)
     renderer = Rapport::Templates::Renderer.new(context)
     Rapport::Templates::Renderer::Result.new(
       subject: subject.present? ? renderer.render(subject) : nil,
       body: renderer.render(body),
-      contact: context.contact
+      contact: context.contact,
+      unfilled: renderer.unfilled
     )
   end
 
