@@ -71,11 +71,18 @@ module Rapport
           Result.new(success?: false, pack: pack, installed_pack: nil, errors: errors, unchanged?: false, notes: [])
         end
 
-        # True when the pack's first pipeline was not already the primary one.
+        # True when the pack's primary pipeline (marked primary: true, or the
+        # first pipeline when --primary is passed) was not already primary.
         def make_primary(pack)
-          key = Array(pack.pipelines).first&.dig("key")
+          marked = Array(pack.pipelines).find { |p| p.is_a?(Hash) && p["primary"] == true }
+          key =
+            if @primary
+              (marked || Array(pack.pipelines).first)&.dig("key")
+            elsif marked
+              marked["key"]
+            end
           pipeline = key && Pipeline.find_by(key: key)
-          return false if !@primary || pipeline.nil? || pipeline.primary?
+          return false if pipeline.nil? || pipeline.primary?
           # A pack may carry another pack's pipeline as it stands, never promote it.
           if pipeline.pack_name.present? && pipeline.pack_name != pack.name
             @notes << "did not make pipeline #{pipeline.key.inspect} primary: it belongs to the #{pipeline.pack_name} pack"

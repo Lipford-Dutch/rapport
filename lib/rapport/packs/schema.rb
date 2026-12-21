@@ -60,7 +60,7 @@ module Rapport
       PACK_KEYS = %w[name version description format source_note].freeze
       REQUIRED_PACK_KEYS = %w[name version description format].freeze
 
-      PIPELINE_KEYS = %w[key name stages].freeze
+      PIPELINE_KEYS = %w[key name primary stages].freeze
       STAGE_KEYS = %w[key name hidden probability rotting_days].freeze
 
       FIELD_KEYS = %w[key label type options required group].freeze

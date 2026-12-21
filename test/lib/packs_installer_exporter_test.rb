@@ -320,12 +320,14 @@ class PacksInstallerExporterTest < ActiveSupport::TestCase
       assert_equal "1.0.0", meta["version"]
       assert_not meta.key?("source_note")
       assert_equal %w[road_to_the_sale default], YAML.safe_load_file(File.join(out, "pipelines.yml")).map { |p| p["key"] }
+      assert_equal [ true, nil ], YAML.safe_load_file(File.join(out, "pipelines.yml")).map { |p| p["primary"] }
 
       clear_pack_tables!
       assert Rapport::Packs::Installer.install(GENERAL_DIR).success?
       result = Rapport::Packs::Installer.install(out)
       assert result.success?, result.errors.inspect
-      assert_equal [ [ "default", "general" ], [ "road_to_the_sale", "custom-pack" ] ], Pipeline.ordered.pluck(:key, :pack_name)
+      assert_equal [ [ "road_to_the_sale", "custom-pack" ], [ "default", "general" ] ], Pipeline.ordered.pluck(:key, :pack_name)
+      assert_equal "road_to_the_sale", Pipeline.current.key
     end
 
     Dir.mktmpdir do |out|

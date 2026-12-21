@@ -243,4 +243,35 @@ class PacksLoaderValidatorTest < ActiveSupport::TestCase
       assert errors.any? { |e| e.include?("pipelines.yml: [0].key:") && e.include?("belongs to the general pack") }, errors.inspect
     end
   end
+
+  test "validator checks pipeline primary flag is boolean and at most one pipeline is primary" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "pack.yml"), "---\nname: multi\nversion: 1.0.0\ndescription: Multi\nformat: 1\n")
+      File.write(File.join(dir, "pipelines.yml"), <<~YAML)
+        ---
+        - key: p1
+          name: One
+          primary: true
+          stages:
+          - key: s1
+            name: S1
+        - key: p2
+          name: Two
+          primary: true
+          stages:
+          - key: s1
+            name: S1
+        - key: p3
+          name: Three
+          primary: yes-please
+          stages:
+          - key: s1
+            name: S1
+      YAML
+
+      errors = Rapport::Packs::Validator.validate(Rapport::Packs::Loader.load(dir))
+      assert errors.any? { |e| e.include?("pipelines.yml: [1].primary:") && e.include?("only one") }, errors.inspect
+      assert errors.any? { |e| e.include?("pipelines.yml: [2].primary:") && e.include?("true or false") }, errors.inspect
+    end
+  end
 end
