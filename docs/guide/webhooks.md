@@ -46,14 +46,14 @@ Press **Add an inbound webhook** and fill in:
 | **Default tags** | Tags given to a lead's contact, beside any the lead sends. |
 | **When the contact already exists** | **Fill blank fields only** (the default): empty fields are filled and new tags added; nothing already on the contact is replaced. **Leave the contact as it is**: nothing on it changes. **Replace with what was sent**: every field sent replaces the one on the contact, notes included. |
 | **Also create a deal for each lead** | Opens a deal in the default pipeline for every lead. |
-| **Log incoming message/notes as an activity** | Puts the message on the contact's timeline. |
+| **Log incoming message/notes as an activity** | Puts a new lead's message on the timeline of the deal it opened, or of the contact when no deal was opened. |
 | **Require HMAC-SHA256 signature verification** | For a service that signs its requests. A website form cannot sign, so leave it off for one. |
 
 **Create inbound webhook** shows the address to send leads to. A lead matches
 an existing contact by email (and a company by website or name), never by an
-`external_id` in what was sent. Whatever you choose above, the message and any
-value that was not saved go on the contact's timeline as a note, so nothing
-sent is lost.
+`external_id` in what was sent. When a lead matches, whatever you choose
+above, the message and any value that was not saved go on the contact's
+timeline as a note, so nothing sent is lost.
 
 Each webhook in the list opens to change its default owner and **When the
 contact already exists**, then **Save settings**. A webhook without a signing
