@@ -98,7 +98,7 @@ Workspace owners can create inbound lead capture endpoints under **Settings → 
   - `never`: leave the record as it is.
   - `overwrite`: replace every submitted field, as before v0.3.
 - Whatever the setting, when a lead matches, one note on the contact's timeline keeps the submitted message and every submitted value that differs from the record (with the stored value beside it), written by `Inbound: <webhook name>`.
-- Applies configured default tags, optionally creates a deal (in the configured default owner/pipeline/stage), and logs the message of a new lead as an activity note.
+- Applies configured default tags, optionally creates a deal (in the configured default owner/pipeline/stage), and logs the message of a new lead as an activity note, on the deal when one is created and on the contact otherwise.
 - When the webhook names a **Default owner**, that member also owns the contact and company the lead creates, and a matched contact or company that has no owner (unless the setting is `never`); an owner already set is never replaced. Without one, the contact and company have no owner, and the deal belongs to the workspace owner.
 - The response says what happened to the contact: `"action": "created"` (201), `"updated"` or `"unchanged"` (200), with `contact_id`, `company_id`, `deal_id` and `activity_id`.
 - The page offers a copy-and-paste HTML form (name, email, phone, message) for a webhook without a signing secret. After sending, the visitor's browser shows the JSON reply; to keep them on your site, send the form with a script.

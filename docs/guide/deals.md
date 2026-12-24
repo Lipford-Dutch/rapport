@@ -107,7 +107,7 @@ Each move, win, loss and reopening is written to the deal's
 Proposal to Negotiation".
 
 The left column has the deal's **Details** (value, expected close, status,
-contact, company, owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
+stage, contact, company, owner, pipeline, dates), its **Tags** and custom fields. As on a contact,
 click a value to change it in place.
 
 The **...** menu beside **Edit** lets any member **Archive** or **Restore** the
