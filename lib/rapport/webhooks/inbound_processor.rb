@@ -97,7 +97,7 @@ module Rapport
           # One transaction, which SQLite runs one at a time, so that two copies
           # of a lead arriving together do not both find no open deal.
           Deal.transaction do
-            open_deal = @hook.deals.open.where(contact_id: contact_id).order(:id).last if @hook.create_deal?
+            open_deal = @hook.deals.active.open.where(contact_id: contact_id).order(:id).last if @hook.create_deal?
             if open_deal
               keep_deal_values(open_deal, deal_hash)
               open_deal.id

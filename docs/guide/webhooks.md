@@ -58,11 +58,10 @@ timeline as a note, so nothing sent is lost.
 With **Also create a deal for each lead** on, a contact has one open deal from
 a webhook at a time. The same lead sent twice, or a second inquiry while that
 deal is open, opens no other deal: the message, and any deal value sent that
-differs from the open deal, go on the contact's timeline. Once the deal is won
-or lost, the contact's next lead opens a new one. An archived deal that was
-neither won nor lost still counts as open. Deals added by hand, opened by
-another webhook, or opened before rapport recorded which webhook a deal came
-from, do not count.
+differs from the open deal, go on the contact's timeline. Once the deal is
+won, lost or archived, the contact's next lead opens a new one. Deals added by
+hand, opened by another webhook, or opened before rapport recorded which
+webhook a deal came from, do not count.
 
 The list says under **Automatic deals** whether each webhook opens deals.
 Each webhook opens to change its default owner, its default pipeline, **When

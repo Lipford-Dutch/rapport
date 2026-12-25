@@ -56,10 +56,16 @@ class InboundRepeatLeadDealsTest < ActionDispatch::IntegrationTest
     assert_no_difference("Deal.count") { assert_equal won.id, submit(LEAD)["deal_id"] }
   end
 
-  test "an archived deal that was neither won nor lost still counts as open" do
-    deal = Deal.find(submit(LEAD, status: :created)["deal_id"])
-    deal.archive!
-    assert_no_difference("Deal.count") { assert_equal deal.id, submit(LEAD)["deal_id"] }
+  test "an archived deal does not count as open; restored, both stay and the reply names the newest" do
+    archived = Deal.find(submit(LEAD, status: :created)["deal_id"])
+    archived.archive!
+    newer = nil
+    assert_difference("Deal.count", 1) { newer = submit(LEAD)["deal_id"] }
+    assert_not_equal archived.id, newer
+
+    archived.restore!
+    assert_no_difference("Deal.count") { assert_equal newer, submit(LEAD)["deal_id"] }
+    assert_equal [ archived.id, newer ], ada.deals.open.active.order(:id).ids
   end
 
   test "an open deal made by hand or by another webhook does not count" do
