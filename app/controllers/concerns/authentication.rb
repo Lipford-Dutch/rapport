@@ -87,14 +87,25 @@ module Authentication
       }
     end
 
-    # Only a page the person asked for is worth returning to: not a form post,
-    # and not a piece of a page fetched in the background (the search dialog's
-    # results), which would land them on that fragment's page after sign-in.
     def request_authentication
-      if request.get? && request.headers["Turbo-Frame"].blank? && !request.xhr?
-        session[:return_to_after_authenticating] = request.url
-      end
+      session[:return_to_after_authenticating] = request.url if page_visit?
       redirect_to new_session_path
+    end
+
+    # Only a page the person asked for is worth returning to: not a form post,
+    # not a piece of a page fetched in the background (the search dialog's
+    # results), and not a link fetched ahead because the pointer rests on it.
+    # Turbo follows a clicked link with a fetch too, so Sec-Fetch-Mode cannot
+    # tell; what a visit asks for (HTML, and no stream) does.
+    def page_visit?
+      accept = request.headers["Accept"].to_s
+      request.get? && !request.xhr? && request.headers["Turbo-Frame"].blank? && !prefetch? &&
+        accept.include?("text/html") && !accept.include?("turbo-stream")
+    end
+
+    # Turbo sends X-Sec-Purpose; browsers send Sec-Purpose.
+    def prefetch?
+      %w[X-Sec-Purpose Sec-Purpose].any? { |name| request.headers[name].to_s.start_with?("prefetch") }
     end
 
     def after_authentication_url

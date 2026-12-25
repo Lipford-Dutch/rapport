@@ -60,6 +60,22 @@ class SearchTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Today"
   end
 
+  # Turbo fetches a link the pointer rests on. Sent signed out (the session
+  # ended while the page was open), that fetch is not a page anyone asked for.
+  test "resting the pointer on Search while signed out does not make sign-in land there" do
+    find("h1", text: "Contacts").hover
+    page.driver.browser.manage.delete_cookie("rapport_session_id")
+    find("a.sidebar__search").hover
+    prefetched = "performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === '#{search_path}' && e.responseEnd > 0)"
+    page.document.synchronize { page.evaluate_script(prefetched) || raise(Capybara::ElementNotFound, "no prefetch of #{search_path}") }
+
+    visit new_session_path
+    fill_in "Email address", with: users(:owner).email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Today"
+  end
+
   test "the dialog explains custom-field matches without showing raw index text" do
     CustomField.create!(record_type: "Contact", key: "referred_by", label: "Referred by", field_type: "text")
     contacts(:jordan).update!(custom_fields: { referred_by: "Henrietta Quill" })
