@@ -64,8 +64,11 @@ neither won nor lost still counts as open. Deals added by hand, opened by
 another webhook, or opened before rapport recorded which webhook a deal came
 from, do not count.
 
-Each webhook in the list opens to change its default owner and **When the
-contact already exists**, then **Save settings**. A webhook without a signing
+The list says under **Automatic deals** whether each webhook opens deals.
+Each webhook opens to change its default owner, its default pipeline, **When
+the contact already exists** and **Also create a deal for each lead**, then
+**Save settings**. Its default tags and whether it logs messages are fixed
+when it is created. A webhook without a signing
 secret also offers **A form for your website**: an HTML form (name, email,
 phone, message) to paste into a page of your site, with **Copy**. After
 sending it, the visitor sees rapport's one-line reply; to keep them on your
