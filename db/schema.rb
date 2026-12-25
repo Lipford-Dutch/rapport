@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_191549) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_002324) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -183,10 +183,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_191549) do
     t.json "custom_values", default: {}, null: false
     t.datetime "last_activity_at"
     t.date "expected_close_on"
+    t.integer "inbound_webhook_id"
     t.index ["company_id"], name: "index_deals_on_company_id"
     t.index ["contact_id"], name: "index_deals_on_contact_id"
     t.index ["expected_close_on"], name: "index_deals_on_expected_close_on"
     t.index ["external_id"], name: "index_deals_on_external_id", unique: true, where: "external_id IS NOT NULL"
+    t.index ["inbound_webhook_id"], name: "index_deals_on_inbound_webhook_id"
     t.index ["last_activity_at"], name: "index_deals_on_last_activity_at"
     t.index ["owner_id"], name: "index_deals_on_owner_id"
     t.index ["pipeline_id"], name: "index_deals_on_pipeline_id"
@@ -602,6 +604,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_191549) do
   add_foreign_key "deal_stage_changes", "users", column: "changed_by_id"
   add_foreign_key "deals", "companies", on_delete: :nullify
   add_foreign_key "deals", "contacts", on_delete: :nullify
+  add_foreign_key "deals", "inbound_webhooks", on_delete: :nullify
   add_foreign_key "deals", "pipelines"
   add_foreign_key "deals", "stages"
   add_foreign_key "deals", "users", column: "owner_id"

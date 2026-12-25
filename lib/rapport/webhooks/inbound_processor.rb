@@ -2,7 +2,8 @@ module Rapport
   module Webhooks
     # Processes a generic JSON or form-encoded lead payload for an InboundWebhook:
     # finds or creates an optional company and the contact, optionally creates a
-    # deal and logs the message. The payload is untrusted: a match is by email
+    # deal (with automatic deals on, only when the contact has no open deal this
+    # webhook opened) and logs the message. The payload is untrusted: a match is by email
     # (contact) and website host or name (company) only, never by external_id,
     # and the webhook's on_existing_contact setting decides what a match may
     # change (see LeadMerge). Anything not saved is kept on the timeline.
@@ -66,7 +67,7 @@ module Rapport
         # Applies what the setting allows; returns whether the record changed.
         def merge_into(record, attrs, prefix: "")
           merge = LeadMerge.new(record, attrs, policy: @hook.on_existing_contact)
-          @differences.concat(merge.differences.map { |d| d.with(label: "#{prefix}#{d.label}") })
+          note_differences(merge, prefix: prefix)
           @matched = true if record.is_a?(Contact)
           changes = merge.changes
           changes = with_owner(changes) if record.owner_id.nil? && @hook.on_existing_contact != "never"
@@ -75,6 +76,10 @@ module Rapport
           kind = record.is_a?(Contact) ? "contact" : "company"
           Rapport::Records.update(kind, record.id, changes, actor: @actor, agent_name: @agent_name)
           true
+        end
+
+        def note_differences(merge, prefix:)
+          @differences.concat(merge.differences.map { |d| d.with(label: "#{prefix}#{d.label}") })
         end
 
         # The webhook's default owner on a contact or company: set on one the
@@ -89,6 +94,29 @@ module Rapport
           wants_deal = @hook.create_deal? || deal_hash.any? || @payload["deal_name"].to_s.strip != ""
           return nil unless wants_deal
 
+          # One transaction, which SQLite runs one at a time, so that two copies
+          # of a lead arriving together do not both find no open deal.
+          Deal.transaction do
+            open_deal = @hook.deals.open.where(contact_id: contact_id).order(:id).last if @hook.create_deal?
+            if open_deal
+              keep_deal_values(open_deal, deal_hash)
+              open_deal.id
+            else
+              create_deal(deal_hash, contact_id: contact_id, company_id: company_id)
+            end
+          end
+        end
+
+        # What a repeat lead said about its deal stays off the open one and is
+        # reported for the timeline.
+        def keep_deal_values(deal, deal_hash)
+          attrs = LeadPayload.deal_attrs(@payload, deal_hash, default_name: nil)
+          attrs.delete("value") if deal_hash["value"].nil? && @payload["deal_value"].nil?
+          attrs["tags"] = clean_tags(deal_hash["tags"])
+          note_differences(LeadMerge.new(deal, attrs, policy: "never"), prefix: "Deal #{deal.name}: ")
+        end
+
+        def create_deal(deal_hash, contact_id:, company_id:)
           pipeline = @hook.resolved_pipeline
           stage = @hook.resolved_stage(pipeline)
           return nil unless pipeline && stage
@@ -100,7 +128,9 @@ module Rapport
           tags = merged_tags(deal_hash["tags"])
           attrs["tags"] = tags if tags.any?
 
-          Rapport::Records.create("deal", attrs, actor: @actor, agent_name: @agent_name)[:id]
+          deal_id = Rapport::Records.create("deal", attrs, actor: @actor, agent_name: @agent_name)[:id]
+          Deal.where(id: deal_id).update_all(inbound_webhook_id: @hook.id)
+          deal_id
         end
 
         # A new lead's message goes on its deal or contact when the webhook logs
@@ -132,12 +162,16 @@ module Rapport
         end
 
         def merged_tags(raw_tags)
-          payload_tags = case raw_tags
+          (@hook.default_tags + clean_tags(raw_tags)).uniq
+        end
+
+        def clean_tags(raw_tags)
+          list = case raw_tags
           when String then raw_tags.split(",")
           when Array then raw_tags
           else []
           end
-          (@hook.default_tags + payload_tags).map { |t| t.to_s.strip.downcase }.reject(&:empty?).uniq
+          list.map { |t| t.to_s.strip.downcase }.reject(&:empty?).uniq
         end
     end
   end
