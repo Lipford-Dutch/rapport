@@ -78,6 +78,11 @@ member responsible) and the **Stage**; the
 deal goes in the pipeline you are looking at. Press **Add deal** to save it
 (**Save deal** when editing).
 
+An [inbound webhook](webhooks.md#inbound-taking-leads-in) can also open a deal
+for each lead it takes in. A lead from a contact who still has an open deal
+from the same webhook opens no second one; its message goes on the contact's
+timeline.
+
 Custom fields a pack adds for its own pipeline start folded on a deal in
 another pipeline: the group shows its name and how many fields it has, and a
 click opens it. A group with a value, or a required field, is always open.

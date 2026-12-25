@@ -1,7 +1,8 @@
 module Rapport
   module Webhooks
     # Decides what an inbound lead may change on a contact or company it
-    # matched, by the webhook's "when the contact already exists" setting:
+    # matched, by the webhook's "when the contact already exists" setting (an
+    # open deal it matched is only ever compared, with "never"):
     #   never     - change nothing
     #   blanks    - fill empty fields and add new tags only
     #   overwrite - replace every submitted field (the behaviour before v0.3)
@@ -11,7 +12,8 @@ module Rapport
       POLICIES = %w[never blanks overwrite].freeze
       FIELDS = {
         "contact" => %w[first_name last_name email phone title notes company_id],
-        "company" => %w[name website phone address notes]
+        "company" => %w[name website phone address notes],
+        "deal" => %w[name value expected_close_on]
       }.freeze
       VALUE_LIMIT = 500
 
@@ -36,7 +38,7 @@ module Rapport
 
       private
         def kind
-          @record.is_a?(Contact) ? "contact" : "company"
+          @record.class.name.downcase
         end
 
         def compare_fields
@@ -86,6 +88,7 @@ module Rapport
         def same?(field, submitted, stored)
           return submitted.to_i == stored.to_i if field == "company_id" && stored.present?
           return submitted.to_s.strip.casecmp?(stored.to_s.strip) if field == "email"
+          return BigDecimal(submitted.to_s, exception: false) == stored if field == "value"
 
           submitted.to_s.strip == stored.to_s.strip
         end
@@ -93,6 +96,7 @@ module Rapport
         def display(field, value)
           return nil if value.blank?
           return Company.find_by(id: value)&.name || "##{value}" if field == "company_id"
+          return format("%.2f", value) if value.is_a?(BigDecimal)
 
           value
         end

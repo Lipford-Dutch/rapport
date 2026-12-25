@@ -16,7 +16,20 @@
               { include_blank: "Workspace owner" }, { class: "input", id: dom_id(hook, :default_owner_id) } %>
       </div>
 
+      <div class="field">
+        <%= form.label :default_pipeline_id, "Default pipeline (for deals)", for: dom_id(hook, :default_pipeline_id) %>
+        <%= form.collection_select :default_pipeline_id, Array(@pipelines) | [ hook.default_pipeline ].compact, :id, :name,
+              { include_blank: "Primary pipeline" }, { class: "input", id: dom_id(hook, :default_pipeline_id) } %>
+      </div>
+
       <%= render "existing_contact_field", form: form, field_id: dom_id(hook, :on_existing_contact), explain_choices: false %>
+
+      <div class="field">
+        <label>
+          <%= form.check_box :create_deal, id: dom_id(hook, :create_deal) %>
+          Also create a deal for each lead
+        </label>
+      </div>
 
       <% if hook.signing_secret.present? %>
         <div class="field">

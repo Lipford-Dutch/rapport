@@ -39,6 +39,7 @@
           <tr>
             <th scope="col">Name</th>
             <th scope="col">Endpoint</th>
+            <th scope="col">Automatic deals</th>
             <th scope="col">Signature</th>
             <th scope="col">Received</th>
             <th scope="col">Status</th>
@@ -55,6 +56,7 @@
                 <% end %>
               </td>
               <td data-label="Endpoint"><code><%= inbound_hook_path(token: hook.token) %></code></td>
+              <td data-label="Automatic deals"><%= hook.create_deal? ? "On" : "Off" %></td>
               <td data-label="Signature"><%= hook.signing_secret.present? ? "HMAC required" : "Token only" %></td>
               <td data-label="Received">
                 <%= hook.received_count %>

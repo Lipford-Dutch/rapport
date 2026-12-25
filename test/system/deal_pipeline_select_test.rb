@@ -24,6 +24,9 @@ class DealPipelineSelectTest < ApplicationSystemTestCase
     assert_current_path(/pipeline=long/)
 
     click_link "Board"
+    # The list has the same select showing the same pipeline, so only the
+    # columns say the board has replaced it; choosing on the list stays there.
+    assert_selector ".board-column", count: 12
     assert_equal "long", find(".page-heading #pipeline-picker").value
     select "Sales pipeline", from: "Pipeline"
     assert_current_path(/pipeline=default/)

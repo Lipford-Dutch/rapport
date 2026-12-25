@@ -167,6 +167,32 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_url
   end
 
+  test "a prefetch, a stream or a request for something other than a page is not where sign-in returns to" do
+    page = "text/html, application/xhtml+xml"
+    {
+      "Turbo's prefetch of a link under the pointer" => { "Accept" => page, "X-Sec-Purpose" => "prefetch" },
+      "a browser's own prefetch" => { "Accept" => page, "Sec-Purpose" => "prefetch;prerender" },
+      "a Turbo Stream request" => { "Accept" => "text/vnd.turbo-stream.html, #{page}" },
+      "a script's fetch" => { "Accept" => "*/*" },
+      "a JSON request" => { "Accept" => "application/json" },
+      "an image" => { "Accept" => "image/avif,image/webp,*/*;q=0.8" }
+    }.each do |what, headers|
+      get search_path, headers: headers
+      assert_redirected_to new_session_path, what
+      assert_nil session[:return_to_after_authenticating], what
+    end
+  end
+
+  test "a deep link opened signed out is where sign-in returns to, from the address bar or a link Turbo follows" do
+    [ "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8", "text/html, application/xhtml+xml" ].each do |accept|
+      get deals_path(pipeline: "long"), headers: { "Accept" => accept }
+      assert_redirected_to new_session_path
+      post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      assert_redirected_to deals_url(pipeline: "long")
+      delete session_path
+    end
+  end
+
   test "a stale CSRF token while signed in redirects back with a message without writing; unauthenticated keeps 422" do
     previous = ActionController::Base.allow_forgery_protection
     ActionController::Base.allow_forgery_protection = true

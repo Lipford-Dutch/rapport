@@ -45,7 +45,7 @@ Press **Add an inbound webhook** and fill in:
 | **Default pipeline (for deals)** | Where a lead's deal goes. |
 | **Default tags** | Tags given to a lead's contact, beside any the lead sends. |
 | **When the contact already exists** | **Fill blank fields only** (the default): empty fields are filled and new tags added; nothing already on the contact is replaced. **Leave the contact as it is**: nothing on it changes. **Replace with what was sent**: every field sent replaces the one on the contact, notes included. |
-| **Also create a deal for each lead** | Opens a deal in the default pipeline for every lead. |
+| **Also create a deal for each lead** | Opens a deal in the default pipeline for a lead, unless its contact already has an open deal this webhook opened. |
 | **Log incoming message/notes as an activity** | Puts a new lead's message on the timeline of the deal it opened, or of the contact when no deal was opened. |
 | **Require HMAC-SHA256 signature verification** | For a service that signs its requests. A website form cannot sign, so leave it off for one. |
 
@@ -55,8 +55,19 @@ an existing contact by email (and a company by website or name), never by an
 above, the message and any value that was not saved go on the contact's
 timeline as a note, so nothing sent is lost.
 
-Each webhook in the list opens to change its default owner and **When the
-contact already exists**, then **Save settings**. A webhook without a signing
+With **Also create a deal for each lead** on, a contact has one open deal from
+a webhook at a time. The same lead sent twice, or a second inquiry while that
+deal is open, opens no other deal: the message, and any deal value sent that
+differs from the open deal, go on the contact's timeline. Once the deal is
+won, lost or archived, the contact's next lead opens a new one. Deals added by
+hand, opened by another webhook, or opened before rapport recorded which
+webhook a deal came from, do not count.
+
+The list says under **Automatic deals** whether each webhook opens deals.
+Each webhook opens to change its default owner, its default pipeline, **When
+the contact already exists** and **Also create a deal for each lead**, then
+**Save settings**. Its default tags and whether it logs messages are fixed
+when it is created. A webhook without a signing
 secret also offers **A form for your website**: an HTML form (name, email,
 phone, message) to paste into a page of your site, with **Copy**. After
 sending it, the visitor sees rapport's one-line reply; to keep them on your

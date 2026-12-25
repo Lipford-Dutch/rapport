@@ -13,6 +13,8 @@ class InboundWebhook < ApplicationRecord
   belongs_to :default_owner, class_name: "User", optional: true
   belongs_to :default_pipeline, class_name: "Pipeline", optional: true
   belongs_to :default_stage, class_name: "Stage", optional: true
+  # The deals its leads opened. They outlive it: the database clears the reference.
+  has_many :deals
 
   attr_reader :revealed_token, :revealed_signing_secret
 
