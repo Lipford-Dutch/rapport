@@ -9,7 +9,12 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.3.0 released 2026-12-21 (tag `v0.3.0`): the whole-app review of 2026-12-21
+v0.3.1 released 2026-12-24 (tag `v0.3.1`): an inbound webhook with automatic
+deals on opens no second deal while the contact has an open one it opened
+(#144), an existing webhook's settings offer automatic deals (#145), and
+signing in no longer lands on a link the pointer only rested on (#149).
+
+Before it: v0.3.0 released 2026-12-21 (tag `v0.3.0`): the whole-app review of 2026-12-21
 and its build run. 38 bugs fixed and the interface gone over screen by screen
 (issues #107 to #124 and #129, one pull request each); added in the same run:
 owners on contacts and companies, pipelines made and renamed in the app, typed

@@ -1,6 +1,6 @@
 # rapport — Build Plan
 
-Status: **v0.3.0 released** (2026-12-21); `CHANGELOG.md` lists each release
+Status: **v0.3.1 released** (2026-12-24); `CHANGELOG.md` lists each release
 since v0.1.0 (2026-12-04) and what is on `main` for the next one. M0 to M8 are
 the first version and every v1 row in §3 passes `scripts/accept.sh` on Linux
 and macOS. Work after that is planned in `docs/features/`, most recently the

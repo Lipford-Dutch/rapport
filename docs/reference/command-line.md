@@ -289,4 +289,4 @@ Runs the MCP server for AI agents. See [MCP](../MCP.md).
 bin/rapport version
 ```
 
-Prints the version, such as `rapport 0.3.0`.
+Prints the version, such as `rapport 0.3.1`.

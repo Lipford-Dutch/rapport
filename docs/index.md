@@ -76,7 +76,7 @@ computer.
 | Member | A person who signs in. Each is an owner or a member. |
 
 !!! note "Status"
-    The latest release of rapport is 0.3.0, an early one. Every feature
+    The latest release of rapport is 0.3.1, an early one. Every feature
     planned for the first version is built and passes its tests on Linux and
     macOS, but no real team has used it yet. Expect bugs, and keep backups.
     The [changelog](reference/changelog.md) lists each release.
