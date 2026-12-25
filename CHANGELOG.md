@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.1 (2026-12-24)
+
+Inbound webhooks and repeat leads (#144): with **Also create a deal for each
+lead** on, a webhook no longer opens a second deal while the contact still has
+an open one that the same webhook opened. A resent lead or a second inquiry
+goes on the contact's timeline, with any deal value that differs from the open
+deal, and the reply's `deal_id` names the open deal. Once that deal is won,
+lost or archived, the contact's next lead opens a new one. Deals added by
+hand, opened by another webhook, or opened before this version do not count.
+A payload that names a deal itself (`deal` or `deal_name`) still opens one
+each time when automatic deals are off.
+
+An existing inbound webhook's settings now offer **Also create a deal for each
+lead** and its default pipeline, and the list of inbound webhooks shows whether
+automatic deals are on (#145). Default tags and message logging are still set
+when the webhook is created.
+
+Signing in no longer lands on a page nobody opened: a link the pointer only
+rested on while signed out is not remembered as the page to return to (#149).
+
+Upgrading from 0.3.0 adds one column to deals; the database updates itself at
+the first start.
+
 ## 0.3.0 (2026-12-21)
 
 Owner-only permanent typed erase (#88): workspace owners can permanently erase
