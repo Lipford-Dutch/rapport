@@ -30,6 +30,11 @@ while the desktop app is open.
 On first launch the Local Workspace has no account yet: create the owner and
 pick a pack as in [First run](getting-started/first-run.md).
 
+The desktop app does not include libvips, the library that makes small copies
+of photos and logos, so it shows the originals. The start-up log then says
+"requires the ruby-vips gem. Please add gem…". The gem is there; it is libvips
+that is missing, and nothing needs adding.
+
 ## Local Workspace data, backups, and moving
 
 Your SQLite databases, uploaded files, and `secret_key_base` stay in the
