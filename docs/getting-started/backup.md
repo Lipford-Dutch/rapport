@@ -38,9 +38,8 @@ docker compose exec rapport rm /rails/tmp/rapport-backup.tar.gz
 A crontab line (`crontab -e` on the host) that takes a backup at 2:15 each
 night. `%` must be escaped in a crontab; change `/srv/rapport` and
 `/srv/rapport-backups` to your own folders, the second one private and outside
-the clone. Put the `PATH=` line above the job
-because cron runs with a minimal `PATH` (`/usr/bin:/bin`) that does not include
-Docker on macOS:
+the clone. Put the `PATH=` line above the job because cron runs with a minimal
+`PATH` (`/usr/bin:/bin`) that does not include Docker on macOS:
 
 ```
 PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
@@ -123,8 +122,9 @@ works:
 ```sh
 (
   set -e
-  export RAPPORT_LOCAL=1 RAPPORT_DATA="$(mktemp -d)"
-  trap 'rm -rf "$RAPPORT_DATA"' EXIT
+  check="$(mktemp -d)"
+  trap 'rm -rf "$check"' EXIT
+  export RAPPORT_LOCAL=1 RAPPORT_DATA="$check"
   bin/rapport restore ~/rapport-backups/rapport-2026-12-03.tar.gz
   bin/rapport contacts list
 )

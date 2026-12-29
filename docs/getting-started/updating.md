@@ -16,10 +16,11 @@ docker compose up -d --build
 ```
 
 The first three lines take a [backup](backup.md) and copy it to a private folder
-outside the clone, because the image build copies the clone's files. `git pull` fetches the new version, and
-`docker compose up -d --build` builds it and starts it in place of the old
-one. The container runs any new database migrations when it starts. The
-rebuild does not touch the `rapport-data` volume, where your data lives.
+outside the clone, because the image build copies the clone's files. `git pull`
+fetches the new version, and `docker compose up -d --build` builds it and
+starts it in place of the old one. The container runs any new database
+migrations when it starts. The rebuild does not touch the `rapport-data`
+volume, where your data lives.
 
 Check that it came back:
 
