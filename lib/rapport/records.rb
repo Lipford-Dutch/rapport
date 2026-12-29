@@ -177,9 +177,7 @@ module Rapport
       end
       Attributes.assign_for_update(record, kind, attrs)
       record.save!
-      # Reloading this instance clears previous_changes before an outer
-      # transaction's after_commit callback can publish the update.
-      record.class.find(record.id).to_cli_hash
+      fresh_record(record).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -189,7 +187,7 @@ module Rapport
       deal = find_record!("deal", id)
       target = resolve_stage!(deal, stage)
       deal.move_to!(target, by: user, agent_name: agent_name)
-      deal.reload.to_cli_hash
+      fresh_record(deal).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -198,7 +196,7 @@ module Rapport
       user = resolve_user(actor)
       deal = find_record!("deal", id)
       deal.advance!(by: user, agent_name: agent_name)
-      deal.reload.to_cli_hash
+      fresh_record(deal).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -207,7 +205,7 @@ module Rapport
       user = resolve_user(actor)
       deal = find_record!("deal", id)
       deal.win!(by: user, agent_name: agent_name)
-      deal.reload.to_cli_hash
+      fresh_record(deal).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -216,7 +214,7 @@ module Rapport
       user = resolve_user(actor)
       deal = find_record!("deal", id)
       deal.lose!(reason: reason, by: user, agent_name: agent_name)
-      deal.reload.to_cli_hash
+      fresh_record(deal).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -225,7 +223,7 @@ module Rapport
       user = resolve_user(actor)
       deal = find_record!("deal", id)
       deal.reopen!(by: user, agent_name: agent_name)
-      deal.reload.to_cli_hash
+      fresh_record(deal).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -234,7 +232,7 @@ module Rapport
       resolve_user(actor)
       task = find_record!("task", id)
       task.complete!
-      task.reload.to_cli_hash
+      fresh_record(task).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end
@@ -289,6 +287,12 @@ module Rapport
       raise UserNotFound.new("User is deactivated: #{user.email_address}") unless user.active?
 
       user
+    end
+
+    # Reloading the saved instance clears previous_changes before the outer
+    # transaction commits. Read the response separately so events keep the diff.
+    def fresh_record(record)
+      record.class.find(record.id)
     end
 
     def find_record!(kind, id)
