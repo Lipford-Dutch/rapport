@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+You can change a deal's owner directly on the deal page again (#194).
+
 ## 0.4.1 (2026-12-29)
 
 Webhooks and the event feed (#183): a request that changes the same record more
