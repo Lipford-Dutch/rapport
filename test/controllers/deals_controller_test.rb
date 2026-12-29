@@ -137,6 +137,27 @@ class DealsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "the inline owner editor requires an owner and saves a reassignment" do
+    deal = deals(:renewal)
+    frame = "inline_owner_id_deal_#{deal.id}"
+    get edit_deal_path(deal, field: "owner_id"), headers: { "Turbo-Frame" => frame }
+    assert_response :success
+    assert_select "turbo-frame##{frame} select#deal_owner_id[required]" do
+      assert_select "option[selected][value='#{deal.owner_id}']"
+      assert_select "option[value='#{users(:member).id}']"
+      assert_select "option[value='']", count: 0
+    end
+
+    patch deal_path(deal), params: { inline_field: "owner_id", deal: { owner_id: "" } }
+    assert_response :unprocessable_entity
+    assert_select "select#deal_owner_id[required] option[value='']"
+    assert_equal users(:owner), deal.reload.owner
+
+    patch deal_path(deal), params: { inline_field: "owner_id", deal: { owner_id: users(:member).id } }
+    assert_redirected_to deal_path(deal)
+    assert_equal users(:member), deal.reload.owner
+  end
+
   test "archive and restore" do
     deal = deals(:renewal)
     patch archive_deal_path(deal)
