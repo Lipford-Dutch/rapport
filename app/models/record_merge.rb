@@ -19,6 +19,8 @@
 #
 # All of it happens in one transaction: if any step fails nothing has moved.
 class RecordMerge
+  extend RecordLabel
+
   MODELS = { "contacts" => Contact, "companies" => Company }.freeze
 
   class Invalid < StandardError; end
@@ -42,10 +44,6 @@ class RecordMerge
 
   def self.model_for(record_type)
     MODELS.fetch(record_type.to_s) { raise Invalid, "Only contacts and companies can be merged" }
-  end
-
-  def self.label_for(record)
-    record.is_a?(Contact) ? record.full_name : record.name
   end
 
   attr_reader :survivor, :duplicate

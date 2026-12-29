@@ -4,9 +4,12 @@ module Deal::Sorting
 
   SORT_COLUMNS = %w[name contact stage value owner status lost_reason expected_close_on closed_at updated_at last_activity_at created_at].freeze
   DEFAULT_SORT = "updated_at"
+  DEFAULT_DIRECTION = "desc"
 
   included do
-    scope :sorted_by, ->(column, direction = "desc") {
+    extend RecordSorting
+
+    scope :sorted_by, ->(column, direction = DEFAULT_DIRECTION) {
       col = sort_column(column)
       dir = sort_direction(direction).to_sym
       if (key = custom_sort_key(col))
@@ -27,19 +30,5 @@ module Deal::Sorting
         end
       end
     }
-  end
-
-  class_methods do
-    def sort_column(column)
-      col = column.to_s
-      return col if SORT_COLUMNS.include?(col)
-      return "custom:#{custom_sort_key(col)}" if custom_sort_key(col)
-
-      DEFAULT_SORT
-    end
-
-    def sort_direction(direction)
-      direction.to_s.downcase == "asc" ? "asc" : "desc"
-    end
   end
 end

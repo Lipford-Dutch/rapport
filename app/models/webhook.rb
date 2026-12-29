@@ -93,21 +93,12 @@ class Webhook < ApplicationRecord
   end
 
   def record_delivery_result!(result)
-    if result.success
-      update!(
-        last_delivered_at: Time.current,
-        last_status_code: result.status_code,
-        last_error: nil,
-        consecutive_failures: 0
-      )
-    else
-      update!(
-        last_delivered_at: Time.current,
-        last_status_code: result.status_code,
-        last_error: result.error_message,
-        consecutive_failures: consecutive_failures + 1
-      )
-    end
+    update!(
+      last_delivered_at: Time.current,
+      last_status_code: result.status_code,
+      last_error: result.success ? nil : result.error_message,
+      consecutive_failures: result.success ? 0 : consecutive_failures + 1
+    )
   end
 
   private

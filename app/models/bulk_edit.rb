@@ -7,6 +7,8 @@
 # stage, a stage must belong to the deal's pipeline). A record a rule refuses
 # is skipped with the reason; the others are still changed.
 class BulkEdit
+  extend RecordLabel
+
   MAX_RECORDS = 200
 
   MODELS = { "contacts" => Contact, "companies" => Company, "deals" => Deal }.freeze
@@ -56,13 +58,6 @@ class BulkEdit
         { "add_tag" => "tagged", "remove_tag" => "without the tag", "archive" => "archived", "restore" => "active",
           "change_owner" => "with that owner", "move_stage" => "in that stage" }.fetch(action)
       end
-  end
-
-  def self.label_for(record)
-    case record
-    when Contact then record.full_name
-    else record.name
-    end
   end
 
   attr_reader :record_type, :action

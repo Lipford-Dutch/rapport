@@ -4,6 +4,7 @@
 # itself when a deal is won or lost. Schedules are archived, never deleted.
 class TaskSchedule < ApplicationRecord
   include Archivable
+  include AssignsKeyFromName
 
   START_TRIGGERS = %w[manual on_won on_lost].freeze
   # What a schedule's tasks may be about.
@@ -20,7 +21,7 @@ class TaskSchedule < ApplicationRecord
   normalizes :start_trigger, with: ->(v) { v.to_s.strip.downcase }
   normalizes :pack_name, with: ->(v) { v.to_s.strip.downcase.presence }
 
-  before_validation :assign_key, on: :create
+  before_validation(on: :create) { assign_key("schedule") }
   before_validation :normalize_steps
 
   validates :key, presence: true, uniqueness: true, format: { with: KEY_FORMAT }
@@ -98,22 +99,6 @@ class TaskSchedule < ApplicationRecord
   private
     def subject_label(subject)
       subject.respond_to?(:full_name) ? subject.full_name : subject.name
-    end
-
-    # A schedule made in the app gets a stable key from its name.
-    def assign_key
-      return if key.present?
-
-      base = name.to_s.parameterize(separator: "_").first(SHORT_TEXT_MAX - 10)
-      base = "schedule_#{base}" unless base.match?(/\A[a-z]/)
-      base = base.delete_suffix("_")
-      candidate = base
-      suffix = 1
-      while self.class.exists?(key: candidate)
-        suffix += 1
-        candidate = "#{base}_#{suffix}"
-      end
-      self.key = candidate
     end
 
     # Steps from a form arrive as strings: a whole-number day becomes an
