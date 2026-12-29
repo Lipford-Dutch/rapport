@@ -10,19 +10,19 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   test "create signs in an active user" do
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
     assert_redirected_to root_url
-    assert cookies[:rapport_session_id].present?
+    assert cookies[:rapport_sign_in].present?
   end
 
   test "create rejects invalid credentials" do
     post session_path, params: { email_address: users(:owner).email_address, password: "wrongpassword" }
     assert_redirected_to new_session_path
-    assert cookies[:rapport_session_id].blank?
+    assert cookies[:rapport_sign_in].blank?
   end
 
   test "create rejects deactivated user" do
     post session_path, params: { email_address: users(:deactivated_member).email_address, password: "password123" }
     assert_redirected_to new_session_path
-    assert cookies[:rapport_session_id].blank?
+    assert cookies[:rapport_sign_in].blank?
   end
 
   test "deactivating a signed-in user invalidates their session" do
@@ -40,14 +40,26 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(users(:owner))
     delete session_path
     assert_redirected_to new_session_path
-    assert cookies[:rapport_session_id].blank?
+    assert cookies[:rapport_sign_in].blank?
+  end
+
+  test "signing out ends the session, so its saved cookie opens nothing" do
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+    saved = cookies[:rapport_sign_in]
+    session = users(:owner).sessions.last
+    delete session_path
+    assert_not Session.exists?(session.id)
+
+    cookies[:rapport_sign_in] = saved
+    get contacts_path
+    assert_redirected_to new_session_path
   end
 
   test "the session cookie is HttpOnly and SameSite=Lax" do
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
     cookie = Array(response.headers["set-cookie"]).join("\n").downcase
-    assert_match(/rapport_session_id=[^\n]*httponly/, cookie)
-    assert_match(/rapport_session_id=[^\n]*samesite=lax/, cookie)
+    assert_match(/rapport_sign_in=[^\n]*httponly/, cookie)
+    assert_match(/rapport_sign_in=[^\n]*samesite=lax/, cookie)
   end
 
   # The test cache is a null store; count in memory here. accept.sh checks the
@@ -63,7 +75,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
     assert_response :too_many_requests
     assert_select "[role=alert]", /Too many sign-in attempts/
-    assert cookies[:rapport_session_id].blank?
+    assert cookies[:rapport_sign_in].blank?
   ensure
     limiter.singleton_class.remove_method(:increment)
   end
@@ -241,32 +253,45 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(stale_dir) if stale_dir&.exist?
   end
 
-  # The names other apps on localhost use too. A cookie one of them signed
-  # reads as nothing here, and is theirs to keep.
-  def sign_in_with_legacy_cookie(session)
-    jar = ActionDispatch::TestRequest.create.cookie_jar
-    jar.signed[:session_id] = session.id
-    cookies["session_id"] = jar[:session_id]
+  test "a cookie from before this version signs nobody in, under either name, and signing in works again" do
+    session = users(:owner).sessions.create!
+    [ [ "session_id", session.id ], [ "rapport_session_id", session.id ], [ "rapport_session_id", session.id.to_s ],
+      [ "session_id", session.cookie_value ], [ "rapport_session_id", session.cookie_value ] ].each do |name, value|
+      reset!
+      cookies[name] = signed_cookie(name, value)
+      get contacts_path
+      assert_redirected_to new_session_path, name
+      get new_session_path
+      assert_response :success, "the sign-in page itself, not another redirect"
+      post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      assert_redirected_to contacts_url
+      follow_redirect!
+      assert_response :success
+    end
   end
 
-  test "logout clears both cookies when Rapport signed both" do
+  test "signing in and using the session write the cookie under its own name only" do
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
-    sign_in_with_legacy_cookie(users(:member).sessions.create!)
-    delete session_path
-    assert cookies["session_id"].blank?
-    assert cookies["rapport_session_id"].blank?
-    get contacts_path
-    assert_redirected_to new_session_path
-  end
-
-  test "a browser signed in before the cookie was renamed stays signed in, under the new name" do
-    session = users(:owner).sessions.create!(updated_at: 90.days.ago)
-    sign_in_with_legacy_cookie(session)
-
+    names = written_cookies
+    travel 2.hours
     get contacts_path
     assert_response :success
-    assert cookies["session_id"].blank?
-    assert cookies["rapport_session_id"].present?
+    names += written_cookies
+    assert_equal 2, names.count("rapport_sign_in")
+    assert_empty names & %w[ session_id rapport_session_id ]
+  end
+
+  test "a cookie needs the session's own secret" do
+    session = users(:owner).sessions.create!
+    other = users(:member).sessions.create!
+    [ "", "wrong", session.secret_digest, other.secret, nil ].each do |secret|
+      cookies["rapport_sign_in"] = signed_cookie("rapport_sign_in", [ session.id, secret ])
+      get contacts_path
+      assert_redirected_to new_session_path, secret.inspect
+    end
+    assert Session.exists?(session.id), "a wrong secret ends nobody's session"
+
+    cookies["rapport_sign_in"] = signed_cookie("rapport_sign_in", session.cookie_value)
     get contacts_path
     assert_response :success
   end
@@ -285,15 +310,15 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
   test "a session lasts 30 days from its last use" do
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
-    assert_match(/rapport_session_id=[^\n]*expires=#{30.days.from_now.utc.strftime("%a, %d %b %Y")}/, Array(response.headers["set-cookie"]).join("\n"))
+    assert_match(/rapport_sign_in=[^\n]*expires=#{30.days.from_now.utc.strftime("%a, %d %b %Y")}/, Array(response.headers["set-cookie"]).join("\n"))
     get contacts_path
-    assert_no_match(/rapport_session_id/, Array(response.headers["set-cookie"]).join("\n"), "not rewritten on every page")
+    assert_no_match(/rapport_sign_in/, Array(response.headers["set-cookie"]).join("\n"), "not rewritten on every page")
 
     2.times do
       travel 29.days
       get contacts_path
       assert_response :success
-      assert_match(/rapport_session_id/, Array(response.headers["set-cookie"]).join("\n"))
+      assert_match(/rapport_sign_in/, Array(response.headers["set-cookie"]).join("\n"))
     end
 
     travel 31.days
@@ -309,4 +334,13 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
     assert_not Session.exists?(session.id)
   end
+
+  private
+    def written_cookies = Array(response.headers["set-cookie"]).flat_map(&:lines).map { |line| line[/\A[^=]+/] }
+
+    def signed_cookie(name, value)
+      jar = ActionDispatch::TestRequest.create.cookie_jar
+      jar.signed[name] = value
+      jar[name]
+    end
 end

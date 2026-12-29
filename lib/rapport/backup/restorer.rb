@@ -87,8 +87,8 @@ module Rapport
           raise Invalid, "cannot pause outbound webhooks and connections: #{e.message}"
         end
 
-        # The sign-in cookie names a session by id, so an id given out before
-        # must never name a session made after. Everyone signs in again
+        # A session id given out before never names a session made after.
+        # Everyone signs in again
         # (--keep-connections or not), and the ids go on from a random point: a
         # new machine cannot know which ids the lost one gave out, and one
         # archive can be restored twice. Done before the swap, so nothing that

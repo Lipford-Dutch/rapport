@@ -25,6 +25,14 @@ Long text fields still show formatting such as bold, lists and links, but a
 `class` written in the text is no longer used when the text is shown. The
 stored text is unchanged.
 
+**Updating signs everyone out once.** Each session now carries a secret of its
+own, and sign-in cookies from before this version are no longer accepted. Sign
+in again with the same password. API tokens keep working.
+
+To go back to the version you had after this update, restore the backup you
+took before it, and only then start the old version. Do not start the old
+version on the updated data. The update guide has the steps in order.
+
 ## 0.4.1 (2026-12-29)
 
 Webhooks and the event feed (#183): a request that changes the same record more

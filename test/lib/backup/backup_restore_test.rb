@@ -285,8 +285,6 @@ class BackupRestoreTest < ActiveSupport::TestCase
     assert_equal [ [ "active" ], [ "paused" ], [ "revoked" ] ], rows
   end
 
-  # The sign-in cookie holds a session id, so an id must never mean another
-  # person's session after a restore.
   test "restores of one archive end every session and never repeat a session id, whatever the clock says" do
     create_sessions(2)
     archive = backup
@@ -329,9 +327,11 @@ class BackupRestoreTest < ActiveSupport::TestCase
 
   # Rails rebuilds a SQLite table to alter it, which resets its id counter. A
   # migration that alters sessions would undo what the restore did before it.
+  # AddSecretDigestToSessions does not: test/migrations checks that.
   test "no migration rebuilds the sessions table" do
     touching = Rails.root.glob("db/migrate/*.rb").select { |file| file.read.match?(/\bsessions\b/) }
-    assert_equal [ "20261203233657_create_sessions.rb" ], touching.map { |file| file.basename.to_s },
+    assert_equal %w[20261203233657_create_sessions.rb 20261229210000_add_secret_digest_to_sessions.rb],
+      touching.map { |file| file.basename.to_s }.sort,
       "set the session id counter again after this migration, see Restorer#end_sessions"
   end
 

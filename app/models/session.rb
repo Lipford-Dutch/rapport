@@ -1,34 +1,39 @@
 # One signed-in browser. updated_at is when it was last used (to the hour):
 # a session unused for LIFETIME is over, and using it starts that time again.
+# Its cookie holds the id and a secret of its own, which starts with a letter;
+# only a digest of the secret is kept here.
 class Session < ApplicationRecord
   LIFETIME = 30.days
   REFRESH_EVERY = 1.hour
-  COOKIE = :rapport_session_id
-  # The name before v0.3, which other apps on the same host also use. Read for
-  # one release so nobody is signed out by the update; then remove it.
-  LEGACY_COOKIE = :session_id
+  COOKIE = :rapport_sign_in
 
   belongs_to :user
 
+  attr_reader :secret # known only to the object that made the session
+
+  before_validation(on: :create) do
+    @secret = SecureRandom.alphanumeric(1, chars: [ *"a".."z" ]) + SecureRandom.base58(32)
+    self.secret_digest = self.class.digest(@secret)
+  end
+
   scope :live, -> { where(updated_at: LIFETIME.ago..) }
 
-  # [session, cookie name] from a signed cookie jar, or nil. A legacy cookie
-  # counts only when this app signed it, and whatever its age: sessions made
-  # before the limit never recorded when they were last used.
-  def self.from_cookies(signed)
-    if (session = lookup(signed[COOKIE]))
-      return [ session, COOKIE ] unless session.expired?
+  def self.digest(secret) = OpenSSL::Digest::SHA256.hexdigest(secret)
 
-      session.destroy
-    end
-    session = lookup(signed[LEGACY_COOKIE])
-    [ session, LEGACY_COOKIE ] if session
+  # The session a signed cookie's value opens, or nil. One that is over, or
+  # whose member is no longer active, is removed.
+  def self.resume(cookie_value)
+    return unless cookie_value in [ Integer => id, String => secret ]
+
+    session = includes(:user).find_by(id: id)
+    return unless session && ActiveSupport::SecurityUtils.secure_compare(session.secret_digest, digest(secret))
+    return session if session.user.active? && !session.expired?
+
+    session.destroy
+    nil
   end
 
-  def self.lookup(id)
-    includes(:user).find_by(id: id) if id
-  end
-  private_class_method :lookup
+  def cookie_value = [ id, secret ]
 
   def expired?
     updated_at < LIFETIME.ago
