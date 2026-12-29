@@ -16,6 +16,7 @@ permissions:
 
 env:
   RELEASE_TAG: ${{ inputs.release_tag || (github.event_name == 'push' && github.ref_name) || '' }}
+  TAURI_CLI_VERSION: "2.13.0" # Match tauri in desktop/src-tauri/Cargo.lock
   PORTABLE_RUBY_VERSION: "3.4.5"
   PORTABLE_RUBY_MACOS_SHA256: "20fa657858e44a4b39171d6e4111f8a9716eb62a78ebbd1491d94f90bb7b830a"
   PORTABLE_RUBY_LINUX_SHA256: "5ea0e3a30feef0743da5a2924c8a71baead1b9f1d571afbd675bc556e59705f5"
@@ -48,37 +49,65 @@ jobs:
             exit 1
           fi
 
+  acceptance:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
+        with:
+          bundler-cache: true
+      - name: Install libvips
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips
+      - name: Run Rails acceptance
+        run: bash scripts/accept.sh
+
+  desktop-tests:
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Test the desktop shell
+        run: cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
+
   build-macos:
-    needs: preflight
+    needs: [preflight, acceptance, desktop-tests]
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Setup MSYS2 Ruby DevKit toolchain for native gems
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
           bundler-cache: false
 
-      - name: Cache Cargo & Tauri CLI
-        uses: actions/cache@v4
+      - name: Cache Cargo dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ~/.cargo/bin/cargo-tauri
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: rapport-tauri-macos-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+          key: rapport-tauri-macos-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli
-        run: |
-          if ! command -v cargo-tauri >/dev/null 2>&1; then
-            cargo install tauri-cli --version "^2" --locked
-          fi
+        run: npm install -g @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
         env:
@@ -130,7 +159,7 @@ jobs:
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
           rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
-          cargo tauri build --bundles app
+          tauri build --bundles app -- --locked
 
       - name: Check the app and bundled server for external libraries
         run: ruby scripts/desktop-links.rb desktop/src-tauri/target/release/bundle/macos/Rapport.app
@@ -278,13 +307,13 @@ jobs:
           fi
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-macos
           path: dist/*
 
   build-windows:
-    needs: preflight
+    needs: [preflight, acceptance, desktop-tests]
     runs-on: windows-latest
     env:
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -292,30 +321,28 @@ jobs:
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Setup MSYS2 Ruby DevKit toolchain for native gems
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
           bundler-cache: false
 
-      - name: Cache Cargo & Tauri CLI
-        uses: actions/cache@v4
+      - name: Cache Cargo dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ~/.cargo/bin/cargo-tauri.exe
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: rapport-tauri-windows-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+          key: rapport-tauri-windows-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
-      - name: Install tauri-cli (prebuilt)
-        shell: pwsh
-        run: npm install -g @tauri-apps/cli@2
+      - name: Install tauri-cli
+        run: npm install -g @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
         env:
@@ -391,7 +418,8 @@ jobs:
           }
           Clear-ReadOnly "src-tauri\resources"
           Clear-ReadOnly "src-tauri\target\release"
-          tauri build --bundles nsis
+          # PowerShell consumes -- when invoking npm's .ps1 shim.
+          tauri.cmd build --bundles nsis -- --locked
 
       - name: Check the app and bundled server for absolute DLL imports
         run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop.exe
@@ -418,7 +446,7 @@ jobs:
 
       - name: Sign Windows installer with Azure Artifact Signing
         if: steps.check-azure.outputs.enabled == 'true'
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
         with:
           endpoint: "${{ secrets.AZURE_SIGNING_ENDPOINT || 'https://eus.codesigning.azure.net/' }}"
           trusted-signing-account-name: "${{ secrets.AZURE_SIGNING_ACCOUNT || 'kodade-signing' }}"
@@ -455,17 +483,17 @@ jobs:
           }
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-windows
           path: dist/*
 
   build-linux:
-    needs: preflight
+    needs: [preflight, acceptance, desktop-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Linux Tauri dependencies
         run: |
@@ -473,29 +501,25 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Setup MSYS2 Ruby DevKit toolchain for native gems
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
           bundler-cache: false
 
-      - name: Cache Cargo & Tauri CLI
-        uses: actions/cache@v4
+      - name: Cache Cargo dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ~/.cargo/bin/cargo-tauri
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: rapport-tauri-linux-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+          key: rapport-tauri-linux-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli
-        run: |
-          if ! command -v cargo-tauri >/dev/null 2>&1; then
-            cargo install tauri-cli --version "^2" --locked
-          fi
+        run: npm install -g @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
         env:
@@ -553,7 +577,7 @@ jobs:
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
           rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
-          cargo tauri build --bundles deb,appimage
+          tauri build --bundles deb,appimage -- --locked
 
       - name: Check the app and bundled server for external libraries
         run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop
@@ -579,7 +603,7 @@ jobs:
           fi
 
       - name: Upload Linux artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-linux
           path: dist/*
