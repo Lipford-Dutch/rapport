@@ -1,24 +1,55 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-29)
 
-The daily job deletes the responses kept for `Idempotency-Key` replays once
-they expire, after 24 hours. Until now they stayed in the database for good.
+Check two things before you update:
+
+- With Docker, `.env` now sets `RAPPORT_PUBLIC_DISCOVERY`,
+  `RAPPORT_API_RATE_LIMIT`, `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`,
+  `RAPPORT_EVENT_RETENTION_DAYS` and `RAPPORT_ALLOW_LOCAL_WEBHOOKS` (#158).
+  `compose.yml` did not pass them to the container, so they had no effect. A
+  value that was ignored applies from the next start.
+- Outbound webhooks and connected apps never call a link-local or cloud
+  metadata address, even with `RAPPORT_ALLOW_LOCAL_WEBHOOKS=1` or **Allow
+  private addresses** on; those are for loopback, private and Tailscale
+  addresses. IPv6 ranges that lead to an IPv4 address (NAT64, 6to4, Teredo) are
+  refused as well, so a webhook that used one stops being delivered (#156).
+
+API clients and webhooks receive events that used to be lost (#159, #174). An
+upsert that changed an existing contact, company or deal, over REST or MCP,
+sent no `.updated` event. A bulk request with `atomic: true` sent none for
+updates, deal moves, wins, losses and reopenings, archiving and restoring,
+completed, reopened and rescheduled tasks, or pinned activities. They now
+arrive once the whole request is saved, and none do if it fails. Several
+changes to the same record in one atomic request still send only the last
+change's events.
+
+Two copies of a lead from someone new, arriving at the same moment, make one
+contact and, with automatic deals on, one deal (#159). A lead refused because
+its contact is not valid no longer leaves a new company behind.
 
 A restore signs everyone out: sessions in the backup are not brought back, and
-a browser that was signed in before the restore has to sign in again.
+a browser that was signed in before the restore has to sign in again. Session
+ids start from a new random point instead of counting up from the backup, so
+an old sign-in cookie cannot open someone else's session (#155).
 
-Outbound webhooks and connected apps never call a link-local or cloud metadata
-address, even with `RAPPORT_ALLOW_LOCAL_WEBHOOKS=1` or **Allow private
-addresses** on; those are for loopback, private and Tailscale addresses. More
-IPv6 ranges that lead to an IPv4 address are refused as well.
+The daily job deletes the responses kept for `Idempotency-Key` replays once
+they expire, after 24 hours. Until now they stayed in the database for good
+(#157).
 
-With Docker, `.env` now sets `RAPPORT_PUBLIC_DISCOVERY`,
-`RAPPORT_API_RATE_LIMIT`, `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`,
-`RAPPORT_EVENT_RETENTION_DAYS` and `RAPPORT_ALLOW_LOCAL_WEBHOOKS`.
-`compose.yml` did not pass them to the container, so they had no effect. Check
-your `.env` before updating: a value that was ignored applies from the next
-start.
+Screens: the list of inbound webhooks no longer scrolls sideways (#162), the
+value hint in the saved-view form is no longer cut off (#163), and a long email
+address on a contact breaks after the @ rather than inside the domain (#164).
+
+Six gems are updated for 14 security advisories: action_text-trix, Bootsnap,
+Crass, Nokogiri, RDoc and rubyzip (#165).
+
+Desktop installers for a release are built only when the Apple and Azure
+signing credentials are present, and an unsigned Mac or Windows installer is
+never published (#161).
+
+Upgrading from 0.3.1 changes no database tables. Updating does not sign anyone
+out; only a restore does.
 
 ## 0.3.1 (2026-12-24)
 
