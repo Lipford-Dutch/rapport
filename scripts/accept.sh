@@ -65,10 +65,11 @@ check_golden() {
   diff -u "test/golden/$name.json" "$scratch/$name.json"
 }
 
-# Waits for /up on the given port; prints the log and fails if it never answers.
+# Waits for /up: wait_for_up PORT LOG ATTEMPTS, half a second apart.
+# Prints the log and fails if it never answers.
 wait_for_up() {
   i=0
-  while [ "$i" -lt 120 ]; do
+  while [ "$i" -lt "$3" ]; do
     if curl -sf "http://127.0.0.1:$1/up" > /dev/null 2>&1; then
       return 0
     fi
@@ -192,7 +193,7 @@ server_pidfile="$scratch/server.pid"
 bin/rails server -b 127.0.0.1 -p "$port" -P "$server_pidfile" > "$scratch/server.log" 2>&1 &
 server_pid="$!"
 
-wait_for_up "$port" "$scratch/server.log"
+wait_for_up "$port" "$scratch/server.log" 60
 
 status="$(curl -s -o /dev/null -w '%{http_code}' -D "$scratch/headers" "http://127.0.0.1:$port/contacts")"
 if [ "$status" != "302" ]; then
@@ -273,7 +274,7 @@ RAILS_ENV=production RAPPORT_DATA="$prod_data" RAPPORT_HOSTS=crm.example.test \
   SECRET_KEY_BASE="$(printf 'accept%.0s' 1 2 3 4 5 6 7 8)" \
   bin/rails server -b 127.0.0.1 -p "$prod_port" -P "$server_pidfile" > "$scratch/prod.log" 2>&1 &
 server_pid="$!"
-wait_for_up "$prod_port" "$scratch/prod.log"
+wait_for_up "$prod_port" "$scratch/prod.log" 120
 prod_url="http://127.0.0.1:$prod_port"
 
 host_status="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example.test' "$prod_url/session/new")"
