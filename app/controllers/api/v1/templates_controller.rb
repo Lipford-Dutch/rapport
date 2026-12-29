@@ -5,12 +5,12 @@ module Api
 
       def index
         scope = parse_boolean(params[:include_all]) ? MessageTemplate.ordered : MessageTemplate.active.ordered
-        render json: { data: scope.map { |t| serialize_template(t) } }
+        render json: { data: scope.map { |t| Rapport::Records.template_hash(t) } }
       end
 
       def show
         template = Rapport::Records.find_template!(params[:id])
-        render json: { data: serialize_template(template) }
+        render json: { data: Rapport::Records.template_hash(template) }
       end
 
       def render_template
@@ -23,21 +23,6 @@ module Api
         )
         render json: { data: result }
       end
-
-      private
-        def serialize_template(template)
-          {
-            id: template.id,
-            key: template.key,
-            name: template.name,
-            kind: template.kind,
-            activity_kind: template.activity_kind,
-            subject: template.subject,
-            body: template.body,
-            pack_name: template.pack_name,
-            archived_at: template.archived_at&.utc&.iso8601
-          }
-        end
     end
   end
 end

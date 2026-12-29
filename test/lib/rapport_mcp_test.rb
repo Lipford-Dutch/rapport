@@ -475,6 +475,15 @@ class RapportMcpTest < ActiveSupport::TestCase
     assert_equal %w[Standard Preferred Enterprise], tier[:enum]
   end
 
+  test "describe_fields omits only the pack name from each schema pipeline" do
+    tools = Rapport::Mcp::Server.build(actor: users(:owner)).tools
+    schema = JSON.parse(tools["describe_schema"].call.content.first[:text])
+    fields = JSON.parse(tools["describe_fields"].call.content.first[:text])
+    assert schema.fetch("pipelines").first.key?("pack_name")
+    assert_equal schema["pipelines"].map { |p| p.except("pack_name") }, fields.fetch("pipelines")
+    assert_equal %w[id key name kind subject pack_name], schema.fetch("templates").first.keys
+  end
+
   test "schema and list_records share the acting member's view scope" do
     view = SavedView.create!(record_type: "Contact", name: "My shortlist", created_by: users(:member))
     [ nil, users(:owner), users(:member) ].each do |actor|

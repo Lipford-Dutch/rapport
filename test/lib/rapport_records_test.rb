@@ -198,6 +198,17 @@ class RapportRecordsTest < ActiveSupport::TestCase
     assert_not_includes keys, "legacy_code"
   end
 
+  test "company upsert tries external ID, then website, then name unless a field is explicit" do
+    attrs = { "external_id" => "comp-northstar", "website" => "https://www.harborbooks.example/", "name" => "Northstar Supply" }
+    assert_equal companies(:northstar), Rapport::Records.find_upsert_match("company", attrs)
+    attrs.delete("external_id")
+    assert_equal companies(:harbor), Rapport::Records.find_upsert_match("company", attrs)
+    assert_equal companies(:northstar), Rapport::Records.find_upsert_match("company", attrs, match_by: "name")
+    attrs["website"] = "https://unmatched.example"
+    assert_equal companies(:northstar), Rapport::Records.find_upsert_match("company", attrs)
+    assert_nil Rapport::Records.find_upsert_match("company", attrs, match_by: "website")
+  end
+
   test "writes reject unknown, non-settable, unknown custom, and retired custom keys without mutating" do
     assert_no_difference "Contact.count" do
       err = assert_raises(Rapport::Records::ValidationError) do

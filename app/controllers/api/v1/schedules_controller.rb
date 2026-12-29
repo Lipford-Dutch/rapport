@@ -3,12 +3,12 @@ module Api
     class SchedulesController < BaseController
       def index
         scope = parse_boolean(params[:include_all]) ? TaskSchedule.ordered : TaskSchedule.active.ordered
-        render json: { data: scope.map { |s| serialize_schedule(s) } }
+        render json: { data: scope.map { |s| Rapport::Records.schedule_hash(s) } }
       end
 
       def show
         schedule = Rapport::Records.find_schedule!(params[:id])
-        render json: { data: serialize_schedule(schedule) }
+        render json: { data: Rapport::Records.schedule_hash(schedule) }
       end
 
       def start
@@ -24,19 +24,6 @@ module Api
         )
         render json: { data: run }, status: :created
       end
-
-      private
-        def serialize_schedule(schedule)
-          {
-            id: schedule.id,
-            key: schedule.key,
-            name: schedule.name,
-            start_trigger: schedule.start_trigger,
-            steps: schedule.step_list,
-            pack_name: schedule.pack_name,
-            archived_at: schedule.archived_at&.utc&.iso8601
-          }
-        end
     end
   end
 end
