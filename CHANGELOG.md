@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.4.1 (2026-12-29)
+
+Webhooks and the event feed (#183): a request that changes the same record more
+than once, such as a bulk request with `atomic: true` that moves a deal twice,
+now sends the events for every change, in order, each with the values and the
+member at that point. Before, only the last change's events were sent, and
+sometimes none: winning a deal and then saving it unchanged sent nothing. A
+receiver can get more events for such a request than it did; requests that
+change a record once are the same as before. Connected apps get each stage a
+deal moved through as well.
+
+Installing a pack with its sample data sends no events or webhook deliveries
+for the sample records (#182, #183).
+
+Signing in or opening an import no longer fails when another request removes an
+expired upload at the same moment (#186).
+
+Docker images leave out any `*.tar.gz` file in the rapport folder, so a backup
+left there is no longer copied in. The backup, update and restore steps in the
+docs now keep backups in `~/rapport-backups`, outside the folder. An image
+built earlier still contains the backup it was built with; delete it (#190).
+
+Unused code, icons and the Jbuilder gem are removed (#166, #171, #173, #175,
+#178, #179). The screens, REST API, MCP tools and command line work as before.
+
+Upgrading from 0.4.0 changes no database tables or settings.
+
 ## 0.4.0 (2026-12-29)
 
 Check three things before you update:

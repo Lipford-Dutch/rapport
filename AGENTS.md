@@ -9,16 +9,16 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.4.0 released 2026-12-29 (tag `v0.4.0`): events from upserts and atomic bulk
+v0.4.1 released 2026-12-29 (tag `v0.4.1`): every change to a record sends its own
+events, in order (#183), pack samples send none (#182), an import sweep race is
+fixed (#186), Docker images leave out `*.tar.gz` backups (#190), and unused code
+is removed.
+
+Before it: v0.4.0 released 2026-12-29 (tag `v0.4.0`): events from upserts and atomic bulk
 requests are no longer lost (#159, #174), simultaneous copies of a new lead make
 one contact and deal (#159), a restore ends every session (#155), cloud metadata
 addresses are always refused (#156), Docker Compose passes every documented
 setting (#158), and desktop releases require signing (#161).
-
-Before it: v0.3.1 released 2026-12-24 (tag `v0.3.1`): an inbound webhook with automatic
-deals on opens no second deal while the contact has an open one it opened
-(#144), an existing webhook's settings offer automatic deals (#145), and
-signing in no longer lands on a link the pointer only rested on (#149).
 
 `CHANGELOG.md` has every earlier release; replace this section at a release,
 do not add to it. `docs/PLAN.md` is the plan and issues #1 to #9 are M0 to M8.
