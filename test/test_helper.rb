@@ -3,8 +3,14 @@ ENV["RAPPORT_TIME_ZONE"] ||= "UTC"
 ENV["RAPPORT_CONFIG"] ||= File::NULL
 require_relative "../config/environment"
 require "rails/test_help"
+require "tmpdir"
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/link_test_helper"
+
+# Even a sign-in sweeps imports. Give each fork its own uploads for this run.
+imports = Pathname.new(Dir.mktmpdir("rapport-test-imports"))
+Rapport::Importer::Upload.define_singleton_method(:root) { imports.join(Process.pid.to_s) }
+Minitest.after_run { FileUtils.remove_entry(imports) }
 
 module ActiveSupport
   class TestCase
