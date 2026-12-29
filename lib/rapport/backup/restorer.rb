@@ -51,6 +51,7 @@ module Rapport
             check_schema!(manifest, File.join(staging, DATABASE))
             refuse_overwrite! if @location.database? && !@force
             pause_webhooks(File.join(staging, DATABASE)) unless @keep_connections
+            end_sessions(File.join(staging, DATABASE))
             safety = safety_copy if @location.database?
             before = Sequences.high_water(@location.database)
             @database.disconnect
@@ -80,6 +81,18 @@ module Rapport
           end
         rescue SQLite3::Exception => e
           raise Invalid, "cannot pause outbound webhooks and connections: #{e.message}"
+        end
+
+        # The sign-in cookie names a session by id, and ids given out since the
+        # backup would name someone else's session in the restored data. Everyone
+        # signs in again, --keep-connections or not. Done before the swap, so a
+        # failed migration leaves no session; Sequences then moves the ids on.
+        def end_sessions(path)
+          SQLite3::Database.new(path) do |db|
+            db.execute("DELETE FROM sessions") if table?(db, "sessions")
+          end
+        rescue SQLite3::Exception => e
+          raise Invalid, "cannot end the backup's sign-in sessions: #{e.message}"
         end
 
         def table?(db, name)

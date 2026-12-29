@@ -97,6 +97,7 @@ restore into another.
 
 After a restore:
 
+- Everyone is signed out, on every browser, and signs in again.
 - New event ids continue past every id the data folder had used before, and
   the [events feed](../API.md) starts a new epoch, so an API client that polls
   it never mistakes a new event for one it has seen.

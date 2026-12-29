@@ -89,6 +89,21 @@ class RestoreSafetyCliTest < ActiveSupport::TestCase
     assert_operator result["epoch"].to_i, :>, 5
   end
 
+  test "a cookie from before a restore signs nobody in, whoever signs in next" do
+    old_ids = rails_runner(<<~RUBY).lines.last.split.map(&:to_i)
+      other = User.create!(name: "Other", email_address: "other@example.com", password: "secret-pass-2", role: "member")
+      puts Array.new(3) { other.sessions.create!.id }.join(" ")
+    RUBY
+    _out, err, code = run_child("bin/rapport", "restore", @archive, "--force")
+    assert_equal 0, code, err
+
+    found = rails_runner(<<~RUBY).lines.last.strip
+      3.times { User.first.sessions.create! }
+      puts #{old_ids.inspect}.filter_map { |id| Session.from_cookies({ Session::COOKIE => id }) }.size
+    RUBY
+    assert_equal "0", found
+  end
+
   test "a restore lists the API tokens and inbound webhooks it brought back" do
     rails_runner(<<~RUBY)
       ApiToken.generate_for!(user: User.first, name: "Zapier")

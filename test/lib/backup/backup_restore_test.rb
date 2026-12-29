@@ -284,4 +284,50 @@ class BackupRestoreTest < ActiveSupport::TestCase
     rows = with_db { |db| db.execute("SELECT status FROM link_connections ORDER BY id") }
     assert_equal [ [ "active" ], [ "paused" ], [ "revoked" ] ], rows
   end
+
+  # The sign-in cookie holds a session id, so an id must never mean another
+  # person's session after a restore.
+  test "restore ends every session, and new session ids are past every id either copy handed out" do
+    with_db do |db|
+      db.execute_batch(<<~SQL)
+        CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER);
+        INSERT INTO sessions (user_id) VALUES (1), (2);
+      SQL
+    end
+    archive = backup
+    far_ahead = Time.now.to_i + 1_000_000
+    with_db { |db| db.execute("INSERT INTO sessions (id, user_id) VALUES (?, 3)", [ far_ahead ]) }
+
+    [ false, true ].each do |keep_connections|
+      Rapport::Backup::Restorer.restore(@location, archive, force: true, keep_connections: keep_connections,
+        database: FakeDatabase.new, app_schema_version: SCHEMA_VERSION)
+      assert_equal 0, with_db { |db| db.get_first_value("SELECT COUNT(*) FROM sessions") }
+      assert_operator next_session_id, :>, far_ahead
+    end
+
+    # A new machine knows nothing of the ids the lost one gave out after the
+    # backup, so the ids start from the clock.
+    FileUtils.rm_rf(Dir.glob("#{@data}/*"))
+    started = Time.now.to_i
+    restore(archive)
+    assert_operator next_session_id, :>, started
+  end
+
+  test "sessions are gone even when the restore stops at the migrations" do
+    with_db { |db| db.execute_batch("CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER); INSERT INTO sessions (user_id) VALUES (1);") }
+    archive = backup
+    database = FakeDatabase.new
+    database.define_singleton_method(:prepare) { raise "migration failed" }
+
+    assert_raises(RuntimeError) { restore(archive, force: true, database: database) }
+    assert_equal 0, with_db { |db| db.get_first_value("SELECT COUNT(*) FROM sessions") }
+  end
+
+  private
+    def next_session_id
+      with_db do |db|
+        db.execute("INSERT INTO sessions (user_id) VALUES (9)")
+        db.last_insert_row_id
+      end
+    end
 end
