@@ -1,4 +1,8 @@
 module CustomFieldsHelper
+  # What a long text value may carry on its elements: Rails' safe list without
+  # class, since Rapport writes no classes into stored text.
+  LONG_TEXT_ATTRIBUTES = (ActionView::Base.sanitized_allowed_attributes.to_a - %w[class]).freeze
+
   def format_calendar_date(date)
     return tag.span("None", class: "muted") unless date
 
@@ -20,7 +24,8 @@ module CustomFieldsHelper
     when "currency"
       value.is_a?(Numeric) ? tag.span(number_to_currency(value), class: "num") : value.to_s
     when "textarea"
-      simple_format(value.to_s, { class: "custom-value__text" }, wrapper_tag: "span")
+      simple_format(value.to_s, { class: "custom-value__text" }, wrapper_tag: "span",
+        sanitize_options: { attributes: LONG_TEXT_ATTRIBUTES })
     when "url"
       external_link(value.to_s)
     when "email"
