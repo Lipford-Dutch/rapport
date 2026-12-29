@@ -23,4 +23,19 @@ class StylesheetsTest < ActiveSupport::TestCase
       end
     end
   end
+
+  # A class counts as used when a view, helper, controller or script names it,
+  # or builds it from its block, as in "avatar--#{size}".
+  test "every class a stylesheet names is used" do
+    sources = Rails.root.glob("app/{controllers,helpers,javascript,models,views}/**/*.{rb,erb,js}").map(&:read).join("\n")
+    words = sources.scan(/[\w-]+/).to_set
+    built = sources.scan(/([\w-]+--)\#\{/).flatten.to_set
+
+    unused = Rails.root.glob("app/assets/stylesheets/**/*.css").flat_map do |path|
+      css = path.read.gsub(%r{/\*.*?\*/}m, "")
+      names = css.scan(/\.([a-z][\w-]*)(?=[^{};]*\{)/).flatten.uniq
+      names.reject { |name| words.include?(name) || built.include?(name[/\A.+--/]) }.map { |name| "#{path.basename}: .#{name}" }
+    end
+    assert_empty unused, "no page can show these; delete the rules"
+  end
 end

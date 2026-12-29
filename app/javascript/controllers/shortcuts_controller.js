@@ -21,11 +21,6 @@ export default class extends Controller {
     window.addEventListener("keydown", (event) => this.handleKeydown(event))
   }
 
-  get prefix() { return prefix }
-  set prefix(value) { prefix = value }
-  get prefixTimer() { return prefixTimer }
-  set prefixTimer(value) { prefixTimer = value }
-
   routes() {
     try {
       return JSON.parse(document.body.dataset.shortcutRoutes || "{}")
@@ -44,13 +39,13 @@ export default class extends Controller {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (this.typingInField(event.target)) return
 
-    if (event.key === "/" && !this.prefix) {
+    if (event.key === "/" && !prefix) {
       event.preventDefault()
       this.openSearch()
       return
     }
 
-    if (event.key === "?" && !this.prefix) {
+    if (event.key === "?" && !prefix) {
       event.preventDefault()
       this.openHelp()
       return
@@ -59,25 +54,25 @@ export default class extends Controller {
     const key = event.key.toLowerCase()
     const routes = this.routes()
 
-    if (this.prefix) {
-      const chord = `${this.prefix} ${key}`
+    if (prefix) {
+      const chord = `${prefix} ${key}`
       this.clearPrefix()
       if (routes[chord]) {
         event.preventDefault()
-        this.visit(routes[chord])
+        window.Turbo.visit(routes[chord])
       }
       return
     }
 
     if (this.hasPrefix(key, routes)) {
-      this.prefix = key
-      this.prefixTimer = window.setTimeout(() => this.clearPrefix(), 800)
+      prefix = key
+      prefixTimer = window.setTimeout(() => this.clearPrefix(), 800)
       return
     }
 
     if (routes[key]) {
       event.preventDefault()
-      this.visit(routes[key])
+      window.Turbo.visit(routes[key])
     }
   }
 
@@ -101,10 +96,10 @@ export default class extends Controller {
   }
 
   clearPrefix() {
-    this.prefix = null
-    if (this.prefixTimer) {
-      window.clearTimeout(this.prefixTimer)
-      this.prefixTimer = null
+    prefix = null
+    if (prefixTimer) {
+      window.clearTimeout(prefixTimer)
+      prefixTimer = null
     }
   }
 
@@ -113,13 +108,5 @@ export default class extends Controller {
     if (target.isContentEditable) return true
     const tag = target.tagName
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
-  }
-
-  visit(url) {
-    if (window.Turbo && typeof window.Turbo.visit === "function") {
-      window.Turbo.visit(url)
-    } else {
-      window.location.assign(url)
-    }
   }
 }

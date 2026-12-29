@@ -27,10 +27,6 @@ module SearchHelper
     [ result.title, subject_name(record.subject) ].compact.join(" · ")
   end
 
-  def search_snippet(result)
-    search_marked_text(result.snippet_parts)
-  end
-
   def search_marked_text(parts)
     safe_join(parts.map { |text, hit| hit ? tag.mark(text) : text })
   end

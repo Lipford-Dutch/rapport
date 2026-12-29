@@ -15,6 +15,5 @@ a:hover { color: var(--brand-hover); }
 
 .icon { display: inline-block; width: 16px; height: 16px; flex: none; vertical-align: middle; }
 .icon--sm { width: 14px; height: 14px; }
-.icon--lg { width: 20px; height: 20px; }
 
 .kbd { display: inline-flex; align-items: center; padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-200); color: var(--ink-muted); font: var(--type-meta); }
