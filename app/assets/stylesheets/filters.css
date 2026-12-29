@@ -13,7 +13,7 @@
 
 /* Compact saved-view form: wider canvas, 3-up sort/group row, multi-column checkboxes. */
 .saved-view-form { max-width: 860px; }
-.saved-view-form .filter-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.3fr) auto; align-items: start; }
+.saved-view-form .filter-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(16rem, 1.3fr) auto; align-items: start; }
 .saved-view-form .filter-row__actions { padding-top: 22px; }
 
 .form-grid--3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
