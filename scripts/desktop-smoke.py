@@ -1,0 +1,170 @@
+"""Start the bundled Local Workspace as desktop/src-tauri/src/main.rs does."""
+
+import os
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
+
+# Check work actually runs in Puma. A listening socket alone can outlive
+# a failed Solid Queue startup briefly.
+JOB = """
+id = DailyDomainEventsJob.perform_later.provider_job_id or abort "Job was not queued"
+loop do
+  job = SolidQueue::Job.uncached { SolidQueue::Job.find(id) }
+  abort "DailyDomainEventsJob failed" if job.failed?
+  break if job.finished?
+  sleep 0.25
+end
+puts "DailyDomainEventsJob finished"
+"""
+
+# Installed only in the temporary app. Block the first attempt until shutdown
+# so the restart must pick up the same job, even on a fast runner.
+INTERRUPTED_JOB = """
+class DesktopSmokeJob < ApplicationJob
+  def perform
+    started = Rapport::DataDir.path("started")
+    return if started.exist?
+    started.write("running")
+    Queue.new.pop
+  end
+end
+"""
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def wait_for_health(server, port):
+    deadline = time.monotonic() + 60
+    while server.poll() is None and time.monotonic() < deadline:
+        connection = HTTPConnection("127.0.0.1", port, timeout=2)
+        try:
+            connection.request("GET", "/up")
+            if connection.getresponse().status == 200:
+                print("GET /up returned 200", flush=True)
+                return
+        except (OSError, HTTPException):
+            pass
+        finally:
+            connection.close()
+        try:
+            server.wait(timeout=0.25)
+        except subprocess.TimeoutExpired:
+            pass
+    raise SystemExit(f"Local Workspace failed to start (exit code {server.poll()})")
+
+
+@contextmanager
+def running_server(command, app, env):
+    windows = os.name == "nt"
+    if windows:
+        control = free_port()
+        token = secrets.token_hex(24)
+        command = command + ["--control-url", f"tcp://127.0.0.1:{control}", "--control-token", token]
+    server = subprocess.Popen(command, cwd=app, env=dict(env, SOLID_QUEUE_IN_PUMA="1"),
+                              start_new_session=not windows)
+    try:
+        wait_for_health(server, int(env["PORT"]))
+        yield
+        if server.poll() is not None:
+            raise SystemExit("Server stopped while processing the job")
+        if windows:
+            connection = HTTPConnection("127.0.0.1", control, timeout=2)
+            try:
+                connection.request("GET", f"/stop?token={token}")
+                if connection.getresponse().status != 200:
+                    raise SystemExit("Puma refused to stop")
+            finally:
+                connection.close()
+        else:
+            server.terminate()
+        server.wait(timeout=10)
+    finally:
+        if windows:
+            if server.poll() is None:
+                server.kill()
+        else:
+            try:
+                os.killpg(server.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        server.wait(timeout=10)
+
+
+def smoke(resources, tmp):
+    # Puma creates tmp/restart.txt. Keep all test writes out of the installer.
+    app = shutil.copytree(resources / "app", tmp / "app")
+    windows = os.name == "nt"
+    ruby = resources / "ruby/bin" / ("ruby.exe" if windows else "ruby")
+    interpreter = [ruby]
+    if sys.platform == "darwin":
+        policy = '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew"))'
+        interpreter = ["/usr/bin/sandbox-exec", "-p", policy, ruby]
+    port = str(free_port())
+
+    # Only the shipped Ruby and system programs should be on PATH.
+    (tmp / "data").mkdir()
+    (tmp / "bootsnap").mkdir()
+    env = dict(
+        HOME=str(tmp), TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp),
+        PATH=f"{ruby.parent}:/usr/bin:/bin", LANG="en_US.UTF-8",
+        PORT=port, PIDFILE=str(tmp / "server.pid"), BOOTSNAP_CACHE_DIR=str(tmp / "bootsnap"),
+        RAILS_ENV="production", RACK_ENV="production", RAPPORT_DATA=str(tmp / "data"),
+        SECRET_KEY_BASE=secrets.token_hex(64), RAPPORT_HOSTS="127.0.0.1,localhost",
+        RAPPORT_ASSUME_SSL="false", RAILS_LOG_TO_STDOUT="true", RAILS_SERVE_STATIC_FILES="true",
+        BUNDLE_GEMFILE=str(app / "Gemfile"), BUNDLE_PATH=str(app / "vendor/bundle"),
+        BUNDLE_WITHOUT="development:test", BUNDLE_DEPLOYMENT="true",
+    )
+    if windows:
+        root = os.environ["SYSTEMROOT"]
+        env.update(SYSTEMROOT=root, USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
+
+    def runner(code):
+        subprocess.run([*interpreter, "bin/rails", "runner", "-"], input=code, text=True,
+                       cwd=app, env=env, check=True, timeout=90)
+
+    subprocess.run([*interpreter, "bin/rails", "db:prepare"], env=env, cwd=app, check=True, timeout=180)
+    command = [
+        *interpreter, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
+        "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
+        "--pidfile", env["PIDFILE"],
+    ]
+    if windows:
+        (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
+        with running_server(command, app, env):
+            runner("""
+                DesktopSmokeJob.perform_later
+                sleep 0.1 until Rapport::DataDir.path("started").exist?
+                puts "Stopping Windows Local Workspace mid-job"
+            """)
+
+    with running_server(command, app, env):
+        runner(JOB)
+        if windows:
+            runner("""
+                loop do
+                  job = SolidQueue::Job.uncached { SolidQueue::Job.find_by!(class_name: "DesktopSmokeJob") }
+                  abort "Interrupted job failed" if job.failed?
+                  break if job.finished?
+                  sleep 0.25
+                end
+                puts "Interrupted job finished after restart"
+            """)
+
+
+if __name__ == "__main__":
+    resources = Path(sys.argv[1] if len(sys.argv) > 1 else "desktop/src-tauri/resources")
+    with tempfile.TemporaryDirectory() as tmp:
+        smoke(resources.resolve(), Path(tmp))

@@ -40,7 +40,8 @@ def external_links(file, root)
     paths + (File.directory?(root) ? needed - SYSTEM_LIBS : needed.grep(%r{/}))
   when /\A4d5a/ # MZ
     # Windows uses DLL names. A drive, UNC or directory path ties an import
-    # to a particular machine. Include native gems, which end in .so here too.
+    # to a particular machine. This cannot detect missing DLLs imported by
+    # bare name. The startup smoke test exercises those loaded by the server.
     tool = Gem.win_platform? ? "llvm-objdump" : "objdump"
     inspect_binary(tool, "-p", file).scan(/DLL Name: (.+)$/).flatten.grep(%r{[:/\\]})
   end

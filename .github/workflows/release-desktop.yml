@@ -122,6 +122,9 @@ jobs:
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
           rm -rf tmp/cache log/* storage/*.sqlite3*
 
+      - name: Start Local Workspace and run a background job
+        run: python3 scripts/desktop-smoke.py
+
       - name: Build Rapport.app (Tauri v2)
         working-directory: desktop
         run: |
@@ -362,6 +365,9 @@ jobs:
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
           Pop-Location
 
+      - name: Start Local Workspace and run a background job
+        run: python scripts/desktop-smoke.py
+
       - name: Build Rapport Windows NSIS installer (Tauri v2)
         working-directory: desktop
         shell: pwsh
@@ -538,6 +544,9 @@ jobs:
 
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
           rm -rf tmp/cache log/* storage/*.sqlite3*
+
+      - name: Start Local Workspace and run a background job
+        run: python3 scripts/desktop-smoke.py
 
       - name: Build Rapport Linux AppImage & deb (Tauri v2)
         working-directory: desktop

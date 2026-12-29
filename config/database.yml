@@ -2,7 +2,9 @@
 # $RAPPORT_DATA when set, storage/ otherwise (lib/rapport/data_dir.rb).
 default: &default
   adapter: sqlite3
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # In threaded mode Puma shares its pools with the queue workers, dispatcher,
+  # scheduler and supervisor. Forked processes each have their own pools.
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS", 5).to_i + (ENV["SOLID_QUEUE_IN_PUMA"] && !Process.respond_to?(:fork) ? 8 : 0) %>
   timeout: 5000
 
 development:
