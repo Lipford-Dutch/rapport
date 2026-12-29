@@ -10,8 +10,6 @@ class TaskSchedulesController < ApplicationController
     @show_archived = params[:archived] == "1"
     scope = @show_archived ? TaskSchedule.archived : TaskSchedule.active
     @schedules = scope.ordered.to_a
-    @active_count = TaskSchedule.active.count
-    @archived_count = TaskSchedule.archived.count
     @templates_by_key = MessageTemplate.where(key: @schedules.flat_map { |s| s.step_list.map { |step| step["template"] } }.compact.uniq).index_by(&:key)
     @running_counts = ScheduleRun.running.where(task_schedule_id: @schedules.map(&:id)).group(:task_schedule_id).count
   end

@@ -35,7 +35,7 @@ module Rapport
       end
 
       def list(args, cli)
-        RecordHelpers.run_list("tasks", args, cli, usage_text: USAGE_TEXT) do |row, names|
+        ListRunner.run("tasks", args, cli, usage_text: USAGE_TEXT) do |row, names|
           due_label = row[:due_time].present? ? "#{row[:due_on]} #{row[:due_time]}" : row[:due_on]
           [ row[:id], due_label, row[:title], names.user(row[:owner_id]), (row[:completed_at] ? "done" : nil) ].compact.join("\t")
         end

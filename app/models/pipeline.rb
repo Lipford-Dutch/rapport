@@ -40,10 +40,6 @@ class Pipeline < ApplicationRecord
     active.ordered.first || ensure_default!
   end
 
-  def self.find_active(key)
-    active.find_by(key: key.to_s) if key.present?
-  end
-
   # The stages the board and stage pickers offer. A hidden stage keeps its
   # deals: it stays while open deals sit in it (or it is the given stage, a
   # deal's own) and leaves once it is empty.

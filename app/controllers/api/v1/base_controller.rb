@@ -1,6 +1,3 @@
-require "base64"
-require "json"
-
 module Api
   module V1
     # Base controller for /api/v1. Provides Bearer token auth, RFC 9457

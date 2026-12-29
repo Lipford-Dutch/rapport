@@ -129,10 +129,6 @@ module Rapport
         columns.key(target)
       end
 
-      def external_id_header
-        header_for("external_id")
-      end
-
       # What can match a row to an existing record, with the fields mapped here:
       # external_id first, then MATCH_KEYS in order.
       def match_targets

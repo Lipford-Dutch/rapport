@@ -12,7 +12,6 @@ class LinkOutboxEvent < ApplicationRecord
   validates :event_id, :event_type, :body, :occurred_at, presence: true
   validates :delivery_state, inclusion: { in: STATES }
 
-  scope :retained, -> { where(created_at: RETENTION.ago..) }
   scope :due, ->(now = Time.current) { where(delivery_state: "pending").where("next_attempt_at IS NULL OR next_attempt_at <= ?", now) }
 
   def document

@@ -80,10 +80,6 @@ class CustomField < ApplicationRecord
     field_type == "multi_select"
   end
 
-  def checkbox?
-    field_type == "checkbox"
-  end
-
   # A value shown as a link (web, mail, call), so the rail edits it from a
   # separate pencil rather than by clicking the value.
   def linked_value?

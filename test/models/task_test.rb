@@ -53,9 +53,8 @@ class TaskTest < ActiveSupport::TestCase
     assert_equal [ 401, 402, 405 ], Task.needs_attention(Date.new(2026, 2, 28)).order(:id).pluck(:id)
   end
 
-  test "overdue and due_on_day split needs_attention" do
+  test "overdue excludes tasks due today" do
     assert_equal [ 401 ], Task.overdue(TODAY).pluck(:id)
-    assert_equal [ 402 ], Task.due_on_day(TODAY).pluck(:id)
   end
 
   test "a completed task never needs attention" do

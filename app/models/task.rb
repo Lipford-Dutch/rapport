@@ -45,7 +45,6 @@ class Task < ApplicationRecord
   scope :done, -> { where.not(completed_at: nil) }
   scope :ordered, -> { order(:due_on, Arel.sql("CASE WHEN due_time IS NULL OR due_time = '' THEN 1 ELSE 0 END"), :due_time, :id) }
   scope :overdue, ->(today) { open.where(due_on: ...today) }
-  scope :due_on_day, ->(today) { open.where(due_on: today) }
   # Open tasks that are overdue or due today.
   scope :needs_attention, ->(today) { open.where(due_on: ..today) }
   scope :coming_up, ->(today, days: 7) { open.where(due_on: (today + 1)..(today + days)) }

@@ -4,10 +4,6 @@ module Rapport
     module RecordHelpers
       module_function
 
-      def run_list(type, args, cli, usage_text:, &formatter)
-        ListRunner.run(type, args, cli, usage_text: usage_text, &formatter)
-      end
-
       def run_show(type, args, cli, usage_text:)
         json = false
         parser = OptionParser.new { |o| o.on("--json") { json = true } }

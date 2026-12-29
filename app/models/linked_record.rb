@@ -81,11 +81,6 @@ class LinkedRecord < ApplicationRecord
     end
   end
 
-  # Refreshed on the next look, as after an event about the remote record.
-  def expire_preview!
-    update_columns(preview_fetched_at: nil, preview_attempted_at: nil)
-  end
-
   # The ref a peer event or preview uses for this link's Rapport side.
   def local_ref
     {

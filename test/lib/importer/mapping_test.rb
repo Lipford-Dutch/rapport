@@ -14,7 +14,7 @@ class Rapport::Importer::MappingTest < ActiveSupport::TestCase
     assert_equal "external_id", mapping.target_for("External ID")
     assert_equal "tags", mapping.target_for("Labels")
     assert_nil mapping.target_for("ID?")
-    assert_equal "External ID", mapping.external_id_header
+    assert_equal "External ID", mapping.header_for("external_id")
   end
 
   test "guesses custom fields by key, label and exported header" do

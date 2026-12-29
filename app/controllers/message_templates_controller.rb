@@ -7,8 +7,6 @@ class MessageTemplatesController < ApplicationController
     @show_archived = params[:archived] == "1"
     scope = @show_archived ? MessageTemplate.archived : MessageTemplate.active
     @templates = scope.ordered.to_a
-    @active_count = MessageTemplate.active.count
-    @archived_count = MessageTemplate.archived.count
   end
 
   def new

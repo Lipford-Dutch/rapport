@@ -11,10 +11,6 @@ module HasOwner
     validate :owner_must_be_active, if: -> { owner_id.present? && (new_record? || will_save_change_to_owner_id?) }
   end
 
-  def owner_name
-    owner&.name
-  end
-
   private
     def owner_must_exist
       errors.add(:owner, :required) if owner.nil?

@@ -97,7 +97,7 @@ class PacksSampleLoaderTest < ActiveSupport::TestCase
 
         # Today has overdue, due-today and upcoming tasks spread over deals and contacts
         assert Task.overdue(today).exists?, "#{pack_name}: expected overdue tasks"
-        assert Task.due_on_day(today).exists?, "#{pack_name}: expected tasks due today"
+        assert Task.open.exists?(due_on: today), "#{pack_name}: expected tasks due today"
         assert Task.open.where("due_on > ?", today).exists?, "#{pack_name}: expected upcoming tasks"
         assert_equal %w[Contact Deal], Task.open.where.not(subject_type: nil).distinct.pluck(:subject_type).sort,
           "#{pack_name}: expected tasks on both contacts and deals"
