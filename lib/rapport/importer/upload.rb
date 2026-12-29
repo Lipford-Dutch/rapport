@@ -44,6 +44,9 @@ module Rapport
 
         root.children.each do |dir|
           FileUtils.rm_rf(dir) if dir.directory? && dir.mtime < now - MAX_AGE
+        rescue Errno::ENOENT
+          # Another request claimed or removed this upload after we listed it.
+          next
         end
       end
 
