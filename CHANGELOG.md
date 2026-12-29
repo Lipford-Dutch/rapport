@@ -4,6 +4,9 @@
 
 You can change a deal's owner directly on the deal page again (#194).
 
+Local Workspace now starts on Macs without Homebrew's OpenSSL. The Linux
+desktop app also no longer needs the build machine's OpenSSL for Puma (#203).
+
 The image library is updated to image_processing 2.3.4, which clears two
 critical security advisories. Photos and logos look the same, except that new
 ones are no longer sharpened after they are resized. An install that runs
