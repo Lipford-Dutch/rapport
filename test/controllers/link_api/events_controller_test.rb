@@ -174,6 +174,17 @@ class LinkApi::EventsControllerTest < ActionDispatch::IntegrationTest
 
   # ------------------------------------------------------------- pull feed
 
+  test "a linked deal sends each stage as it was at that hop" do
+    Deal.transaction do
+      @deal.move_to!(stages(:proposal), by: users(:owner))
+      @deal.move_to!(stages(:negotiation), by: users(:owner))
+    end
+
+    data = @connection.outbox_events.order(:id).map { |event| event.document.fetch("data") }
+    assert_equal %w[Proposal Negotiation], data.pluck("to_stage")
+    assert_equal %w[Proposal Negotiation], data.map { |hop| hop.dig("deal", "stage") }
+  end
+
   test "the pull feed serves this connection's outbox oldest first with an opaque cursor" do
     other = create_cairn_connection!.tap { |c| c.update_columns(peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J0K") }
     link_project!(other, @deal, id: "9")

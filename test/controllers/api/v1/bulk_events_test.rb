@@ -18,6 +18,45 @@ class BulkEventsTest < ActionDispatch::IntegrationTest
     ActiveRecord::Base.connection.execute("DELETE FROM search_entries")
   end
 
+  test "winning and saving the same values again keeps just the win" do
+    deal = deals(:renewal)
+    bulk({ op: "win_deal", id: deal.id }, { op: "update", type: "deal", id: deal.id, fields: { name: deal.name } })
+
+    assert_response :ok
+    assert deal.reload.won?
+    assert_equal [ "deal.won" ], DomainEvent.since(@event_cursor).pluck(:event_type)
+  end
+
+  test "winning then archiving publishes both snapshots in order" do
+    deal = deals(:renewal)
+    bulk({ op: "win_deal", id: deal.id }, { op: "archive", type: "deal", id: deal.id })
+
+    assert_response :ok
+    events = DomainEvent.since(@event_cursor).ordered
+    assert_equal %w[deal.won deal.archived], events.pluck(:event_type)
+    assert_nil events.first.payload["archived_at"]
+    assert_predicate events.last.payload["archived_at"], :present?
+  end
+
+  test "each hop reaches the feed and webhook queue in order" do
+    hook = Webhook.create!(name: "Stages", url: "https://hooks.example.com/stages", event_types: [ "deal.stage_changed" ])
+    id = deals(:renewal).id
+    bulk({ op: "move_deal", id: id, stage_key: "proposal" }, { op: "move_deal", id: id, stage_key: "negotiation" })
+    assert_response :ok
+
+    get "/api/v1/events", params: { since_id: @event_cursor.to_i }, headers: @headers
+    assert_response :ok
+    events = response.parsed_body.fetch("data")
+    assert_equal %w[deal.stage_changed deal.stage_changed], events.pluck("event_type")
+    assert_equal [ %w[qualified proposal proposal], %w[proposal negotiation negotiation] ],
+      events.map { |event| event.fetch("payload").values_at("from_stage_key", "to_stage_key", "stage_key") }
+    deliveries = hook.deliveries.order(:id)
+    assert_equal events.pluck("id"), deliveries.pluck(:domain_event_id)
+    assert_equal events.pluck("payload"), deliveries.map { |delivery| delivery.payload.fetch("data") }
+  ensure
+    hook&.destroy!
+  end
+
   test "an atomic stage move and task completion publish both events once" do
     deal = deals(:renewal)
     task = tasks(:call_jordan)

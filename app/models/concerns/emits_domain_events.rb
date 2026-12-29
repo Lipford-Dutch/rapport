@@ -6,9 +6,9 @@ module EmitsDomainEvents
   IGNORED_UPDATE_ATTRIBUTES = %w[updated_at last_activity_at].freeze
 
   included do
-    after_commit :emit_domain_event_on_create, on: :create
-    after_commit :emit_domain_event_on_update, on: :update
-    after_commit :emit_domain_event_on_destroy, on: :destroy
+    after_create :queue_creation_event, unless: :skip_domain_event?
+    after_update :queue_update_events, unless: :skip_domain_event?
+    after_destroy :queue_deletion_event, unless: :skip_domain_event?
   end
 
   private
@@ -20,50 +20,34 @@ module EmitsDomainEvents
       DomainEvent.suppressed? || (is_a?(Activity) && system_entry?)
     end
 
-    def emit_domain_event_on_create
-      return if skip_domain_event?
-
-      DomainEvent.emit!(
-        event_type: "#{domain_event_prefix}.created",
-        subject_type: self.class.name,
-        subject_id: id,
-        payload: domain_event_snapshot,
-        actor: domain_event_actor,
-        agent_name: domain_event_agent_name
-      )
+    def queue_creation_event
+      queue_domain_event("#{domain_event_prefix}.created", domain_event_snapshot)
     end
 
-    def emit_domain_event_on_update
-      return if skip_domain_event?
-
-      changes = previous_changes.except(*IGNORED_UPDATE_ATTRIBUTES)
+    def queue_update_events
+      changes = saved_changes.except(*IGNORED_UPDATE_ATTRIBUTES)
       return if changes.empty?
 
-      events = resolve_update_events(changes)
-      events.each do |event_type, extra_payload|
-        DomainEvent.emit!(
-          event_type: event_type,
-          subject_type: self.class.name,
-          subject_id: id,
-          payload: domain_event_snapshot.merge(extra_payload.deep_stringify_keys),
-          actor: domain_event_actor,
-          agent_name: domain_event_agent_name
-        )
+      resolve_update_events(changes).each do |event_type, extra_payload|
+        queue_domain_event(event_type, domain_event_snapshot.merge(extra_payload.deep_stringify_keys))
       end
     end
 
-    def emit_domain_event_on_destroy
-      return if skip_domain_event?
+    def queue_deletion_event
       return unless is_a?(Activity)
 
-      DomainEvent.emit!(
-        event_type: "activity.deleted",
-        subject_type: self.class.name,
-        subject_id: id,
-        payload: { id: id, subject_type: subject_type, subject_id: subject_id, kind: kind },
-        actor: domain_event_actor,
-        agent_name: domain_event_agent_name
-      )
+      queue_domain_event("activity.deleted", { id: id, subject_type: subject_type, subject_id: subject_id, kind: kind })
+    end
+
+    # Rails runs a model's commit callbacks once per row. Capture each write
+    # now and let its transaction discard the callback on rollback.
+    def queue_domain_event(event_type, payload)
+      attributes = {
+        event_type: event_type, subject_type: self.class.name, subject_id: id,
+        payload: payload.deep_dup, actor: domain_event_actor,
+        agent_name: domain_event_agent_name&.dup, occurred_at: Time.current
+      }
+      self.class.current_transaction.after_commit { DomainEvent.emit!(**attributes) }
     end
 
     def resolve_update_events(changes)

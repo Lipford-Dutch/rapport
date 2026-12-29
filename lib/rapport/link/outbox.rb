@@ -17,8 +17,12 @@ module Rapport
         return unless DEAL_EVENTS.include?(domain_event.event_type) && domain_event.subject_type == "Deal"
         return unless LinkedRecord.accepted.exists?(subject_type: "Deal", subject_id: domain_event.subject_id)
 
-        deal = Deal.includes(:company, :stage).find_by(id: domain_event.subject_id)
+        deal = Deal.readonly.find_by(id: domain_event.subject_id)
         return unless deal
+
+        # The committed row can be several writes ahead of this event.
+        # Use the snapshot for the fields that the Link serializers read.
+        deal.assign_attributes(domain_event.payload.slice("name", "stage_id", "company_id", "value", "closed_at"))
 
         LinkedRecord.for_subject(deal).accepted.group_by(&:link_connection).each do |connection, links|
           next unless writes_for?(connection)
