@@ -14,76 +14,8 @@ deals on opens no second deal while the contact has an open one it opened
 (#144), an existing webhook's settings offer automatic deals (#145), and
 signing in no longer lands on a link the pointer only rested on (#149).
 
-Before it: v0.3.0 released 2026-12-21 (tag `v0.3.0`): the whole-app review of 2026-12-21
-and its build run. 38 bugs fixed and the interface gone over screen by screen
-(issues #107 to #124 and #129, one pull request each); added in the same run:
-owners on contacts and companies, pipelines made and renamed in the app, typed
-filters and a column chooser, a duplicates page, the board's owner filter and
-Won/Lost drop zones, report rows that open their deals, task time and notes,
-one Settings page, a workspace currency and business name, and template
-variables for the member, the business and custom fields. The plan, its
-decisions and what was deferred are in `docs/features/review-2026-12-21/PLAN.md`;
-`CHANGELOG.md` 0.3.0 lists every change. Packs: `general` 1.5.0,
-`auto-dealer` 1.5.0.
-
-Before it: v0.2.3 (2026-12-15, tag `v0.2.3`: desktop app, API tokens, REST API v1,
-HTTP MCP, webhooks, remote CLI, stage history, Pipelines page), following
-v0.2.2 (2026-12-08, M14–M18: activities/tasks ergonomics, company activity
-roll-up, `.ics` feed, Today command center & deal rotting, interactive message
-templates with merge variables, `schedules.yml` task cadences, `/reports` &
-richer custom field types), v0.2.1 (M9–M13, visual modernization & live-usage
-fixes), v0.1.2, v0.1.1, and v0.1.0.
-
-Sceptical review round 1, 2026-12-05: main at `5f8652e` (v0.1.0) on Linux
-(Gemini 4 Neon, a fresh session); 16 bugs confirmed and fixed in PR #43, each
-with a test, issues #27 to #42 (label `skeptic`), plus what an independent read
-of those fixes found. Released as v0.1.1.
-
-Sceptical review round 2, 2026-12-05: main at `8a9c9ab` (v0.1.1) on macOS
-(Mac Studio, fresh session); 14 bugs confirmed (issues #45 to #58, label
-`skeptic`) plus weaknesses and maintainer decisions (data-folder server lock,
-machine time zone default, text length limits, unchanged import counts), fixed
-in PR #59 with what an independent read of those fixes found. Released as
-v0.1.2.
-
-M8 (#9, PR #24), last touched 2026-12-03: `bin/rapport backup|restore` over
-`lib/rapport/backup/` (a `.tar.gz` with a `VACUUM INTO` snapshot of the primary
-database, the Active Storage blobs and a checksummed `manifest.json`; restore
-verifies everything in a staging folder before touching data, refuses without
-`--force`, writes a `pre-restore-<time>.tar.gz` safety copy, migrates and
-rebuilds search); production settings from the environment through
-`Rapport::Settings` (`SECRET_KEY_BASE` required, `RAPPORT_HOSTS`,
-`RAPPORT_TIME_ZONE`, `RAPPORT_ASSUME_SSL`, no credentials file); the Dockerfile
-with `RAPPORT_DATA=/data`, `compose.yml` with an optional Cloudflare Tunnel
-profile, `.env.example`, `docs/DEPLOY.md` and a README for visitors.
-
-M6 (#7), last touched 2026-12-03: `packs/auto-dealer/`, the first industry
-pack, built from published sources and not yet used by a dealership: its own
-ten-stage pipeline (`road_to_the_sale`), 38 grouped fields following the ADF
-lead format (consent to call and text with date and source; financing as a
-status only), 16 views, 19 templates, an invented sample store (11 companies,
-64 contacts, 60 deals including won and lost), `SOURCES.md` (re-read
-2026-12-03; corrections folded into `docs/RESEARCH.md`) and `PROPOSALS.md`.
-Core, trade-free: each pipeline belongs to the pack that installed it
-(`pack_name`; the validator refuses another pack's key); pipeline tabs
-(`?pipeline=`) on the board, deals list and new-deal form; a primary pipeline
-(`Pipeline.current`, `--primary`, "Make this the main pipeline", first-run
-setup archives the unused general pipeline); archiving a pipeline (refused with
-open deals); `@me` and `@today` in view filters (`Rapport::Views::Tokens`);
-`status`, `lost_reason`, `closed_on` on deal imports and samples; lost reason,
-status and closing date as view fields; `deals list --pipeline`, `list_records`
-`pipeline`, stage keys resolved in the deal's own pipeline.
-
-M7 (#8), last touched 2026-12-03: shared `Rapport::Records` service layer for
-contacts, companies, deals, tasks, and activities (with strict attribute and
-custom-field validation and saved-view filtering); full CLI record commands
-(`list`, `show`, `create`, `update`, `deals move|win|lose`, `tasks complete`,
-`activities`) with `--set`, `--json-input`, `--view`, `--as`/`RAPPORT_USER`,
-and `--agent`; stdio MCP server (`bin/rapport mcp`) on the official `mcp` gem
-(1.13.0) with FTS5 search (`Rapport::Search`), dynamic custom-field schemas,
-bounded text output, `--read-only` mode, and `docs/MCP.md`. Built on M1 (#2),
-M2 (#3), M3 (#4), M4 (#5), and M5 (#6).
-`docs/PLAN.md` is the plan; issues #1 to #9 are M0 to M8.
+`CHANGELOG.md` has every earlier release; replace this section at a release,
+do not add to it. `docs/PLAN.md` is the plan and issues #1 to #9 are M0 to M8.
 
 ## GoC agent workflow
 

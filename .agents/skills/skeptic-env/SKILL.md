@@ -46,8 +46,8 @@ runs get their own project name (`docker compose -p rapport-qa`), a scratch
 | Platform | Ships | Review on | Notes |
 |---|---|---|---|
 | Linux | yes | Omarchy | Docker is usable here |
-| macOS | yes | Mac Studio | CI runs `accept.sh` on macOS |
-| Windows | no | not reviewed | |
+| macOS | yes | Mac Studio | CI runs `accept.sh` on macOS only when started by hand |
+| Windows | desktop app only | not reviewed | `release-desktop.yml` builds the installer |
 
 ## What to attack
 
@@ -96,8 +96,10 @@ runs get their own project name (`docker compose -p rapport-qa`), a scratch
 
 ## Traps
 
-- Records are archived, never deleted; there are no `DELETE` routes for
-  records. Won and lost are a status, not stages.
+- Members archive records; contacts, companies, deals and tasks have no
+  `DELETE` route. An owner can erase a contact, company or deal for good at
+  `/<type>/:id/erase`, and `DELETE /activities/:id` removes a timeline entry.
+  Won and lost are a status, not stages.
 - The auto-dealer pack is built from public research and says so; that is
   not a finding. A trade word under `app/` or `lib/` is.
 - The search index is a rebuildable cache; `search --rebuild` refills it.

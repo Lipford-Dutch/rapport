@@ -124,7 +124,7 @@ The lock lists both `x86_64-linux` and `arm64-darwin`.
 | `propshaft` | 1.3.2 | Asset pipeline, as generated |
 | `importmap-rails`, `turbo-rails`, `stimulus-rails` | 2.2.3, 2.0.23, 1.3.4 | Hotwire with no Node |
 | `solid_queue`, `solid_cache`, `solid_cable` | 1.7.2, 1.0.10, 4.1.0 | Jobs, cache and cable on SQLite, no Redis |
-| `jbuilder`, `bootsnap`, `thruster`, `image_processing`, `tzinfo-data` | 2.15.1, 1.26.2, 0.1.28, 1.14.0, – | As generated: JSON views, boot cache, HTTP front for the Dockerfile, Active Storage variants, Windows zoneinfo |
+| `bootsnap`, `thruster`, `image_processing`, `tzinfo-data` | 1.26.2, 0.1.28, 1.14.0, – | As generated: boot cache, HTTP front for the Dockerfile, Active Storage variants, Windows zoneinfo |
 | `debug`, `web-console` | 1.11.1, 4.3.0 | Development, as generated |
 | `capybara`, `selenium-webdriver` | 3.40.0, 4.54.0 | System tests in headless Chrome, as generated |
 | `rubocop-rails-omakase`, `brakeman`, `bundler-audit` | 1.1.0, 8.1.1, 0.9.3 | Lint and security scans; all ship with a new Rails app |
@@ -183,66 +183,21 @@ bin/rapport mcp [--as <email>] [--agent <name>] [--read-only]   stdio MCP server
 bin/rapport version
 ```
 
-Web routes (M1, M2, M3, M4, M5):
+Web routes are in `config/routes.rb`; `bin/rails routes` lists them.
 
-```
-GET  /                              contacts#index (root)
-GET  /setup, POST /setup            first-run owner setup (gone once a user exists)
-GET  /session/new                   sign-in form
-POST /session, DELETE /session      sign in / sign out
-GET  /users, POST /users            owner-only team management
-PATCH /users/:id/reset_password     owner-only password reset
-PATCH /users/:id/deactivate         owner-only member deactivation
-PATCH /users/:id/reactivate         owner-only member reactivation
-GET  /custom_fields, POST /custom_fields               owner-only custom field definitions (?record_type=)
-GET  /custom_fields/:id/edit, PATCH /custom_fields/:id owner-only field edit (key is read-only)
-PATCH /custom_fields/:id/move_up, /move_down           owner-only field reorder
-PATCH /custom_fields/:id/retire, /restore              owner-only retire (keeps values) and restore
-GET  /packs, POST /packs/install                       owner-only packs admin with pre-install preview and install (primary=1 makes its pipeline the main one)
-GET  /pipelines, PATCH /pipelines/:id                  owner-only stage editor: one form saves every stage's name, probability and rotting days, and moves, hides or shows one
-POST /pipelines/:id/stages                             owner-only; adds a stage at the end
-PATCH /pipelines/:id/archive, /pipelines/:id/restore   owner-only; archive refused while the pipeline has open deals
-GET  /saved_views/new, POST /saved_views               create a saved view (members and owners)
-GET  /saved_views/:id/edit, PATCH /saved_views/:id     edit a saved view (including pack-shipped views)
-GET  /templates                                        read-only message templates with copy button
-GET  /contacts, POST /contacts      list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
-GET  /contacts/duplicates (?email=), /companies/duplicates (?name=, ?website=)   the new-record form's duplicate check, a Turbo Frame
-GET  /contacts/new, /contacts/:id, /contacts/:id/edit, PATCH /contacts/:id
-PATCH /contacts/:id/archive, /contacts/:id/restore
-GET  /companies, POST /companies    list (?archived=1, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
-GET  /companies/new, /companies/:id, /companies/:id/edit, PATCH /companies/:id
-PATCH /companies/:id/archive, /companies/:id/restore
-GET  /deals, POST /deals            list (?pipeline=<key>, ?view=open|won|lost|archived, ?sort=, ?dir=, ?tag=, ?cols[]=, ?page=) and create
-GET  /deals/new (?pipeline=<key>), /deals/:id, /deals/:id/edit, PATCH /deals/:id
-PATCH /deals/:id/archive, /deals/:id/restore
-PATCH /deals/:id/move (stage_id), /advance, /win, /lose (lost_reason), /reopen
-GET  /deals/board                   open-stage board of one pipeline (?pipeline=<key>; the main one by default)
-PATCH /deals/board/:id (stage_id)   move from the board; answers with Turbo Streams
-POST /contacts/:id/activities, /companies/:id/activities, /deals/:id/activities
-POST /contacts/:id/tasks, /companies/:id/tasks, /deals/:id/tasks
-GET  /tasks, POST /tasks, GET /tasks/new   list (?view=open|done, ?page=) and create
-PATCH /tasks/:id/complete, /tasks/:id/reopen
-GET  /attention                     Today: summary tiles, overdue and due-today tasks, rotting deals, deals with no open task, recent activity
-GET  /search                        search results (?q=); a Turbo Frame request gets the dialog's results only
-GET  /import/new, POST /import      import step 1: record type and CSV upload (?record_type=Contact|Company|Deal)
-GET  /import/mapping, PATCH /import/mapping   step 2: map columns to fields
-GET  /import/preview, POST /import/run        step 3: dry-run counts and row errors, then import
-DELETE /import                      cancel and discard the upload
-GET  /contacts.csv, /companies.csv, /deals.csv, /tasks.csv   the list as CSV, with the same params as the page
-GET  /up, /manifest                 health check and web app manifest
-```
+Contacts, companies, deals and tasks are archived and have no `DELETE` route;
+an owner can erase a contact, company or deal for good at `/<type>/:id/erase`.
+Won and lost are a deal's status, never stages; a deal's stage moves, wins,
+losses and reopenings are activities of kind `note` with `system_entry` set.
 
-Records are archived, never deleted; there are no `DELETE` routes for contacts,
-companies, deals, activities or tasks. Won and lost are a deal's status, never
-stages; a deal's stage moves, wins, losses and reopenings are activities of
-kind `note` with `system_entry` set. Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation
-failed. `restore` exits 1 when it refuses to replace data without `--force`
-(or while the server runs, with or without `--force`), 3 for a missing file and 4 for a damaged or altered
-archive. Configuration is by environment variables (no credentials file):
-`SECRET_KEY_BASE` (required in production), `RAPPORT_HOSTS`,
+Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 validation failed. `restore`
+exits 1 when it refuses to replace data without `--force` (or while the server
+runs, with or without `--force`), 3 for a missing file and 4 for a damaged or
+altered archive. Configuration is by environment variables (no credentials
+file): `SECRET_KEY_BASE` (required in production), `RAPPORT_HOSTS`,
 `RAPPORT_TIME_ZONE`, `RAPPORT_ASSUME_SSL`, and for Docker `RAPPORT_PORT` and
-`TUNNEL_TOKEN` (`.env.example`, `docs/DEPLOY.md`);
-`RAPPORT_DATA` sets where the database and uploaded files live.
+`TUNNEL_TOKEN` (`.env.example`, `docs/DEPLOY.md`); `RAPPORT_DATA` sets where
+the database and uploaded files live.
 
 ## 7. Milestones
 
@@ -319,10 +274,6 @@ Decided on 2026-12-09:
 - **Stages edited in the app win over a pack reinstall.** Installing a pack
   again only adds the stages that are missing; names, order, probabilities,
   rotting days and hidden flags stay as they are in the app.
-
-Still open:
-
-6. **Visibility.** The repo is private until the maintainers publish it.
 
 ## 10. Process
 

@@ -35,6 +35,14 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Keep AGENTS.md short
+        run: |
+          lines="$(wc -l < AGENTS.md)"
+          if [ "$lines" -gt 140 ]; then
+            echo "::error::AGENTS.md has $lines lines (at most 140). Every agent session loads it; history belongs in CHANGELOG.md."
+            exit 1
+          fi
+
       - name: Install libvips
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips
 
