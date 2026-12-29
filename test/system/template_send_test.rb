@@ -5,21 +5,12 @@ require "application_system_test_case"
 # one-click "Log this message".
 class TemplateSendTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
     @deal = deals(:renewal)
   end
 
   def visit_loaded(path)
-    visit path
-    page.evaluate_async_script(<<~JS)
-      const done = arguments[0]
-      const ready = () => document.fonts.ready.then(() => done(true))
-      document.readyState === "complete" ? ready() : window.addEventListener("load", ready, { once: true })
-    JS
+    super
     # Opening Mail or Messages would leave the browser: keep the page here.
     page.execute_script(<<~JS)
       window.openedApps = []

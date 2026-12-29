@@ -4,11 +4,7 @@ require "application_system_test_case"
 # draws one thing over another (#116 review).
 class BoardLayoutTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "with ten or more stages only the board scrolls sideways, also while a card is dragged" do

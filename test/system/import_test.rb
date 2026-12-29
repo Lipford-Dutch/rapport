@@ -2,12 +2,8 @@ require "application_system_test_case"
 
 class ImportTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
+    sign_in users(:owner)
     assert_current_path root_path
-    assert_selector "h1", text: "Today"
   end
 
   test "imports contacts through the three steps" do

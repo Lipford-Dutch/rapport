@@ -21,11 +21,7 @@ class ConnectedAppsSystemTest < ApplicationSystemTestCase
     received = connection.received_events.create!(event_id: event["id"], event_type: event["type"], received_via: "push", body: JSON.generate(event))
     Rapport::Link::Inbound.process(received)
 
-    visit new_session_path
-    fill_in "Email", with: "owner@example.com"
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector ".sidebar"
+    sign_in users(:owner)
 
     visit deal_path(deal)
     within ".linked-records" do

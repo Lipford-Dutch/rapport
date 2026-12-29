@@ -86,6 +86,47 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     result
   end
 
+  # Signs in through the form, as a member would, and waits for Today.
+  def sign_in(user)
+    visit new_session_path
+    fill_in "Email address", with: user.email_address
+    fill_in "Password", with: "password123"
+    click_button "Sign in"
+    assert_selector "h1", text: "Today"
+  end
+
+  # Waits until the page, its stylesheet and fonts have loaded, so a click
+  # never lands on a control that is still moving into place.
+  def visit_loaded(path)
+    visit path
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      const ready = () => document.fonts.ready.then(() => done(true))
+      document.readyState === "complete" ? ready() : window.addEventListener("load", ready, { once: true })
+    JS
+  end
+
+  # Drags a board card onto a column or a drop zone, which shows a tick after
+  # dragstart. Selenium's native drag is unreliable in headless Chrome, so
+  # dispatch the same HTML5 drag events a browser fires; the board controller
+  # handles them.
+  def drag_card(card, target)
+    page.execute_script(<<~JS, find(card))
+      const [card] = arguments
+      window.boardDrag = new DataTransfer()
+      card.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: window.boardDrag }))
+    JS
+    assert_selector target, visible: true
+    page.execute_script(<<~JS, find(card), find(target))
+      const [card, target] = arguments
+      const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.boardDrag }))
+      fire(target, "dragenter")
+      fire(target, "dragover")
+      fire(target, "drop")
+      fire(card, "dragend")
+    JS
+  end
+
   # Runs the block (a click that loads a page), then waits until the page it
   # left is gone. For an action that comes back to the same address showing the
   # same things: an assertion alone would pass on the old page, and the next

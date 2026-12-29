@@ -2,11 +2,7 @@ require "application_system_test_case"
 
 class WebhooksSystemTest < ApplicationSystemTestCase
   test "owner creates outbound webhook, sends ping, replays delivery, and creates inbound webhook with zero CSP violations" do
-    visit new_session_path
-    fill_in "Email", with: "owner@example.com"
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector ".sidebar"
+    sign_in users(:owner)
 
     within ".sidebar" do
       click_link "Settings"

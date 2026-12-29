@@ -5,11 +5,7 @@ require "application_system_test_case"
 class BoardOutcomesTest < ApplicationSystemTestCase
   setup do
     @sams = Deal.create!(name: "Sam's deal", contact: contacts(:maya), owner: users(:member), stage: stages(:qualified), value: 1000)
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "the owner filter narrows the board and stays in the URL" do
@@ -94,25 +90,4 @@ class BoardOutcomesTest < ApplicationSystemTestCase
   ensure
     page.driver.browser.manage.window.resize_to(1400, 900)
   end
-
-  private
-    # Selenium's native drag is unreliable in headless Chrome, so dispatch the
-    # same HTML5 drag events a browser fires; the board controller handles them.
-    # The drop zones show a tick after dragstart, as in a browser.
-    def drag_card(card, zone)
-      page.execute_script(<<~JS, find(card))
-        const [card] = arguments
-        window.boardDrag = new DataTransfer()
-        card.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: window.boardDrag }))
-      JS
-      assert_selector zone, visible: true
-      page.execute_script(<<~JS, find(card), find(zone))
-        const [card, zone] = arguments
-        const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.boardDrag }))
-        fire(zone, "dragenter")
-        fire(zone, "dragover")
-        fire(zone, "drop")
-        fire(card, "dragend")
-      JS
-    end
 end

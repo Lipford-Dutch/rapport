@@ -1,14 +1,6 @@
 require "application_system_test_case"
 
 class RecordEraseSystemTest < ApplicationSystemTestCase
-  def sign_in_browser(user)
-    visit new_session_path
-    fill_in "Email address", with: user.email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
-  end
-
   def open_more_actions_menu
     find("details.menu > summary[aria-label='More actions']").click
     assert_selector "details.menu[open]"
@@ -22,7 +14,7 @@ class RecordEraseSystemTest < ApplicationSystemTestCase
     )
     contact.activities.create!(kind: "note", body: "Left voicemail", user: users(:owner))
 
-    sign_in_browser(users(:owner))
+    sign_in users(:owner)
     visit contact_path(contact)
     assert_selector "h1", text: "Morgan Kerr"
 
@@ -47,7 +39,7 @@ class RecordEraseSystemTest < ApplicationSystemTestCase
   end
 
   test "regular member does not see Erase permanently in the menu" do
-    sign_in_browser(users(:member))
+    sign_in users(:member)
     visit contact_path(contacts(:jordan))
     assert_selector "h1", text: "Jordan Ellis"
 

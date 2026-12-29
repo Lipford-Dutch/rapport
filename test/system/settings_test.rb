@@ -1,14 +1,6 @@
 require "application_system_test_case"
 
 class SettingsSystemTest < ApplicationSystemTestCase
-  def sign_in(user)
-    visit new_session_path
-    fill_in "Email", with: user.email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
-  end
-
   test "a member's sidebar has one Settings entry that lists only the member's sections" do
     sign_in users(:member)
     within(".sidebar") do

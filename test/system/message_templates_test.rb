@@ -2,24 +2,9 @@ require "application_system_test_case"
 
 class MessageTemplatesTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
     visit contacts_path
     assert_selector "h1", text: "Contacts"
-  end
-
-  # Waits until the page, its stylesheet and fonts have loaded, so a click
-  # never lands on a control that is still moving into place.
-  def visit_loaded(path)
-    visit path
-    page.evaluate_async_script(<<~JS)
-      const done = arguments[0]
-      const ready = () => document.fonts.ready.then(() => done(true))
-      document.readyState === "complete" ? ready() : window.addEventListener("load", ready, { once: true })
-    JS
   end
 
   test "add, edit, archive and restore a template" do

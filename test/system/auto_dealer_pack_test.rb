@@ -10,11 +10,7 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     result = Rapport::Packs::Installer.install(Rails.root.join("packs/auto-dealer"), sample: true, owner: users(:owner), primary: true)
     assert result.success?, result.errors.join("\n")
 
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
     visit contacts_path
     assert_selector "h1", text: "Contacts"
   end

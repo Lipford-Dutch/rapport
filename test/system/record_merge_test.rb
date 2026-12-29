@@ -2,11 +2,7 @@ require "application_system_test_case"
 
 class RecordMergeSystemTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "a contact saved twice is merged from the duplicate note, after a preview and a confirmation" do

@@ -65,6 +65,21 @@ check_golden() {
   diff -u "test/golden/$name.json" "$scratch/$name.json"
 }
 
+# Waits for /up on the given port; prints the log and fails if it never answers.
+wait_for_up() {
+  i=0
+  while [ "$i" -lt 120 ]; do
+    if curl -sf "http://127.0.0.1:$1/up" > /dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.5
+    i=$((i + 1))
+  done
+  echo "server on port $1 failed to start:" >&2
+  cat "$2" >&2
+  exit 1
+}
+
 echo "== gate"
 bin/rubocop
 bin/brakeman --quiet --no-pager
@@ -177,22 +192,7 @@ server_pidfile="$scratch/server.pid"
 bin/rails server -b 127.0.0.1 -p "$port" -P "$server_pidfile" > "$scratch/server.log" 2>&1 &
 server_pid="$!"
 
-ready=0
-i=0
-while [ "$i" -lt 60 ]; do
-  if curl -sf "http://127.0.0.1:$port/up" > /dev/null 2>&1; then
-    ready=1
-    break
-  fi
-  sleep 0.5
-  i=$((i + 1))
-done
-
-if [ "$ready" -ne 1 ]; then
-  echo "server failed to start:" >&2
-  cat "$scratch/server.log" >&2
-  exit 1
-fi
+wait_for_up "$port" "$scratch/server.log"
 
 status="$(curl -s -o /dev/null -w '%{http_code}' -D "$scratch/headers" "http://127.0.0.1:$port/contacts")"
 if [ "$status" != "302" ]; then
@@ -219,21 +219,6 @@ if [ "$first" != "$second" ]; then
   exit 1
 fi
 echo "import twice: $first contacts both times"
-
-# Waits for /up on the given port; prints the log and fails if it never answers.
-wait_for_up() {
-  i=0
-  while [ "$i" -lt 120 ]; do
-    if curl -sf "http://127.0.0.1:$1/up" > /dev/null 2>&1; then
-      return 0
-    fi
-    sleep 0.5
-    i=$((i + 1))
-  done
-  echo "server on port $1 failed to start:" >&2
-  cat "$2" >&2
-  exit 1
-}
 
 echo "== backup and restore"
 stop_server

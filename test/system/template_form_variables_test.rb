@@ -3,11 +3,7 @@ require "application_system_test_case"
 # The template form's merge variables go in at the cursor with a click.
 class TemplateFormVariablesTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "a click puts a variable at the cursor in the message or the subject" do

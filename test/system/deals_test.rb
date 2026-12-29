@@ -2,11 +2,7 @@ require "application_system_test_case"
 
 class DealsTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
     visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
@@ -92,22 +88,6 @@ class DealsTest < ApplicationSystemTestCase
   ensure
     page.driver.browser.manage.window.resize_to(1400, 900)
   end
-
-  private
-    # Selenium's native drag is unreliable in headless Chrome, so dispatch the
-    # same HTML5 drag events a browser fires; the board controller handles them.
-    def drag_card(card, column)
-      page.execute_script(<<~JS, find(card), find(column))
-        const [card, column] = arguments
-        const data = new DataTransfer()
-        const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
-        fire(card, "dragstart")
-        fire(column, "dragenter")
-        fire(column, "dragover")
-        fire(column, "drop")
-        fire(card, "dragend")
-      JS
-    end
 
   # A pack can add many saved views; they live in one Views menu, and the open
   # one shows as a tab, so the tab row never sprawls.

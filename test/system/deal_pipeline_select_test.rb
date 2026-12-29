@@ -4,11 +4,7 @@ require "application_system_test_case"
 # the new-deal form, and each pipeline offers the views that belong to it.
 class DealPipelineSelectTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
     page.driver.browser.manage.window.resize_to(1280, 900)
   end
 

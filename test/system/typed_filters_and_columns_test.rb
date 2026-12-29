@@ -6,11 +6,7 @@ class TypedFiltersAndColumnsTest < ApplicationSystemTestCase
     Current.clear_custom_fields_cache
     deals(:renewal).update!(tag_list: "vip")
 
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "the full saved view value placeholder fits beside the other controls" do
