@@ -215,7 +215,6 @@ class Rapport::Reports::SummaryTest < ActiveSupport::TestCase
     moved = walk([ @new, 5 ], [ stages(:lead), 3 ])
     moved.update_columns(pipeline_id: pipelines(:default).id)
     assert_equal 1, conversion["new"].first
-    assert_equal({}, Summary.new(pipeline: nil, today: TODAY).conversion_rows.to_h { |r| [ r, r ] })
   end
 
   test "an empty history says so, and a closing dated before the deal was here never counts negative time" do
@@ -227,6 +226,7 @@ class Rapport::Reports::SummaryTest < ActiveSupport::TestCase
   test "no pipeline reports nothing" do
     report = Summary.new(pipeline: nil, today: TODAY)
     assert_empty report.stage_rows
+    assert_empty report.conversion_rows
     assert_equal 0, report.open_value
     assert_nil report.win_rate
   end

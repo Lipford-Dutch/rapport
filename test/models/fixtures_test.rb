@@ -1,9 +1,9 @@
 require "test_helper"
 
 class FixturesTest < ActiveSupport::TestCase
-  test "fixtures load into the test database" do
+  test "the stored attachment matches the fixture bytes" do
     blob = active_storage_blobs(:welcome)
     assert_equal "welcome.txt", blob.filename.to_s
-    assert_equal file_fixture("welcome.txt").size, blob.byte_size
+    assert_equal file_fixture("welcome.txt").binread, blob.download
   end
 end
