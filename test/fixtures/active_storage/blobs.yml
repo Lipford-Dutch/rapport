@@ -1,3 +1,5 @@
 # One fixture to prove fixtures load; record fixtures arrive with the models in M1.
+# The default key has capitals, which name the same folder as lowercase ones on a
+# case-insensitive disk. Each parallel worker writes its own file.
 welcome:
-  <%= ActiveStorage::FixtureSet.blob filename: "welcome.txt", service_name: "test" %>
+  <%= ActiveStorage::FixtureSet.blob filename: "welcome.txt", service_name: "test", key: "welcome#{Process.pid}" %>
