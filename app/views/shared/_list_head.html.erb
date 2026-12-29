@@ -1,0 +1,24 @@
+<%# The header row of a record list: one sortable cell per visible column. %>
+<thead>
+  <tr>
+    <% @visible_columns.each do |col| %>
+      <% label = list_column_label(record_type, col, custom_fields_by_key: @custom_fields_by_key) %>
+      <% sort_key = list_column_sort_key(record_type, col) %>
+      <% if col == "name" %>
+        <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
+          <span class="table__pick"><%= bulk_select_all(record_type.tableize) %><%= sort_link "Name", "name", **sort_args %></span>
+        </th>
+      <% elsif col == "value" %>
+        <th scope="col" class="table__end table__col--amount" aria-sort="<%= aria_sort_for("value", current_sort: @sort, current_dir: @direction) %>">
+          <%= sort_link "Value", "value", **sort_args %>
+        </th>
+      <% elsif sort_key %>
+        <th scope="col" aria-sort="<%= aria_sort_for(sort_key, current_sort: @sort, current_dir: @direction) %>">
+          <%= sort_link label, sort_key, **sort_args %>
+        </th>
+      <% else %>
+        <th scope="col"><%= label %></th>
+      <% end %>
+    <% end %>
+  </tr>
+</thead>

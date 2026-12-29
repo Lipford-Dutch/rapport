@@ -30,25 +30,7 @@
   <%= render layout: "shared/bulk_select", locals: { record_type: "companies", archived: @show_archived, owners: @bulk_owners } do %>
   <div class="table-wrap">
     <table class="table table--responsive table--compact table--fit" data-controller="row-link">
-      <thead>
-        <tr>
-          <% @visible_columns.each do |col| %>
-            <% label = list_column_label("Company", col, custom_fields_by_key: @custom_fields_by_key) %>
-            <% sort_key = list_column_sort_key("Company", col) %>
-            <% if col == "name" %>
-              <th scope="col" class="table__col--name" aria-sort="<%= aria_sort_for("name", current_sort: @sort, current_dir: @direction) %>">
-                <span class="table__pick"><%= bulk_select_all("companies") %><%= sort_link "Name", "name", **sort_args %></span>
-              </th>
-            <% elsif sort_key %>
-              <th scope="col" aria-sort="<%= aria_sort_for(sort_key, current_sort: @sort, current_dir: @direction) %>">
-                <%= sort_link label, sort_key, **sort_args %>
-              </th>
-            <% else %>
-              <th scope="col"><%= label %></th>
-            <% end %>
-          <% end %>
-        </tr>
-      </thead>
+      <%= render "shared/list_head", record_type: "Company", sort_args: sort_args %>
       <% columns = @visible_columns.size %>
       <% list_sections(@companies).each do |section| %>
       <tbody>

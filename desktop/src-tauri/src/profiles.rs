@@ -1,6 +1,7 @@
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 use url::Url;
 
@@ -39,6 +40,17 @@ pub struct RemoteProfileRecord {
     pub id: String,
     pub name: String,
     pub url: String,
+}
+
+impl From<&RemoteProfileRecord> for ServerProfile {
+    fn from(rec: &RemoteProfileRecord) -> Self {
+        Self {
+            id: rec.id.clone(),
+            name: rec.name.clone(),
+            mode: ServerMode::Remote,
+            url: Some(rec.url.clone()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,15 +255,6 @@ pub fn evaluate_navigation(target: &Url, allowed_app_origin: Option<&str>) -> Na
         return NavigationDecision::AllowInWebview;
     }
 
-    let scheme = target.scheme();
-    if scheme != "http" && scheme != "https" {
-        return NavigationDecision::Block;
-    }
-
-    if !target.username().is_empty() || target.password().is_some() {
-        return NavigationDecision::Block;
-    }
-
     let Some(target_origin) = canonical_http_origin(target) else {
         return NavigationDecision::Block;
     };
@@ -265,15 +268,40 @@ pub fn evaluate_navigation(target: &Url, allowed_app_origin: Option<&str>) -> Na
     NavigationDecision::OpenExternal
 }
 
-fn generate_profile_id() -> String {
-    let mut bytes = [0u8; 8];
+/// `N` random bytes as lowercase hex.
+pub fn random_hex<const N: usize>() -> String {
+    let mut bytes = [0u8; N];
     rand::thread_rng().fill_bytes(&mut bytes);
-    let mut hex = String::with_capacity(16);
-    for b in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(&mut hex, "{b:02x}");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Writes `contents` to a new owner-only file at `tmp_path`, then renames it
+/// over `path`. `new_file` and `what` name the file in error messages.
+pub fn write_owner_only(
+    tmp_path: &Path,
+    path: &Path,
+    contents: &str,
+    new_file: &str,
+    what: &str,
+) -> Result<(), String> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
     }
-    format!("remote-{hex}")
+    let mut file = options
+        .open(tmp_path)
+        .map_err(|e| format!("failed creating {new_file}: {e}"))?;
+    file.write_all(contents.as_bytes())
+        .map_err(|e| format!("failed writing {what}: {e}"))?;
+    drop(file);
+    fs::rename(tmp_path, path).map_err(|e| format!("failed saving {what}: {e}"))
+}
+
+fn generate_profile_id() -> String {
+    format!("remote-{}", random_hex::<8>())
 }
 
 fn normalize_profile_name(raw_name: &str, canonical_origin: &str) -> String {
@@ -348,35 +376,19 @@ impl ProfileStore {
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| format!("failed serializing server profiles: {e}"))?;
         let tmp_path = path.with_extension(generate_profile_id());
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        use std::io::Write;
-        let mut file = options
-            .open(&tmp_path)
-            .map_err(|e| format!("failed creating server profiles file: {e}"))?;
-        file.write_all(json.as_bytes())
-            .map_err(|e| format!("failed writing server profiles: {e}"))?;
-        drop(file);
-        fs::rename(&tmp_path, path).map_err(|e| format!("failed saving server profiles: {e}"))?;
-        Ok(())
+        write_owner_only(
+            &tmp_path,
+            path,
+            &json,
+            "server profiles file",
+            "server profiles",
+        )
     }
 
     pub fn all_profiles(&self) -> Vec<ServerProfile> {
         let mut list = Vec::with_capacity(1 + self.remote_profiles.len());
         list.push(ServerProfile::local());
-        for rec in &self.remote_profiles {
-            list.push(ServerProfile {
-                id: rec.id.clone(),
-                name: rec.name.clone(),
-                mode: ServerMode::Remote,
-                url: Some(rec.url.clone()),
-            });
-        }
+        list.extend(self.remote_profiles.iter().map(ServerProfile::from));
         list
     }
 
@@ -387,12 +399,7 @@ impl ProfileStore {
         self.remote_profiles
             .iter()
             .find(|p| p.id == id)
-            .map(|rec| ServerProfile {
-                id: rec.id.clone(),
-                name: rec.name.clone(),
-                mode: ServerMode::Remote,
-                url: Some(rec.url.clone()),
-            })
+            .map(ServerProfile::from)
     }
 
     pub fn active_profile(&self) -> ServerProfile {
@@ -419,12 +426,7 @@ impl ProfileStore {
             name: clean_name,
             url: canonical_url,
         };
-        let profile = ServerProfile {
-            id: rec.id.clone(),
-            name: rec.name.clone(),
-            mode: ServerMode::Remote,
-            url: Some(rec.url.clone()),
-        };
+        let profile = ServerProfile::from(&rec);
         self.remote_profiles.push(rec);
         Ok(profile)
     }
@@ -453,12 +455,7 @@ impl ProfileStore {
             .ok_or_else(|| format!("Server profile '{id}' was not found."))?;
         rec.name = normalize_profile_name(name, &canonical_url);
         rec.url = canonical_url;
-        Ok(ServerProfile {
-            id: rec.id.clone(),
-            name: rec.name.clone(),
-            mode: ServerMode::Remote,
-            url: Some(rec.url.clone()),
-        })
+        Ok(ServerProfile::from(&*rec))
     }
 
     /// Removes a remote profile. Returns `Ok(true)` if the removed profile was active
@@ -481,34 +478,24 @@ impl ProfileStore {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuntimeSnapshot {
-    pub local_port: Option<u16>,
-    pub active_origin: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SwitchPlan {
     /// Reuse the already-running local Rapport server on `port`.
     ReuseLocal { port: u16, origin: String },
     /// Start the bundled local Rapport server on loopback.
     StartLocal,
-    /// Stop the local Rapport server (if running) and connect to the remote origin.
-    ConnectRemote {
-        stop_local: bool,
-        origin: String,
-        profile_name: String,
-    },
+    /// Connect to the remote origin.
+    ConnectRemote { origin: String },
 }
 
 /// Computes the lifecycle transition for activating `target`.
 pub fn plan_switch(
-    runtime: &RuntimeSnapshot,
+    local_port: Option<u16>,
     target: &ServerProfile,
     local_is_healthy: bool,
 ) -> Result<SwitchPlan, String> {
     match target.mode {
         ServerMode::Local => {
-            if let Some(port) = runtime.local_port {
+            if let Some(port) = local_port {
                 if local_is_healthy {
                     return Ok(SwitchPlan::ReuseLocal {
                         port,
@@ -524,11 +511,7 @@ pub fn plan_switch(
                 .as_deref()
                 .ok_or_else(|| "Remote profile is missing a server URL.".to_string())?;
             let origin = validate_and_normalize_origin(raw)?;
-            Ok(SwitchPlan::ConnectRemote {
-                stop_local: runtime.local_port.is_some(),
-                origin,
-                profile_name: target.name.clone(),
-            })
+            Ok(SwitchPlan::ConnectRemote { origin })
         }
     }
 }
@@ -539,13 +522,7 @@ mod tests {
     use std::env;
 
     fn temp_config_path(label: &str) -> std::path::PathBuf {
-        let mut bytes = [0u8; 6];
-        rand::thread_rng().fill_bytes(&mut bytes);
-        let mut suffix = String::new();
-        for b in bytes {
-            use std::fmt::Write as _;
-            let _ = write!(&mut suffix, "{b:02x}");
-        }
+        let suffix = random_hex::<6>();
         env::temp_dir()
             .join(format!("rapport-desktop-test-{label}-{suffix}"))
             .join("server-profiles.json")
@@ -838,32 +815,24 @@ mod tests {
         };
 
         // Initial launch to local: starts local server.
-        let empty = RuntimeSnapshot {
-            local_port: None,
-            active_origin: None,
-        };
+        let empty: Option<u16> = None;
         assert_eq!(
-            plan_switch(&empty, &local, false).unwrap(),
+            plan_switch(empty, &local, false).unwrap(),
             SwitchPlan::StartLocal
         );
 
-        // Local running -> Remote: stops local server and connects to remote.
-        let running_local = RuntimeSnapshot {
-            local_port: Some(41234),
-            active_origin: Some("http://127.0.0.1:41234".to_string()),
-        };
+        // Local running -> Remote: connects to remote.
+        let running_local = Some(41234);
         assert_eq!(
-            plan_switch(&running_local, &remote, true).unwrap(),
+            plan_switch(running_local, &remote, true).unwrap(),
             SwitchPlan::ConnectRemote {
-                stop_local: true,
                 origin: "https://rapport.example.org".to_string(),
-                profile_name: "Team CRM".to_string(),
             }
         );
 
         // Local running -> Local healthy: reuses existing local server.
         assert_eq!(
-            plan_switch(&running_local, &local, true).unwrap(),
+            plan_switch(running_local, &local, true).unwrap(),
             SwitchPlan::ReuseLocal {
                 port: 41234,
                 origin: "http://127.0.0.1:41234".to_string(),
@@ -871,12 +840,9 @@ mod tests {
         );
 
         // Remote -> Local: starts local server.
-        let on_remote = RuntimeSnapshot {
-            local_port: None,
-            active_origin: Some("https://rapport.example.org".to_string()),
-        };
+        let on_remote = None;
         assert_eq!(
-            plan_switch(&on_remote, &local, false).unwrap(),
+            plan_switch(on_remote, &local, false).unwrap(),
             SwitchPlan::StartLocal
         );
     }
@@ -942,26 +908,18 @@ mod tests {
             mode: ServerMode::Remote,
             url: Some("https://team.example.net:8443/".to_string()),
         };
-        let on_remote = RuntimeSnapshot {
-            local_port: None,
-            active_origin: Some("https://rapport.example.org".to_string()),
-        };
+        let on_remote = None;
         assert_eq!(
-            plan_switch(&on_remote, &other, false).unwrap(),
+            plan_switch(on_remote, &other, false).unwrap(),
             SwitchPlan::ConnectRemote {
-                stop_local: false,
                 origin: "https://team.example.net:8443".to_string(),
-                profile_name: "Other".to_string(),
             }
         );
 
         // Local port recorded but unhealthy: start a fresh local server.
-        let stale_local = RuntimeSnapshot {
-            local_port: Some(41234),
-            active_origin: None,
-        };
+        let stale_local = Some(41234);
         assert_eq!(
-            plan_switch(&stale_local, &ServerProfile::local(), false).unwrap(),
+            plan_switch(stale_local, &ServerProfile::local(), false).unwrap(),
             SwitchPlan::StartLocal
         );
 
@@ -969,13 +927,13 @@ mod tests {
             url: None,
             ..other.clone()
         };
-        assert!(plan_switch(&on_remote, &missing_url, false).is_err());
+        assert!(plan_switch(on_remote, &missing_url, false).is_err());
 
         let unsafe_url = ServerProfile {
             url: Some("javascript:alert(1)".to_string()),
             ..other
         };
-        assert!(plan_switch(&on_remote, &unsafe_url, false).is_err());
+        assert!(plan_switch(on_remote, &unsafe_url, false).is_err());
     }
 
     #[test]

@@ -3,10 +3,9 @@
 mod profiles;
 
 use profiles::{
-    evaluate_navigation, is_bundled_ui_url, plan_switch, NavigationDecision, ProfileStore,
-    RuntimeSnapshot, ServerMode, ServerProfile, SwitchPlan,
+    evaluate_navigation, is_bundled_ui_url, plan_switch, random_hex, write_owner_only,
+    NavigationDecision, ProfileStore, ServerMode, ServerProfile, SwitchPlan,
 };
-use rand::RngCore;
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -138,36 +137,15 @@ fn load_or_create_secret(app_data_dir: &Path) -> Result<String, String> {
             return Ok(trimmed.to_string());
         }
     }
-    let mut bytes = [0u8; 64];
-    rand::thread_rng().fill_bytes(&mut bytes);
-    let mut hex = String::with_capacity(128);
-    for b in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(&mut hex, "{b:02x}");
-    }
-    let mut rand_suffix = [0u8; 6];
-    rand::thread_rng().fill_bytes(&mut rand_suffix);
-    let mut suffix = String::with_capacity(12);
-    for b in rand_suffix {
-        use std::fmt::Write as _;
-        let _ = write!(&mut suffix, "{b:02x}");
-    }
-    let tmp_path = app_data_dir.join(format!("secret_key_base.{suffix}.tmp"));
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options
-        .open(&tmp_path)
-        .map_err(|e| format!("failed creating secret_key_base: {e}"))?;
-    file.write_all(hex.as_bytes())
-        .map_err(|e| format!("failed writing secret_key_base: {e}"))?;
-    drop(file);
-    fs::rename(&tmp_path, &secret_path)
-        .map_err(|e| format!("failed saving secret_key_base: {e}"))?;
+    let hex = random_hex::<64>();
+    let tmp_path = app_data_dir.join(format!("secret_key_base.{}.tmp", random_hex::<6>()));
+    write_owner_only(
+        &tmp_path,
+        &secret_path,
+        &hex,
+        "secret_key_base",
+        "secret_key_base",
+    )?;
     Ok(hex)
 }
 
@@ -639,13 +617,11 @@ impl RuntimeState {
 
 fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
     update_window_title(&handle, &target);
-    let (generation, snapshot, initial_status) = {
+    let (generation, local_port, initial_status) = {
         let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
         rt.cancel_pending();
-        let snapshot = RuntimeSnapshot {
-            local_port: rt.local_port,
-            active_origin: rt.active_origin.take(),
-        };
+        let local_port = rt.local_port;
+        rt.active_origin = None;
         if target.mode == ServerMode::Remote {
             rt.stop_local();
         }
@@ -655,7 +631,7 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
             None => "Starting Local Workspace…".into(),
         };
         rt.status_message = status.clone();
-        (rt.generation, snapshot, status)
+        (rt.generation, local_port, status)
     };
     show_in_bundled_ui(
         &handle,
@@ -664,13 +640,12 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
     );
     thread::spawn(move || {
         // The navigation guard needs the runtime lock even while /up is slow.
-        let healthy =
-            target.mode == ServerMode::Local && snapshot.local_port.is_some_and(check_health);
-        let result = plan_switch(&snapshot, &target, healthy).and_then(|plan| match plan {
+        let healthy = target.mode == ServerMode::Local && local_port.is_some_and(check_health);
+        let result = plan_switch(local_port, &target, healthy).and_then(|plan| match plan {
             SwitchPlan::ReuseLocal { port, origin } => Ok((Some(port), origin)),
             SwitchPlan::StartLocal => start_local(&handle, &state, generation)
                 .map(|port| (Some(port), format!("http://127.0.0.1:{port}"))),
-            SwitchPlan::ConnectRemote { origin, .. } => {
+            SwitchPlan::ConnectRemote { origin } => {
                 probe_remote_origin(&origin)?;
                 Ok((None, origin))
             }
