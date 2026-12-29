@@ -46,6 +46,7 @@ class ApiTokensControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Team tokens"
     assert_includes response.body, "Member Key"
+    assert_select "form[data-turbo-confirm*='Any agent using it will lose access immediately. This cannot be undone.']"
 
     patch revoke_api_token_path(member_token)
     assert_redirected_to api_tokens_path

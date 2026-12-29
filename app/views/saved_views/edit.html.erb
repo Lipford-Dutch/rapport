@@ -16,12 +16,12 @@
   <p class="hint">
     Deleting a view removes it from the sidebar and the list. No records are deleted.
     <% if @saved_view.from_pack? %>
-      Reinstalling the <%= @saved_view.pack_name %> pack brings it back.
+      <%= pack_view_loss(@saved_view) %>
     <% end %>
   </p>
   <div class="actions">
     <%= button_to saved_view_path(@saved_view), method: :delete, class: "button button--danger",
-          form: { data: { turbo_confirm: "Delete the view #{@saved_view.name}? No records are deleted." } } do %>
+          form: { data: { turbo_confirm: delete_view_confirmation(@saved_view) } } do %>
       <%= icon("trash-2", size: :sm) %>
       <span>Delete view</span>
     <% end %>

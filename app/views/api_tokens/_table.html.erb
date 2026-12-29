@@ -37,7 +37,7 @@
           <td data-label="Actions">
             <% unless token.revoked? %>
               <%= button_to "Revoke", revoke_api_token_path(token), method: :patch, class: "button button--danger",
-                    form: { data: { turbo_confirm: (team ? "Revoke #{token.user.name}'s token \"#{token.name}\"?" : "Revoke \"#{token.name}\"? Any agent using it will lose access immediately.") } } %>
+                    form: { data: { turbo_confirm: "Revoke #{"#{token.user.name}'s token " if team}\"#{token.name}\"? Any agent using it will lose access immediately. This cannot be undone." } } %>
             <% end %>
           </td>
         </tr>

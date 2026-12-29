@@ -25,6 +25,7 @@ class RecordAttachmentsControllerTest < ActionDispatch::IntegrationTest
     get contact_path(contact)
     assert_select ".avatar-uploader img.avatar__image[alt='']"
     assert_select ".avatar-uploader button", text: /Remove photo/
+    assert_select "form[data-turbo-confirm='Remove this photo? The image is deleted for good; only a backup can bring it back.']"
 
     delete contact_avatar_path(contact)
     assert_redirected_to contact_path(contact)
@@ -81,6 +82,8 @@ class RecordAttachmentsControllerTest < ActionDispatch::IntegrationTest
       assert_select ".file-list__name", text: "page.html"
       assert_select ".file-list__name", text: "welcome.txt"
 
+      assert_select "form[data-turbo-confirm='Remove page.html? The file is deleted for good; only a backup can bring it back.']"
+
       file = record.files.attachments.find { |a| a.filename.to_s == "page.html" }
       get polymorphic_path([ record, :file ], id: file.id)
       assert_response :success
@@ -89,6 +92,7 @@ class RecordAttachmentsControllerTest < ActionDispatch::IntegrationTest
       assert_not_equal "text/html", response.media_type
 
       delete polymorphic_path([ record, :file ], id: file.id)
+      assert_not ActiveStorage::Blob.exists?(file.blob_id)
       assert_redirected_to polymorphic_path(record)
       assert_equal "Removed page.html.", flash[:notice]
       assert_equal %w[welcome.txt], record.reload.files.map { |f| f.filename.to_s }, key

@@ -285,11 +285,14 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Pending approval"
     assert_includes response.body, "Approve"
     assert_includes response.body, "Decline"
+    assert_select "form[data-turbo-confirm*='gives Cairn no access to this deal.']"
     assert_empty transport.requests, "pending links do not fetch previews before approval"
 
     patch approve_deal_link_path(@deal, pending_link)
     assert_redirected_to deal_path(@deal)
     assert pending_link.reload.accepted?
+    get deal_links_path(@deal)
+    assert_select "form[data-turbo-confirm*='The link is removed from this deal; the record stays in Cairn.']"
 
     # Previews now answer for the approved link.
     post "/api/link/v1/previews", params: JSON.generate({ protocol: "link/v1", refs: [ { type: "deal", id: @deal.id.to_s } ] }),
@@ -305,8 +308,39 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     )
     delete company_link_path(companies(:harbor), other)
     assert_redirected_to company_path(companies(:harbor))
+    assert_equal "Declined link to Declined project.", flash[:notice]
     assert_not LinkedRecord.exists?(other.id)
     assert_equal "link.deleted", connection.outbox_events.last.event_type
+  end
+
+  test "after a connection is forgotten, accepted links and waiting requests are plain addresses with nothing to approve" do
+    connection = create_cairn_connection!
+    %w[accepted pending].each_with_index do |status, i|
+      LinkedRecord.create!(link_connection: connection, subject: @deal, remote_app: "cairn", remote_type: "project",
+        remote_id: "8#{i}", remote_url: "#{PEER_ORIGIN}/projects/8#{i}", remote_title: "The #{status} one", created_from: "peer", status: status)
+    end
+    transport = fake_peer!
+    sign_in_as users(:owner)
+    get connected_apps_path
+    assert_select "form[data-turbo-confirm*='Sharing stops, live previews end, and links become plain addresses.']"
+    patch forget_connected_app_path(connection)
+
+    get deal_links_path(@deal)
+    assert_empty transport.requests, "no preview is fetched"
+    assert_select "a.linked-record__title", 2
+    assert_select "button", text: "Unlink", count: 2
+    assert_select "button", text: /Approve|Decline/, count: 0
+    assert_select ".chip", count: 0
+
+    # A page still open from before keeps its Approve button.
+    waiting = LinkedRecord.find_by!(remote_title: "The pending one")
+    patch polymorphic_path([ :approve, @deal, :link ], id: waiting.id)
+    assert_redirected_to deal_path(@deal)
+    assert_equal "Cairn is no longer connected.", flash[:alert]
+    assert waiting.reload.pending?
+
+    delete deal_link_path(@deal, waiting)
+    assert_equal "Unlinked The pending one.", flash[:notice]
   end
 
   test "merging a company moves its links to the company kept" do

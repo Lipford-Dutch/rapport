@@ -133,6 +133,48 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_predicate token.reload, :revoked?
   end
 
+  test "making an owner a member says what they lose, and stepping down says who can undo it" do
+    users(:member).promote!
+    sign_in_as(users(:owner))
+    get users_path
+    other = css_select("form[action='#{demote_user_path(users(:member))}']").first["data-turbo-confirm"]
+    own = css_select("form[action='#{demote_user_path(users(:owner))}']").first["data-turbo-confirm"]
+    [ other, own ].each { |text| assert_match "no longer be able to manage users, workspace settings, packs, webhooks", text }
+    [ other, own ].each { |text| assert_match "delete other people's timeline entries, change or delete other people's shared views, or revoke other people's tokens", text }
+    assert_match "An owner can make them an owner again.", other
+    assert_match "In the app, only another owner can make you an owner again.", own
+  end
+
+  test "an owner made a member, by another owner or by themselves, loses what the confirmation names" do
+    [ users(:owner), users(:member) ].each do |demoted|
+      by, other = users(:owner), (users(:owner) == demoted ? users(:member) : users(:owner))
+      users(:owner).update!(role: "owner")
+      users(:member).update!(role: "owner")
+      entries = Array.new(2) { contacts(:jordan).activities.create!(kind: "note", body: "Theirs", user: other, occurred_at: Time.current) }
+      views = Array.new(2) { |i| SavedView.create!(record_type: "Contact", name: "Theirs #{demoted.id} #{i}", shared: true, created_by: other) }
+      tokens = Array.new(2) { ApiToken.generate_for!(user: other, name: "Theirs") }
+
+      act = lambda do |i|
+        delete activity_path(entries[i])
+        delete saved_view_path(views[i])
+        patch revoke_api_token_path(tokens[i])
+        [ Activity.exists?(entries[i].id), SavedView.exists?(views[i].id), !tokens[i].reload.revoked? ]
+      end
+      sign_in_as(demoted)
+      assert_equal [ false, false, false ], act.call(0), "an owner may"
+
+      sign_in_as(by)
+      patch demote_user_path(demoted)
+      assert demoted.reload.member?
+      sign_in_as(demoted)
+      assert_equal [ true, true, true ], act.call(1), "a member may not"
+      [ users_path, general_settings_path, packs_path, webhooks_path, connected_apps_path, custom_fields_path, pipelines_path ].each do |path|
+        get path
+        assert_response :forbidden, path
+      end
+    end
+  end
+
   test "the last active owner is never demoted" do
     users(:deactivated_member).update!(role: "owner")
     sign_in_as(users(:owner))

@@ -34,6 +34,9 @@ class WebhooksControllerTest < ActionDispatch::IntegrationTest
     end
     assert_redirected_to webhook_path(webhook)
 
+    get webhooks_path
+    assert_select "form[data-turbo-confirm*='Its deliveries still waiting to be sent are discarded. Other webhooks keep sending, even to the same address.']"
+
     delivery = webhook.deliveries.last
     assert_equal "webhook.ping", delivery.event_type
 
@@ -56,5 +59,18 @@ class WebhooksControllerTest < ActionDispatch::IntegrationTest
       delete webhook_path(webhook)
     end
     assert_redirected_to webhooks_path
+  end
+
+  test "deleting a webhook discards its waiting deliveries, and another to the same address keeps its own" do
+    sign_in_as users(:owner)
+    deleted, kept = Array.new(2) { |i| Webhook.create!(name: "Hook #{i}", url: "https://hooks.example.com/shared", event_types: [ "*" ], active: true) }
+    waiting = [ deleted, kept ].map { |hook| %w[pending held].map { |status| hook.enqueue_ping!.tap { |ping| ping.update!(status: status) }.id } }
+
+    delete webhook_path(deleted)
+    assert_empty WebhookDelivery.where(id: waiting.first)
+    assert_equal 2, WebhookDelivery.where(id: waiting.last).count
+    assert_difference -> { kept.deliveries.count }, 1 do
+      Contact.create!(first_name: "Avery")
+    end
   end
 end
