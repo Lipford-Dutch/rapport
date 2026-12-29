@@ -113,7 +113,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     get edit_saved_view_path(view)
     assert_response :success
     assert_select "form[action=?] button", saved_view_path(view), text: /Delete view/
-    lost = "Changes made to it are lost, and reinstalling the same version of the general pack does not bring it back."
+    lost = "Changes made to it are lost, and in the app, reinstalling the same version of the general pack does not bring it back."
     assert_select ".hint", text: /#{lost}/
     # The sidebar's menu and the Edit page's button.
     asked = css_select("form[action='#{saved_view_path(view)}'][data-turbo-confirm]").map { |form| form["data-turbo-confirm"] }
@@ -127,7 +127,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Deleted the view", response.body
   end
 
-  test "a pack view edited and deleted stays gone after the same version is installed again" do
+  test "a pack view edited and deleted stays gone after the same version is installed again in the app, but not with --force" do
     sign_in_as(users(:owner))
     post install_packs_path(name: "general")
     view = SavedView.find_by!(record_type: "Contact", key: "my_contacts")
@@ -137,6 +137,10 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     post install_packs_path(name: "general")
     assert_match "is already installed", flash[:notice]
     assert_not SavedView.exists?(record_type: "Contact", key: "my_contacts")
+
+    assert Rapport::Packs::Installer.install(Rails.root.join("packs/general"), force: true).success?
+    restored = SavedView.find_by!(record_type: "Contact", key: "my_contacts")
+    assert_not_equal [ "email" ], restored.columns, "as the pack defines it"
   end
 
   test "duplicating a view opens the copy for editing" do

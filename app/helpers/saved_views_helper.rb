@@ -4,10 +4,10 @@ module SavedViewsHelper
     "Delete the view #{view.name}#{" for everyone" if view.shared?}? No records are deleted. #{undo}"
   end
 
-  # The installer skips a version already installed, so only a newer one adds
-  # a deleted view again, as the pack defines it.
+  # The installer skips a version already installed, so a deleted view returns,
+  # as the pack defines it, only with a newer one or `pack install --force`.
   def pack_view_loss(view)
-    "Changes made to it are lost, and reinstalling the same version of the #{view.pack_name} pack does not bring it back."
+    "Changes made to it are lost, and in the app, reinstalling the same version of the #{view.pack_name} pack does not bring it back."
   end
 
   ListSection = Data.define(:group, :records)

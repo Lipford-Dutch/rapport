@@ -21,15 +21,19 @@ class LinkedRecordsController < ApplicationController
 
   def approve
     link = LinkedRecord.for_subject(@subject).pending.find(params[:id])
+    if (connection = link.link_connection).revoked?
+      return redirect_to @subject, alert: "#{connection.peer_name} is no longer connected.", status: :see_other
+    end
+
     Rapport::Link::Links.approve!(link, by: current_user)
     redirect_to @subject, notice: "Approved link to #{link.title}.", status: :see_other
   end
 
   def destroy
     link = LinkedRecord.for_subject(@subject).find(params[:id])
-    was_pending = link.pending?
+    declined = link.pending? && !link.link_connection.revoked?
     Rapport::Link::Links.detach!(link, by: current_user)
-    notice = was_pending ? "Declined link to #{link.title}." : "Unlinked #{link.title}."
+    notice = declined ? "Declined link to #{link.title}." : "Unlinked #{link.title}."
     redirect_to @subject, notice: notice, status: :see_other
   end
 

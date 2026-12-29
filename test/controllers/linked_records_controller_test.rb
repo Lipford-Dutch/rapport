@@ -308,6 +308,7 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     )
     delete company_link_path(companies(:harbor), other)
     assert_redirected_to company_path(companies(:harbor))
+    assert_equal "Declined link to Declined project.", flash[:notice]
     assert_not LinkedRecord.exists?(other.id)
     assert_equal "link.deleted", connection.outbox_events.last.event_type
   end
@@ -330,6 +331,16 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Unlink", count: 2
     assert_select "button", text: /Approve|Decline/, count: 0
     assert_select ".chip", count: 0
+
+    # A page still open from before keeps its Approve button.
+    waiting = LinkedRecord.find_by!(remote_title: "The pending one")
+    patch polymorphic_path([ :approve, @deal, :link ], id: waiting.id)
+    assert_redirected_to deal_path(@deal)
+    assert_equal "Cairn is no longer connected.", flash[:alert]
+    assert waiting.reload.pending?
+
+    delete deal_link_path(@deal, waiting)
+    assert_equal "Unlinked The pending one.", flash[:notice]
   end
 
   test "merging a company moves its links to the company kept" do
