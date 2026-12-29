@@ -6,6 +6,7 @@ require "rails/test_help"
 require "tmpdir"
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/link_test_helper"
+require_relative "test_helpers/import_lock_test_helper"
 
 # Even a sign-in sweeps imports. Give each fork its own uploads for this run.
 imports = Pathname.new(Dir.mktmpdir("rapport-test-imports"))

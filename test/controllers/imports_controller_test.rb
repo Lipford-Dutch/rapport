@@ -238,4 +238,114 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   ensure
     claimed&.destroy
   end
+
+  test "an import that crosses the sweep cutoff before its CSV is read still runs" do
+    assert_imports_through_a_sweep(Rapport::Importer::Upload, :claim, after: true)
+  end
+
+  test "an import that crosses the sweep cutoff while it runs still shows its report" do
+    assert_imports_through_a_sweep(Rapport::Importer::Runner, :call)
+  end
+
+  test "while someone's import runs, another person's fresh upload imports and an expired one must be uploaded again" do
+    { fresh: 1, expired: 0 }.each do |age, imported|
+      other = open_session
+      other.post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      other.post import_path, params: { record_type: "Contact", file: csv_of("Grace #{age}") }
+      other.get preview_import_path
+      assert_equal 200, other.response.status
+      others_dir = Rapport::Importer::Upload.root.join(other.session[:import_token])
+
+      post import_path, params: { record_type: "Contact", file: csv_of("Ada #{age}") }
+      get preview_import_path
+      mine = during_first_import do
+        File.utime(2.days.ago.to_time, 2.days.ago.to_time, others_dir) if age == :expired
+        other.post run_import_path
+      end
+
+      assert_equal 200, mine
+      assert_equal 1, Contact.where(first_name: "Ada #{age}").count
+      assert_equal imported, Contact.where(first_name: "Grace #{age}").count, age
+      if age == :expired
+        assert_equal new_import_url, other.response.location
+        assert_equal "Upload a CSV file to start an import.", other.flash[:alert]
+        get new_import_path
+      else
+        assert_equal 200, other.response.status
+      end
+      assert_not others_dir.exist?, "the #{age} upload is gone once nothing uses it"
+    end
+  end
+
+  test "signing in and importing work in a folder that cannot hold locks" do
+    without_import_locks { assert_signs_in_and_imports("Ada") }
+  end
+
+  test "signing in and importing work when the lock file cannot be opened" do
+    lock = Rapport::Importer::Upload.root.join(Rapport::Importer::Upload::LOCK)
+    FileUtils.rm_f(lock)
+    FileUtils.mkdir_p(lock)
+    assert_signs_in_and_imports("Grace")
+  ensure
+    FileUtils.rm_rf(lock)
+  end
+
+  private
+    def assert_signs_in_and_imports(first_name)
+      FileUtils.mkdir_p(Rapport::Importer::Upload.root)
+      delete session_path
+      post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      assert_redirected_to root_url
+      post import_path, params: { record_type: "Contact", file: csv_of(first_name) }
+      get preview_import_path
+      assert_response :success
+      assert_difference(-> { Contact.where(first_name: first_name).count }) { post run_import_path }
+      assert_response :success
+    end
+
+    def csv_of(first_name)
+      Rack::Test::UploadedFile.new(StringIO.new("First name,Last name\n#{first_name},Example\n"), "text/csv", original_filename: "people.csv")
+    end
+
+    # Runs this session's import, and the block from inside it, once, in a
+    # thread of its own as on a server. Returns the import's status.
+    def during_first_import(&block)
+      original = Rapport::Importer::Runner.instance_method(:call)
+      waiting = block
+      Rapport::Importer::Runner.define_method(:call) do
+        now, waiting = waiting, nil
+        Thread.new(&now).join if now
+        original.bind_call(self)
+      end
+      post run_import_path
+      response.status
+    ensure
+      Rapport::Importer::Runner.define_method(:call, original)
+    end
+
+    # Runs an import in which the upload turns a day old, and someone else signs
+    # in (which sweeps), just before or after the given method.
+    def assert_imports_through_a_sweep(owner, name, after: false)
+      upload("no_ext.csv", content: "First name,Last name\nAda,Lovelace\n")
+      claimed_dir = Rapport::Importer::Upload.root.join("#{token}.claimed")
+      sweep = lambda do
+        old = 2.days.ago.to_time
+        File.utime(old, old, claimed_dir)
+        open_session.post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      end
+
+      original = owner.instance_method(name)
+      owner.define_method(name) do
+        sweep.call unless after
+        original.bind_call(self).tap { sweep.call if after }
+      end
+      assert_difference -> { Contact.where(first_name: "Ada", last_name: "Lovelace").count }, 1 do
+        post run_import_path
+      end
+      assert_response :success
+      assert_select ".flash", /1 created/
+      assert_not claimed_dir.exist?
+    ensure
+      owner.define_method(name, original) if original
+    end
 end

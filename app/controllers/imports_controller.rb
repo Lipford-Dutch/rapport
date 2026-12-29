@@ -5,7 +5,7 @@ class ImportsController < ApplicationController
   LIST_PATHS = { "Contact" => :contacts_path, "Company" => :companies_path, "Deal" => :deals_path }.freeze
 
   before_action :sweep_abandoned_uploads
-  before_action :set_upload, except: %i[ new create ]
+  around_action :hold_upload, except: %i[ new create ]
 
   def new
     @record_type = RECORD_TYPES.include?(params[:record_type]) ? params[:record_type] : "Contact"
@@ -79,9 +79,14 @@ class ImportsController < ApplicationController
       Rapport::Importer::Upload.sweep
     end
 
-    def set_upload
-      @upload = Rapport::Importer::Upload.find(session[:import_token])
-      redirect_to new_import_path, alert: "Upload a CSV file to start an import." unless @upload
+    # For the whole request, so no sweep removes the upload while it is in use.
+    def hold_upload
+      Rapport::Importer::Upload.hold(session[:import_token]) do |upload|
+        next redirect_to(new_import_path, alert: "Upload a CSV file to start an import.") unless upload
+
+        @upload = upload
+        yield
+      end
     end
 
     def discard_upload

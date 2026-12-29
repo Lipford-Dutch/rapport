@@ -8,9 +8,14 @@ module Rapport
     # named by a random token under RAPPORT_DATA/tmp/imports. Only the token
     # goes in the session; a path is never taken from the request. The folder
     # is removed when the import runs or is cancelled, and swept after a day.
+    # A request working on an upload holds LOCK shared, and a sweep runs only
+    # when nobody does. The OS releases it if the process dies, so a dead import
+    # is still swept. The file is beside the folders, never in one: Windows does
+    # not move or delete a folder while a file in it is open.
     class Upload
       TOKEN_FORMAT = /\A\h{32}\z/
       MAX_AGE = 1.day
+      LOCK = "imports.lock"
 
       attr_reader :token
 
@@ -39,16 +44,61 @@ module Rapport
         File.file?(upload.csv_path) ? upload : nil
       end
 
+      # Yields the upload, kept from the sweep until the block ends, or nil if
+      # there is none (any more) or it has expired. Its age is checked here, once:
+      # a sweep may have left it because of someone else's import, and one that
+      # expires while the block runs is still in use. In a folder that cannot
+      # hold locks the import goes on without one: a sweep there skips too.
+      def self.hold(token)
+        return yield(nil) unless find(token)
+
+        lock = shared_lock
+        # Look again: a sweep may have removed it while this waited for the lock.
+        upload = find(token)
+        yield (upload unless upload&.expired?)
+      ensure
+        lock&.close
+      end
+
+      # Leaves everything for the next sweep while any upload is in use. Runs
+      # at sign-in, so a disk that refuses is logged, once, and never raised.
       def self.sweep(now: Time.current)
         return unless root.directory?
 
+        open_lock { |lock| remove_expired(now) if lock.flock(File::LOCK_EX | File::LOCK_NB) }
+      rescue SystemCallError => e
+        Rails.logger.warn("Old import uploads in #{root} are not being removed: #{e.message}") unless @sweep_warned
+        @sweep_warned = true
+      end
+
+      def self.remove_expired(now)
         root.children.each do |dir|
-          FileUtils.rm_rf(dir) if dir.directory? && dir.mtime < now - MAX_AGE
+          FileUtils.rm_rf(dir) if dir.directory? && expired?(dir, now)
         rescue Errno::ENOENT
-          # Another request claimed or removed this upload after we listed it.
+          # Another request cancelled this upload after we listed it.
           next
         end
       end
+      private_class_method :remove_expired
+
+      def self.expired?(dir, now = Time.current)
+        dir.mtime < now - MAX_AGE
+      end
+
+      def self.open_lock(&)
+        File.open(root.join(LOCK), File::RDWR | File::CREAT, 0o600, &)
+      end
+      private_class_method :open_lock
+
+      def self.shared_lock
+        lock = open_lock
+        lock.flock(File::LOCK_SH)
+        lock
+      rescue SystemCallError
+        lock&.close
+        nil
+      end
+      private_class_method :shared_lock
 
       def initialize(token, dir: nil)
         @token = token
@@ -57,6 +107,13 @@ module Rapport
 
       def dir
         @dir || self.class.root.join(token)
+      end
+
+      # True too when another request has just claimed or removed it.
+      def expired?
+        self.class.expired?(dir)
+      rescue Errno::ENOENT
+        true
       end
 
       # Atomically moves the upload folder so only one request can run it.
