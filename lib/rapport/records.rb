@@ -177,7 +177,9 @@ module Rapport
       end
       Attributes.assign_for_update(record, kind, attrs)
       record.save!
-      record.reload.to_cli_hash
+      # Reloading this instance clears previous_changes before an outer
+      # transaction's after_commit callback can publish the update.
+      record.class.find(record.id).to_cli_hash
     rescue ActiveRecord::RecordInvalid => e
       raise ValidationError.new(e.record.errors.full_messages)
     end

@@ -22,8 +22,12 @@ module Rapport
 
         @actor = actor
         @agent_name = "Inbound: #{@hook.name}"
-        company_id = find_or_create_company
-        action, contact_id = find_or_create_contact(company_id)
+        # SQLite starts a write transaction before the first lookup, so a
+        # concurrent delivery sees the company and contact the first one added.
+        company_id, action, contact_id = ApplicationRecord.transaction do
+          matched_company_id = find_or_create_company
+          [ matched_company_id, *find_or_create_contact(matched_company_id) ]
+        end
         deal_id = create_deal_if_configured(contact_id: contact_id, company_id: company_id)
         activity_id = log_entry(action: action, contact_id: contact_id, deal_id: deal_id)
 
