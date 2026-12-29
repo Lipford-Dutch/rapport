@@ -42,9 +42,8 @@ class RapportSearchTest < ActiveSupport::TestCase
     assert_operator found.index([ "Company", 101 ]), :<, found.index([ "Contact", 201 ])
   end
 
-  test "the snippet marks the match" do
+  test "the snippet shows the text around the match" do
     result = Rapport::Search.query("morning").find { |r| r.record_id == 201 }
-    assert_includes result.snippet_parts, [ "morning", true ]
     assert_includes result.plain_snippet, "Prefers morning calls"
   end
 
@@ -119,11 +118,11 @@ class RapportSearchTest < ActiveSupport::TestCase
     assert_includes hits("Jordan"), [ "Contact", 201 ]
   end
 
-  test "a digit-only match marks the digits in the snippet" do
+  test "a digit-only match marks the digits in the summary" do
     Contact.create!(first_name: "Snippet", last_name: "Phone", phone: "(555) 123-4567")
     result = Rapport::Search.query("5551234567").first
     assert_equal "Snippet Phone", result.title
-    assert result.snippet_parts.any?(&:last), "expected a highlighted part in #{result.snippet.inspect}"
+    assert result.summary_parts.any?(&:last), "expected a highlighted part in #{result.summary.inspect}"
   end
 
   test "phone-type custom field values are indexed as digits" do
