@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Desktop installers now build only after Rails acceptance and the desktop
+tests pass on the commit being packaged (#206).
+
 You can change a deal's owner directly on the deal page again (#194).
 
 Local Workspace now starts on Macs without Homebrew's OpenSSL. The Linux
