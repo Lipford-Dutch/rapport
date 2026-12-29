@@ -10,6 +10,32 @@ class PacksSampleLoaderTest < ActiveSupport::TestCase
     end
   end
 
+  test "installing samples does not publish them to webhooks or silence subsequent writes" do
+    hook = Webhook.create!(name: "All events", url: "https://hooks.example.com/events")
+    dir = Rails.root.join("packs/auto-dealer")
+    before = Contact.count
+    assert_no_difference "DomainEvent.count" do
+      result = Rapport::Packs::Installer.install(dir, sample: true, owner: users(:owner))
+      assert result.success?, result.errors.join("\n")
+    end
+    assert_operator Contact.count, :>, before
+    assert_equal 0, hook.deliveries.count
+
+    contact = Contact.create!(first_name: "Alex")
+    delivery = hook.deliveries.sole
+    assert_equal "contact.created", delivery.event_type
+    assert_equal contact.id, delivery.domain_event.subject_id
+  end
+
+  test "adding samples to a pack already installed also skips events" do
+    assert Rapport::Packs::Installer.install(GENERAL_DIR, owner: users(:owner)).success?
+    assert_no_difference "DomainEvent.count" do
+      result = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, owner: users(:owner))
+      assert result.success?, result.errors.join("\n")
+    end
+    assert Deal.exists?(external_id: "gen-d-1")
+  end
+
   test "sample deals link to contacts and companies by external id through the importer" do
     travel_to Date.new(2027, 4, 15) do
       result = Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, force: true, owner: users(:owner))
