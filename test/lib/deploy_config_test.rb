@@ -31,6 +31,29 @@ class DeployConfigTest < ActiveSupport::TestCase
     assert_equal "", env_example["SECRET_KEY_BASE"], "no secret is shipped"
   end
 
+  # Fixed by the image, or for bin/rapport in the shell that runs it.
+  NOT_PASSED = %w[RAPPORT_DATA RAPPORT_USER RAPPORT_TOKEN RAPPORT_LOCAL RAPPORT_CONFIG RAPPORT_PROFILE].freeze
+
+  test "compose.yml passes every setting the reference lists, so .env can set it" do
+    reference = Rails.root.join("docs/reference/settings.md").read
+    documented = reference.scan(/^\| `([A-Z_]+)`/).flatten
+    read_by_app = Rails.root.join("lib/rapport/settings.rb").read.scan(/env\["(RAPPORT_[A-Z_]+)"\]/).flatten
+    assert_empty (documented | read_by_app) - NOT_PASSED - compose_variables
+
+    environment = compose.dig("services", "rapport", "environment")
+    (read_by_app - [ "RAPPORT_ASSUME_SSL" ]).each { |name| assert_equal "${#{name}:-}", environment[name] }
+  end
+
+  test "a setting compose.yml passes empty means its default" do
+    empty = Hash.new("")
+    assert Rapport::Settings.public_discovery?(empty)
+    assert_not Rapport::Settings.allow_local_webhooks?(empty)
+    assert_equal 300, Rapport::Settings.api_rate_limit(empty)
+    assert_equal 60, Rapport::Settings.inbound_webhook_rate_limit(empty)
+    assert_equal 30, Rapport::Settings.event_retention_days(empty)
+    assert_nil Rapport::Settings.url(empty)
+  end
+
   test "the deployment guide names every variable" do
     guide = Rails.root.join("docs/DEPLOY.md").read
     compose_variables.each { |name| assert_includes guide, name }

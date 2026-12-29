@@ -68,4 +68,5 @@ rapport is a standard Rails app, so the usual Rails and Puma variables also
 apply, such as `RAILS_LOG_LEVEL` (default `info` in production),
 `RAILS_MAX_THREADS` (default 3 web threads) and `PORT` (the port Puma
 listens on, default 3000). The Docker image sets `SOLID_QUEUE_IN_PUMA=1` so background jobs run
-inside the web server. Most installs never change these.
+inside the web server. `compose.yml` does not pass these from `.env`; add one
+under `environment:` there to set it. Most installs never change these.
