@@ -4,9 +4,9 @@ require "net/http"
 module Rapport
   module Link
     # Every outbound Link v1 call (SPEC §3): the host is resolved and checked
-    # by Rapport::Webhooks::Address (loopback, private, link-local, metadata,
-    # CGNAT, multicast and unspecified addresses refused unless the connection
-    # allows private addresses), the socket is pinned to the checked IP,
+    # by Rapport::Webhooks::Address (loopback, private, CGNAT, multicast and
+    # unspecified addresses refused unless the connection allows private
+    # addresses, link-local and metadata ones always), the socket is pinned to the checked IP,
     # environment proxies are off, redirects are not followed, timeouts are 3 s
     # for previews and 10 s otherwise, and at most 1 MiB of a response is read.
     module Client
@@ -117,7 +117,9 @@ module Rapport
       def guard(base, path, allow_private:)
         Rapport::Webhooks::Address.resolve_and_validate!("#{base}#{path}", allow_local: allow_private, resolver: resolver)
       rescue Rapport::Webhooks::Address::BlockedAddress => e
-        raise Failure.new(:blocked, "#{e.message.sub(/\AWebhook target/, 'The address')}. Allow private addresses for this connection to reach it.")
+        beyond_setting = [ Rapport::Webhooks::Address::NeverAllowed, Rapport::Webhooks::Address::UnresolvableHost ].any? { |kind| e.is_a?(kind) }
+        hint = " Allow private addresses for this connection to reach it." unless beyond_setting || allow_private
+        raise Failure.new(:blocked, "#{e.message.sub(/\AWebhook target/, 'The address')}.#{hint}")
       rescue Rapport::Webhooks::Address::InvalidUrl => e
         raise Failure.new(:blocked, e.message.sub("Webhook URL", "The address"))
       end

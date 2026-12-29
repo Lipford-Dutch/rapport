@@ -37,7 +37,8 @@ never works on `/api/v1` or `/mcp`.
   resolved and every address checked (loopback, RFC 1918 and RFC 4193 private,
   link-local and `169.254.169.254`, CGNAT and Tailscale `100.64.0.0/10`,
   multicast, unspecified), unless the owner allowed private addresses on that
-  connection. The socket is pinned to the checked IP, proxy variables are
+  connection. Link-local and cloud metadata addresses, and IPv6 ranges that
+  tunnel to IPv4, are refused even then. The socket is pinned to the checked IP, proxy variables are
   ignored, redirects are never followed, responses are capped at 1 MiB, and
   timeouts are 3 s for previews and 10 s otherwise.
 - **Pushed events** are checked in the specification's order: token,
