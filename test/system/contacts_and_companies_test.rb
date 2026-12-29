@@ -11,6 +11,24 @@ class ContactsAndCompaniesTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Contacts"
   end
 
+  test "a long email in Details wraps without splitting the domain" do
+    contact = contacts(:jordan)
+    contact.update!(email: "alexandria@northstar.example")
+    visit contact_path(contact)
+    link = find(".facts a[href='mailto:#{contact.email}']")
+    assert_equal contact.email, link.text
+    domain_lines = link.evaluate_script(<<~JS)
+      (() => {
+        const domain = this.textContent.split("@")[1]
+        const range = document.createRange()
+        range.setStart(this.lastChild, this.lastChild.length - domain.length)
+        range.setEnd(this.lastChild, this.lastChild.length)
+        return range.getClientRects().length
+      })()
+    JS
+    assert_equal 1, domain_lines
+  end
+
   test "an open menu closes on an outside click, on Escape, and when another menu opens" do
     filter = find("details.menu", text: "Filter")
     filter.find("summary").click
