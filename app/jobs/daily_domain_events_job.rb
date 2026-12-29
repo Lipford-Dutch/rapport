@@ -3,6 +3,7 @@
 # 2. Emits deduplicated task.due events for open tasks due today or overdue.
 # 3. Prunes DomainEvent records and webhook delivery logs older than the configured retention window (default 30 days).
 # 4. Releases deliveries still held by a webhook that is active again (a release cut short by a restart).
+# 5. Deletes stored API responses whose Idempotency-Key has expired; they hold record data.
 class DailyDomainEventsJob < ApplicationJob
   queue_as :default
 
@@ -13,13 +14,15 @@ class DailyDomainEventsJob < ApplicationJob
     rotting_count = emit_rotting_deals!(date, date_key)
     due_task_count = emit_due_tasks!(date, date_key)
     pruned_count = DomainEvent.prune!(retention_days: retention_days)
+    pruned_key_count = ApiIdempotencyKey.prune_expired!
     Webhook.active.with_held_deliveries.find_each { |webhook| ReleaseHeldWebhookDeliveriesJob.perform_later(webhook.id) }
 
     {
       date: date_key,
       rotting_deals: rotting_count,
       due_tasks: due_task_count,
-      pruned_events: pruned_count
+      pruned_events: pruned_count,
+      pruned_idempotency_keys: pruned_key_count
     }
   end
 
