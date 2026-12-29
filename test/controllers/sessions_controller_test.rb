@@ -43,6 +43,18 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert cookies[:rapport_sign_in].blank?
   end
 
+  test "signing out ends the session, so its saved cookie opens nothing" do
+    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+    saved = cookies[:rapport_sign_in]
+    session = users(:owner).sessions.last
+    delete session_path
+    assert_not Session.exists?(session.id)
+
+    cookies[:rapport_sign_in] = saved
+    get contacts_path
+    assert_redirected_to new_session_path
+  end
+
   test "the session cookie is HttpOnly and SameSite=Lax" do
     post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
     cookie = Array(response.headers["set-cookie"]).join("\n").downcase
