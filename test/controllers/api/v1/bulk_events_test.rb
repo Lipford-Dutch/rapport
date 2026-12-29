@@ -15,6 +15,7 @@ class BulkEventsTest < ActionDispatch::IntegrationTest
     @token&.destroy!
     DomainEvent.since(@event_cursor).delete_all
     DealStageChange.where("id > ?", @stage_cursor).delete_all
+    ActiveRecord::Base.connection.execute("DELETE FROM search_entries")
   end
 
   test "an atomic stage move and task completion publish both events once" do
