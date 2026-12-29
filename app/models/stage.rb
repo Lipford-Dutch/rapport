@@ -30,10 +30,6 @@ class Stage < ApplicationRecord
     pipeline.visible_stages.find { |stage| stage.position > position || (stage.position == position && stage.id > id) }
   end
 
-  def number
-    pipeline.stages.index(self).to_i + 1
-  end
-
   private
     # A stage added in the app takes its key from its name; the key never
     # changes after, whatever the stage is renamed to.

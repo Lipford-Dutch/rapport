@@ -98,8 +98,6 @@ module Rapport
         request = build(method, uri, token: token, body: body, headers: headers)
         response = begin
           transport.call(uri: uri, ip: ip, request: request, timeout: timeout)
-        rescue Failure
-          raise
         rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout, Timeout::Error
           raise Failure.new(:timeout, "The app did not answer within #{timeout} seconds.")
         rescue OpenSSL::SSL::SSLError => e

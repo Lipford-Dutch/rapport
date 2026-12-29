@@ -9,9 +9,7 @@ module Rapport
     module Origin
       class Invalid < StandardError; end
 
-      LOOPBACK_HOSTS = %w[localhost 127.0.0.1 [::1]].freeze
       LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/
-      HOSTNAME = /\A#{LABEL}(?:\.#{LABEL})*\z/
       ORIGIN_PATTERN = %r{\A(?:https://#{LABEL}(?:\.#{LABEL})*(?::[0-9]{1,5})?|http://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?)\z}
       SERVER_ORIGIN_PATTERN = %r{\Ahttps?://(?:#{LABEL}(?:\.#{LABEL})*|\[[0-9a-f:.]+\])(?::[0-9]{1,5})?\z}
 

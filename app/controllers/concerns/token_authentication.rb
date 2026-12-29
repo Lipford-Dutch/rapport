@@ -33,9 +33,6 @@ module TokenAuthentication
       Rapport::Api::MAX_BODY_BYTES
     end
 
-    def render_payload_too_large(_limit)
-      head :content_too_large
-    end
     def authenticate_api_token!
       raw = extract_bearer_token
       token = raw.present? ? ApiToken.authenticate(raw) : nil
@@ -77,19 +74,5 @@ module TokenAuthentication
       return if Current.api_token&.read_write?
 
       render_forbidden("This token is read-only and cannot perform write operations.")
-    end
-
-    def render_unauthorized
-      response.headers["WWW-Authenticate"] = 'Bearer realm="rapport"'
-      head :unauthorized
-    end
-
-    def render_forbidden(_detail = "Forbidden")
-      head :forbidden
-    end
-
-    def render_rate_limited
-      response.headers["Retry-After"] = "60"
-      head :too_many_requests
     end
 end

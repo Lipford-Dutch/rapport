@@ -13,10 +13,9 @@ class PipelineTest < ActiveSupport::TestCase
     assert_not Pipeline.new(key: "Has Spaces", name: "Bad").valid?
   end
 
-  test "next_stage and number" do
+  test "next_stage stops at the final stage" do
     assert_equal stages(:proposal), stages(:qualified).next_stage
     assert_nil stages(:negotiation).next_stage
-    assert_equal 12, stages(:long_12).number
   end
 
   test "a hidden stage stays while it holds open deals and leaves the pickers once empty" do

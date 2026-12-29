@@ -34,7 +34,7 @@ module Rapport
       end
 
       def list(args, cli)
-        RecordHelpers.run_list("companies", args, cli, usage_text: USAGE_TEXT) do |row|
+        ListRunner.run("companies", args, cli, usage_text: USAGE_TEXT) do |row|
           [ row[:id], row[:name], row[:website], row[:phone] ].compact.join("\t")
         end
       end

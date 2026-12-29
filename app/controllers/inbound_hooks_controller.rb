@@ -1,5 +1,3 @@
-require "json"
-
 # Public token-authenticated inbound lead capture endpoint:
 # POST /hooks/in/:token
 # Supports application/json and application/x-www-form-urlencoded payloads,
@@ -31,8 +29,6 @@ class InboundHooksController < ActionController::API
       deal_id: result.deal_id,
       activity_id: result.activity_id
     }, status: status
-  rescue JSON::ParserError, ActionDispatch::Http::Parameters::ParseError => e
-    render_problem(status: :bad_request, title: "Bad Request", detail: "Malformed request payload: #{e.message}")
   rescue Rapport::Records::ValidationError => e
     render_problem(status: :unprocessable_content, title: "Unprocessable Entity", detail: e.message, errors: e.messages)
   rescue ActiveRecord::RecordInvalid => e

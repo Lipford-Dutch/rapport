@@ -26,7 +26,7 @@ module Rapport
       end
 
       def list(args, cli)
-        RecordHelpers.run_list("activities", args, cli, usage_text: USAGE_TEXT) do |row|
+        ListRunner.run("activities", args, cli, usage_text: USAGE_TEXT) do |row|
           [ row[:id], row[:occurred_at], row[:kind], "#{row[:subject_type]}##{row[:subject_id]}", row[:body] ].join("\t")
         end
       end

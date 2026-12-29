@@ -52,10 +52,6 @@ class TaskSchedule < ApplicationRecord
     pack_name.present?
   end
 
-  def manual?
-    start_trigger == "manual"
-  end
-
   def step_list
     Array(steps).select { |step| step.is_a?(Hash) }
   end

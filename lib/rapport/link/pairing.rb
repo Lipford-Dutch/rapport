@@ -113,7 +113,7 @@ module Rapport
         }
         response = Client.call(:post, origin, "#{BASE_PATH}/pair", allow_private: allow_private, body: request)
         unless response.status == 201
-          raise Failed, refusal(response, "pair")
+          raise Failed, refusal(response)
         end
 
         reply = response.json
@@ -180,7 +180,7 @@ module Rapport
         identity
       end
 
-      def refusal(response, _what)
+      def refusal(response)
         message = response.json.is_a?(Hash) ? response.json.dig("error", "message").to_s.gsub(/[[:cntrl:]]/, " ").truncate(200) : nil
         case response.error_code
         when "pairing_code_invalid" then "The other app did not accept that pairing code. Ask its owner for a new one (codes last 10 minutes and work once)."

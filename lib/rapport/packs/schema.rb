@@ -60,23 +60,19 @@ module Rapport
       }.freeze
 
       PACK_KEYS = %w[name version description format source_note].freeze
-      REQUIRED_PACK_KEYS = %w[name version description format].freeze
 
       PIPELINE_KEYS = %w[key name primary stages].freeze
       STAGE_KEYS = %w[key name hidden probability rotting_days].freeze
 
       FIELD_KEYS = %w[key label type options required group].freeze
-      REQUIRED_FIELD_KEYS = %w[key label type].freeze
 
       VIEW_KEYS = %w[key name filters sort columns group_by].freeze
-      REQUIRED_VIEW_KEYS = %w[key name].freeze
       FILTER_KEYS = %w[field op value].freeze
       SORT_KEYS = %w[field direction].freeze
 
       TEMPLATE_KEYS = %w[name kind subject].freeze
 
       SCHEDULE_KEYS = %w[key name start steps].freeze
-      REQUIRED_SCHEDULE_KEYS = %w[key name start steps].freeze
       SCHEDULE_STEP_KEYS = TaskSchedule::STEP_KEYS
       SCHEDULE_STARTS = TaskSchedule::START_TRIGGERS
 

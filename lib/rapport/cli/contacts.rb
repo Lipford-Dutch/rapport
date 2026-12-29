@@ -34,7 +34,7 @@ module Rapport
       end
 
       def list(args, cli)
-        RecordHelpers.run_list("contacts", args, cli, usage_text: USAGE_TEXT) do |row, names|
+        ListRunner.run("contacts", args, cli, usage_text: USAGE_TEXT) do |row, names|
           full_name = [ row[:first_name], row[:last_name] ].compact.map(&:to_s).reject(&:empty?).join(" ")
           [ row[:id], full_name, row[:email], names.company(row[:company_id]) ].compact.join("\t")
         end

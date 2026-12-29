@@ -74,7 +74,7 @@ class ViewsRelativeDatesTest < ActiveSupport::TestCase
       assert Query.valid_filter_field?(type, "last_activity_at"), type
       assert Query.valid_sort_field?(type, "last_activity_at"), type
       assert Query.valid_column?(type, "last_activity_at"), type
-      assert_includes Query::OPTIONAL_COLUMNS[type], "last_activity_at"
+      assert_not_includes Rapport::Views::Columns.default_for(type), "last_activity_at"
     end
   end
 end

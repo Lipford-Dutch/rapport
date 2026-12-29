@@ -41,10 +41,6 @@ class LinkConnection < ApplicationRecord
     not_revoked.exists?
   end
 
-  def self.cairn
-    not_revoked.where(peer_app: "cairn").ordered
-  end
-
   # Credentials, decrypted only when used.
   def outbound_token = Rapport::Link::Vault.decrypt(outbound_token_ciphertext)
   def outbound_signing_secret = Rapport::Link::Vault.decrypt(outbound_signing_secret_ciphertext)
