@@ -2,8 +2,14 @@
 
 ## 0.4.0 (2026-12-29)
 
-Check two things before you update:
+Check three things before you update:
 
+- With Docker, move every `*.tar.gz` backup out of the rapport folder, for
+  example to `~/rapport-backups` with mode 700, and save the backup for this
+  update there too. The update and backup steps in the docs saved an
+  unencrypted copy inside the folder, and building the image copies the folder
+  into it. Delete any Docker image built while a backup sat there: the image
+  contains it.
 - With Docker, `.env` now sets `RAPPORT_PUBLIC_DISCOVERY`,
   `RAPPORT_API_RATE_LIMIT`, `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT`,
   `RAPPORT_EVENT_RETENTION_DAYS` and `RAPPORT_ALLOW_LOCAL_WEBHOOKS` (#158).
