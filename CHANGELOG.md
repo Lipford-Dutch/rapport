@@ -33,6 +33,11 @@ To go back to the version you had after this update, restore the backup you
 took before it, and only then start the old version. Do not start the old
 version on the updated data. The update guide has the steps in order.
 
+A CSV import that is running when its upload turns a day old is no longer cut
+off. Before, it could fail without importing anything, or import every row and
+then say "That import has already been started." instead of showing its report
+(#188).
+
 ## 0.4.1 (2026-12-29)
 
 Webhooks and the event feed (#183): a request that changes the same record more

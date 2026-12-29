@@ -32,4 +32,52 @@ class Rapport::Importer::UploadTest < ActiveSupport::TestCase
   ensure
     FileUtils.rm_rf([ oldest, expired, fresh ].compact)
   end
+
+  test "a sweep leaves an upload being imported alone, however old it is" do
+    token = store_upload.token
+    Upload.hold(token) do |upload|
+      claimed = upload.claim
+      expire(claimed.dir)
+      Upload.sweep
+      assert_equal "Example", claimed.csv.rows.first["Name"]
+      assert_equal "contacts.csv", claimed.filename
+      claimed.destroy
+    end
+    assert_not Upload.root.join("#{token}.claimed").exist?
+  end
+
+  test "a sweep removes a claimed upload whose import died" do
+    claimed = nil
+    Upload.hold(store_upload.token) { |upload| claimed = upload.claim }
+    Upload.sweep
+    assert claimed.dir.exist?, "it is less than a day old"
+
+    expire(claimed.dir)
+    Upload.sweep
+    assert_not claimed.dir.exist?
+  end
+
+  test "a sweep removes an expired folder that has no CSV" do
+    dir = Upload.root.join(SecureRandom.hex(16))
+    FileUtils.mkdir_p(dir)
+    expire(dir)
+    Upload.sweep
+    assert_not dir.exist?
+  end
+
+  test "holding an upload that is gone yields nil" do
+    upload = store_upload
+    upload.destroy
+    assert_equal [ nil, nil ], [ upload.token, nil ].map { |token| Upload.hold(token) { |held| held } }
+  end
+
+  private
+    def store_upload
+      Upload.store(StringIO.new("Name\nExample\n"), record_type: "Company", filename: "contacts.csv")
+    end
+
+    def expire(dir)
+      old = 2.days.ago.to_time
+      File.utime(old, old, dir)
+    end
 end

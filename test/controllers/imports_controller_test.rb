@@ -238,4 +238,39 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   ensure
     claimed&.destroy
   end
+
+  test "an import that crosses the sweep cutoff before its CSV is read still runs" do
+    assert_imports_through_a_sweep(Rapport::Importer::Upload, :claim, after: true)
+  end
+
+  test "an import that crosses the sweep cutoff while it runs still shows its report" do
+    assert_imports_through_a_sweep(Rapport::Importer::Runner, :call)
+  end
+
+  private
+    # Runs an import in which the upload turns a day old, and someone else signs
+    # in (which sweeps), just before or after the given method.
+    def assert_imports_through_a_sweep(owner, name, after: false)
+      upload("no_ext.csv", content: "First name,Last name\nAda,Lovelace\n")
+      claimed_dir = Rapport::Importer::Upload.root.join("#{token}.claimed")
+      sweep = lambda do
+        old = 2.days.ago.to_time
+        File.utime(old, old, claimed_dir)
+        open_session.post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      end
+
+      original = owner.instance_method(name)
+      owner.define_method(name) do
+        sweep.call unless after
+        original.bind_call(self).tap { sweep.call if after }
+      end
+      assert_difference -> { Contact.where(first_name: "Ada", last_name: "Lovelace").count }, 1 do
+        post run_import_path
+      end
+      assert_response :success
+      assert_select ".flash", /1 created/
+      assert_not claimed_dir.exist?
+    ensure
+      owner.define_method(name, original) if original
+    end
 end
