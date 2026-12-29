@@ -1,6 +1,9 @@
 require "test_helper"
+require_relative "../test_helpers/upload_test_helper"
 
 class RecordMergeTest < ActiveSupport::TestCase
+  include UploadTestHelper
+
   setup do
     Current.session = nil
     @owner = users(:owner)
@@ -11,11 +14,6 @@ class RecordMergeTest < ActiveSupport::TestCase
       custom_fields: { "referral_source" => "Event", "account_tier" => "Preferred" }
     )
     @duplicate.update_columns(last_activity_at: 1.day.ago)
-  end
-
-  def upload(name)
-    path = file_fixture(name)
-    { io: path.open, filename: path.basename.to_s }
   end
 
   def merge(survivor = @survivor, duplicate = @duplicate)

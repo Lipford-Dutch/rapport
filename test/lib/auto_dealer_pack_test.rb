@@ -1,30 +1,18 @@
 require "test_helper"
+require_relative "../test_helpers/pack_test_helper"
 require "tmpdir"
 
 # The shipped auto-dealer pack: validates, installs cleanly alone or over the
 # general pack, loads its sample once, round-trips, and never asks for data the
 # FTC Safeguards Rule would make the host responsible for.
 class AutoDealerPackTest < ActiveSupport::TestCase
+  include PackTestHelper
+
   PACK_DIR = Rails.root.join("packs/auto-dealer")
   GENERAL_DIR = Rails.root.join("packs/general")
   STAGE_KEYS = %w[lead_received contact_attempted conversation appointment_set appointment_shown
                   demo_drive write_up negotiation finance_office pending_delivery].freeze
   FORBIDDEN = /ssn|social.?security|licen[cs]e.?(number|no\b|#)|date.?of.?birth|\bdob\b|birth.?date|credit.?app|routing|account.?(number|no\b|#)|bank/i
-
-  def clear_pack_tables!
-    DealStageChange.delete_all
-    Deal.delete_all
-    Stage.delete_all
-    Pipeline.delete_all
-    CustomField.delete_all
-    SavedView.delete_all
-    MessageTemplate.delete_all
-    Task.where.not(schedule_run_id: nil).delete_all
-    ScheduleRun.delete_all
-    TaskSchedule.delete_all
-    InstalledPack.delete_all
-    Current.clear_custom_fields_cache
-  end
 
   def pack
     Rapport::Packs::Loader.load(PACK_DIR)
@@ -35,7 +23,7 @@ class AutoDealerPackTest < ActiveSupport::TestCase
   end
 
   test "installs into an empty database with its own ten-stage pipeline and round-trips byte for byte" do
-    clear_pack_tables!
+    clear_pack_tables!(schedules: true)
     result = Rapport::Packs::Installer.install(PACK_DIR)
     assert result.success?, result.errors.join("\n")
 
@@ -56,7 +44,7 @@ class AutoDealerPackTest < ActiveSupport::TestCase
   end
 
   test "installs beside the general pack in a pipeline of its own, removing nothing" do
-    clear_pack_tables!
+    clear_pack_tables!(schedules: true)
     assert Rapport::Packs::Installer.install(GENERAL_DIR, sample: true, owner: users(:owner)).success?
     general = Pipeline.find_by!(key: "default")
     before = {
@@ -89,7 +77,7 @@ class AutoDealerPackTest < ActiveSupport::TestCase
   end
 
   test "the sample fills every stage, closes some deals with reasons, and loads once" do
-    clear_pack_tables!
+    clear_pack_tables!(schedules: true)
     assert Rapport::Packs::Installer.install(PACK_DIR, sample: true, owner: users(:owner)).success?
     sample_deals = Deal.where("deals.external_id LIKE 'ad-%'")
     counts = { companies: Company.where("external_id LIKE 'ad-%'").count,
@@ -120,7 +108,7 @@ class AutoDealerPackTest < ActiveSupport::TestCase
   end
 
   test "the manager's lost view shows the core lost reason" do
-    clear_pack_tables!
+    clear_pack_tables!(schedules: true)
     assert Rapport::Packs::Installer.install(PACK_DIR, sample: true, owner: users(:owner)).success?
     view = SavedView.find_by!(record_type: "Deal", key: "lost_with_reasons")
     assert_includes view.column_list, "lost_reason"
@@ -180,7 +168,7 @@ class AutoDealerPackTest < ActiveSupport::TestCase
   end
 
   test "follow-up schedules: unsold by hand on the proposal's days, sold when a deal is won" do
-    clear_pack_tables!
+    clear_pack_tables!(schedules: true)
     assert Rapport::Packs::Installer.install(PACK_DIR, sample: true, owner: users(:owner)).success?
 
     unsold = TaskSchedule.find_by!(key: "unsold")

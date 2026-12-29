@@ -1,21 +1,12 @@
 require "test_helper"
+require_relative "../test_helpers/pack_test_helper"
 require "tmpdir"
 require "fileutils"
 
 class PacksInstallerExporterTest < ActiveSupport::TestCase
-  GENERAL_DIR = Rails.root.join("packs/general")
+  include PackTestHelper
 
-  def clear_pack_tables!
-    DealStageChange.delete_all
-    Deal.delete_all
-    Stage.delete_all
-    Pipeline.delete_all
-    CustomField.delete_all
-    SavedView.delete_all
-    MessageTemplate.delete_all
-    InstalledPack.delete_all
-    Current.clear_custom_fields_cache
-  end
+  GENERAL_DIR = Rails.root.join("packs/general")
 
   test "empty install and byte-for-byte export round trip" do
     clear_pack_tables!

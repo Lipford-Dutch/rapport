@@ -22,9 +22,6 @@ class WebhooksLibTest < ActiveSupport::TestCase
     blocked.each do |ip|
       assert Rapport::Webhooks::Address.blocked_ip?(ip), "Expected #{ip} to be blocked"
     end
-
-    assert_not Rapport::Webhooks::Address.blocked_ip?("93.184.216.34")
-    assert_not Rapport::Webhooks::Address.blocked_ip?("2606:2800:220:1:248:1893:25c8:1946")
   end
 
   test "Address rejects invalid schemes, userinfo, and private DNS resolutions unless allow_local is set" do

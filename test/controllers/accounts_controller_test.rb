@@ -32,11 +32,12 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "lists the browsers signed in, and signs the others out" do
+    current_id = Current.session.id
     users(:owner).sessions.create!
     get account_path
     assert_select ".sessions__item", 2
     assert_select "#session_#{@elsewhere.id}", /Safari on iOS\s+192\.0\.2\.7/
-    assert_select "#session_#{Current.session.id} .chip", "This browser" if Current.session
+    assert_select "#session_#{current_id} .chip", "This browser"
 
     delete other_sessions_account_path
     assert_redirected_to account_path

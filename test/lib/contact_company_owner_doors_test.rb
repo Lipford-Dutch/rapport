@@ -1,6 +1,5 @@
 require "test_helper"
-require "stringio"
-require Rails.root.join("lib/rapport/cli")
+require_relative "../test_helpers/cli_test_helper"
 
 # The owner of a contact or company through every door but the web form:
 # Records (the CLI and both MCP transports call it), the CLI, MCP, CSV import
@@ -8,12 +7,7 @@ require Rails.root.join("lib/rapport/cli")
 class ContactCompanyOwnerDoorsTest < ActiveSupport::TestCase
   include Rapport::Importer
 
-  def run_cli(argv)
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new("")).run(argv)
-    [ out.string, err.string, code ]
-  end
+  include CliTestHelper
 
   test "Records leaves the owner empty unless given, and refuses a deactivated member" do
     %w[contact company].each do |type|

@@ -1,13 +1,11 @@
 require "test_helper"
-require "stringio"
-require Rails.root.join("lib/rapport/cli")
+require_relative "../test_helpers/cli_test_helper"
 
 class RapportCliEraseTest < ActiveSupport::TestCase
+  include CliTestHelper
+
   def run_cli(argv, env: {})
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new(""), env: env).run(argv)
-    [ out.string, err.string, code ]
+    super(argv, env: env)
   end
 
   setup do

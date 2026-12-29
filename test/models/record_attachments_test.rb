@@ -1,10 +1,8 @@
 require "test_helper"
+require_relative "../test_helpers/upload_test_helper"
 
 class RecordAttachmentsTest < ActiveSupport::TestCase
-  def upload(name, content_type = nil)
-    path = file_fixture(name)
-    { io: path.open, filename: path.basename.to_s, content_type: content_type }.compact
-  end
+  include UploadTestHelper
 
   test "a contact takes a PNG, JPEG or WebP photo" do
     contact = contacts(:jordan)
