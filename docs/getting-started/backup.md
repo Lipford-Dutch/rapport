@@ -71,7 +71,8 @@ What a restore does:
    code 1). A new install already has a database, so a restore into it needs
    `--force` too.
 3. With `--force` it first writes a safety copy of the current data,
-   `pre-restore-<time>.tar.gz`, next to the database, and prints its name. If
+   `pre-restore-<time>.tar.gz`, next to the database, and prints its name (with
+   Docker it is in `/data`; copy it out with `docker compose cp`). If
    the current database is too damaged to read, the copy is a folder,
    `pre-restore-<time>-damaged`, holding the files as they were.
 4. It puts the backup's database and files in place, runs any migrations, and
