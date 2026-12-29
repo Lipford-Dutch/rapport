@@ -117,7 +117,8 @@ module Rapport
       def guard(base, path, allow_private:)
         Rapport::Webhooks::Address.resolve_and_validate!("#{base}#{path}", allow_local: allow_private, resolver: resolver)
       rescue Rapport::Webhooks::Address::BlockedAddress => e
-        hint = " Allow private addresses for this connection to reach it." unless allow_private
+        beyond_setting = [ Rapport::Webhooks::Address::NeverAllowed, Rapport::Webhooks::Address::UnresolvableHost ].any? { |kind| e.is_a?(kind) }
+        hint = " Allow private addresses for this connection to reach it." unless beyond_setting || allow_private
         raise Failure.new(:blocked, "#{e.message.sub(/\AWebhook target/, 'The address')}.#{hint}")
       rescue Rapport::Webhooks::Address::InvalidUrl => e
         raise Failure.new(:blocked, e.message.sub("Webhook URL", "The address"))

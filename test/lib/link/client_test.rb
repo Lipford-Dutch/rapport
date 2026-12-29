@@ -30,7 +30,7 @@ class LinkClientTest < ActiveSupport::TestCase
 
   test "loopback, private, link-local, metadata, CGNAT, multicast and unspecified addresses are refused after DNS" do
     transport = fake_peer!
-    %w[127.0.0.1 10.1.2.3 172.16.0.9 192.168.1.20 169.254.169.254 100.100.1.1 224.0.0.1 0.0.0.0 ::1 fd00::1 fe80::1 ::ffff:169.254.169.254].each do |ip|
+    %w[127.0.0.1 10.1.2.3 172.16.0.9 192.168.1.20 100.100.1.1 224.0.0.1 0.0.0.0 ::1 fd00::1].each do |ip|
       Rapport::Link::Client.resolver = ->(_host) { [ ip ] }
       error = assert_raises(Rapport::Link::Client::Failure, ip) do
         Rapport::Link::Client.call(:get, "https://cairn.example.com", "/.well-known/lipford-dutch.json", allow_private: false)
@@ -57,15 +57,16 @@ class LinkClientTest < ActiveSupport::TestCase
     assert_equal "10.0.0.7", transport.requests.last[:ip]
   end
 
-  test "allow_private never reaches a cloud metadata address, and does not suggest itself again" do
+  test "link-local and metadata addresses are refused either way, and allowing private addresses is not suggested" do
     transport = fake_peer!
-    %w[169.254.169.254 100.100.100.200 fd00:ec2::254 64:ff9b::a9fe:a9fe].each do |ip|
-      Rapport::Link::Client.resolver = ->(_host) { [ ip ] }
-      error = assert_raises(Rapport::Link::Client::Failure, ip) do
-        Rapport::Link::Client.call(:get, "http://cairn.lan:3001", "/.well-known/lipford-dutch.json", allow_private: true)
+    [ %w[169.254.169.254], %w[fe80::1], %w[::ffff:169.254.169.254], %w[100.100.100.200], %w[fd00:ec2::254], %w[64:ff9b::a9fe:a9fe],
+      %w[10.0.0.5 169.254.169.254], [] ].product([ false, true ]).each do |ips, allow_private|
+      Rapport::Link::Client.resolver = ->(_host) { ips }
+      error = assert_raises(Rapport::Link::Client::Failure, ips.inspect) do
+        Rapport::Link::Client.call(:get, "http://cairn.lan:3001", "/.well-known/lipford-dutch.json", allow_private: allow_private)
       end
       assert_equal :blocked, error.kind
-      assert_no_match(/allow private addresses/i, error.message)
+      assert_no_match(/allow private addresses/i, error.message, ips.inspect)
     end
     assert_empty transport.requests
   end

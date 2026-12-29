@@ -45,6 +45,17 @@ class WebhookAddressRangesTest < ActiveSupport::TestCase
     assert_raises(Address::BlockedAddress) { Address.resolve_and_validate!("http://[fd00:ec2::254]/latest/", allow_local: true) }
   end
 
+  test "the IPv4-compatible form of any address is refused in both modes, and ::1 stays local" do
+    %w[100.100.100.200 192.0.0.192 168.63.129.16 169.254.169.254 10.0.0.5 93.184.216.34].each do |ip|
+      compatible = IPAddr.new("::#{ip}")
+      assert_equal IPAddr.new(ip).to_i, compatible.to_i
+      assert Address.blocked_ip?(compatible, allow_local: true), "#{compatible} with local addresses allowed"
+      assert Address.blocked_ip?(compatible), "#{compatible} by default"
+    end
+    assert_not Address.blocked_ip?("::1", allow_local: true)
+    assert Address.blocked_ip?("::1")
+  end
+
   test "one metadata address among a host's addresses refuses the host" do
     assert_raises(Address::BlockedAddress) do
       Address.resolve_and_validate!("http://inside.example/hook", allow_local: true, resolver: ->(_) { [ "10.0.0.5", "169.254.169.254" ] })
