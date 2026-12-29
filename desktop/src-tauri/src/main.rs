@@ -35,7 +35,7 @@ const LOCAL_START_TIMEOUT: Duration = Duration::from_secs(60);
 
 struct RuntimeState {
     store: ProfileStore,
-    child: Option<Child>,
+    child: Option<LocalProcess>,
     /// Port of the bundled local server this app started, once it is listening.
     local_port: Option<u16>,
     /// The origin the webview last reached successfully.
@@ -432,9 +432,65 @@ fn check_health(port: u16) -> bool {
     false
 }
 
-fn kill_child(mut child: Child) {
-    let _ = child.kill();
-    let _ = child.wait();
+struct LocalProcess {
+    child: Child,
+    control: Option<PumaControl>,
+}
+
+// Windows has no SIGTERM. Let Puma stop its queue threads and release any
+// unfinished claims before the desktop app exits or switches servers.
+struct PumaControl {
+    port: u16,
+    token: String,
+}
+
+impl PumaControl {
+    fn configure(cmd: &mut Command, server_port: u16) -> Result<Self, String> {
+        let mut port = pick_free_port()?;
+        while port == server_port {
+            port = pick_free_port()?;
+        }
+        let token = random_hex::<24>();
+        cmd.arg("--control-url")
+            .arg(format!("tcp://127.0.0.1:{port}"))
+            .arg("--control-token")
+            .arg(&token);
+        Ok(Self { port, token })
+    }
+
+    fn request_stop(&self) -> std::io::Result<()> {
+        let addr = ([127, 0, 0, 1], self.port).into();
+        let timeout = Duration::from_millis(500);
+        let mut stream = TcpStream::connect_timeout(&addr, timeout)?;
+        stream.set_write_timeout(Some(timeout))?;
+        write!(
+            stream,
+            "GET /stop?token={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            self.token, self.port
+        )
+    }
+}
+
+impl LocalProcess {
+    fn stop(mut self) {
+        if let Some(control) = self.control {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            if control.request_stop().is_ok() {
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < deadline {
+                    match self.child.try_wait() {
+                        Ok(Some(_)) => return,
+                        Ok(None) => thread::sleep(Duration::from_millis(50)),
+                        Err(_) => break,
+                    }
+                }
+            }
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -610,7 +666,7 @@ impl RuntimeState {
     fn stop_local(&mut self) {
         self.local_port = None;
         if let Some(child) = self.child.take() {
-            kill_child(child);
+            child.stop();
         }
     }
 }
@@ -706,7 +762,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
         rt.stop_local();
         load_or_create_secret(app_data_dir)?
     };
-    let spawn_configured = |mut cmd: Command| -> Result<(), String> {
+    let spawn_configured = |mut cmd: Command, control| -> Result<(), String> {
         if let Ok(f) = OpenOptions::new().create(true).append(true).open(&log_path) {
             if let Ok(f2) = f.try_clone() {
                 cmd.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
@@ -714,10 +770,8 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
         }
         // Publish the handle before a switch can advance the generation.
         let mut rt = current()?;
-        rt.child = Some(
-            cmd.spawn()
-                .map_err(|e| format!("Failed launching Ruby: {e}"))?,
-        );
+        let child = cmd.spawn().map_err(|e| format!("Failed launching Ruby: {e}"))?;
+        rt.child = Some(LocalProcess { child, control });
         Ok(())
     };
     let poll = || {
@@ -725,6 +779,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
             .child
             .as_mut()
             .ok_or("Missing Ruby process")?
+            .child
             .try_wait()
             .map_err(|e| e.to_string())
     };
@@ -735,7 +790,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     configure_rails_cmd(
         &mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
     );
-    spawn_configured(prep)?;
+    spawn_configured(prep, None)?;
     loop {
         if let Some(status) = poll()? {
             if !status.success() {
@@ -750,8 +805,13 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     }
 
     push_status(handle, state, generation, "Starting Rapport server…");
-    let srv = build_puma_command(&ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
-    spawn_configured(srv)?;
+    let mut srv = build_puma_command(&ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
+    let control = if cfg!(windows) {
+        Some(PumaControl::configure(&mut srv, port)?)
+    } else {
+        None
+    };
+    spawn_configured(srv, control)?;
     let deadline = Instant::now() + LOCAL_START_TIMEOUT;
     while Instant::now() < deadline {
         if let Some(status) = poll()? {
@@ -1110,6 +1170,30 @@ mod tests {
     }
 
     #[test]
+    fn puma_control_stops_only_the_local_server_with_its_own_token() {
+        let mut cmd = Command::new("ruby");
+        let control = PumaControl::configure(&mut cmd, 4567).unwrap();
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_str().unwrap()).collect();
+        assert_ne!(control.port, 4567);
+        assert_eq!(args[0], "--control-url");
+        assert_eq!(args[1], format!("tcp://127.0.0.1:{}", control.port));
+        assert_eq!(args[2], "--control-token");
+        assert_eq!(args[3], control.token);
+        assert_eq!(control.token.len(), 48);
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let control = PumaControl {
+            port: listener.local_addr().unwrap().port(),
+            ..control
+        };
+        control.request_stop().unwrap();
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut request = String::new();
+        socket.read_to_string(&mut request).unwrap();
+        assert!(request.starts_with(&format!("GET /stop?token={} HTTP/1.1\r\n", control.token)));
+    }
+
+    #[test]
     fn puma_command_enables_solid_queue_in_puma() {
         let cmd = build_puma_command(
             Path::new("/opt/ruby/bin/ruby"),
@@ -1201,7 +1285,10 @@ mod tests {
     fn cancelling_startup_reaps_child_but_keeps_a_ready_server() {
         let mut rt = RuntimeState {
             store: ProfileStore::default(),
-            child: Some(Command::new("sleep").arg("60").spawn().unwrap()),
+            child: Some(LocalProcess {
+                child: Command::new("sleep").arg("60").spawn().unwrap(),
+                control: None,
+            }),
             local_port: Some(12345),
             active_origin: None,
             generation: 0,

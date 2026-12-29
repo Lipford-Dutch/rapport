@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
@@ -24,6 +25,25 @@ loop do
 end
 puts "DailyDomainEventsJob finished"
 """
+
+# Installed only in the temporary app. Block the first attempt until shutdown
+# so the restart must pick up the same job, even on a fast runner.
+INTERRUPTED_JOB = """
+class DesktopSmokeJob < ApplicationJob
+  def perform
+    started = Rapport::DataDir.path("started")
+    return if started.exist?
+    started.write("running")
+    Queue.new.pop
+  end
+end
+"""
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
 def wait_for_health(server, port):
@@ -46,14 +66,53 @@ def wait_for_health(server, port):
     raise SystemExit(f"Local Workspace failed to start (exit code {server.poll()})")
 
 
+@contextmanager
+def running_server(command, app, env):
+    windows = os.name == "nt"
+    if windows:
+        control = free_port()
+        token = secrets.token_hex(24)
+        command = command + ["--control-url", f"tcp://127.0.0.1:{control}", "--control-token", token]
+    server = subprocess.Popen(command, cwd=app, env=dict(env, SOLID_QUEUE_IN_PUMA="1"),
+                              start_new_session=not windows)
+    try:
+        wait_for_health(server, int(env["PORT"]))
+        yield
+        if server.poll() is not None:
+            raise SystemExit("Server stopped while processing the job")
+        if windows:
+            connection = HTTPConnection("127.0.0.1", control, timeout=2)
+            try:
+                connection.request("GET", f"/stop?token={token}")
+                if connection.getresponse().status != 200:
+                    raise SystemExit("Puma refused to stop")
+            finally:
+                connection.close()
+        else:
+            server.terminate()
+        server.wait(timeout=10)
+    finally:
+        if windows:
+            if server.poll() is None:
+                server.kill()
+        else:
+            try:
+                os.killpg(server.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        server.wait(timeout=10)
+
+
 def smoke(resources, tmp):
     # Puma creates tmp/restart.txt. Keep all test writes out of the installer.
     app = shutil.copytree(resources / "app", tmp / "app")
     windows = os.name == "nt"
     ruby = resources / "ruby/bin" / ("ruby.exe" if windows else "ruby")
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = str(sock.getsockname()[1])
+    interpreter = [ruby]
+    if sys.platform == "darwin":
+        policy = '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew"))'
+        interpreter = ["/usr/bin/sandbox-exec", "-p", policy, ruby]
+    port = str(free_port())
 
     # Only the shipped Ruby and system programs should be on PATH.
     (tmp / "data").mkdir()
@@ -72,33 +131,37 @@ def smoke(resources, tmp):
         root = os.environ["SYSTEMROOT"]
         env.update(SYSTEMROOT=root, USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
 
-    subprocess.run([ruby, "bin/rails", "db:prepare"], env=env, cwd=app, check=True, timeout=180)
+    def runner(code):
+        subprocess.run([*interpreter, "bin/rails", "runner", "-"], input=code, text=True,
+                       cwd=app, env=env, check=True, timeout=90)
+
+    subprocess.run([*interpreter, "bin/rails", "db:prepare"], env=env, cwd=app, check=True, timeout=180)
     command = [
-        ruby, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
+        *interpreter, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
         "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
         "--pidfile", env["PIDFILE"],
     ]
-    server = subprocess.Popen(command, cwd=app, env=dict(env, SOLID_QUEUE_IN_PUMA="1"),
-                              start_new_session=not windows)
-    try:
-        wait_for_health(server, port)
-        subprocess.run([ruby, "bin/rails", "runner", "-"], input=JOB, text=True,
-                       cwd=app, env=env, check=True, timeout=90)
-        if server.poll() is not None:
-            raise SystemExit("Server stopped while processing the job")
-    finally:
-        if server.poll() is None:
-            server.terminate()
-        try:
-            server.wait(timeout=10)
-        finally:
-            # On Unix the server may have forked children. On Windows all
-            # workers are threads in the server itself.
-            if not windows:
-                try:
-                    os.killpg(server.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+    if windows:
+        (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
+        with running_server(command, app, env):
+            runner("""
+                DesktopSmokeJob.perform_later
+                sleep 0.1 until Rapport::DataDir.path("started").exist?
+                puts "Stopping Windows Local Workspace mid-job"
+            """)
+
+    with running_server(command, app, env):
+        runner(JOB)
+        if windows:
+            runner("""
+                loop do
+                  job = SolidQueue::Job.uncached { SolidQueue::Job.find_by!(class_name: "DesktopSmokeJob") }
+                  abort "Interrupted job failed" if job.failed?
+                  break if job.finished?
+                  sleep 0.25
+                end
+                puts "Interrupted job finished after restart"
+            """)
 
 
 if __name__ == "__main__":
