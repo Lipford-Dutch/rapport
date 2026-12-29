@@ -124,7 +124,8 @@ The lock lists both `x86_64-linux` and `arm64-darwin`.
 | `propshaft` | 1.3.2 | Asset pipeline, as generated |
 | `importmap-rails`, `turbo-rails`, `stimulus-rails` | 2.2.3, 2.0.23, 1.3.4 | Hotwire with no Node |
 | `solid_queue`, `solid_cache`, `solid_cable` | 1.7.2, 1.0.10, 4.1.0 | Jobs, cache and cable on SQLite, no Redis |
-| `bootsnap`, `thruster`, `image_processing`, `tzinfo-data` | 1.26.2, 0.1.28, 1.14.0, – | As generated: boot cache, HTTP front for the Dockerfile, Active Storage variants, Windows zoneinfo |
+| `bootsnap`, `thruster`, `image_processing`, `tzinfo-data` | 1.26.2, 0.1.28, 2.3.4, – | As generated: boot cache, HTTP front for the Dockerfile, Active Storage variants, Windows zoneinfo |
+| `ruby-vips` | 2.3.0 | The library `image_processing` resizes with; from 2.0 it must be listed |
 | `debug`, `web-console` | 1.11.1, 4.3.0 | Development, as generated |
 | `capybara`, `selenium-webdriver` | 3.40.0, 4.54.0 | System tests in headless Chrome, as generated |
 | `rubocop-rails-omakase`, `brakeman`, `bundler-audit` | 1.1.0, 8.1.1, 0.9.3 | Lint and security scans; all ship with a new Rails app |

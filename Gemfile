@@ -33,7 +33,11 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.3"
+# The library image_processing resizes with. Active Storage loads it; without
+# libvips (the desktop app) the app must still start and sends the original.
+# The log then asks for the ruby-vips gem, but what is missing is libvips.
+gem "ruby-vips", "~> 2.2", require: false
 
 # CSV import and export (a bundled gem since Ruby 3.4, so it must be listed)
 gem "csv", "~> 3.3"

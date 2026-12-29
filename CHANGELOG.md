@@ -4,6 +4,11 @@
 
 You can change a deal's owner directly on the deal page again (#194).
 
+The image library is updated to image_processing 2.3.4, which clears two
+critical security advisories. Photos and logos look the same, except that new
+ones are no longer sharpened after they are resized. An install that runs
+outside Docker needs libvips 8.13 or later, as before.
+
 ## 0.4.1 (2026-12-29)
 
 Webhooks and the event feed (#183): a request that changes the same record more
