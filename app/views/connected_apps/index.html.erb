@@ -79,10 +79,10 @@
               <%= button_to "Disconnect", disconnect_connected_app_path(connection), method: :patch, class: "button button--danger",
                     form: { data: { turbo_confirm: "Disconnect #{connection.label}? Both apps stop sharing, and links become plain addresses." } } %>
               <%= button_to "Forget on this install only", forget_connected_app_path(connection), method: :patch, class: "button button--quiet",
-                    form: { data: { turbo_confirm: "Forget #{connection.label} here without telling it? Use this on a restored copy, never on the live install." } } %>
+                    form: { data: { turbo_confirm: "Forget #{connection.label} here without telling it? This install stops sharing with it, and links become plain addresses. Use this on a restored copy, never on the live install." } } %>
             <% else %>
               <%= button_to "Delete", connected_app_path(connection), method: :delete, class: "button button--quiet",
-                    form: { data: { turbo_confirm: "Delete #{connection.label} and its links from this install?" } } %>
+                    form: { data: { turbo_confirm: "Delete #{connection.label} and its links from this install? The links disappear from their deals and companies. This cannot be undone." } } %>
             <% end %>
           </div>
         </li>

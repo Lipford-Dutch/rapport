@@ -64,7 +64,7 @@
                         form: { data: { turbo_confirm: "Make #{user.name} an owner? Owners manage users, custom fields and packs." } } %>
                 <% elsif user.active? && @active_owner_count > 1 %>
                   <%= button_to "Make member", demote_user_path(user), method: :patch, class: "button",
-                        form: { data: { turbo_confirm: user == current_user ? "Step down as an owner? You will no longer be able to manage users." : "Make #{user.name} a member?" } } %>
+                        form: { data: { turbo_confirm: demote_confirmation(user) } } %>
                 <% end %>
 
                 <% unless user == current_user %>

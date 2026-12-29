@@ -38,6 +38,10 @@ off. Before, it could fail without importing anything, or import every row and
 then say "That import has already been started." instead of showing its report
 (#188).
 
+Confirmations now say what will happen before you remove a file or picture, make
+an owner a member, revoke a token, delete a webhook, connected app or view, or
+unlink a record, and whether it can be undone.
+
 ## 0.4.1 (2026-12-29)
 
 Webhooks and the event feed (#183): a request that changes the same record more

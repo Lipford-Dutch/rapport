@@ -117,6 +117,8 @@ class ConnectedAppsControllerTest < ActionDispatch::IntegrationTest
     assert other.reload.revoked?
     assert_nil other.inbound_token_digest
 
+    get connected_apps_path
+    assert_select "form[data-turbo-confirm*='The links disappear from their deals and companies. This cannot be undone.']"
     delete connected_app_path(other)
     assert_not LinkConnection.exists?(other.id)
 

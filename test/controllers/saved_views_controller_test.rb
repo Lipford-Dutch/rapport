@@ -114,6 +114,7 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "form[action=?] button", saved_view_path(view), text: /Delete view/
     assert_match "Reinstalling the general pack brings it back", response.body
+    assert_select "form[data-turbo-confirm*='for everyone? No records are deleted. Reinstalling the general pack brings it back.']"
 
     assert_difference "SavedView.count", -1 do
       delete saved_view_path(view)

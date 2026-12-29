@@ -17,7 +17,7 @@
     <% end %>
     <% if record.picture? %>
       <%= button_to path, method: :delete, class: "menu__item menu__item--danger",
-        form: { data: { turbo_confirm: "Remove this #{noun}?" } } do %>
+        form: { data: { turbo_confirm: "Remove this #{noun}? The image is deleted for good; only a backup can bring it back." } } do %>
         <%= icon("trash-2") %>
         <span>Remove <%= noun %></span>
       <% end %>

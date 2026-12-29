@@ -1,4 +1,9 @@
 module SavedViewsHelper
+  def delete_view_confirmation(view)
+    undo = view.from_pack? ? "Reinstalling the #{view.pack_name} pack brings it back." : "This cannot be undone."
+    "Delete the view #{view.name}#{" for everyone" if view.shared?}? No records are deleted. #{undo}"
+  end
+
   ListSection = Data.define(:group, :records)
 
   # The rows of a list in sections: one per group for a grouped view, else one.

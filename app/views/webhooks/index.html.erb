@@ -79,7 +79,7 @@
                   <%= link_to "Deliveries", webhook_path(webhook), class: "button button--quiet" %>
                   <%= button_to "Test ping", ping_webhook_path(webhook), method: :post, class: "button button--quiet" %>
                   <%= button_to "Delete", webhook_path(webhook), method: :delete, class: "button button--danger",
-                        form: { data: { turbo_confirm: "Delete webhook \"#{webhook.name}\" and its delivery history?" } } %>
+                        form: { data: { turbo_confirm: "Delete webhook \"#{webhook.name}\" and its delivery history? Its address gets no more events, including any still waiting to be sent. This cannot be undone." } } %>
                 </div>
               </td>
             </tr>

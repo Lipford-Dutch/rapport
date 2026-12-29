@@ -133,6 +133,17 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_predicate token.reload, :revoked?
   end
 
+  test "making an owner a member says what they lose, and stepping down says who can undo it" do
+    users(:member).promote!
+    sign_in_as(users(:owner))
+    get users_path
+    other = css_select("form[action='#{demote_user_path(users(:member))}']").first["data-turbo-confirm"]
+    own = css_select("form[action='#{demote_user_path(users(:owner))}']").first["data-turbo-confirm"]
+    [ other, own ].each { |text| assert_match "no longer be able to manage users, workspace settings, packs, webhooks", text }
+    assert_match "An owner can make them an owner again.", other
+    assert_match "Only another owner can make you an owner again.", own
+  end
+
   test "the last active owner is never demoted" do
     users(:deactivated_member).update!(role: "owner")
     sign_in_as(users(:owner))

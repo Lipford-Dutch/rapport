@@ -73,7 +73,7 @@
                       <% end %>
                       <% if sv.manageable_by?(current_user) %>
                         <%= button_to saved_view_path(sv), method: :delete, class: "menu__item menu__item--danger",
-                              form: { data: { turbo_confirm: "Delete the view #{sv.name}? No records are deleted." } } do %>
+                              form: { data: { turbo_confirm: delete_view_confirmation(sv) } } do %>
                           <%= icon("trash-2", size: :sm) %>
                           <span>Delete</span>
                         <% end %>

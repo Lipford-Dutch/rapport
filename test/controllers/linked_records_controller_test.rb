@@ -285,11 +285,14 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Pending approval"
     assert_includes response.body, "Approve"
     assert_includes response.body, "Decline"
+    assert_select "form[data-turbo-confirm*='gives Cairn no access to this deal.']"
     assert_empty transport.requests, "pending links do not fetch previews before approval"
 
     patch approve_deal_link_path(@deal, pending_link)
     assert_redirected_to deal_path(@deal)
     assert pending_link.reload.accepted?
+    get deal_links_path(@deal)
+    assert_select "form[data-turbo-confirm*='The link is removed from this deal; the record stays in Cairn.']"
 
     # Previews now answer for the approved link.
     post "/api/link/v1/previews", params: JSON.generate({ protocol: "link/v1", refs: [ { type: "deal", id: @deal.id.to_s } ] }),

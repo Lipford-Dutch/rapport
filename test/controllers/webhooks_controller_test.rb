@@ -34,6 +34,9 @@ class WebhooksControllerTest < ActionDispatch::IntegrationTest
     end
     assert_redirected_to webhook_path(webhook)
 
+    get webhooks_path
+    assert_select "form[data-turbo-confirm*='including any still waiting to be sent. This cannot be undone.']"
+
     delivery = webhook.deliveries.last
     assert_equal "webhook.ping", delivery.event_type
 

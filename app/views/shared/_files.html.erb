@@ -21,7 +21,7 @@
             <% end %>
             <%= button_to record_file_path(record, file), method: :delete,
               class: "button button--quiet button--icon",
-              form: { data: { turbo_confirm: "Remove #{file.filename}?" } } do %>
+              form: { data: { turbo_confirm: "Remove #{file.filename}? The file is deleted for good; only a backup can bring it back." } } do %>
               <%= icon("trash-2") %>
               <span class="sr-only">Remove <%= file.filename %></span>
             <% end %>
