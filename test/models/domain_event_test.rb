@@ -1,6 +1,57 @@
 require "test_helper"
 
 class DomainEventTest < ActiveSupport::TestCase
+  test "one instance retains each write's snapshot and actor through commit" do
+    cursor = DomainEvent.maximum(:id)
+    Contact.transaction do
+      contact = Current.set(session: Session.new(user: users(:owner)), agent_name: "First") do
+        Contact.create!(first_name: "Jo")
+      end
+      Current.set(session: Session.new(user: users(:member)), agent_name: "Second") do
+        contact.update!(first_name: "Joanne")
+      end
+      contact.reload
+      assert_empty DomainEvent.since(cursor)
+    end
+
+    events = DomainEvent.since(cursor).ordered
+    assert_equal %w[contact.created contact.updated], events.pluck(:event_type)
+    assert_equal %w[Jo Joanne], events.map { |event| event.payload["first_name"] }
+    assert_equal [ users(:owner).id, users(:member).id ], events.pluck(:actor_id)
+    assert_equal %w[First Second], events.pluck(:agent_name)
+  end
+
+  test "savepoint rollback discards only its writes and a suppressed write stays silent" do
+    cursor = DomainEvent.maximum(:id)
+    task = tasks(:call_jordan)
+    Task.transaction do
+      task.complete!
+      Task.transaction(requires_new: true) do
+        task.reopen!
+        raise ActiveRecord::Rollback
+      end
+      Task.transaction(requires_new: true) { companies(:harbor).archive! }
+      DomainEvent.suppress { task.reload.update!(title: "Suppressed") }
+      task.reopen!
+      assert_empty DomainEvent.since(cursor)
+    end
+
+    assert_equal %w[task.completed company.archived task.reopened], DomainEvent.since(cursor).ordered.pluck(:event_type)
+  end
+
+  test "activity creation, edit and deletion in one transaction each publish once" do
+    cursor = DomainEvent.maximum(:id)
+    Activity.transaction do
+      entry = contacts(:maya).activities.create!(kind: "note", body: "First", user: users(:owner))
+      entry.update!(body: "Second")
+      entry.destroy!
+    end
+
+    events = DomainEvent.since(cursor).ordered
+    assert_equal %w[activity.created activity.updated activity.deleted], events.pluck(:event_type)
+    assert_equal [ "First", "Second", nil ], events.map { |event| event.payload["body"] }
+  end
+
   test "emits after_commit events for contact lifecycle" do
     contact = Contact.create!(first_name: "Ada", last_name: "Lovelace", email: "ada-evt@example.com")
     created = DomainEvent.where(subject_type: "Contact", subject_id: contact.id, event_type: "contact.created").last
