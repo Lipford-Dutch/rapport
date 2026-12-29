@@ -58,7 +58,7 @@
       <dt>Email</dt>
       <dd>
         <%= render "shared/inline_field", record: @contact, field_key: "email", label: "Email", linked: true, empty: @contact.email.blank? do %>
-          <%= mail_to @contact.email %>
+          <%= mail_to @contact.email, safe_join(@contact.email.split(/(?<=@)/), tag.wbr) %>
         <% end %>
       </dd>
 
