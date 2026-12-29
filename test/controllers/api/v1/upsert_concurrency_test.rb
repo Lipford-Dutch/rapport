@@ -17,6 +17,21 @@ module Api
         ActiveRecord::Base.connection.execute("DELETE FROM search_entries")
       end
 
+      test "an upsert that changes an existing contact publishes its update after commit" do
+        email = "upsert-event@example.com"
+        @created_contact_emails << email
+        contact = Contact.create!(first_name: "Ada", email: email)
+        cursor = DomainEvent.maximum(:id)
+
+        result = Rapport::Records.upsert("contact", { email: email, phone: "555-0135" }, actor: @user)
+
+        assert_equal "updated", result[:action]
+        assert_equal "555-0135", result[:record][:phone]
+        events = DomainEvent.since(cursor).where(event_type: "contact.updated", subject_id: contact.id)
+        assert_equal 1, events.count
+        assert_includes events.sole.payload.fetch("changed_fields"), "phone"
+      end
+
       test "parallel contact upserts by email create only one contact" do
         email = "concurrent-upsert-#{SecureRandom.hex(6)}@example.com"
         @created_contact_emails << email
