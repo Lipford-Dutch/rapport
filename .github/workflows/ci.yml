@@ -57,7 +57,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Check whether desktop/ changed
+      - name: Check whether the desktop or its CI job changed
         id: changes
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
@@ -65,7 +65,7 @@ jobs:
             exit 0
           fi
           git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          if [ -n "$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD -- desktop/)" ]; then
+          if [ -n "$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD -- desktop/ .github/workflows/ci.yml)" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -95,15 +95,14 @@ jobs:
       - name: Check and test desktop shell
         if: steps.changes.outputs.run == 'true'
         run: |
-          cargo check --manifest-path desktop/src-tauri/Cargo.toml
-          cargo test --manifest-path desktop/src-tauri/Cargo.toml
+          cargo check --locked --manifest-path desktop/src-tauri/Cargo.toml
+          cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
 
   macos:
     name: accept (macos-latest)
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
