@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+The daily job deletes the responses kept for `Idempotency-Key` replays once
+they expire, after 24 hours. Until now they stayed in the database for good.
+
 ## 0.3.1 (2026-12-24)
 
 Inbound webhooks and repeat leads (#144): with **Also create a deal for each

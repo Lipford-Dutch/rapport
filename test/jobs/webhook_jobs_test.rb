@@ -48,4 +48,24 @@ class WebhookJobsTest < ActiveSupport::TestCase
     assert_equal 0, second_run[:rotting_deals]
     assert_equal 0, second_run[:due_tasks]
   end
+
+  test "DailyDomainEventsJob deletes stored API responses past their 24 hours and keeps the rest" do
+    token = ApiToken.generate_for!(user: users(:owner), name: "Zapier")
+    reserve = ->(key) do
+      ApiIdempotencyKey.reserve!(api_token: token, idempotency_key: key, http_method: "POST",
+        request_path: "/api/v1/contacts", request_fingerprint: key).record
+    end
+    old = reserve.call("old")
+    old.complete!(status: 201, content_type: "application/json", body: '{"name":"Maya"}')
+    abandoned = reserve.call("abandoned")
+    travel ApiIdempotencyKey::TTL + 1.minute
+    fresh = reserve.call("fresh")
+    fresh.complete!(status: 201, content_type: "application/json", body: "{}")
+    running = reserve.call("running")
+
+    result = DailyDomainEventsJob.perform_now
+
+    assert_equal 2, result[:pruned_idempotency_keys]
+    assert_equal [ fresh.id, running.id ].sort, ApiIdempotencyKey.where(id: [ old, abandoned, fresh, running ]).ids.sort
+  end
 end
