@@ -50,6 +50,7 @@ class InboundHookHardeningTest < ActionDispatch::IntegrationTest
   end
 
   test "a strict webhook needs a fresh timestamp signed together with the body" do
+    freeze_time
     hook = signed_hook(legacy: false)
     now = Time.now.to_i
 
