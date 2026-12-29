@@ -1,15 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
 const VALUELESS_OPS = new Set(["is_empty", "is_present"])
-const OP_LABELS = {
-  eq: "is",
-  not_eq: "is not",
-  contains: "contains",
-  gt: "is greater than",
-  lt: "is less than",
-  is_empty: "is empty",
-  is_present: "is present"
-}
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export default class extends Controller {
@@ -78,15 +69,12 @@ export default class extends Controller {
     const previousOp = opSelect.value
     const ops = [...spec.ops]
     if (preserveValue && previousOp && !ops.some(([, code]) => code === previousOp)) {
-      ops.push([OP_LABELS[previousOp] || previousOp, previousOp])
+      ops.push([opSelect.selectedOptions[0].textContent, previousOp])
     }
 
     opSelect.innerHTML = ""
     ops.forEach(([label, code]) => {
-      const opt = document.createElement("option")
-      opt.value = code
-      opt.textContent = label
-      opSelect.appendChild(opt)
+      this.addOption(opSelect, code, label)
     })
     opSelect.value = ops.some(([, code]) => code === previousOp) ? previousOp : ops[0][1]
 
@@ -133,44 +121,25 @@ export default class extends Controller {
   }
 
   renderDateControl(rawInput, slot, relativeOptions, currentValue) {
-    const controlId = this.claimInputId(rawInput)
-    rawInput.type = "hidden"
-    rawInput.hidden = true
-    slot.innerHTML = ""
-    slot.classList.add("filter-value-slot--date")
-
     const preset = document.createElement("select")
     preset.className = "input"
     preset.setAttribute("aria-label", "Relative date")
 
-    const specificOpt = document.createElement("option")
-    specificOpt.value = "__date__"
-    specificOpt.textContent = "Specific date"
-    preset.appendChild(specificOpt)
+    this.addOption(preset, "__date__", "Specific date")
 
     relativeOptions.forEach(([label, val]) => {
-      const opt = document.createElement("option")
-      opt.value = val
-      opt.textContent = label
-      preset.appendChild(opt)
+      this.addOption(preset, val, label)
     })
 
     const isToken = currentValue.startsWith("@today")
     if (isToken && !relativeOptions.some(([, val]) => val === currentValue)) {
-      const extra = document.createElement("option")
-      extra.value = currentValue
-      extra.textContent = currentValue
-      preset.appendChild(extra)
+      this.addOption(preset, currentValue, currentValue)
     }
 
     const dateInput = document.createElement("input")
     dateInput.type = "date"
     dateInput.className = "input"
-    if (controlId) {
-      dateInput.id = controlId
-    } else {
-      dateInput.setAttribute("aria-label", "Value")
-    }
+    this.replaceInput(rawInput, slot, dateInput, { date: true })
 
     if (isToken) {
       preset.value = currentValue
@@ -209,23 +178,13 @@ export default class extends Controller {
   }
 
   renderNumberControl(rawInput, slot, currentValue) {
-    const controlId = this.claimInputId(rawInput)
-    rawInput.type = "hidden"
-    rawInput.hidden = true
-    slot.innerHTML = ""
-    slot.classList.remove("filter-value-slot--date")
-
     const numInput = document.createElement("input")
     numInput.type = "number"
     numInput.step = "any"
     numInput.className = "input"
     numInput.placeholder = "Enter a number"
     numInput.value = currentValue
-    if (controlId) {
-      numInput.id = controlId
-    } else {
-      numInput.setAttribute("aria-label", "Value")
-    }
+    this.replaceInput(rawInput, slot, numInput)
     rawInput.value = currentValue
 
     const sync = () => {
@@ -239,25 +198,12 @@ export default class extends Controller {
   }
 
   renderSelectControl(rawInput, slot, options, currentValue) {
-    const controlId = this.claimInputId(rawInput)
-    rawInput.type = "hidden"
-    rawInput.hidden = true
-    slot.innerHTML = ""
-    slot.classList.remove("filter-value-slot--date")
-
     const select = document.createElement("select")
     select.className = "input"
-    if (controlId) {
-      select.id = controlId
-    } else {
-      select.setAttribute("aria-label", "Value")
-    }
+    this.replaceInput(rawInput, slot, select)
 
     options.forEach(([label, val]) => {
-      const opt = document.createElement("option")
-      opt.value = val
-      opt.textContent = label
-      select.appendChild(opt)
+      this.addOption(select, val, label)
     })
 
     const match = options.find(([, val]) => val.toLowerCase() === currentValue.toLowerCase())
@@ -265,10 +211,7 @@ export default class extends Controller {
       select.value = match[1]
       rawInput.value = match[1]
     } else if (currentValue) {
-      const extra = document.createElement("option")
-      extra.value = currentValue
-      extra.textContent = currentValue
-      select.appendChild(extra)
+      this.addOption(select, currentValue, currentValue)
       select.value = currentValue
       rawInput.value = currentValue
     } else if (options.length > 0) {
@@ -301,12 +244,30 @@ export default class extends Controller {
     if (!preserveValue) rawInput.value = ""
   }
 
-  claimInputId(rawInput) {
+  // Hides the plain text input and gives its id, so its label too, to the typed
+  // control that takes its place in the emptied slot.
+  replaceInput(rawInput, slot, control, { date = false } = {}) {
     if (rawInput.id) {
       rawInput.dataset.originalId = rawInput.id
       rawInput.removeAttribute("id")
     }
-    return rawInput.dataset.originalId || ""
+    rawInput.type = "hidden"
+    rawInput.hidden = true
+    slot.innerHTML = ""
+    slot.classList.toggle("filter-value-slot--date", date)
+
+    if (rawInput.dataset.originalId) {
+      control.id = rawInput.dataset.originalId
+    } else {
+      control.setAttribute("aria-label", "Value")
+    }
+  }
+
+  addOption(select, value, label) {
+    const option = document.createElement("option")
+    option.value = value
+    option.textContent = label
+    select.appendChild(option)
   }
 
   clearError(row) {

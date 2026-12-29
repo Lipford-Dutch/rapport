@@ -30,50 +30,7 @@
   <% if @own_tokens.empty? %>
     <p class="hint">No tokens yet. Generate one above to connect an agent or script.</p>
   <% else %>
-    <div class="table-wrap">
-      <table class="table table--responsive">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Prefix</th>
-            <th scope="col">Access</th>
-            <th scope="col">Last used</th>
-            <th scope="col">Status</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% @own_tokens.each do |token| %>
-            <tr id="<%= dom_id(token) %>">
-              <td data-label="Name">
-                <strong><%= token.name %></strong>
-                <% if token.agent_label.present? %>
-                  <span class="chip"><%= token.agent_label %></span>
-                <% end %>
-              </td>
-              <td data-label="Prefix"><span class="token-prefix"><%= token.prefix %>…</span></td>
-              <td data-label="Access"><%= token.read_only? ? "Read-only" : "Read & write" %></td>
-              <td data-label="Last used"><%= token.last_used_at ? format_date(token.last_used_at, with_time: true) : "Never" %></td>
-              <td data-label="Status">
-                <% if token.revoked? %>
-                  <span class="chip chip--lost">Revoked</span>
-                <% elsif token.expired? %>
-                  <span class="chip chip--lost">Expired</span>
-                <% else %>
-                  <span>Active</span>
-                <% end %>
-              </td>
-              <td data-label="Actions">
-                <% unless token.revoked? %>
-                  <%= button_to "Revoke", revoke_api_token_path(token), method: :patch, class: "button button--danger",
-                        form: { data: { turbo_confirm: "Revoke \"#{token.name}\"? Any agent using it will lose access immediately." } } %>
-                <% end %>
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
+    <%= render "api_tokens/table", tokens: @own_tokens, team: false %>
   <% end %>
 </section>
 
@@ -84,52 +41,7 @@
       <span class="view-bar__count"><%= pluralize(@team_tokens.size, "token") %></span>
     </div>
 
-    <div class="table-wrap">
-      <table class="table table--responsive">
-        <thead>
-          <tr>
-            <th scope="col">Member</th>
-            <th scope="col">Name</th>
-            <th scope="col">Prefix</th>
-            <th scope="col">Access</th>
-            <th scope="col">Last used</th>
-            <th scope="col">Status</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% @team_tokens.each do |token| %>
-            <tr id="<%= dom_id(token) %>">
-              <td data-label="Member"><%= token.user.name %> (<%= token.user.email_address %>)</td>
-              <td data-label="Name">
-                <strong><%= token.name %></strong>
-                <% if token.agent_label.present? %>
-                  <span class="chip"><%= token.agent_label %></span>
-                <% end %>
-              </td>
-              <td data-label="Prefix"><span class="token-prefix"><%= token.prefix %>…</span></td>
-              <td data-label="Access"><%= token.read_only? ? "Read-only" : "Read & write" %></td>
-              <td data-label="Last used"><%= token.last_used_at ? format_date(token.last_used_at, with_time: true) : "Never" %></td>
-              <td data-label="Status">
-                <% if token.revoked? %>
-                  <span class="chip chip--lost">Revoked</span>
-                <% elsif token.expired? %>
-                  <span class="chip chip--lost">Expired</span>
-                <% else %>
-                  <span>Active</span>
-                <% end %>
-              </td>
-              <td data-label="Actions">
-                <% unless token.revoked? %>
-                  <%= button_to "Revoke", revoke_api_token_path(token), method: :patch, class: "button button--danger",
-                        form: { data: { turbo_confirm: "Revoke #{token.user.name}'s token \"#{token.name}\"?" } } %>
-                <% end %>
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
+    <%= render "api_tokens/table", tokens: @team_tokens, team: true %>
   </section>
 <% end %>
 

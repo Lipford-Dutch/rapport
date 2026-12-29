@@ -1,0 +1,47 @@
+<%# team: true adds the Member column and names the member before a revoke. %>
+<div class="table-wrap">
+  <table class="table table--responsive">
+    <thead>
+      <tr>
+        <% if team %><th scope="col">Member</th><% end %>
+        <th scope="col">Name</th>
+        <th scope="col">Prefix</th>
+        <th scope="col">Access</th>
+        <th scope="col">Last used</th>
+        <th scope="col">Status</th>
+        <th scope="col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% tokens.each do |token| %>
+        <tr id="<%= dom_id(token) %>">
+          <% if team %><td data-label="Member"><%= token.user.name %> (<%= token.user.email_address %>)</td><% end %>
+          <td data-label="Name">
+            <strong><%= token.name %></strong>
+            <% if token.agent_label.present? %>
+              <span class="chip"><%= token.agent_label %></span>
+            <% end %>
+          </td>
+          <td data-label="Prefix"><span class="token-prefix"><%= token.prefix %>…</span></td>
+          <td data-label="Access"><%= token.read_only? ? "Read-only" : "Read & write" %></td>
+          <td data-label="Last used"><%= token.last_used_at ? format_date(token.last_used_at, with_time: true) : "Never" %></td>
+          <td data-label="Status">
+            <% if token.revoked? %>
+              <span class="chip chip--lost">Revoked</span>
+            <% elsif token.expired? %>
+              <span class="chip chip--lost">Expired</span>
+            <% else %>
+              <span>Active</span>
+            <% end %>
+          </td>
+          <td data-label="Actions">
+            <% unless token.revoked? %>
+              <%= button_to "Revoke", revoke_api_token_path(token), method: :patch, class: "button button--danger",
+                    form: { data: { turbo_confirm: (team ? "Revoke #{token.user.name}'s token \"#{token.name}\"?" : "Revoke \"#{token.name}\"? Any agent using it will lose access immediately.") } } %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

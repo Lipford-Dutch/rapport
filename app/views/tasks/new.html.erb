@@ -7,34 +7,18 @@
 <%= render "shared/form_errors", record: @task %>
 
 <%= form_with model: @task, class: "form form--narrow" do |form| %>
-  <div class="field">
-    <%= form.label :title, "Title" %>
-    <%= form.text_field :title, class: "input", required: true, autofocus: true %>
-  </div>
-  <div class="field-row">
+  <%= render layout: "tasks/fields", locals: { form: form } do %>
     <div class="field">
-      <%= form.label :due_on, "Due" %>
-      <%= form.date_field :due_on, class: "input", required: true %>
+      <%= form.label :owner_id, "Owner" %>
+      <%= form.collection_select :owner_id, User.active.order(:name, :id), :id, :name, {}, { class: "input" } %>
     </div>
     <div class="field">
-      <%= form.label :due_time, "Time" %>
-      <%= form.time_field :due_time, class: "input" %>
+      <%= form.label :subject, "About" %>
+      <%= render "shared/record_picker", form: form, attribute: :subject, kind: "subjects",
+            selected: @task.subject, selected_value: task_subject_value(@task),
+            allow_blank: true, blank_label: "Nothing in particular" %>
     </div>
-  </div>
-  <div class="field">
-    <%= form.label :owner_id, "Owner" %>
-    <%= form.collection_select :owner_id, User.active.order(:name, :id), :id, :name, {}, { class: "input" } %>
-  </div>
-  <div class="field">
-    <%= form.label :subject, "About" %>
-    <%= render "shared/record_picker", form: form, attribute: :subject, kind: "subjects",
-          selected: @task.subject, selected_value: task_subject_value(@task),
-          allow_blank: true, blank_label: "Nothing in particular" %>
-  </div>
-  <div class="field">
-    <%= form.label :notes, "Notes" %>
-    <%= form.text_area :notes, class: "input", rows: 4, placeholder: "Optional context or details..." %>
-  </div>
+  <% end %>
   <div class="actions">
     <%= form.submit "Add a task", class: "button button--primary" %>
     <%= link_to "Cancel", tasks_path, class: "button" %>

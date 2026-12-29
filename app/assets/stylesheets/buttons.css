@@ -23,14 +23,14 @@
 
 /* Segmented control (activity kind switcher, theme switcher); the active segment is raised */
 .segmented { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
-.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font: var(--type-meta); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
-.segmented button:hover { color: var(--ink); }
-.segmented a { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--ink-muted); font: var(--type-meta); text-decoration: none; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.segmented button,
+.segmented a { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font: var(--type-meta); text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.segmented button:hover,
 .segmented a:hover { color: var(--ink); }
-.segmented a[aria-current="page"] { border-color: var(--line); background: var(--surface-100); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-xs); }
+.segmented a[aria-current="page"],
 .segmented button[aria-pressed="true"],
 .segmented button[aria-selected="true"],
-.segmented button.is-active { border: 1px solid var(--line); background: var(--surface-100); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-xs); }
+.segmented button.is-active { border-color: var(--line); background: var(--surface-100); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-xs); }
 
 /* Disclosure menu (More actions) */
 .menu { position: relative; }
