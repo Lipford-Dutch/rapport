@@ -3,7 +3,7 @@ require "test_helper"
 class Rapport::Importer::UploadTest < ActiveSupport::TestCase
   Upload = Rapport::Importer::Upload
 
-  test "a sweep continues when another sweep removes an upload before the timestamp read" do
+  test "a sweep continues when another request removes an upload before the timestamp read" do
     now = Time.current
     root = Upload.root
     oldest, expired, fresh = [ 3.days, 2.days, 1.hour ].map do |age|
@@ -15,13 +15,13 @@ class Rapport::Importer::UploadTest < ActiveSupport::TestCase
       dir
     end
 
-    # Only the first sweep uses these Pathname objects. The second reads the
-    # same directory from disk, with a cutoff that removes only the oldest.
+    # Only this sweep uses these Pathname objects. Reading the oldest one's
+    # timestamp first removes it, as someone cancelling that import would.
     first = Class.new(Upload)
     first.define_singleton_method(:root) { root }
     root.define_singleton_method(:children) { [ oldest, expired, fresh ] }
     oldest.define_singleton_method(:mtime) do
-      Upload.sweep(now: now - 36.hours)
+      FileUtils.rm_rf(to_s)
       super()
     end
 
@@ -44,6 +44,18 @@ class Rapport::Importer::UploadTest < ActiveSupport::TestCase
       claimed.destroy
     end
     assert_not Upload.root.join("#{token}.claimed").exist?
+  end
+
+  test "an abandoned upload goes with the first sweep after an import ends" do
+    abandoned = store_upload.dir
+    in_use = store_upload.token
+    expire(abandoned)
+    Upload.hold(in_use) do
+      Upload.sweep
+      assert abandoned.exist?
+    end
+    Upload.sweep
+    assert_not abandoned.exist?
   end
 
   test "a sweep removes a claimed upload whose import died" do

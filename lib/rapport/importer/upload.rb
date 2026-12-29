@@ -8,12 +8,14 @@ module Rapport
     # named by a random token under RAPPORT_DATA/tmp/imports. Only the token
     # goes in the session; a path is never taken from the request. The folder
     # is removed when the import runs or is cancelled, and swept after a day.
-    # A request working on an upload holds a shared lock on its CSV, which the
-    # sweep respects. The lock follows the folder when claim moves it, and the
-    # OS releases it if the process dies, so a dead import is still swept.
+    # A request working on an upload holds LOCK shared, and a sweep runs only
+    # when nobody does. The OS releases it if the process dies, so a dead import
+    # is still swept. The file is beside the folders, never in one: Windows does
+    # not move or delete a folder while a file in it is open.
     class Upload
       TOKEN_FORMAT = /\A\h{32}\z/
       MAX_AGE = 1.day
+      LOCK = "imports.lock"
 
       attr_reader :token
 
@@ -45,33 +47,36 @@ module Rapport
       # Yields the upload, kept from the sweep until the block ends, or nil if
       # there is none (any more).
       def self.hold(token)
-        csv = find(token)&.open_csv
-        csv&.flock(File::LOCK_SH)
-        # Look again: a sweep may have removed it while this waited for the lock.
-        yield(csv && find(token))
-      ensure
-        csv&.close
-      end
+        return yield(nil) unless find(token)
 
-      def self.sweep(now: Time.current)
-        return unless root.directory?
-
-        root.children.each do |dir|
-          remove_unless_held(dir) if dir.directory? && dir.mtime < now - MAX_AGE
-        rescue SystemCallError
-          # Another request claimed or removed this upload after we listed it, or
-          # its CSV cannot be opened. Cleanup must not fail the sign-in it runs in.
-          next
+        open_lock do |lock|
+          lock.flock(File::LOCK_SH)
+          # Look again: a sweep may have removed it while this waited for the lock.
+          yield find(token)
         end
       end
 
-      def self.remove_unless_held(dir)
-        csv = dir.join("data.csv")
-        return FileUtils.rm_rf(dir) unless csv.file?
+      # Leaves everything for the next sweep while any upload is in use.
+      def self.sweep(now: Time.current)
+        return unless root.directory?
 
-        csv.open { |file| FileUtils.rm_rf(dir) if file.flock(File::LOCK_EX | File::LOCK_NB) }
+        open_lock { |lock| remove_expired(now) if lock.flock(File::LOCK_EX | File::LOCK_NB) }
       end
-      private_class_method :remove_unless_held
+
+      def self.remove_expired(now)
+        root.children.each do |dir|
+          FileUtils.rm_rf(dir) if dir.directory? && dir.mtime < now - MAX_AGE
+        rescue Errno::ENOENT
+          # Another request cancelled this upload after we listed it.
+          next
+        end
+      end
+      private_class_method :remove_expired
+
+      def self.open_lock(&)
+        File.open(root.join(LOCK), File::RDWR | File::CREAT, 0o600, &)
+      end
+      private_class_method :open_lock
 
       def initialize(token, dir: nil)
         @token = token
@@ -95,12 +100,6 @@ module Rapport
 
       def csv_path
         dir.join("data.csv")
-      end
-
-      def open_csv
-        File.open(csv_path)
-      rescue Errno::ENOENT
-        nil
       end
 
       def state
