@@ -68,6 +68,8 @@ class ScalePassTest < ApplicationSystemTestCase
 
     find("a[aria-label='Edit Company']").click
     within ".inline-edit" do
+      # Autofocus opens the list. Clearing before that would leave it over Save.
+      assert_selector ".combobox__option"
       find(".combobox__clear").click
       click_button "Save"
     end
