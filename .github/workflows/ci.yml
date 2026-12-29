@@ -44,6 +44,9 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Refuse gems with a published security advisory
+        run: bin/bundler-audit check --update
+
       - name: Keep the Status section of AGENTS.md short
         run: |
           lines="$(awk '/^## /{on = ($0 == "## Status")} on{n++} END{print n+0}' AGENTS.md)"
