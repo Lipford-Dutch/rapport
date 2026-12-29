@@ -45,11 +45,7 @@ module Rapport
         snippet.delete(MARK_START + MARK_END)
       end
 
-      # Splits the snippet into [text, highlighted?] pairs for rendering.
-      def snippet_parts
-        split_marked(snippet)
-      end
-
+      # Splits marked text into [text, highlighted?] pairs for rendering.
       def split_marked(text)
         text.to_s.split(/(#{MARK_START}[^#{MARK_END}]*#{MARK_END})/o).reject(&:empty?).map do |part|
           part.start_with?(MARK_START) ? [ part.delete(MARK_START + MARK_END), true ] : [ part, false ]
