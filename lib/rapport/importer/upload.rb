@@ -45,14 +45,17 @@ module Rapport
       end
 
       # Yields the upload, kept from the sweep until the block ends, or nil if
-      # there is none (any more).
+      # there is none (any more) or it has expired. Its age is checked here, once:
+      # a sweep may have left it because of someone else's import, and one that
+      # expires while the block runs is still in use.
       def self.hold(token)
         return yield(nil) unless find(token)
 
         open_lock do |lock|
           lock.flock(File::LOCK_SH)
           # Look again: a sweep may have removed it while this waited for the lock.
-          yield find(token)
+          upload = find(token)
+          yield (upload unless upload&.expired?)
         end
       end
 
@@ -65,13 +68,17 @@ module Rapport
 
       def self.remove_expired(now)
         root.children.each do |dir|
-          FileUtils.rm_rf(dir) if dir.directory? && dir.mtime < now - MAX_AGE
+          FileUtils.rm_rf(dir) if dir.directory? && expired?(dir, now)
         rescue Errno::ENOENT
           # Another request cancelled this upload after we listed it.
           next
         end
       end
       private_class_method :remove_expired
+
+      def self.expired?(dir, now = Time.current)
+        dir.mtime < now - MAX_AGE
+      end
 
       def self.open_lock(&)
         File.open(root.join(LOCK), File::RDWR | File::CREAT, 0o600, &)
@@ -85,6 +92,13 @@ module Rapport
 
       def dir
         @dir || self.class.root.join(token)
+      end
+
+      # True too when another request has just claimed or removed it.
+      def expired?
+        self.class.expired?(dir)
+      rescue Errno::ENOENT
+        true
       end
 
       # Atomically moves the upload folder so only one request can run it.

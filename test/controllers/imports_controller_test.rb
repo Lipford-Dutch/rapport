@@ -247,7 +247,57 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_imports_through_a_sweep(Rapport::Importer::Runner, :call)
   end
 
+  test "while someone's import runs, another person's fresh upload imports and an expired one must be uploaded again" do
+    { fresh: 1, expired: 0 }.each do |age, imported|
+      other = open_session
+      other.post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      other.post import_path, params: { record_type: "Contact", file: csv_of("Grace #{age}") }
+      other.get preview_import_path
+      assert_equal 200, other.response.status
+      others_dir = Rapport::Importer::Upload.root.join(other.session[:import_token])
+
+      post import_path, params: { record_type: "Contact", file: csv_of("Ada #{age}") }
+      get preview_import_path
+      mine = during_first_import do
+        File.utime(2.days.ago.to_time, 2.days.ago.to_time, others_dir) if age == :expired
+        other.post run_import_path
+      end
+
+      assert_equal 200, mine
+      assert_equal 1, Contact.where(first_name: "Ada #{age}").count
+      assert_equal imported, Contact.where(first_name: "Grace #{age}").count, age
+      if age == :expired
+        assert_equal new_import_url, other.response.location
+        assert_equal "Upload a CSV file to start an import.", other.flash[:alert]
+        get new_import_path
+      else
+        assert_equal 200, other.response.status
+      end
+      assert_not others_dir.exist?, "the #{age} upload is gone once nothing uses it"
+    end
+  end
+
   private
+    def csv_of(first_name)
+      Rack::Test::UploadedFile.new(StringIO.new("First name,Last name\n#{first_name},Example\n"), "text/csv", original_filename: "people.csv")
+    end
+
+    # Runs this session's import, and the block from inside it, once, in a
+    # thread of its own as on a server. Returns the import's status.
+    def during_first_import(&block)
+      original = Rapport::Importer::Runner.instance_method(:call)
+      waiting = block
+      Rapport::Importer::Runner.define_method(:call) do
+        now, waiting = waiting, nil
+        Thread.new(&now).join if now
+        original.bind_call(self)
+      end
+      post run_import_path
+      response.status
+    ensure
+      Rapport::Importer::Runner.define_method(:call, original)
+    end
+
     # Runs an import in which the upload turns a day old, and someone else signs
     # in (which sweeps), just before or after the given method.
     def assert_imports_through_a_sweep(owner, name, after: false)
