@@ -13,7 +13,8 @@ Rapport::Importer::Upload.define_singleton_method(:root) { imports.join(Process.
 Minitest.after_run { FileUtils.remove_entry(imports) }
 
 # Files attached in tests are of no use to the next run.
-Minitest.after_run { FileUtils.rm_rf(ActiveStorage::Blob.services.fetch(:test).root) }
+test_uploads = Rapport::DataDir.path("test_uploads")
+Minitest.after_run { FileUtils.rm_rf(test_uploads) }
 
 module ActiveSupport
   class TestCase
