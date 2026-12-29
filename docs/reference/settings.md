@@ -43,7 +43,7 @@ Owners open **Settings**, **General** (`/settings/general`).
 | `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT` | `60` | Requests a minute to each inbound webhook address. |
 | `RAPPORT_EVENT_RETENTION_DAYS` | `30` | Days the event feed and webhook delivery logs are kept before the daily job prunes them. |
 | `RAPPORT_PUBLIC_DISCOVERY` | on | `false` turns off `/llms.txt` and `/.well-known/rapport.json`, which describe the API to agents and hold no records. |
-| `RAPPORT_ALLOW_LOCAL_WEBHOOKS` | off | `1` lets outbound webhooks call loopback and private addresses. For testing on one machine only. |
+| `RAPPORT_ALLOW_LOCAL_WEBHOOKS` | off | `1` lets outbound webhooks call loopback and private addresses. Link-local and cloud metadata addresses stay refused. For testing on one machine only. |
 
 ## Production only
 

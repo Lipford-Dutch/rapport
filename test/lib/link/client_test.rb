@@ -57,6 +57,19 @@ class LinkClientTest < ActiveSupport::TestCase
     assert_equal "10.0.0.7", transport.requests.last[:ip]
   end
 
+  test "allow_private never reaches a cloud metadata address, and does not suggest itself again" do
+    transport = fake_peer!
+    %w[169.254.169.254 100.100.100.200 fd00:ec2::254 64:ff9b::a9fe:a9fe].each do |ip|
+      Rapport::Link::Client.resolver = ->(_host) { [ ip ] }
+      error = assert_raises(Rapport::Link::Client::Failure, ip) do
+        Rapport::Link::Client.call(:get, "http://cairn.lan:3001", "/.well-known/lipford-dutch.json", allow_private: true)
+      end
+      assert_equal :blocked, error.kind
+      assert_no_match(/allow private addresses/i, error.message)
+    end
+    assert_empty transport.requests
+  end
+
   test "a redirect is never followed" do
     transport = fake_peer!
     transport.on(:get, "/api/link/v1/connection") { [ 302, "", { "location" => "http://169.254.169.254/latest/meta-data" } ] }

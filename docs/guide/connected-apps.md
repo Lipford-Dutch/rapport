@@ -38,7 +38,7 @@ installs leave them alone:
 |---|---|
 | **The other app may** | What the other app may do here: see previews of records linked to it, read updates about them, and send updates about its own records. Under **Advanced** the same permissions are named as the protocol's scopes (`previews:read`, `events:read`, `events:write`). |
 | **The other app can reach this install to send updates** | Untick for an install on `localhost` or behind a firewall. The other app then reads rapport's updates from its feed, and rapport reads the other app's every 5 minutes. |
-| **Allow private addresses** | Needed for an app on the same machine, a LAN, a Docker network or Tailscale. Otherwise rapport refuses to call any loopback, private, link-local or cloud metadata address. |
+| **Allow private addresses** | Needed for an app on the same machine, a LAN, a Docker network or Tailscale. Otherwise rapport refuses to call any loopback or private address. Link-local and cloud metadata addresses are always refused. |
 | **This install's server address** | Optional. Where the other app's server should call rapport, when that differs from the address people use, such as `http://rapport:3000` on a Docker network. |
 
 ## Linking records
