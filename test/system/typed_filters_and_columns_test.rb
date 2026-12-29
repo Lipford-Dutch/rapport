@@ -13,6 +13,26 @@ class TypedFiltersAndColumnsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Today"
   end
 
+  test "the full saved view value placeholder fits beside the other controls" do
+    visit new_saved_view_path(record_type: "Contact")
+    input = find("[data-filter-value-input]")
+    [ 1280, 1024, 980, 700, 390 ].each do |width|
+      page.driver.browser.manage.window.resize_to(width, 900)
+      # Measure the hint as text in the same input, including its datalist arrow.
+      fits = input.evaluate_script(<<~JS)
+        (() => {
+          this.value = this.placeholder
+          const fits = this.scrollWidth <= this.clientWidth
+          this.value = ""
+          return fits
+        })()
+      JS
+      assert fits, "value placeholder clipped at #{width}px"
+    end
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 900)
+  end
+
   test "each typed filter value control works on the deals list and reads naturally" do
     visit deals_path
 
