@@ -287,47 +287,68 @@ class BackupRestoreTest < ActiveSupport::TestCase
 
   # The sign-in cookie holds a session id, so an id must never mean another
   # person's session after a restore.
-  test "restore ends every session, and new session ids are past every id either copy handed out" do
-    with_db do |db|
-      db.execute_batch(<<~SQL)
-        CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER);
-        INSERT INTO sessions (user_id) VALUES (1), (2);
-      SQL
-    end
+  test "restores of one archive end every session and never repeat a session id, whatever the clock says" do
+    create_sessions(2)
     archive = backup
-    far_ahead = Time.now.to_i + 1_000_000
-    with_db { |db| db.execute("INSERT INTO sessions (id, user_id) VALUES (?, 3)", [ far_ahead ]) }
+    seen = [ 1, 2 ] + Array.new(8) { next_session_id }
 
-    [ false, true ].each do |keep_connections|
-      Rapport::Backup::Restorer.restore(@location, archive, force: true, keep_connections: keep_connections,
-        database: FakeDatabase.new, app_schema_version: SCHEMA_VERSION)
-      assert_equal 0, with_db { |db| db.get_first_value("SELECT COUNT(*) FROM sessions") }
-      assert_operator next_session_id, :>, far_ahead
+    freeze_time do
+      [ false, true, false ].each do |keep_connections|
+        Rapport::Backup::Restorer.restore(@location, archive, force: true, keep_connections: keep_connections,
+          database: FakeDatabase.new, app_schema_version: SCHEMA_VERSION)
+        assert_equal 0, session_count
+        seen.concat(Array.new(8) { next_session_id })
+        FileUtils.rm(Dir.glob("#{@data}/pre-restore-*")) # named by the second, and the clock is stopped
+      end
+
+      # A backup of a restored install, restored twice more, once as on a new
+      # machine that knows nothing of the ids given out before.
+      later = backup("later.tar.gz")
+      2.times do
+        seen.concat(Array.new(8) { next_session_id })
+        FileUtils.rm_rf(Dir.glob("#{@data}/*"))
+        restore(later)
+        assert_equal 0, session_count
+        seen.concat(Array.new(8) { next_session_id })
+      end
     end
-
-    # A new machine knows nothing of the ids the lost one gave out after the
-    # backup, so the ids start from the clock.
-    FileUtils.rm_rf(Dir.glob("#{@data}/*"))
-    started = Time.now.to_i
-    restore(archive)
-    assert_operator next_session_id, :>, started
+    assert_equal seen.uniq, seen
   end
 
-  test "sessions are gone even when the restore stops at the migrations" do
-    with_db { |db| db.execute_batch("CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER); INSERT INTO sessions (user_id) VALUES (1);") }
+  test "a restore that fails after the swap leaves no session and no session id to repeat" do
+    create_sessions(1)
     archive = backup
+    seen = [ 1, next_session_id ]
     database = FakeDatabase.new
-    database.define_singleton_method(:prepare) { raise "migration failed" }
+    database.define_singleton_method(:prepare) { raise "search rebuild failed" }
 
     assert_raises(RuntimeError) { restore(archive, force: true, database: database) }
-    assert_equal 0, with_db { |db| db.get_first_value("SELECT COUNT(*) FROM sessions") }
+    assert_equal 0, session_count
+    assert_not_includes seen, next_session_id
+  end
+
+  # Rails rebuilds a SQLite table to alter it, which resets its id counter. A
+  # migration that alters sessions would undo what the restore did before it.
+  test "no migration rebuilds the sessions table" do
+    touching = Rails.root.glob("db/migrate/*.rb").select { |file| file.read.match?(/\bsessions\b/) }
+    assert_equal [ "20261203233657_create_sessions.rb" ], touching.map { |file| file.basename.to_s },
+      "set the session id counter again after this migration, see Restorer#end_sessions"
   end
 
   private
+    def create_sessions(count)
+      with_db { |db| db.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER)") }
+      count.times { next_session_id }
+    end
+
     def next_session_id
       with_db do |db|
         db.execute("INSERT INTO sessions (user_id) VALUES (9)")
         db.last_insert_row_id
       end
+    end
+
+    def session_count
+      with_db { |db| db.get_first_value("SELECT COUNT(*) FROM sessions") }
     end
 end

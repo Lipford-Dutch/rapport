@@ -94,14 +94,24 @@ class RestoreSafetyCliTest < ActiveSupport::TestCase
       other = User.create!(name: "Other", email_address: "other@example.com", password: "secret-pass-2", role: "member")
       puts Array.new(3) { other.sessions.create!.id }.join(" ")
     RUBY
-    _out, err, code = run_child("bin/rapport", "restore", @archive, "--force")
-    assert_equal 0, code, err
 
-    found = rails_runner(<<~RUBY).lines.last.strip
-      3.times { User.first.sessions.create! }
-      puts #{old_ids.inspect}.filter_map { |id| Session.from_cookies({ Session::COOKIE => id }) }.size
-    RUBY
-    assert_equal "0", found
+    # The second restore goes into an empty folder, as on a new machine.
+    2.times do |round|
+      FileUtils.rm_rf(Dir.glob("#{@env["RAPPORT_DATA"]}/*")) if round == 1
+      _out, err, code = run_child("bin/rapport", "restore", @archive, "--force")
+      assert_equal 0, code, err
+
+      result = JSON.parse(rails_runner(<<~RUBY).lines.last)
+        ids = Array.new(3) { User.first.sessions.create!.id }
+        opened = #{old_ids.inspect}.filter { |id| Session.from_cookies({ Session::COOKIE => id }) }
+        mine = ids.filter { |id| Session.from_cookies({ Session::COOKIE => id }) }
+        puts({ ids: ids, opened: opened, mine: mine }.to_json)
+      RUBY
+      assert_empty result["opened"]
+      assert_equal result["ids"], result["mine"], "the new sessions work"
+      old_ids += result["ids"]
+    end
+    assert_equal old_ids.uniq, old_ids
   end
 
   test "a restore lists the API tokens and inbound webhooks it brought back" do

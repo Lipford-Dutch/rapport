@@ -5,10 +5,9 @@ module Rapport
     # Event ids a poller has seen must never come back after a restore: the
     # restored data's sequences are moved past the highest id the data folder
     # had before, and the events feed gets a new epoch so a poller knows to
-    # start over (WorkspaceSetting "events_epoch", read by the API). Session ids
-    # must not come back either: a sign-in cookie holds one.
+    # start over (WorkspaceSetting "events_epoch", read by the API).
     module Sequences
-      TABLES = %w[domain_events link_outbox_events sessions].freeze
+      TABLES = %w[domain_events link_outbox_events].freeze
       EPOCH_KEY = "events_epoch".freeze
 
       module_function
@@ -28,11 +27,8 @@ module Rapport
       end
 
       # Advances each sequence past `before` and writes a new epoch, which is
-      # returned (nil when the database has no settings table yet). Session ids
-      # also move past the clock, in seconds: on a new machine `before` is empty,
-      # and cookies the lost one signed after the backup may still be around.
+      # returned (nil when the database has no settings table yet).
       def advance!(path, before, now: Time.now.utc)
-        before = before.merge("sessions" => [ before["sessions"].to_i, now.to_i ].max)
         SQLite3::Database.open(path) do |db|
           db.busy_timeout = 5_000
           epoch = nil
@@ -43,7 +39,7 @@ module Rapport
           epoch
         end
       rescue SQLite3::Exception => e
-        raise Refused, "the data was restored, but event and session ids could not be moved on (#{e.message}); run the restore again"
+        raise Refused, "the data was restored, but event ids could not be moved on (#{e.message}); run the restore again"
       end
 
       def used(db, table)

@@ -1,4 +1,5 @@
 require "fileutils"
+require "securerandom"
 require "tmpdir"
 
 module Rapport
@@ -7,6 +8,9 @@ module Rapport
     # (with force, after a safety copy of the current data) swaps the files in
     # and hands over to the database step (migrations, search index).
     class Restorer
+      # Above any id counted up from 1, with half of SQLite's range left to grow.
+      SESSION_ID_START = (2**40..2**62)
+
       Result = Data.define(:manifest, :safety_copy, :events_epoch, :event_ids_after)
 
       def self.restore(location, archive, **options)
@@ -83,13 +87,21 @@ module Rapport
           raise Invalid, "cannot pause outbound webhooks and connections: #{e.message}"
         end
 
-        # The sign-in cookie names a session by id, and ids given out since the
-        # backup would name someone else's session in the restored data. Everyone
-        # signs in again, --keep-connections or not. Done before the swap, so a
-        # failed migration leaves no session; Sequences then moves the ids on.
+        # The sign-in cookie names a session by id, so an id given out before
+        # must never name a session made after. Everyone signs in again
+        # (--keep-connections or not), and the ids go on from a random point: a
+        # new machine cannot know which ids the lost one gave out, and one
+        # archive can be restored twice. Done before the swap, so nothing that
+        # fails after it leaves an old session or the old counter behind.
         def end_sessions(path)
           SQLite3::Database.new(path) do |db|
-            db.execute("DELETE FROM sessions") if table?(db, "sessions")
+            next unless table?(db, "sessions")
+
+            db.transaction do
+              db.execute("DELETE FROM sessions")
+              db.execute("DELETE FROM sqlite_sequence WHERE name = 'sessions'")
+              db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('sessions', ?)", [ SecureRandom.random_number(SESSION_ID_START) ])
+            end
           end
         rescue SQLite3::Exception => e
           raise Invalid, "cannot end the backup's sign-in sessions: #{e.message}"
