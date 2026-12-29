@@ -70,6 +70,7 @@ class DeployConfigTest < ActiveSupport::TestCase
     ignored = Rails.root.join(".dockerignore").read
     assert_includes ignored, "/.env*"
     assert_includes ignored, "/config/*.key"
+    assert_includes ignored, "**/*.tar.gz", "a backup kept in the clone stays out of the image"
     refute Rails.root.join("config/credentials.yml.enc").exist?
   end
 end
