@@ -29,10 +29,8 @@ export default class extends Controller {
 
     if (event.metaKey || event.ctrlKey) {
       window.open(url, "_blank", "noopener")
-    } else if (window.Turbo && typeof window.Turbo.visit === "function") {
-      window.Turbo.visit(url)
     } else {
-      window.location.assign(url)
+      window.Turbo.visit(url)
     }
   }
 }

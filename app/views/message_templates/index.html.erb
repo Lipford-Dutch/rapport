@@ -13,7 +13,7 @@
     <%= link_to "Active", templates_path, "aria-current": (@show_archived ? nil : "page") %>
     <%= link_to "Archived", templates_path(archived: "1"), "aria-current": (@show_archived ? "page" : nil) %>
   </nav>
-  <span class="view-bar__count" data-noun="<%= @show_archived ? "archived template" : "template" %>" id="templates-count"><%= pluralize(@templates.size, @show_archived ? "archived template" : "template") %></span>
+  <span class="view-bar__count"><%= pluralize(@templates.size, @show_archived ? "archived template" : "template") %></span>
 </div>
 
 <% if @templates.any? %>
