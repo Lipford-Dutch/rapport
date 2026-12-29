@@ -38,3 +38,6 @@
 /desktop/src-tauri/target/
 /desktop/src-tauri/resources/ruby/
 /desktop/src-tauri/resources/app/
+
+# Tauri rewrites these schemas on every build (editor hints for capabilities/).
+/desktop/src-tauri/gen/

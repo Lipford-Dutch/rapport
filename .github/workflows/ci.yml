@@ -30,6 +30,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Refuse committed Tauri schemas
+        run: |
+          tracked="$(git ls-files desktop/src-tauri/gen/schemas/)"
+          if [ -n "$tracked" ]; then
+            echo "::error::Tauri writes gen/schemas on every build; do not commit it:"
+            echo "$tracked"
+            exit 1
+          fi
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
