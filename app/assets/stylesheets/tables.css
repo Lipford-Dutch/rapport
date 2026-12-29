@@ -123,6 +123,18 @@
 .table__group-total { font-weight: 600; font-variant-numeric: tabular-nums; }
 .table__group-total::before { content: "·"; margin-right: var(--space-2); color: var(--ink-muted); font-weight: 400; }
 
+/* The settings navigation can leave less space than the phone breakpoint. */
+.table-wrap--inbound { container: inbound / inline-size; }
+.table-wrap--inbound th, .table-wrap--inbound td { white-space: normal; }
+.table-wrap--inbound code { overflow-wrap: anywhere; }
+@container inbound (max-width: 40rem) {
+  .table thead { display: none; }
+  .table tbody, .table tr { display: block; }
+  .table tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  .table tbody td { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); height: auto; padding: var(--space-1) 0; border: 0; }
+  .table td::before { content: attr(data-label); color: var(--ink-muted); font: var(--type-meta); flex: none; }
+}
+
 /* Empty states */
 .empty { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6); color: var(--ink-muted); text-align: center; }
 .empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
