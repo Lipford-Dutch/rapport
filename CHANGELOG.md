@@ -30,7 +30,8 @@ own, and sign-in cookies from before this version are no longer accepted. Sign
 in again with the same password. API tokens keep working.
 
 To go back to the version you had after this update, restore the backup you
-took before it: the old version cannot sign anyone in on the updated database.
+took before it, and only then start the old version. Do not start the old
+version on the updated data. The update guide has the steps in order.
 
 ## 0.4.1 (2026-12-29)
 

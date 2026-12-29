@@ -60,7 +60,7 @@ class SearchTest < ApplicationSystemTestCase
   # ended while the page was open), that fetch is not a page anyone asked for.
   test "resting the pointer on Search while signed out does not make sign-in land there" do
     find("h1", text: "Contacts").hover
-    page.driver.browser.manage.delete_cookie("rapport_session_id")
+    page.driver.browser.manage.delete_cookie("rapport_sign_in")
     find("a.sidebar__search").hover
     prefetched = "performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === '#{search_path}' && e.responseEnd > 0)"
     page.document.synchronize { page.evaluate_script(prefetched) || raise(Capybara::ElementNotFound, "no prefetch of #{search_path}") }

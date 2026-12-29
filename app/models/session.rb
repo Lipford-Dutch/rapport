@@ -1,18 +1,18 @@
 # One signed-in browser. updated_at is when it was last used (to the hour):
 # a session unused for LIFETIME is over, and using it starts that time again.
-# Its cookie holds the id and a secret of its own; only a digest of the secret
-# is kept here.
+# Its cookie holds the id and a secret of its own, which starts with a letter;
+# only a digest of the secret is kept here.
 class Session < ApplicationRecord
   LIFETIME = 30.days
   REFRESH_EVERY = 1.hour
-  COOKIE = :rapport_session_id
+  COOKIE = :rapport_sign_in
 
   belongs_to :user
 
   attr_reader :secret # known only to the object that made the session
 
   before_validation(on: :create) do
-    @secret = SecureRandom.base58(32)
+    @secret = SecureRandom.alphanumeric(1, chars: [ *"a".."z" ]) + SecureRandom.base58(32)
     self.secret_digest = self.class.digest(@secret)
   end
 

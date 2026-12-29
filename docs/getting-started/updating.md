@@ -51,13 +51,35 @@ Workspace keeps its data folder and updates its databases when it starts.
 
 ## Going back
 
-To go back to the version you had:
+To go back to the version you had, restore the backup you took before updating,
+and only then start the earlier version. **Do not start the earlier version on
+the updated data.**
 
-1. Check out the earlier version with `git checkout <its commit>`.
-2. Build and start it (`docker compose up -d --build`, or `bin/dev`).
-3. [Restore](backup.md#restore) `~/rapport-backups/before-update.tar.gz`, the backup you took before updating.
+With Docker:
+
+```sh
+docker compose stop rapport
+git checkout <its commit>
+docker compose build
+docker compose run --rm -T rapport bin/rapport restore - --force < ~/rapport-backups/before-update.tar.gz
+docker compose up -d
+```
+
+On your own computer, stop the app, then:
+
+```sh
+git checkout <its commit>
+bundle install
+bin/rapport restore ~/rapport-backups/before-update.tar.gz --force
+bin/dev
+```
+
+If the restore fails, do not start the earlier version: go back to the newer one
+with `git checkout main` and start that.
+
+The desktop app starts its server when it opens, so do not open an earlier
+release of it on data that a later one has updated.
 
 A restore refuses a backup with a newer database schema than the version you
 are running, so restore the one you took before the update, not a later one.
-Do not skip the restore: from 0.4.1 or earlier, nobody can sign in on a
-database that a later version has updated.
+[Backup and restore](backup.md#restore) says what else a restore does.

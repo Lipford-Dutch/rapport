@@ -21,6 +21,10 @@ class SessionTest < ActiveSupport::TestCase
     assert_no_match @session.secret, @session.inspect
   end
 
+  test "a secret starts with a letter" do
+    assert Array.new(200) { users(:member).sessions.create!.secret }.all?(/\A[a-z][[:alnum:]]{32}\z/)
+  end
+
   test "a session unused for 30 days does not resume, and is removed" do
     @session.update_columns(updated_at: 29.days.ago)
     assert Session.resume(@session.cookie_value)
