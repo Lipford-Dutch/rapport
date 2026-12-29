@@ -7,7 +7,7 @@ plain files shapes it to one.
 
 Documentation: <https://lipfordutch.com/rapport/docs/> (built from [docs/](docs/)).
 
-![The deal board with the auto-dealer pack's invented sample store: the Road to the sale pipeline from Lead received onward, an owner filter, and each stage's deals with their values and owners](docs/images/deal-board.png)
+![The deal board with the auto-dealer pack's invented sample store: the Road to the sale pipeline from Lead received onward, an owner filter, and each stage's deals with their values and owners](docs/assets/screens/auto-dealer-board.png)
 
 ## Industry packs
 

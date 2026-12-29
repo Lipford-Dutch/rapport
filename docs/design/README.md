@@ -6,7 +6,7 @@ its target path below.
 
 | Staged source | Rails target path | Milestone / notes |
 |---|---|---|
-| `docs/DESIGN.md` §7 | `app/assets/stylesheets/tokens.css` | M0. Source of truth for color, type, spacing, radius, and motion tokens (light and dark). |
+| none (see `docs/DESIGN.md` §7) | `app/assets/stylesheets/tokens.css` | M0. Source of truth for color, type, spacing, radius, and motion tokens (light and dark). |
 | `docs/design/components.css` | `app/assets/stylesheets/` (split by area) | M0–M5. Base, buttons, forms, and shell at M0–M1; stage bar, composer, timeline, deal board, and tasks at M2; grouped custom fields at M3; saved views and pack preview at M4; CSV import stepper at M5. Zero hex colors; every color comes from `tokens.css`. |
 | `docs/design/fonts/HankenGrotesk-Variable.woff2`, `docs/design/fonts/OFL.txt` | `app/assets/fonts/` | M0. Self-hosted Hanken Grotesk variable font (Latin subset, weights 100–900, SIL OFL). |
 | `docs/design/icons/*.svg`, `docs/design/icons/LICENSE` | `app/assets/images/icons/` | M0. Lucide 0.460.0 (ISC), rendered inline via an `icon` helper so `currentColor` works. |

@@ -44,6 +44,14 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Keep the Status section of AGENTS.md short
+        run: |
+          lines="$(awk '/^## /{on = ($0 == "## Status")} on{n++} END{print n+0}' AGENTS.md)"
+          if [ "$lines" -eq 0 ] || [ "$lines" -gt 20 ]; then
+            echo "::error::The Status section of AGENTS.md has $lines lines (1 to 20 allowed). Every agent session loads it; history belongs in CHANGELOG.md."
+            exit 1
+          fi
+
       - name: Install libvips
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips
 
