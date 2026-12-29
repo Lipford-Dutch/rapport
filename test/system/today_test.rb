@@ -3,11 +3,7 @@ require "application_system_test_case"
 class TodayTest < ApplicationSystemTestCase
   setup do
     stages(:qualified).update!(rotting_days: 5)
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "Today shows the summary, a rotting deal that opens on click, and team activity" do

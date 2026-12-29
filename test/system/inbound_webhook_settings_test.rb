@@ -1,17 +1,9 @@
 require "application_system_test_case"
 
 class InboundWebhookSettingsSystemTest < ApplicationSystemTestCase
-  def sign_in
-    visit new_session_path
-    fill_in "Email", with: "owner@example.com"
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector ".sidebar"
-  end
-
   test "a long inbound endpoint fits the table on a laptop and a phone" do
     hook = InboundWebhook.create!(name: "Contact page", last_received_at: Time.current)
-    sign_in
+    sign_in users(:owner)
     visit inbound_webhooks_path
     table = find(".table-wrap", text: inbound_hook_path(token: hook.token))
     [ 1280, 1024, 980, 768, 390 ].each do |width|
@@ -23,7 +15,7 @@ class InboundWebhookSettingsSystemTest < ApplicationSystemTestCase
   end
 
   test "owner chooses what a lead may change and copies the website form" do
-    sign_in
+    sign_in users(:owner)
     visit inbound_webhooks_path
 
     fill_in "Name", with: "Contact page"
@@ -48,7 +40,7 @@ class InboundWebhookSettingsSystemTest < ApplicationSystemTestCase
     hook = InboundWebhook.create!(name: "Contact page", default_owner: users(:owner))
     settings = "##{ActionView::RecordIdentifier.dom_id(hook, :settings)}"
     row = "##{ActionView::RecordIdentifier.dom_id(hook)} [data-label='Automatic deals']"
-    sign_in
+    sign_in users(:owner)
     visit inbound_webhooks_path
     assert_selector row, text: "Off"
 
@@ -85,7 +77,7 @@ class InboundWebhookSettingsSystemTest < ApplicationSystemTestCase
     webhook = Webhook.create!(name: "Paused sync", url: "https://hooks.example.com/sync", event_types: [ "*" ], active: false)
     DomainEvent.emit!(event_type: "contact.updated", subject_type: "Contact", subject_id: contacts(:jordan).id, actor: nil)
 
-    sign_in
+    sign_in users(:owner)
     visit webhooks_path
     within("tr", text: "Paused sync") { assert_text "1 waiting" }
 

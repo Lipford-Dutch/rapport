@@ -14,11 +14,7 @@ class ListWidthsTest < ApplicationSystemTestCase
     Deal.create!(name: "#{LONG} multi-year renewal and expansion", contact: contact, company: company, value: 1_234_567.89,
       pipeline: pipelines(:default), stage: stages(:lead), owner: users(:owner), tag_list: "renewal, strategic-account, northeast-region")
 
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   teardown { page.driver.browser.manage.window.resize_to(1400, 900) }

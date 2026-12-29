@@ -2,11 +2,7 @@ require "application_system_test_case"
 
 class DuplicatesPageTest < ApplicationSystemTestCase
   setup do
-    visit new_session_path
-    fill_in "Email address", with: users(:member).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:member)
   end
 
   test "from contacts list to Find duplicates, dismiss one pair, and merge another" do

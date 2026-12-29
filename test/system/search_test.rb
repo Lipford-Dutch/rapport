@@ -3,11 +3,7 @@ require "application_system_test_case"
 class SearchTest < ApplicationSystemTestCase
   setup do
     Rapport::Search.rebuild!
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
     visit contacts_path
     assert_selector "h1", text: "Contacts"
   end
@@ -69,11 +65,7 @@ class SearchTest < ApplicationSystemTestCase
     prefetched = "performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === '#{search_path}' && e.responseEnd > 0)"
     page.document.synchronize { page.evaluate_script(prefetched) || raise(Capybara::ElementNotFound, "no prefetch of #{search_path}") }
 
-    visit new_session_path
-    fill_in "Email address", with: users(:owner).email_address
-    fill_in "Password", with: "password123"
-    click_button "Sign in"
-    assert_selector "h1", text: "Today"
+    sign_in users(:owner)
   end
 
   test "the dialog explains custom-field matches without showing raw index text" do
