@@ -113,8 +113,9 @@ class RapportSearchTest < ActiveSupport::TestCase
     assert_equal [ [ "Contact", 201 ] ], hits("5550141")
     assert_equal [ [ "Contact", 201 ] ], hits("555-0141")
     assert_equal [ [ "Contact", 201 ] ], hits("0141")
-    assert_equal hits("555"), hits("555")
-    assert_includes hits("555"), [ "Contact", 201 ]
+    expected = [ [ "Company", 101 ], [ "Company", 102 ], [ "Company", 103 ],
+      [ "Contact", 201 ], [ "Contact", 202 ], [ "Contact", 203 ] ]
+    assert_equal expected, hits("555").sort
     assert_includes hits("Jordan"), [ "Contact", 201 ]
   end
 

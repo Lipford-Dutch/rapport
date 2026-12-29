@@ -22,8 +22,8 @@ class ViewsQueryTest < ActiveSupport::TestCase
 
   test "every op on custom fields (text, number, date, select)" do
     cf_num = CustomField.create!(record_type: "Contact", key: "score", label: "Score", field_type: "number")
-    cf_date = CustomField.create!(record_type: "Contact", key: "joined_on", label: "Joined", field_type: "date")
-    cf_text = CustomField.create!(record_type: "Contact", key: "note_tag", label: "Note tag", field_type: "text")
+    CustomField.create!(record_type: "Contact", key: "joined_on", label: "Joined", field_type: "date")
+    CustomField.create!(record_type: "Contact", key: "note_tag", label: "Note tag", field_type: "text")
     Current.clear_custom_fields_cache
 
     contacts(:jordan).update!(custom_fields: { "score" => 80, "joined_on" => "2026-01-15", "note_tag" => "Alpha Team" })
@@ -44,7 +44,10 @@ class ViewsQueryTest < ActiveSupport::TestCase
       sort: { "field" => "custom.#{cf_num.key}", "direction" => "asc" }
     ).relation.pluck(:id)
     assert_equal [ contacts(:maya).id, contacts(:jordan).id ], asc_ids
-    assert cf_date.persisted? && cf_text.persisted?
+    assert_empty query("Contact", [
+      { "field" => "custom.joined_on", "op" => "lt", "value" => "2026-03-01" },
+      { "field" => "custom.note_tag", "op" => "is_empty" }
+    ])
   end
 
   test "every op on tag field" do

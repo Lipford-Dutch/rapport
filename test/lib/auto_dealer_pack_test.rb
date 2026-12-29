@@ -175,7 +175,8 @@ class AutoDealerPackTest < ActiveSupport::TestCase
     assert_match(/not from a dealership/, pack.meta["source_note"])
     readme = File.read(PACK_DIR.join("README.md"))
     assert_match(/built\s+from published sources, not from a dealership/, readme.lines.first(6).join)
-    assert_match(/2026-12-03/, File.read(PACK_DIR.join("SOURCES.md")))
+    sources = File.read(PACK_DIR.join("SOURCES.md"))
+    assert_match(/fetched and read on\s+\*\*\d{4}-\d{2}-\d{2}\*\*/, sources)
   end
 
   test "follow-up schedules: unsold by hand on the proposal's days, sold when a deal is won" do
