@@ -32,7 +32,7 @@ jobs:
 
       - name: Refuse committed Tauri schemas
         run: |
-          tracked="$(git ls-files '*/gen/schemas/*')"
+          tracked="$(git ls-files desktop/src-tauri/gen/schemas/)"
           if [ -n "$tracked" ]; then
             echo "::error::Tauri writes gen/schemas on every build; do not commit it:"
             echo "$tracked"
