@@ -114,6 +114,25 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert users(:owner).reload.member?
   end
 
+  test "deactivating asks first, and what it says is true: reactivating does not bring tokens back" do
+    member = users(:member)
+    token = ApiToken.generate_for!(user: member, name: "Script")
+    member.sessions.create!
+    sign_in_as(users(:owner))
+    get users_path
+    text = css_select("form[action='#{deactivate_user_path(member)}']").first["data-turbo-confirm"]
+    assert_match "Deactivate #{member.name}? They are signed out everywhere", text
+    assert_match "reactivating them later does not bring the tokens back", text
+
+    assert_no_difference -> { member.reload && Contact.where(owner: member).count + Deal.where(owner: member).count } do
+      patch deactivate_user_path(member)
+      patch reactivate_user_path(member)
+    end
+    assert_predicate member.reload, :active?
+    assert_empty member.sessions
+    assert_predicate token.reload, :revoked?
+  end
+
   test "the last active owner is never demoted" do
     users(:deactivated_member).update!(role: "owner")
     sign_in_as(users(:owner))

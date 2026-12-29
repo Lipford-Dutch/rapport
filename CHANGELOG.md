@@ -9,6 +9,9 @@ critical security advisories. Photos and logos look the same, except that new
 ones are no longer sharpened after they are resized. An install that runs
 outside Docker needs libvips 8.13 or later, as before.
 
+Deactivating a user now asks first, and says that their API tokens are revoked
+for good.
+
 ## 0.4.1 (2026-12-29)
 
 Webhooks and the event feed (#183): a request that changes the same record more

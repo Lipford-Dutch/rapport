@@ -69,7 +69,8 @@
 
                 <% unless user == current_user %>
                   <% if user.active? %>
-                    <%= button_to "Deactivate", deactivate_user_path(user), method: :patch, class: "button button--danger" %>
+                    <%= button_to "Deactivate", deactivate_user_path(user), method: :patch, class: "button button--danger",
+                          form: { data: { turbo_confirm: "Deactivate #{user.name}? They are signed out everywhere and can no longer sign in. Their API tokens are revoked for good: reactivating them later does not bring the tokens back. Their records stay." } } %>
                   <% else %>
                     <%= button_to "Reactivate", reactivate_user_path(user), method: :patch, class: "button" %>
                   <% end %>
