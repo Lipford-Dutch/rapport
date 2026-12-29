@@ -90,9 +90,9 @@ class RestoreSafetyCliTest < ActiveSupport::TestCase
   end
 
   test "a cookie from before a restore signs nobody in, whoever signs in next" do
-    old_ids = rails_runner(<<~RUBY).lines.last.split.map(&:to_i)
+    old = JSON.parse(rails_runner(<<~RUBY).lines.last)
       other = User.create!(name: "Other", email_address: "other@example.com", password: "secret-pass-2", role: "member")
-      puts Array.new(3) { other.sessions.create!.id }.join(" ")
+      puts Array.new(3) { other.sessions.create!.cookie_value }.to_json
     RUBY
 
     # The second restore goes into an empty folder, as on a new machine.
@@ -102,16 +102,17 @@ class RestoreSafetyCliTest < ActiveSupport::TestCase
       assert_equal 0, code, err
 
       result = JSON.parse(rails_runner(<<~RUBY).lines.last)
-        ids = Array.new(3) { User.first.sessions.create!.id }
-        opened = #{old_ids.inspect}.filter { |id| Session.from_cookies({ Session::COOKIE => id }) }
-        mine = ids.filter { |id| Session.from_cookies({ Session::COOKIE => id }) }
-        puts({ ids: ids, opened: opened, mine: mine }.to_json)
+        made = Array.new(3) { User.first.sessions.create!.cookie_value }
+        opened = #{old.inspect}.filter { |value| Session.resume(value) }
+        mine = made.filter { |value| Session.resume(value) }
+        puts({ made: made, opened: opened, mine: mine }.to_json)
       RUBY
       assert_empty result["opened"]
-      assert_equal result["ids"], result["mine"], "the new sessions work"
-      old_ids += result["ids"]
+      assert_equal result["made"], result["mine"], "the new sessions work"
+      old += result["made"]
     end
-    assert_equal old_ids.uniq, old_ids
+    ids = old.map(&:first)
+    assert_equal ids.uniq, ids
   end
 
   test "a restore lists the API tokens and inbound webhooks it brought back" do

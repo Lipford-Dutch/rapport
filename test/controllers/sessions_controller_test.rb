@@ -241,32 +241,34 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     FileUtils.rm_rf(stale_dir) if stale_dir&.exist?
   end
 
-  # The names other apps on localhost use too. A cookie one of them signed
-  # reads as nothing here, and is theirs to keep.
-  def sign_in_with_legacy_cookie(session)
-    jar = ActionDispatch::TestRequest.create.cookie_jar
-    jar.signed[:session_id] = session.id
-    cookies["session_id"] = jar[:session_id]
+  test "a cookie from before this version signs nobody in, under either name, and signing in works again" do
+    session = users(:owner).sessions.create!
+    [ [ "session_id", session.id ], [ "rapport_session_id", session.id ], [ "rapport_session_id", session.id.to_s ],
+      [ "session_id", session.cookie_value ] ].each do |name, value|
+      reset!
+      cookies[name] = signed_cookie(name, value)
+      get contacts_path
+      assert_redirected_to new_session_path, name
+      get new_session_path
+      assert_response :success, "the sign-in page itself, not another redirect"
+      post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      assert_redirected_to contacts_url
+      follow_redirect!
+      assert_response :success
+    end
   end
 
-  test "logout clears both cookies when Rapport signed both" do
-    post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
-    sign_in_with_legacy_cookie(users(:member).sessions.create!)
-    delete session_path
-    assert cookies["session_id"].blank?
-    assert cookies["rapport_session_id"].blank?
-    get contacts_path
-    assert_redirected_to new_session_path
-  end
+  test "a cookie needs the session's own secret" do
+    session = users(:owner).sessions.create!
+    other = users(:member).sessions.create!
+    [ "", "wrong", session.secret_digest, other.secret, nil ].each do |secret|
+      cookies["rapport_session_id"] = signed_cookie("rapport_session_id", [ session.id, secret ])
+      get contacts_path
+      assert_redirected_to new_session_path, secret.inspect
+    end
+    assert Session.exists?(session.id), "a wrong secret ends nobody's session"
 
-  test "a browser signed in before the cookie was renamed stays signed in, under the new name" do
-    session = users(:owner).sessions.create!(updated_at: 90.days.ago)
-    sign_in_with_legacy_cookie(session)
-
-    get contacts_path
-    assert_response :success
-    assert cookies["session_id"].blank?
-    assert cookies["rapport_session_id"].present?
+    cookies["rapport_session_id"] = signed_cookie("rapport_session_id", session.cookie_value)
     get contacts_path
     assert_response :success
   end
@@ -309,4 +311,11 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
     assert_not Session.exists?(session.id)
   end
+
+  private
+    def signed_cookie(name, value)
+      jar = ActionDispatch::TestRequest.create.cookie_jar
+      jar.signed[name] = value
+      jar[name]
+    end
 end

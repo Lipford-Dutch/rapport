@@ -59,3 +59,5 @@ To go back to the version you had:
 
 A restore refuses a backup with a newer database schema than the version you
 are running, so restore the one you took before the update, not a later one.
+Do not skip the restore: from 0.4.1 or earlier, nobody can sign in on a
+database that a later version has updated.

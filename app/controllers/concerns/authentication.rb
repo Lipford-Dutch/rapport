@@ -57,33 +57,20 @@ module Authentication
     end
 
     def find_session_by_cookie
-      session, cookie = Session.from_cookies(cookies.signed)
-      return unless session
+      value = cookies.signed[Session::COOKIE]
+      return unless (session = Session.resume(value))
 
-      unless session.user.active?
-        session.destroy
-        cookies.delete(cookie)
-        return
-      end
-
-      if cookie == Session::LEGACY_COOKIE
-        cookies.delete(cookie)
-        refresh_session(session)
-      elsif session.refresh_due?
-        refresh_session(session)
+      # Starts the session's 30 days again, here and in the browser.
+      if session.refresh_due?
+        session.touch
+        write_session_cookie(value)
       end
       session
     end
 
-    # Starts the session's 30 days again, here and in the browser.
-    def refresh_session(session)
-      session.touch
-      write_session_cookie(session)
-    end
-
-    def write_session_cookie(session)
+    def write_session_cookie(value)
       cookies.signed[Session::COOKIE] = {
-        value: session.id, expires: Session::LIFETIME.from_now, httponly: true, same_site: :lax
+        value: value, expires: Session::LIFETIME.from_now, httponly: true, same_site: :lax
       }
     end
 
@@ -122,7 +109,7 @@ module Authentication
       session[:return_to_after_authenticating] = return_to if return_to
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
-        write_session_cookie(session)
+        write_session_cookie(session.cookie_value)
       end
     end
 
@@ -130,7 +117,6 @@ module Authentication
       Current.session&.destroy
       Current.session = nil
       cookies.delete(Session::COOKIE)
-      cookies.delete(Session::LEGACY_COOKIE) if cookies.signed[Session::LEGACY_COOKIE]
       discard_import_in_progress
       reset_session
     end

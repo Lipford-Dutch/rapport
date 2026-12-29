@@ -3,7 +3,7 @@ module SessionTestHelper
     Current.session = user.sessions.create!
 
     ActionDispatch::TestRequest.create.cookie_jar.tap do |cookie_jar|
-      cookie_jar.signed[Session::COOKIE] = Current.session.id
+      cookie_jar.signed[Session::COOKIE] = Current.session.cookie_value
       cookies[Session::COOKIE.to_s] = cookie_jar[Session::COOKIE]
     end
   end
