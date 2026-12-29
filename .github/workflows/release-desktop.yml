@@ -81,6 +81,8 @@ jobs:
           fi
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
+        env:
+          PUMA_DISABLE_SSL: "1" # Puma serves only HTTP on loopback.
         run: |
           set -euo pipefail
           RES_DIR="desktop/src-tauri/resources"
@@ -126,6 +128,9 @@ jobs:
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
           rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
           cargo tauri build --bundles app
+
+      - name: Check the app and bundled server for external libraries
+        run: ruby scripts/desktop-links.rb desktop/src-tauri/target/release/bundle/macos/Rapport.app
 
       - name: Sign, Apple-notarize, staple DMG & upload
         env:
@@ -310,6 +315,8 @@ jobs:
         run: npm install -g @tauri-apps/cli@2
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
+        env:
+          PUMA_DISABLE_SSL: "1" # Puma serves only HTTP on loopback.
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -379,6 +386,9 @@ jobs:
           Clear-ReadOnly "src-tauri\resources"
           Clear-ReadOnly "src-tauri\target\release"
           tauri build --bundles nsis
+
+      - name: Check the app and bundled server for absolute DLL imports
+        run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop.exe
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
@@ -482,6 +492,8 @@ jobs:
           fi
 
       - name: Stage portable Ruby 3.4 & Rapport Rails app
+        env:
+          PUMA_DISABLE_SSL: "1" # Puma serves only HTTP on loopback.
         run: |
           set -euo pipefail
           RES_DIR="desktop/src-tauri/resources"
@@ -518,6 +530,12 @@ jobs:
           "$RUBY_BIN/bundle" config set --local path 'vendor/bundle'
           "$RUBY_BIN/bundle" config set --local without 'development test'
           "$RUBY_BIN/bundle" install --jobs 4 --retry 3
+
+          # The bottle and compiled gems retain their build directories in RUNPATH.
+          chmod -R u+w "$RUBY_BIN/ruby" vendor/bundle
+          patchelf --remove-rpath "$RUBY_BIN/ruby"
+          find vendor/bundle -name '*.so' -type f -exec patchelf --remove-rpath {} +
+
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
           rm -rf tmp/cache log/* storage/*.sqlite3*
 
@@ -527,6 +545,9 @@ jobs:
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
           rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
           cargo tauri build --bundles deb,appimage
+
+      - name: Check the app and bundled server for external libraries
+        run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop
 
       - name: Package & upload Linux builds
         env:
