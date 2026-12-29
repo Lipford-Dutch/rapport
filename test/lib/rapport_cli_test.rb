@@ -1,17 +1,11 @@
 require "test_helper"
 require "open3"
-require "stringio"
-require Rails.root.join("lib/rapport/cli")
+require_relative "../test_helpers/cli_test_helper"
 
 class RapportCliTest < ActiveSupport::TestCase
   BIN = Rails.root.join("bin/rapport").to_s
 
-  def run_cli(argv, input: "")
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input)).run(argv)
-    [ out.string, err.string, code ]
-  end
+  include CliTestHelper
 
   test "version prints the version and exits 0" do
     out, err, status = Open3.capture3(BIN, "version")

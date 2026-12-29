@@ -1,14 +1,8 @@
 require "test_helper"
-require "stringio"
-require Rails.root.join("lib/rapport/cli")
+require_relative "../test_helpers/cli_test_helper"
 
 class RapportCliMergeTest < ActiveSupport::TestCase
-  def run_cli(argv)
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new("")).run(argv)
-    [ out.string, err.string, code ]
-  end
+  include CliTestHelper
 
   setup do
     @duplicate = Contact.create!(first_name: "Jordan", last_name: "Ellis", email: "jellis@other.example", tag_list: "fair")

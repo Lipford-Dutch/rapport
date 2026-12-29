@@ -1,17 +1,14 @@
 require "test_helper"
-require "stringio"
+require_relative "../test_helpers/cli_test_helper"
 require "tmpdir"
-require Rails.root.join("lib/rapport/cli")
 
 # Local-mode command line fixes from the 2026-12-21 review: members, packs by
 # name, token dates, money, empty searches, list paging, private databases.
 class RapportCliLocalTest < ActiveSupport::TestCase
+  include CliTestHelper
+
   def run_cli(*argv, input: "")
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input),
-      env: { "RAPPORT_CONFIG" => File::NULL }).run(argv)
-    [ out.string, err.string, code ]
+    super(*argv, input: input, env: { "RAPPORT_CONFIG" => File::NULL })
   end
 
   test "user role, deactivate and reactivate follow the Users page's rules" do

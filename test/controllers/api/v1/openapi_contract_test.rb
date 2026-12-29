@@ -45,6 +45,9 @@ module Api
         assert_response :success
         doc = response.parsed_body
 
+        assert doc.dig("paths", "/api/v1/events", "get")
+        assert doc.dig("components", "schemas", "DomainEvent")
+
         BODY_OPERATIONS.each do |method, path|
           op = doc.dig("paths", path, method)
           assert op, "Missing operation #{method.upcase} #{path} in OpenAPI"

@@ -1,18 +1,16 @@
 require "json"
 require "socket"
-require "stringio"
-require_relative "../../lib/rapport/cli"
+require_relative "../test_helpers/cli_test_helper"
 
 # A one-thread HTTP server on a free port standing in for a rapport server,
 # for remote-mode CLI tests. The handler returns [status, body] or
 # [status, body, content_type]; a String body is sent as it is.
 module CliMockApi
+  include CliTestHelper
+
   def run_cli(*argv, env: {}, input: "")
-    out = StringIO.new
-    err = StringIO.new
-    cli = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input), env: env)
-    code = cli.run(argv)
-    [ code, out.string, err.string ]
+    out, err, code = super(*argv, env: env, input: input)
+    [ code, out, err ]
   end
 
   def with_mock_api_server(handler)

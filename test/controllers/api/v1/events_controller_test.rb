@@ -75,13 +75,7 @@ class Api::V1::EventsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
   end
 
-  test "openapi.json and skill.md document /api/v1/events" do
-    get "/api/v1/openapi.json", headers: @headers
-    assert_response :success
-    spec = JSON.parse(response.body)
-    assert spec.dig("paths", "/api/v1/events", "get")
-    assert spec.dig("components", "schemas", "DomainEvent")
-
+  test "skill.md documents /api/v1/events" do
     get "/api/v1/skill.md", headers: @headers
     assert_response :success
     assert_includes response.body, "/api/v1/events"

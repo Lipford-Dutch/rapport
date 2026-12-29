@@ -1,14 +1,8 @@
 require "test_helper"
-require "stringio"
-require Rails.root.join("lib/rapport/cli")
+require_relative "../test_helpers/cli_test_helper"
 
 class RapportImportExportCliTest < ActiveSupport::TestCase
-  def run_cli(*argv)
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new).run(argv)
-    [ out.string, err.string, code ]
-  end
+  include CliTestHelper
 
   def fixture_path(name)
     file_fixture(name).to_s

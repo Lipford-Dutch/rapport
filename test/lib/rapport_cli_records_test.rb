@@ -1,15 +1,9 @@
 require "test_helper"
 require "open3"
-require "stringio"
-require Rails.root.join("lib/rapport/cli")
+require_relative "../test_helpers/cli_test_helper"
 
 class RapportCliRecordsTest < ActiveSupport::TestCase
-  def run_cli(argv, input: "")
-    out = StringIO.new
-    err = StringIO.new
-    code = Rapport::CLI.new(out: out, err: err, input: StringIO.new(input)).run(argv)
-    [ out.string, err.string, code ]
-  end
+  include CliTestHelper
 
   test "show and activities list match goldens and unknown id exits 3" do
     {

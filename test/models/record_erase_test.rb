@@ -1,16 +1,14 @@
 require "test_helper"
+require_relative "../test_helpers/upload_test_helper"
 
 class RecordEraseTest < ActiveSupport::TestCase
+  include UploadTestHelper
+
   setup do
     Current.session = nil
     @owner = users(:owner)
     @member = users(:member)
     Rapport::Search.rebuild!
-  end
-
-  def upload(name)
-    path = file_fixture(name)
-    { io: path.open, filename: path.basename.to_s }
   end
 
   def foreign_keys_hold
