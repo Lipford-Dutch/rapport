@@ -185,8 +185,9 @@ bin/rapport version
 
 Web routes are in `config/routes.rb`; `bin/rails routes` lists them.
 
-Contacts, companies, deals and tasks are archived and have no `DELETE` route;
-an owner can erase a contact, company or deal for good at `/<type>/:id/erase`.
+Contacts, companies and deals are archived and restored, and an owner can erase
+one for good at `/<type>/:id/erase`. Tasks are completed and reopened, never
+archived. None of the four has a `DELETE` route.
 Won and lost are a deal's status, never stages; a deal's stage moves, wins,
 losses and reopenings are activities of kind `note` with `system_entry` set.
 

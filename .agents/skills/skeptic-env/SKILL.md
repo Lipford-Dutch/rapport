@@ -96,9 +96,10 @@ runs get their own project name (`docker compose -p rapport-qa`), a scratch
 
 ## Traps
 
-- Members archive records; contacts, companies, deals and tasks have no
-  `DELETE` route. An owner can erase a contact, company or deal for good at
-  `/<type>/:id/erase`, and `DELETE /activities/:id` removes a timeline entry.
+- Members archive contacts, companies and deals; an owner can erase one for
+  good at `/<type>/:id/erase`. Tasks are completed and reopened, never
+  archived. None of the four has a `DELETE` route; `DELETE /activities/:id`
+  removes a timeline entry.
   Won and lost are a status, not stages.
 - The auto-dealer pack is built from public research and says so; that is
   not a finding. A trade word under `app/` or `lib/` is.
