@@ -15,7 +15,7 @@ module Rapport
 
         record = find_record!(kind, id)
         record.archive!
-        record.reload.to_cli_hash
+        fresh_record(record).to_cli_hash
       rescue ActiveRecord::RecordInvalid => e
         raise ValidationError.new(e.record.errors.full_messages)
       end
@@ -29,7 +29,7 @@ module Rapport
 
         record = find_record!(kind, id)
         record.restore!
-        record.reload.to_cli_hash
+        fresh_record(record).to_cli_hash
       rescue ActiveRecord::RecordInvalid => e
         raise ValidationError.new(e.record.errors.full_messages)
       end
@@ -91,7 +91,7 @@ module Rapport
         resolve_user(actor)
         task = find_record!("task", id)
         task.reopen!
-        task.reload.to_cli_hash
+        fresh_record(task).to_cli_hash
       rescue ActiveRecord::RecordInvalid => e
         raise ValidationError.new(e.record.errors.full_messages)
       end
@@ -101,7 +101,7 @@ module Rapport
         task = find_record!("task", id)
         resolved_date = resolve_due_on!(due_on)
         task.reschedule!(resolved_date)
-        task.reload.to_cli_hash
+        fresh_record(task).to_cli_hash
       rescue ActiveRecord::RecordInvalid => e
         raise ValidationError.new(e.record.errors.full_messages)
       end
@@ -114,7 +114,7 @@ module Rapport
         end
 
         activity.pin!
-        activity_hash(activity.reload)
+        activity_hash(fresh_record(activity))
       rescue ActiveRecord::RecordInvalid => e
         raise ValidationError.new(e.record.errors.full_messages)
       end
@@ -123,7 +123,7 @@ module Rapport
         resolve_user(actor)
         activity = find_record!("activity", id)
         activity.unpin!
-        activity_hash(activity.reload)
+        activity_hash(fresh_record(activity))
       rescue ActiveRecord::RecordInvalid => e
         raise ValidationError.new(e.record.errors.full_messages)
       end
