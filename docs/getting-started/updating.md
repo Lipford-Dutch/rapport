@@ -55,7 +55,7 @@ To go back to the version you had:
 
 1. Check out the earlier version with `git checkout <its commit>`.
 2. Build and start it (`docker compose up -d --build`, or `bin/dev`).
-3. [Restore](backup.md#restore) the backup you took before updating.
+3. [Restore](backup.md#restore) `~/rapport-backups/before-update.tar.gz`, the backup you took before updating.
 
 A restore refuses a backup with a newer database schema than the version you
 are running, so restore the one you took before the update, not a later one.
