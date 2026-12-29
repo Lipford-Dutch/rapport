@@ -5,9 +5,7 @@ class WebhooksController < ApplicationController
   before_action :set_webhook, only: %i[ show update destroy ping replay ]
 
   def index
-    @new_webhook = Webhook.new(active: true, event_types: [ "*" ])
-    @webhooks = Webhook.ordered.to_a
-    @held_counts = WebhookDelivery.held.group(:webhook_id).count
+    load_index
   end
 
   def show
@@ -15,19 +13,16 @@ class WebhooksController < ApplicationController
   end
 
   def create
-    @new_webhook = Webhook.new(webhook_params.merge(created_by: current_user))
-    if @new_webhook.save
-      @created_webhook = @new_webhook
-      @created_secret = @new_webhook.revealed_secret
-      @new_webhook = Webhook.new(active: true, event_types: [ "*" ])
-      @webhooks = Webhook.ordered.to_a
-      @held_counts = WebhookDelivery.held.group(:webhook_id).count
-      render :index, status: :created
+    webhook = Webhook.new(webhook_params.merge(created_by: current_user))
+    saved = webhook.save
+    if saved
+      @created_webhook = webhook
+      @created_secret = webhook.revealed_secret
     else
-      @webhooks = Webhook.ordered.to_a
-      @held_counts = WebhookDelivery.held.group(:webhook_id).count
-      render :index, status: :unprocessable_content
+      @new_webhook = webhook
     end
+    load_index
+    render :index, status: saved ? :created : :unprocessable_content
   end
 
   def update
@@ -57,6 +52,12 @@ class WebhooksController < ApplicationController
   end
 
   private
+    def load_index
+      @new_webhook ||= Webhook.new(active: true, event_types: [ "*" ])
+      @webhooks = Webhook.ordered.to_a
+      @held_counts = WebhookDelivery.held.group(:webhook_id).count
+    end
+
     def set_webhook
       @webhook = Webhook.find(params[:id])
     end

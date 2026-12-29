@@ -7,6 +7,8 @@ require "json"
 # The endpoint is public: an oversized, rate-limited or unknown-token request
 # is refused before any of its body is read.
 class InboundHooksController < ActionController::API
+  include ProblemDetails
+
   MAX_PAYLOAD_BYTES = 256 * 1024
   EARLY_CHECKS = %i[ enforce_content_length! enforce_inbound_rate_limit! load_inbound_webhook! read_bounded_body! ].freeze
 
@@ -133,18 +135,5 @@ class InboundHooksController < ActionController::API
     def render_rate_limited
       response.headers["Retry-After"] = "60"
       render_problem(status: :too_many_requests, title: "Too Many Requests", detail: "Rate limit exceeded; retry after 60 seconds.")
-    end
-
-    def render_problem(status:, title:, detail:, errors: nil)
-      code = Rack::Utils.status_code(status)
-      payload = {
-        type: "urn:rapport:problem:#{code}",
-        title: title,
-        status: code,
-        detail: detail,
-        instance: request.fullpath
-      }
-      payload[:errors] = errors if errors.present?
-      render json: payload, status: code, content_type: "application/problem+json"
     end
 end
