@@ -16,7 +16,7 @@
   <p class="hint">
     Deleting a view removes it from the sidebar and the list. No records are deleted.
     <% if @saved_view.from_pack? %>
-      Reinstalling the <%= @saved_view.pack_name %> pack brings it back.
+      <%= pack_view_loss(@saved_view) %>
     <% end %>
   </p>
   <div class="actions">

@@ -312,6 +312,26 @@ class LinkedRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "link.deleted", connection.outbox_events.last.event_type
   end
 
+  test "after a connection is forgotten, accepted links and waiting requests are plain addresses with nothing to approve" do
+    connection = create_cairn_connection!
+    %w[accepted pending].each_with_index do |status, i|
+      LinkedRecord.create!(link_connection: connection, subject: @deal, remote_app: "cairn", remote_type: "project",
+        remote_id: "8#{i}", remote_url: "#{PEER_ORIGIN}/projects/8#{i}", remote_title: "The #{status} one", created_from: "peer", status: status)
+    end
+    transport = fake_peer!
+    sign_in_as users(:owner)
+    get connected_apps_path
+    assert_select "form[data-turbo-confirm*='Sharing stops, live previews end, and links become plain addresses.']"
+    patch forget_connected_app_path(connection)
+
+    get deal_links_path(@deal)
+    assert_empty transport.requests, "no preview is fetched"
+    assert_select "a.linked-record__title", 2
+    assert_select "button", text: "Unlink", count: 2
+    assert_select "button", text: /Approve|Decline/, count: 0
+    assert_select ".chip", count: 0
+  end
+
   test "merging a company moves its links to the company kept" do
     connection = create_cairn_connection!
     kept, duplicate = companies(:northstar), companies(:harbor)

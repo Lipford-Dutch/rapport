@@ -106,15 +106,18 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     assert_match deals(:renewal).name, response.body
   end
 
-  test "deleting a view removes it and returns to its list; a pack view says the pack brings it back" do
+  test "deleting a view removes it and returns to its list; a pack view says what is lost" do
     sign_in_as(users(:owner))
     view = saved_views(:high_value_deals)
 
     get edit_saved_view_path(view)
     assert_response :success
     assert_select "form[action=?] button", saved_view_path(view), text: /Delete view/
-    assert_match "Reinstalling the general pack brings it back", response.body
-    assert_select "form[data-turbo-confirm*='for everyone? No records are deleted. Reinstalling the general pack brings it back.']"
+    lost = "Changes made to it are lost, and reinstalling the same version of the general pack does not bring it back."
+    assert_select ".hint", text: /#{lost}/
+    # The sidebar's menu and the Edit page's button.
+    asked = css_select("form[action='#{saved_view_path(view)}'][data-turbo-confirm]").map { |form| form["data-turbo-confirm"] }
+    assert_equal [ "Delete the view #{view.name} for everyone? No records are deleted. #{lost}" ] * 2, asked
 
     assert_difference "SavedView.count", -1 do
       delete saved_view_path(view)
@@ -122,6 +125,18 @@ class SavedViewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to deals_path
     follow_redirect!
     assert_match "Deleted the view", response.body
+  end
+
+  test "a pack view edited and deleted stays gone after the same version is installed again" do
+    sign_in_as(users(:owner))
+    post install_packs_path(name: "general")
+    view = SavedView.find_by!(record_type: "Contact", key: "my_contacts")
+    view.update!(columns: [ "email" ])
+    delete saved_view_path(view)
+
+    post install_packs_path(name: "general")
+    assert_match "is already installed", flash[:notice]
+    assert_not SavedView.exists?(record_type: "Contact", key: "my_contacts")
   end
 
   test "duplicating a view opens the copy for editing" do
