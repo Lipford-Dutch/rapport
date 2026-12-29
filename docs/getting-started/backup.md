@@ -14,7 +14,7 @@ control, and keep more than one.
 On your own computer, from the rapport folder:
 
 ```sh
-mkdir -p ~/rapport-backups
+mkdir -p ~/rapport-backups && chmod 700 ~/rapport-backups
 bin/rapport backup ~/rapport-backups/rapport-2026-12-03.tar.gz
 ```
 
@@ -22,11 +22,14 @@ The folder must exist. The backup refuses to replace a file that is already
 there unless you add `--force`. It reads the data from `RAPPORT_DATA`, or `storage/` when that is not set
 (see [Settings](../reference/settings.md)).
 
-With Docker, back up inside the container and copy the file out:
+With Docker, back up inside the container and copy the file to a private folder
+outside the clone. The image build copies the clone's files, so a backup kept
+there could end up inside the image.
 
 ```sh
+mkdir -p ~/rapport-backups && chmod 700 ~/rapport-backups
 docker compose exec rapport bin/rapport backup /rails/tmp/rapport-backup.tar.gz
-docker compose cp rapport:/rails/tmp/rapport-backup.tar.gz ./rapport-backup.tar.gz
+docker compose cp rapport:/rails/tmp/rapport-backup.tar.gz ~/rapport-backups/rapport-backup.tar.gz
 docker compose exec rapport rm /rails/tmp/rapport-backup.tar.gz
 ```
 
@@ -34,9 +37,9 @@ docker compose exec rapport rm /rails/tmp/rapport-backup.tar.gz
 
 A crontab line (`crontab -e` on the host) that takes a backup at 2:15 each
 night. `%` must be escaped in a crontab; change `/srv/rapport` and
-`/srv/rapport-backups` to your own folders. Put the `PATH=` line above the job
-because cron runs with a minimal `PATH` (`/usr/bin:/bin`) that does not include
-Docker on macOS:
+`/srv/rapport-backups` to your own folders, the second one private and outside
+the clone. Put the `PATH=` line above the job because cron runs with a minimal
+`PATH` (`/usr/bin:/bin`) that does not include Docker on macOS:
 
 ```
 PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
@@ -57,7 +60,7 @@ With Docker, read the file from the host on standard input:
 
 ```sh
 docker compose stop rapport
-docker compose run --rm -T rapport bin/rapport restore - --force < rapport-backup.tar.gz
+docker compose run --rm -T rapport bin/rapport restore - --force < ~/rapport-backups/rapport-backup.tar.gz
 docker compose start rapport
 ```
 
@@ -65,13 +68,15 @@ What a restore does:
 
 1. It checks the whole archive first: the manifest, every checksum, the file
    names, and the database's integrity. A damaged or changed file is refused
-   (exit code 4) and nothing is touched. So is a backup from a newer version
-   of rapport: update first.
+   (exit code 4) and nothing is touched. A backup with a
+   newer database schema than this rapport knows is refused too (exit code 1):
+   update first.
 2. Without `--force` it refuses to replace data that is already there (exit
    code 1). A new install already has a database, so a restore into it needs
    `--force` too.
 3. With `--force` it first writes a safety copy of the current data,
-   `pre-restore-<time>.tar.gz`, next to the database, and prints its name. If
+   `pre-restore-<time>.tar.gz`, next to the database, and prints its name (with
+   Docker it is in `/data`; copy it out with `docker compose cp`). If
    the current database is too damaged to read, the copy is a folder,
    `pre-restore-<time>-damaged`, holding the files as they were.
 4. It puts the backup's database and files in place, runs any migrations, and
@@ -115,11 +120,17 @@ Now and then, restore a backup into a scratch folder to check that it
 works:
 
 ```sh
-RAPPORT_DATA=~/rapport-check bin/rails db:prepare
-RAPPORT_DATA=~/rapport-check bin/rapport restore ~/rapport-backups/rapport-2026-12-03.tar.gz --force
-RAPPORT_DATA=~/rapport-check bin/rapport contacts list
-rm -rf ~/rapport-check
+(
+  set -e
+  check="$(mktemp -d)"
+  trap 'rm -rf "$check"' EXIT
+  export RAPPORT_LOCAL=1 RAPPORT_DATA="$check"
+  bin/rapport restore ~/rapport-backups/rapport-2026-12-03.tar.gz
+  bin/rapport contacts list
+)
 ```
 
-`RAPPORT_DATA` points every command at the scratch folder, so your real data
-is not touched.
+`RAPPORT_DATA` points every command at a new, empty folder, and
+`RAPPORT_LOCAL=1` keeps them off a server you have logged in to, so your real
+data is not touched. The first error stops it, and the folder is removed
+either way.

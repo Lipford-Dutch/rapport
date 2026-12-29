@@ -48,9 +48,9 @@ Then edit `.env` with any text editor:
 | `RAPPORT_PORT` | The port on `127.0.0.1` where the app listens on this machine (default `3000`). |
 | `RAPPORT_ASSUME_SSL` | `true` (the default) behind a tunnel or proxy that serves HTTPS: sessions get secure cookies and HSTS. `false` only for a plain-HTTP trial on localhost (§7). |
 | `RAPPORT_PUBLIC_DISCOVERY` | `false` turns off `/llms.txt` and `/.well-known/rapport.json`. Empty leaves them on. |
-| `RAPPORT_API_RATE_LIMIT`, `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT` | Requests a minute for the API (per member, default `300`) and for each inbound webhook address (default `60`). |
+| `RAPPORT_API_RATE_LIMIT`, `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT` | Requests a minute for the API (per member, default `300`) and for each inbound webhook's token from one source address (default `60`). |
 | `RAPPORT_EVENT_RETENTION_DAYS` | Days the event feed and webhook delivery logs are kept (default `30`). |
-| `RAPPORT_ALLOW_LOCAL_WEBHOOKS` | `1` lets outbound webhooks call loopback and private addresses, for testing only. Empty is off. |
+| `RAPPORT_ALLOW_LOCAL_WEBHOOKS` | `1` lets outbound webhooks call loopback and private addresses, for testing only; link-local and cloud metadata addresses stay refused. Empty is off. |
 | `TUNNEL_TOKEN` | Only for the Cloudflare Tunnel (§4). |
 
 `.env` is ignored by git and left out of the Docker image; the secrets reach
@@ -144,15 +144,9 @@ calendar apps can still fetch token-authenticated `.ics` feeds.
 
 ## 5. Updating
 
-Back up first (§8), then:
-
-```bash
-git pull
-docker compose up -d --build
-```
-
-The container runs any new database migrations when it starts. Check with
-`docker compose ps` and `docker compose logs --tail 50 rapport`.
+[Updating](getting-started/updating.md#with-docker) has the commands: back up,
+fetch the new version, rebuild. If you use the tunnel, keep `--profile tunnel`
+on the `up` command (§4).
 
 ## 6. A reverse proxy instead of a tunnel
 
@@ -217,70 +211,9 @@ run `docker compose up -d`, and open <http://localhost:3000>. Set them back
 
 ## 8. Backup and restore
 
-A backup is one `.tar.gz` file: a consistent snapshot of the database (safe to
-take while the app runs), every uploaded file and a `manifest.json` with
-checksums. The cache, queue and cable databases are left out; a restore
-recreates them empty.
-
-Back up from the running container and copy the file to the host:
-
-```bash
-docker compose exec rapport bin/rapport backup /rails/tmp/rapport-backup.tar.gz
-docker compose cp rapport:/rails/tmp/rapport-backup.tar.gz ./rapport-backup.tar.gz
-docker compose exec rapport rm /rails/tmp/rapport-backup.tar.gz
-```
-
-The file lands in the current directory on the host (the clone, in these
-commands). Backups are not encrypted: they hold every record in the CRM. Keep
-them where only you can read them, such as an encrypted disk or another
-machine you control, and keep more than one.
-
-A nightly backup with cron (`crontab -e` on the host; `%` must be escaped in a
-crontab; change `/srv/rapport` and `/srv/rapport-backups` to your paths). Put
-the `PATH=` line above the job because cron runs with a minimal `PATH`
-(`/usr/bin:/bin`) that does not include Docker on macOS:
-
-```
-PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
-15 2 * * * cd /srv/rapport && docker compose exec -T rapport bin/rapport backup /rails/tmp/nightly.tar.gz --force && docker compose cp rapport:/rails/tmp/nightly.tar.gz /srv/rapport-backups/rapport-$(date +\%F).tar.gz
-```
-
-Restore with the app stopped, reading the file from the host on standard
-input:
-
-```bash
-docker compose stop rapport
-docker compose run --rm -T rapport bin/rapport restore - --force < rapport-backup.tar.gz
-docker compose start rapport
-```
-
-Restore pauses outbound webhooks and every [connected app](guide/connected-apps.md)
-by default, including with `--force`, before rapport serves a request, so a
-restored copy can never post as the live install. Review destinations at
-`/webhooks` before reactivating them, and resume each connection under
-**Connected apps** (on a restored copy, such as staging, use **Forget on this
-install only** instead). Only pass `--keep-connections` when the restored
-instance is the live install and should send live deliveries to the original
-destinations. Previously paused hooks stay paused. Events raised while a
-webhook is paused wait and are sent, in order, when you resume it, so check
-the destination first.
-
-The restore checks the whole archive (manifest, checksums, member names,
-database integrity) before it touches anything, and refuses a damaged or
-altered file (exit 4) or a backup from a newer version of rapport (update
-first). Without `--force` it refuses to replace existing data (exit 1); a new
-install already has a database, so a restore into it needs `--force` too. With
-`--force` it first writes a safety copy of the current data into the volume
-(`/data/pre-restore-<time>.tar.gz`) and prints the name; copy it out with
-`docker compose cp` if you want to keep it. It then runs migrations and
-rebuilds the search index, signs everyone out, moves new event ids past every
-id the data had used, and lists the API tokens and inbound webhooks active in the restored
-data so you can revoke any that should not work again.
-
-Outside Docker the same commands work against `RAPPORT_DATA` (or `storage/`):
-`bin/rapport backup <file>`, `bin/rapport restore <file> [--force]`. Stop the
-server and any `bin/rapport mcp` first; the restore refuses while either holds
-the lock on that data folder, with or without `--force`, and names it.
+[Backup and restore](getting-started/backup.md) has the Docker commands, a
+nightly cron line, and what a restore checks, replaces and pauses. Backups are
+not encrypted: keep them where only you can read them.
 
 ## 9. When something is wrong
 
@@ -291,8 +224,8 @@ the lock on that data folder, with or without `--force`, and names it.
   as `America/New_York`.
 - An empty page with error 403: `RAPPORT_HOSTS` does not include the name in
   the address bar.
-- Sign-in says "Too many sign-in attempts": ten attempts from one address in
-  three minutes; wait and try again.
+- Sign-in says "Too many sign-in attempts": ten attempts from one address,
+  or for one account, in three minutes; wait and try again.
 
 ## Not verified
 
@@ -309,8 +242,7 @@ not run:
 
 ## Not covered
 
-- Kamal, Kubernetes and other orchestrators. The Dockerfile is the one Rails
-  generates, so Kamal can deploy it, but this guide does not describe it.
+- Kamal, Kubernetes and other orchestrators.
 - Off-site or scheduled backups inside the app, and encrypted backup files:
   use cron and your own storage as in §8.
 - Postgres or any database other than SQLite.
