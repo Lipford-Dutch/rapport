@@ -284,4 +284,71 @@ class BackupRestoreTest < ActiveSupport::TestCase
     rows = with_db { |db| db.execute("SELECT status FROM link_connections ORDER BY id") }
     assert_equal [ [ "active" ], [ "paused" ], [ "revoked" ] ], rows
   end
+
+  # The sign-in cookie holds a session id, so an id must never mean another
+  # person's session after a restore.
+  test "restores of one archive end every session and never repeat a session id, whatever the clock says" do
+    create_sessions(2)
+    archive = backup
+    seen = [ 1, 2 ] + Array.new(8) { next_session_id }
+
+    freeze_time do
+      [ false, true, false ].each do |keep_connections|
+        Rapport::Backup::Restorer.restore(@location, archive, force: true, keep_connections: keep_connections,
+          database: FakeDatabase.new, app_schema_version: SCHEMA_VERSION)
+        assert_equal 0, session_count
+        seen.concat(Array.new(8) { next_session_id })
+        FileUtils.rm(Dir.glob("#{@data}/pre-restore-*")) # named by the second, and the clock is stopped
+      end
+
+      # A backup of a restored install, restored twice more, once as on a new
+      # machine that knows nothing of the ids given out before.
+      later = backup("later.tar.gz")
+      2.times do
+        seen.concat(Array.new(8) { next_session_id })
+        FileUtils.rm_rf(Dir.glob("#{@data}/*"))
+        restore(later)
+        assert_equal 0, session_count
+        seen.concat(Array.new(8) { next_session_id })
+      end
+    end
+    assert_equal seen.uniq, seen
+  end
+
+  test "a restore that fails after the swap leaves no session and no session id to repeat" do
+    create_sessions(1)
+    archive = backup
+    seen = [ 1, next_session_id ]
+    database = FakeDatabase.new
+    database.define_singleton_method(:prepare) { raise "search rebuild failed" }
+
+    assert_raises(RuntimeError) { restore(archive, force: true, database: database) }
+    assert_equal 0, session_count
+    assert_not_includes seen, next_session_id
+  end
+
+  # Rails rebuilds a SQLite table to alter it, which resets its id counter. A
+  # migration that alters sessions would undo what the restore did before it.
+  test "no migration rebuilds the sessions table" do
+    touching = Rails.root.glob("db/migrate/*.rb").select { |file| file.read.match?(/\bsessions\b/) }
+    assert_equal [ "20261203233657_create_sessions.rb" ], touching.map { |file| file.basename.to_s },
+      "set the session id counter again after this migration, see Restorer#end_sessions"
+  end
+
+  private
+    def create_sessions(count)
+      with_db { |db| db.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER)") }
+      count.times { next_session_id }
+    end
+
+    def next_session_id
+      with_db do |db|
+        db.execute("INSERT INTO sessions (user_id) VALUES (9)")
+        db.last_insert_row_id
+      end
+    end
+
+    def session_count
+      with_db { |db| db.get_first_value("SELECT COUNT(*) FROM sessions") }
+    end
 end

@@ -269,8 +269,8 @@ install already has a database, so a restore into it needs `--force` too. With
 `--force` it first writes a safety copy of the current data into the volume
 (`/data/pre-restore-<time>.tar.gz`) and prints the name; copy it out with
 `docker compose cp` if you want to keep it. It then runs migrations and
-rebuilds the search index, moves new event ids past every id the data had
-used, and lists the API tokens and inbound webhooks active in the restored
+rebuilds the search index, signs everyone out, moves new event ids past every
+id the data had used, and lists the API tokens and inbound webhooks active in the restored
 data so you can revoke any that should not work again.
 
 Outside Docker the same commands work against `RAPPORT_DATA` (or `storage/`):

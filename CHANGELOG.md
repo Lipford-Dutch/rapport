@@ -5,6 +5,9 @@
 The daily job deletes the responses kept for `Idempotency-Key` replays once
 they expire, after 24 hours. Until now they stayed in the database for good.
 
+A restore signs everyone out: sessions in the backup are not brought back, and
+a browser that was signed in before the restore has to sign in again.
+
 ## 0.3.1 (2026-12-24)
 
 Inbound webhooks and repeat leads (#144): with **Also create a deal for each
