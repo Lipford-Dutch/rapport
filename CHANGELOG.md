@@ -12,6 +12,9 @@ critical security advisories. Photos and logos look the same, except that new
 ones are no longer sharpened after they are resized. An install that runs
 outside Docker needs libvips 8.13 or later, as before.
 
+On Windows, Local Workspace starts again and runs background jobs in the
+desktop app's server (#209).
+
 Deactivating a user now asks first, and says that their API tokens are revoked
 for good.
 
