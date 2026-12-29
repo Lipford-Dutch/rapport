@@ -175,6 +175,37 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "resetting a password asks first, and what it says is true" do
+    member = users(:member)
+    token = ApiToken.generate_for!(user: member, name: "Script")
+    browser = open_session
+    sign_in = ->(password) { browser.post session_path, params: { email_address: member.email_address, password: password } }
+    sign_in.call("password123")
+    sign_in_as(users(:owner))
+    get users_path
+    gone = users(:deactivated_member)
+    asked = [ member, gone ].map { |user| css_select("form[action='#{reset_password_user_path(user)}']").first["data-turbo-confirm"] }
+    assert_equal "Reset #{member.name}'s password? They are signed out everywhere and need the new password to sign in. Their API tokens keep working.", asked.first
+
+    patch reset_password_user_path(member), params: { password: "newpassword123", password_confirmation: "newpassword123" }
+    browser.get contacts_path
+    assert_equal new_session_url, browser.response.location
+    sign_in.call("password123")
+    assert_equal new_session_url, browser.response.location, "the old password"
+    sign_in.call("newpassword123")
+    browser.get contacts_path
+    assert_equal 200, browser.response.status
+    browser.get "/api/v1/contacts", headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
+    assert_equal 200, browser.response.status
+
+    assert_equal "Reset #{gone.name}'s password? They still cannot sign in until you reactivate them.", asked.last
+    patch reset_password_user_path(gone), params: { password: "newpassword123", password_confirmation: "newpassword123" }
+    open_session do |other|
+      other.post session_path, params: { email_address: gone.email_address, password: "newpassword123" }
+      assert_equal new_session_url, other.response.location
+    end
+  end
+
   test "the last active owner is never demoted" do
     users(:deactivated_member).update!(role: "owner")
     sign_in_as(users(:owner))

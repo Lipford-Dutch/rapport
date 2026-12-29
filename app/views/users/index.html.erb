@@ -46,7 +46,7 @@
                 <% else %>
                   <button type="button" class="button" popovertarget="<%= dom_id(user, :reset_password) %>" aria-label="Reset password for <%= user.name %>">Reset password</button>
                   <%= form_with url: reset_password_user_path(user), method: :patch, id: dom_id(user, :reset_password), class: "popover popover--form",
-                        html: { popover: "auto", "aria-label": "Reset password for #{user.name}" }, data: { controller: "popover" } do |form| %>
+                        html: { popover: "auto", "aria-label": "Reset password for #{user.name}" }, data: { controller: "popover", turbo_confirm: reset_password_confirmation(user) } do |form| %>
                     <div class="field">
                       <%= form.label :password, "New password", for: "user_#{user.id}_password" %>
                       <%= form.password_field :password, id: "user_#{user.id}_password", required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "input" %>

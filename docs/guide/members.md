@@ -45,8 +45,9 @@ kept in that browser.
 
 There is no "forgot password" email. An owner resets someone else's password on
 the **Users** page: **Reset password**, type the new one twice, **Save
-password**. From the command line, `bin/rapport user passwd <email>` does the
-same, for any account.
+password**. It signs them out everywhere; their API tokens keep working. From
+the command line, `bin/rapport user passwd <email>` does the same, for any
+account.
 
 ## Deactivating
 
