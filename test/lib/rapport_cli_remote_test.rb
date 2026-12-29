@@ -80,6 +80,22 @@ class RapportCliRemoteTest < ActiveSupport::TestCase
     end
   end
 
+  test "local list and show keep the same template and schedule fields" do
+    schedule = TaskSchedule.create!(name: "Welcome", start_trigger: "manual", steps: [ { "day" => 0, "title" => "Call" } ])
+    env = { "RAPPORT_CONFIG" => File::NULL }
+    [
+      [ "templates", "intro_email", %w[id key name kind subject body pack_name archived_at] ],
+      [ "schedules", schedule.key, %w[id key name start_trigger steps pack_name archived_at] ]
+    ].each do |resource, key, keys|
+      code, list, err = run_cli(resource, "list", "--json", env: env)
+      assert_equal 0, code, err
+      code, shown, err = run_cli(resource, "show", key, "--json", env: env)
+      assert_equal 0, code, err
+      assert_equal keys, JSON.parse(shown).keys
+      assert_equal JSON.parse(shown), JSON.parse(list).find { |row| row["key"] == key }
+    end
+  end
+
   test "local CLI parity commands work for today, reports, templates, schedules, views, events, deals advance/reopen, and tasks reopen/reschedule" do
     local_env = { "RAPPORT_CONFIG" => File::NULL, "RAPPORT_USER" => "owner@example.com" }
 

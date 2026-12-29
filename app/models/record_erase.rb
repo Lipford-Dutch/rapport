@@ -15,6 +15,8 @@
 # - One minimal, non-PII domain event (contact.erased, company.erased or
 #   deal.erased) is emitted with only record_type, id and erased_by_id.
 class RecordErase
+  extend RecordLabel
+
   MODELS = { "contacts" => Contact, "companies" => Company, "deals" => Deal }.freeze
 
   class Invalid < StandardError; end
@@ -25,10 +27,6 @@ class RecordErase
 
   def self.model_for(record_type)
     MODELS.fetch(record_type.to_s) { raise Invalid, "Only contacts, companies, and deals can be erased" }
-  end
-
-  def self.label_for(record)
-    record.is_a?(Contact) ? record.full_name : record.name
   end
 
   def self.expected_confirmation(record)

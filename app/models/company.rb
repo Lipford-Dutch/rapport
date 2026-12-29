@@ -9,9 +9,11 @@ class Company < ApplicationRecord
   include DuplicateDetectable
   include EmitsDomainEvents
   include HasOwner
+  extend RecordSorting
 
   SORT_COLUMNS = %w[name website phone owner created_at updated_at last_activity_at].freeze
   DEFAULT_SORT = "name"
+  DEFAULT_DIRECTION = "asc"
 
   has_many :contacts, dependent: :nullify
   has_many :deals, dependent: :nullify
@@ -30,7 +32,7 @@ class Company < ApplicationRecord
     message: "must start with http:// or https://"
   }, allow_nil: true
 
-  scope :sorted_by, ->(column, direction = "asc") {
+  scope :sorted_by, ->(column, direction = DEFAULT_DIRECTION) {
     col = sort_column(column)
     dir = sort_direction(direction).to_sym
     if (key = custom_sort_key(col))
@@ -41,18 +43,6 @@ class Company < ApplicationRecord
       order(arel_table[col].send(dir), id: :asc)
     end
   }
-
-  def self.sort_column(column)
-    col = column.to_s
-    return col if SORT_COLUMNS.include?(col)
-    return "custom:#{custom_sort_key(col)}" if custom_sort_key(col)
-
-    DEFAULT_SORT
-  end
-
-  def self.sort_direction(direction)
-    direction.to_s.downcase == "desc" ? "desc" : "asc"
-  end
 
   def likely_duplicates
     ids = []

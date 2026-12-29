@@ -1,6 +1,9 @@
 module Rapport
   class CLI
     module TemplatesCommand
+      extend CatalogCommands
+
+      RESOURCE = "template"
       USAGE_TEXT = <<~TEXT.chomp
         Usage:
           bin/rapport templates list [--all] [--json]
@@ -25,69 +28,18 @@ module Rapport
         end
       end
 
-      def list(args, cli)
-        opts = { include_all: false, json: false }
-        parser = OptionParser.new do |o|
-          o.on("--all") { opts[:include_all] = true }
-          o.on("--json") { opts[:json] = true }
-        end
-
-        parsed = RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
-        return parsed if parsed.is_a?(Integer)
-        return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
-
-        rows = if cli.remote?
-          Array(cli.remote_client.get("/api/v1/templates", query: { include_all: opts[:include_all] })["data"])
-        else
-          res = nil
-          code = RecordHelpers.with_records(cli) do
-            scope = opts[:include_all] ? MessageTemplate.ordered : MessageTemplate.active.ordered
-            res = scope.map do |t|
-              {
-                "id" => t.id, "key" => t.key, "name" => t.name, "kind" => t.kind,
-                "subject" => t.subject, "body" => t.body, "pack_name" => t.pack_name,
-                "archived_at" => t.archived_at&.utc&.iso8601
-              }
-            end
-            OK
-          end
-          return code unless code == OK
-
-          res
-        end
-
-        if opts[:json]
-          cli.out.puts JSON.pretty_generate(rows)
-        else
-          rows.each { |t| cli.out.puts [ t["key"], t["kind"], t["name"], t["subject"] ].compact.join("\t") }
-        end
-        OK
+      def local_rows(include_all)
+        scope = include_all ? MessageTemplate.ordered : MessageTemplate.active.ordered
+        scope.map { |template| Rapport::Records.template_hash(template).except(:activity_kind).stringify_keys }
       end
 
-      def show(args, cli)
-        opts = { json: false }
-        parser = OptionParser.new { |o| o.on("--json") { opts[:json] = true } }
-        parsed = RecordHelpers.parse_args(parser, args, cli, USAGE_TEXT)
-        return parsed if parsed.is_a?(Integer)
-        return cli.usage_error("template key or id is required", text: USAGE_TEXT) if args.empty?
-        return cli.usage_error("unexpected arguments: #{args[1..].join(' ')}", text: USAGE_TEXT) if args.length > 1
+      def local_record(key)
+        template = Rapport::Records.find_template!(key)
+        Rapport::Records.template_hash(template).except(:activity_kind)
+      end
 
-        if cli.remote?
-          body = cli.remote_client.get("/api/v1/templates/#{RemoteClient.escape(args.first)}")
-          RecordHelpers.render_record(body["data"] || body, cli, json: opts[:json])
-          return OK
-        end
-
-        RecordHelpers.with_records(cli) do
-          t = Rapport::Records.find_template!(args.first)
-          record = {
-            id: t.id, key: t.key, name: t.name, kind: t.kind,
-            subject: t.subject, body: t.body, pack_name: t.pack_name,
-            archived_at: t.archived_at&.utc&.iso8601
-          }
-          RecordHelpers.render_record(record, cli, json: opts[:json])
-          OK
-        end
+      def summary(row)
+        [ row["key"], row["kind"], row["name"], row["subject"] ].compact.join("\t")
       end
 
       def render_template(args, cli)

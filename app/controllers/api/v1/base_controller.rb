@@ -8,6 +8,7 @@ module Api
     # Idempotency-Key replay/fingerprinting, and read_only enforcement.
     class BaseController < ActionController::API
       include TokenAuthentication
+      include ProblemDetails
 
       before_action :require_write_access!, unless: :read_only_request?
       around_action :handle_idempotency_key, if: :idempotent_request?
@@ -183,19 +184,6 @@ module Api
             detail: "Request body exceeds the #{limit} byte limit.",
             type: "urn:rapport:problem:payload_too_large"
           )
-        end
-
-        def render_problem(status:, title:, detail:, type: nil, errors: nil)
-          code = Rack::Utils.status_code(status)
-          payload = {
-            type: type || "urn:rapport:problem:#{code}",
-            title: title,
-            status: code,
-            detail: detail,
-            instance: request.fullpath
-          }
-          payload[:errors] = errors if errors.present?
-          render json: payload, status: code, content_type: "application/problem+json"
         end
 
         def parse_pagination(default_limit: Rapport::Records::DEFAULT_LIMIT)

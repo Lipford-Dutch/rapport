@@ -155,11 +155,7 @@ module Rapport
           ActiveRecord::Base.transaction do
             existing = find_upsert_match(kind, string_attrs, match_by: match_by)
             if existing
-              update_attrs = string_attrs.dup
-              update_attrs.delete("stage_id") if kind == "deal"
-              update_attrs.delete("stage_key") if kind == "deal"
-              update_attrs.delete("pipeline_id") if kind == "deal"
-              update_attrs.delete("pipeline_key") if kind == "deal"
+              update_attrs = kind == "deal" ? string_attrs.except("stage_id", "stage_key", "pipeline_id", "pipeline_key") : string_attrs
               updated = update(kind, existing.id, update_attrs, actor: user, agent_name: agent_name)
               { action: "updated", record: updated }
             else
@@ -213,32 +209,36 @@ module Rapport
         ListResult.new(rows: rows, notes: [], has_more: has_more, next_cursor: next_cursor)
       end
 
+      def describe_pipelines
+        Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
+          {
+            id: p.id,
+            key: p.key,
+            name: p.name,
+            primary: index.zero?,
+            pack_name: p.pack_name,
+            stages: p.stages.map do |s|
+              {
+                id: s.id,
+                key: s.key,
+                name: s.name,
+                position: s.position,
+                probability: s.probability,
+                rotting_days: s.rotting_days,
+                hidden: s.hidden?
+              }
+            end
+          }
+        end
+      end
+
       def describe_schema(record_type: nil, actor: nil)
         user = Rapport::Records.resolve_user(actor) if actor
         {
           # Amounts stay plain numbers; this names the currency they are in.
           currency: Rapport::Money.code,
           custom_fields: describe_fields(record_type),
-          pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
-            {
-              id: p.id,
-              key: p.key,
-              name: p.name,
-              primary: index.zero?,
-              pack_name: p.pack_name,
-              stages: p.stages.map do |s|
-                {
-                  id: s.id,
-                  key: s.key,
-                  name: s.name,
-                  position: s.position,
-                  probability: s.probability,
-                  rotting_days: s.rotting_days,
-                  hidden: s.hidden?
-                }
-              end
-            }
-          end,
+          pipelines: describe_pipelines,
           saved_views: SavedView.visible_to(user).ordered.map do |v|
             {
               id: v.id,
@@ -260,26 +260,8 @@ module Rapport
               role: u.role
             }
           end,
-          templates: MessageTemplate.active.ordered.map do |t|
-            {
-              id: t.id,
-              key: t.key,
-              name: t.name,
-              kind: t.kind,
-              subject: t.subject,
-              pack_name: t.pack_name
-            }
-          end,
-          schedules: TaskSchedule.active.ordered.map do |s|
-            {
-              id: s.id,
-              key: s.key,
-              name: s.name,
-              start_trigger: s.start_trigger,
-              steps: s.step_list,
-              pack_name: s.pack_name
-            }
-          end,
+          templates: MessageTemplate.active.ordered.map { |t| template_hash(t).except(:activity_kind, :body, :archived_at) },
+          schedules: TaskSchedule.active.ordered.map { |s| schedule_hash(s).except(:archived_at) },
           installed_packs: InstalledPack.order(installed_at: :desc, id: :desc).map do |pack|
             {
               name: pack.name,
@@ -482,6 +464,20 @@ module Rapport
         }
       end
 
+      def template_hash(template)
+        {
+          id: template.id,
+          key: template.key,
+          name: template.name,
+          kind: template.kind,
+          activity_kind: template.activity_kind,
+          subject: template.subject,
+          body: template.body,
+          pack_name: template.pack_name,
+          archived_at: template.archived_at&.utc&.iso8601
+        }
+      end
+
       def find_template!(key_or_id)
         raw = key_or_id.to_s.strip
         raise ValidationError.new("Template key or id is required") if raw.empty?
@@ -491,6 +487,18 @@ module Rapport
         raise NotFound.new("Template '#{key_or_id}' not found") unless template
 
         template
+      end
+
+      def schedule_hash(schedule)
+        {
+          id: schedule.id,
+          key: schedule.key,
+          name: schedule.name,
+          start_trigger: schedule.start_trigger,
+          steps: schedule.step_list,
+          pack_name: schedule.pack_name,
+          archived_at: schedule.archived_at&.utc&.iso8601
+        }
       end
 
       def find_schedule!(key_or_id)
@@ -528,9 +536,7 @@ module Rapport
 
       def find_upsert_match(kind, attrs, match_by: nil)
         by = match_by.to_s.strip.downcase.presence
-        if by
-          return find_upsert_by_field(kind, attrs, by)
-        end
+        return find_upsert_by_field(kind, attrs, by) if by
 
         if attrs["external_id"].present?
           found = MODELS.fetch(kind).find_by(external_id: attrs["external_id"].to_s.strip)
@@ -539,16 +545,10 @@ module Rapport
 
         case kind
         when "contact"
-          email = attrs["email"].to_s.strip.downcase.presence
-          Contact.where("LOWER(email) = ?", email).first if email
+          find_upsert_by_field(kind, attrs, "email")
         when "company"
-          if attrs["website"].present? && (host = Company.website_key(attrs["website"]))
-            pattern = "%#{Company.sanitize_sql_like(host)}%"
-            matched = Company.where("website LIKE ? ESCAPE '\\'", pattern).find { |c| Company.website_key(c.website) == host }
-            return matched if matched
-          end
-          name = attrs["name"].to_s.strip.downcase.presence
-          Company.where("LOWER(TRIM(name)) = ?", name).first if name
+          website_match = find_upsert_by_field(kind, attrs, "website") if attrs["website"].present?
+          website_match || find_upsert_by_field(kind, attrs, "name")
         end
       end
 

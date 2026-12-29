@@ -8,38 +8,6 @@ module Rapport
     MAX_GROUP_SIZE = 20
     MAX_PAIRS = 500
 
-    CONTACT_PHONE_SQL = <<~SQL.squish.freeze
-      WITH keyed AS (
-        SELECT id, phone, #{DuplicateDetectable::PHONE_KEY_SQL} AS k
-        FROM contacts
-        WHERE archived_at IS NULL
-          AND phone IS NOT NULL
-          AND LENGTH(#{DuplicateDetectable::STRIPPED_PHONE_SQL}) >= #{DuplicateDetectable::MIN_PHONE_DIGITS}
-      ),
-      dup_groups AS (
-        SELECT k FROM keyed GROUP BY k HAVING COUNT(*) > 1 ORDER BY k LIMIT ?
-      )
-      SELECT keyed.k, keyed.id, keyed.phone
-      FROM keyed INNER JOIN dup_groups d ON keyed.k = d.k
-      ORDER BY keyed.k, keyed.id
-    SQL
-
-    COMPANY_PHONE_SQL = <<~SQL.squish.freeze
-      WITH keyed AS (
-        SELECT id, phone, #{DuplicateDetectable::PHONE_KEY_SQL} AS k
-        FROM companies
-        WHERE archived_at IS NULL
-          AND phone IS NOT NULL
-          AND LENGTH(#{DuplicateDetectable::STRIPPED_PHONE_SQL}) >= #{DuplicateDetectable::MIN_PHONE_DIGITS}
-      ),
-      dup_groups AS (
-        SELECT k FROM keyed GROUP BY k HAVING COUNT(*) > 1 ORDER BY k LIMIT ?
-      )
-      SELECT keyed.k, keyed.id, keyed.phone
-      FROM keyed INNER JOIN dup_groups d ON keyed.k = d.k
-      ORDER BY keyed.k, keyed.id
-    SQL
-
     Pair = Data.define(:first, :second, :reasons)
 
     def self.find(record_type, page: 1, per_page: PER_PAGE)
@@ -139,7 +107,21 @@ module Rapport
       end
 
       def phone_groups(model)
-        sql = model == Contact ? CONTACT_PHONE_SQL : COMPANY_PHONE_SQL
+        sql = <<~SQL.squish
+          WITH keyed AS (
+            SELECT id, phone, #{DuplicateDetectable::PHONE_KEY_SQL} AS k
+            FROM #{model.quoted_table_name}
+            WHERE archived_at IS NULL
+              AND phone IS NOT NULL
+              AND LENGTH(#{DuplicateDetectable::STRIPPED_PHONE_SQL}) >= #{DuplicateDetectable::MIN_PHONE_DIGITS}
+          ),
+          dup_groups AS (
+            SELECT k FROM keyed GROUP BY k HAVING COUNT(*) > 1 ORDER BY k LIMIT ?
+          )
+          SELECT keyed.k, keyed.id, keyed.phone
+          FROM keyed INNER JOIN dup_groups d ON keyed.k = d.k
+          ORDER BY keyed.k, keyed.id
+        SQL
         rows = connection.select_rows(sql, "Duplicates #{model.name} Phone", [ MAX_GROUPS_PER_RULE ])
 
         grouped = Hash.new { |h, k| h[k] = [] }

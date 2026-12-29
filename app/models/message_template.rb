@@ -1,5 +1,6 @@
 class MessageTemplate < ApplicationRecord
   include Archivable
+  include AssignsKeyFromName
 
   KINDS = %w[email message call note].freeze
   KEY_FORMAT = /\A[a-z][a-z0-9_-]*\z/
@@ -13,7 +14,7 @@ class MessageTemplate < ApplicationRecord
   normalizes :subject, with: ->(v) { v.to_s.strip.presence }
   normalizes :pack_name, with: ->(v) { v.to_s.strip.downcase.presence }
 
-  before_validation :assign_key, on: :create
+  before_validation(on: :create) { assign_key("template") }
 
   validates :key, presence: true, uniqueness: true, format: { with: KEY_FORMAT }
   validates_length_when_changed :key, maximum: SHORT_TEXT_MAX
@@ -48,21 +49,4 @@ class MessageTemplate < ApplicationRecord
       unfilled: renderer.unfilled
     )
   end
-
-  private
-    # A template made in the app gets a stable key from its name.
-    def assign_key
-      return if key.present?
-
-      base = name.to_s.parameterize(separator: "_").first(SHORT_TEXT_MAX - 10)
-      base = "template_#{base}" unless base.match?(/\A[a-z]/)
-      base = base.delete_suffix("_")
-      candidate = base
-      suffix = 1
-      while self.class.exists?(key: candidate)
-        suffix += 1
-        candidate = "#{base}_#{suffix}"
-      end
-      self.key = candidate
-    end
 end

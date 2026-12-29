@@ -4,27 +4,22 @@ class InboundWebhooksController < ApplicationController
   before_action :set_inbound_webhook, only: %i[ update destroy ]
 
   def index
-    @new_inbound_webhook = InboundWebhook.new(active: true, create_activity: true)
-    load_form_options
-    @inbound_webhooks = InboundWebhook.includes(:default_owner, :default_pipeline, :default_stage).ordered.to_a
+    load_index
   end
 
   def create
-    @new_inbound_webhook = InboundWebhook.new(inbound_webhook_params)
-    @new_inbound_webhook.enable_signing_secret! if ActiveModel::Type::Boolean.new.cast(params[:require_signature])
+    webhook = InboundWebhook.new(inbound_webhook_params)
+    webhook.enable_signing_secret! if ActiveModel::Type::Boolean.new.cast(params[:require_signature])
 
-    if @new_inbound_webhook.save
-      @created_inbound_webhook = @new_inbound_webhook
-      @created_signing_secret = @new_inbound_webhook.revealed_signing_secret
-      @new_inbound_webhook = InboundWebhook.new(active: true, create_activity: true)
-      load_form_options
-      @inbound_webhooks = InboundWebhook.includes(:default_owner, :default_pipeline, :default_stage).ordered.to_a
-      render :index, status: :created
+    saved = webhook.save
+    if saved
+      @created_inbound_webhook = webhook
+      @created_signing_secret = webhook.revealed_signing_secret
     else
-      load_form_options
-      @inbound_webhooks = InboundWebhook.includes(:default_owner, :default_pipeline, :default_stage).ordered.to_a
-      render :index, status: :unprocessable_content
+      @new_inbound_webhook = webhook
     end
+    load_index
+    render :index, status: saved ? :created : :unprocessable_content
   end
 
   def update
@@ -42,13 +37,15 @@ class InboundWebhooksController < ApplicationController
   end
 
   private
-    def set_inbound_webhook
-      @inbound_webhook = InboundWebhook.find(params[:id])
-    end
-
-    def load_form_options
+    def load_index
+      @new_inbound_webhook ||= InboundWebhook.new(active: true, create_activity: true)
       @users = User.active.ordered.to_a
       @pipelines = Pipeline.active.includes(:stages).ordered.to_a
+      @inbound_webhooks = InboundWebhook.includes(:default_owner, :default_pipeline, :default_stage).ordered.to_a
+    end
+
+    def set_inbound_webhook
+      @inbound_webhook = InboundWebhook.find(params[:id])
     end
 
     def inbound_webhook_params

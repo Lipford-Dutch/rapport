@@ -134,25 +134,7 @@ module Rapport
             Server.reject_extra!("describe_fields", extra)
             payload = {
               custom_fields: Rapport::Records.describe_fields(record_type),
-              pipelines: Pipeline.active.includes(:stages).ordered.map.with_index do |p, index|
-                {
-                  id: p.id,
-                  key: p.key,
-                  name: p.name,
-                  primary: index.zero?,
-                  stages: p.stages.map do |s|
-                    {
-                      id: s.id,
-                      key: s.key,
-                      name: s.name,
-                      position: s.position,
-                      probability: s.probability,
-                      rotting_days: s.rotting_days,
-                      hidden: s.hidden?
-                    }
-                  end
-                }
-              end,
+              pipelines: Rapport::Records.describe_pipelines.map { |pipeline| pipeline.except(:pack_name) },
               members: User.active.order(:name, :id).map { |u| { id: u.id, name: u.name } }
             }
             Server.json_response(payload)
