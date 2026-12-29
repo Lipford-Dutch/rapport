@@ -9,6 +9,19 @@ class InboundWebhookSettingsSystemTest < ApplicationSystemTestCase
     assert_selector ".sidebar"
   end
 
+  test "a long inbound endpoint fits the table on a laptop and a phone" do
+    hook = InboundWebhook.create!(name: "Contact page", last_received_at: Time.current)
+    sign_in
+    visit inbound_webhooks_path
+    table = find(".table-wrap", text: inbound_hook_path(token: hook.token))
+    [ 1280, 1024, 980, 768, 390 ].each do |width|
+      page.driver.browser.manage.window.resize_to(width, 900)
+      assert table.evaluate_script("this.scrollWidth <= this.clientWidth"), "table scrolls at #{width}px"
+    end
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 900)
+  end
+
   test "owner chooses what a lead may change and copies the website form" do
     sign_in
     visit inbound_webhooks_path
