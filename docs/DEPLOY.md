@@ -47,6 +47,10 @@ Then edit `.env` with any text editor:
 | `RAPPORT_TIME_ZONE` | The zone for "today" (due dates, Overdue), such as `America/Chicago`. Empty uses `TZ`, else the machine's zone, else UTC. The Docker image runs in UTC, so set this in `.env` (UTC is already tomorrow on a US evening). Database timestamps stay UTC. |
 | `RAPPORT_PORT` | The port on `127.0.0.1` where the app listens on this machine (default `3000`). |
 | `RAPPORT_ASSUME_SSL` | `true` (the default) behind a tunnel or proxy that serves HTTPS: sessions get secure cookies and HSTS. `false` only for a plain-HTTP trial on localhost (§7). |
+| `RAPPORT_PUBLIC_DISCOVERY` | `false` turns off `/llms.txt` and `/.well-known/rapport.json`. Empty leaves them on. |
+| `RAPPORT_API_RATE_LIMIT`, `RAPPORT_INBOUND_WEBHOOK_RATE_LIMIT` | Requests a minute for the API (per member, default `300`) and for each inbound webhook address (default `60`). |
+| `RAPPORT_EVENT_RETENTION_DAYS` | Days the event feed and webhook delivery logs are kept (default `30`). |
+| `RAPPORT_ALLOW_LOCAL_WEBHOOKS` | `1` lets outbound webhooks call loopback and private addresses, for testing only. Empty is off. |
 | `TUNNEL_TOKEN` | Only for the Cloudflare Tunnel (§4). |
 
 `.env` is ignored by git and left out of the Docker image; the secrets reach
