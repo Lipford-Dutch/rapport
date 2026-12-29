@@ -277,7 +277,32 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "signing in and importing work in a folder that cannot hold locks" do
+    without_import_locks { assert_signs_in_and_imports("Ada") }
+  end
+
+  test "signing in and importing work when the lock file cannot be opened" do
+    lock = Rapport::Importer::Upload.root.join(Rapport::Importer::Upload::LOCK)
+    FileUtils.rm_f(lock)
+    FileUtils.mkdir_p(lock)
+    assert_signs_in_and_imports("Grace")
+  ensure
+    FileUtils.rm_rf(lock)
+  end
+
   private
+    def assert_signs_in_and_imports(first_name)
+      FileUtils.mkdir_p(Rapport::Importer::Upload.root)
+      delete session_path
+      post session_path, params: { email_address: users(:owner).email_address, password: "password123" }
+      assert_redirected_to root_url
+      post import_path, params: { record_type: "Contact", file: csv_of(first_name) }
+      get preview_import_path
+      assert_response :success
+      assert_difference(-> { Contact.where(first_name: first_name).count }) { post run_import_path }
+      assert_response :success
+    end
+
     def csv_of(first_name)
       Rack::Test::UploadedFile.new(StringIO.new("First name,Last name\n#{first_name},Example\n"), "text/csv", original_filename: "people.csv")
     end

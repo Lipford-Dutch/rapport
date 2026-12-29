@@ -83,6 +83,22 @@ class Rapport::Importer::UploadTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], [ upload.token, nil ].map { |token| Upload.hold(token) { |held| held } }
   end
 
+  test "a sweep that cannot use the lock removes nothing, says so once and does not raise" do
+    dir = store_upload.dir
+    expire(dir)
+    log = StringIO.new
+    logger, Rails.logger = Rails.logger, ActiveSupport::Logger.new(log)
+    Upload.instance_variable_set(:@sweep_warned, nil)
+    without_import_locks { 2.times { Upload.sweep } }
+    assert dir.exist?
+    assert_equal 1, log.string.scan("Old import uploads in #{Upload.root} are not being removed").size, log.string
+
+    Upload.sweep
+    assert_not dir.exist?, "swept once the lock works"
+  ensure
+    Rails.logger = logger
+  end
+
   private
     def store_upload
       Upload.store(StringIO.new("Name\nExample\n"), record_type: "Company", filename: "contacts.csv")

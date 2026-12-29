@@ -47,23 +47,28 @@ module Rapport
       # Yields the upload, kept from the sweep until the block ends, or nil if
       # there is none (any more) or it has expired. Its age is checked here, once:
       # a sweep may have left it because of someone else's import, and one that
-      # expires while the block runs is still in use.
+      # expires while the block runs is still in use. In a folder that cannot
+      # hold locks the import goes on without one: a sweep there skips too.
       def self.hold(token)
         return yield(nil) unless find(token)
 
-        open_lock do |lock|
-          lock.flock(File::LOCK_SH)
-          # Look again: a sweep may have removed it while this waited for the lock.
-          upload = find(token)
-          yield (upload unless upload&.expired?)
-        end
+        lock = shared_lock
+        # Look again: a sweep may have removed it while this waited for the lock.
+        upload = find(token)
+        yield (upload unless upload&.expired?)
+      ensure
+        lock&.close
       end
 
-      # Leaves everything for the next sweep while any upload is in use.
+      # Leaves everything for the next sweep while any upload is in use. Runs
+      # at sign-in, so a disk that refuses is logged, once, and never raised.
       def self.sweep(now: Time.current)
         return unless root.directory?
 
         open_lock { |lock| remove_expired(now) if lock.flock(File::LOCK_EX | File::LOCK_NB) }
+      rescue SystemCallError => e
+        Rails.logger.warn("Old import uploads in #{root} are not being removed: #{e.message}") unless @sweep_warned
+        @sweep_warned = true
       end
 
       def self.remove_expired(now)
@@ -84,6 +89,16 @@ module Rapport
         File.open(root.join(LOCK), File::RDWR | File::CREAT, 0o600, &)
       end
       private_class_method :open_lock
+
+      def self.shared_lock
+        lock = open_lock
+        lock.flock(File::LOCK_SH)
+        lock
+      rescue SystemCallError
+        lock&.close
+        nil
+      end
+      private_class_method :shared_lock
 
       def initialize(token, dir: nil)
         @token = token
