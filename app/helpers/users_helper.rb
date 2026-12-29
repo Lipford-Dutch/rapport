@@ -11,4 +11,12 @@ module UsersHelper
       "Make #{user.name} a member? They will no longer be able to #{lost}. An owner can make them an owner again."
     end
   end
+
+  def reset_password_confirmation(user)
+    if user.active?
+      "Reset #{user.name}'s password? They are signed out everywhere and need the new password to sign in. Their API tokens keep working."
+    else
+      "Reset #{user.name}'s password? They still cannot sign in until you reactivate them."
+    end
+  end
 end
