@@ -12,6 +12,10 @@ imports = Pathname.new(Dir.mktmpdir("rapport-test-imports"))
 Rapport::Importer::Upload.define_singleton_method(:root) { imports.join(Process.pid.to_s) }
 Minitest.after_run { FileUtils.remove_entry(imports) }
 
+# Files attached in tests are of no use to the next run.
+test_uploads = Rapport::DataDir.path("test_uploads")
+Minitest.after_run { FileUtils.rm_rf(test_uploads) }
+
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
