@@ -48,10 +48,10 @@ class BulkActionsTest < ApplicationSystemTestCase
     pick "Select Harbor Books"
     select "Archive", from: "Action"
 
-    dismiss_confirm(/Archive 1 company\?/) { click_button "Apply" }
+    say_no("Archive 1 company? They can be restored from the Archived list.") { click_button "Apply" }
     assert_not companies(:harbor).reload.archived?
 
-    accept_confirm(/Archive 1 company\?/) { click_button "Apply" }
+    say_yes("Archive 1 company? They can be restored from the Archived list.") { click_button "Apply" }
     assert_text "1 company archived."
     assert companies(:harbor).reload.archived?
   end

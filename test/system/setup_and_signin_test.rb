@@ -94,9 +94,10 @@ class SetupAndSigninTest < ApplicationSystemTestCase
     within(popover) do
       fill_in "New password", with: "fresh-password"
       fill_in "Confirm", with: "fresh-password"
-      dismiss_confirm(/signed out everywhere/) { click_button "Save password" }
+      question = "Reset Sam Chen's password? They are signed out everywhere and need the new password to sign in. Their API tokens keep working."
+      say_no(question) { click_button "Save password" }
       assert_field "New password", with: "fresh-password"
-      accept_confirm(/signed out everywhere/) { click_button "Save password" }
+      say_yes(question) { click_button "Save password" }
     end
     assert_text "Password reset for Sam Chen."
 
