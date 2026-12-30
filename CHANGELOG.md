@@ -26,6 +26,11 @@ When the desktop app cannot find out what is using the Local Workspace, it says
 so. It then asks you to quit Rapport in any other window first, and to restart
 the computer only if that does not help (#250).
 
+The desktop app now names the oldest systems it runs on: macOS 15 on Apple
+silicon, and Ubuntu 24.04 for both the `.deb` and the AppImage, which needed
+26.04 before. On Linux, when the computer's list of time zones is missing, the
+app says which package to install (#258).
+
 ## 0.5.2 (2026-12-30)
 
 0.5.1 was tagged but never released; 0.5.2 has everything listed under 0.5.1

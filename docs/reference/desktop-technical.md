@@ -29,6 +29,20 @@ and logos, so it shows the originals. The start-up log then says "requires the
 ruby-vips gem. Please add gem…". The gem is there; it is libvips that is
 missing, and nothing needs adding.
 
+## The oldest systems
+
+Every compiled file in a release is checked against these, and the finished
+files are started on them before they are attached to the release:
+
+| System | Oldest | Started on |
+|---|---|---|
+| **macOS** | 15, Apple silicon | macOS 15 |
+| **Linux** | Ubuntu 24.04, or another system with glibc 2.39 | a minimal Ubuntu 24.04 |
+| **Windows** | not named yet | Windows Server 2022 |
+
+The AppImage brings GTK and WebKit, and expects the graphics libraries that
+every Linux desktop has.
+
 ## Where the data is
 
 The databases, uploaded files and `secret_key_base` are in the app's data

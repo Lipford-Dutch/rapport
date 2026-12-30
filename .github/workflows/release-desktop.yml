@@ -22,6 +22,9 @@ env:
   PORTABLE_RUBY_LINUX_SHA256: "5ea0e3a30feef0743da5a2924c8a71baead1b9f1d571afbd675bc556e59705f5"
   WINDOWS_RUBY_VERSION: "3.4.13-1"
   WINDOWS_RUBY_SHA256: "228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42"
+  # The oldest macOS, for everything compiled here. The same version is in
+  # desktop/src-tauri/tauri.conf.json, scripts/desktop-floor.rb and docs/DESKTOP.md.
+  MACOSX_DEPLOYMENT_TARGET: "15.0"
 
 jobs:
   preflight:
@@ -104,7 +107,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: rapport-tauri-macos-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+          key: rapport-tauri-macos-15.0-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli
         run: npm install -g @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}
@@ -187,9 +190,8 @@ jobs:
           codesign --verify --deep --strict "$APP"
           echo "PASS the app is unchanged and its signature is intact"
 
-      - name: Sign, Apple-notarize, staple DMG & upload
+      - name: Sign, Apple-notarize & staple DMG
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -320,14 +322,8 @@ jobs:
             hdiutil create -volname "Rapport" -srcfolder "$RUNNER_TEMP/dmg_root" -ov -format UDZO "dist/Rapport-${LABEL}-macOS-arm64.dmg"
           fi
 
-          if [ -n "$TAG" ]; then
-            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-            else
-              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Rapport $TAG" --generate-notes \
-                || gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-            fi
-          fi
+      - name: Check that no finished file needs a newer macOS
+        run: ruby scripts/desktop-floor.rb desktop/src-tauri/target/release/bundle/macos/Rapport.app
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -486,10 +482,8 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Verify signature & upload to GitHub Release
+      - name: Verify signature
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ($env:RELEASE_TAG -or "${{ steps.check-azure.outputs.enabled }}" -eq "true") {
             $exe = Get-ChildItem "dist\*.exe" | Select-Object -First 1
@@ -497,17 +491,6 @@ jobs:
             Write-Host "Signature Status: $($sig.Status) — Signer: $($sig.SignerCertificate.Subject)"
             if ($sig.Status -ne "Valid") {
               throw "Authenticode signature verification failed: $($sig.Status)"
-            }
-          }
-          $tag = $env:RELEASE_TAG
-          if ($tag) {
-            if (gh release view $tag -R $env:GITHUB_REPOSITORY 2>$null) {
-              gh release upload $tag dist\* -R $env:GITHUB_REPOSITORY --clobber
-            } else {
-              gh release create $tag dist\* -R $env:GITHUB_REPOSITORY --title "Rapport $tag" --generate-notes
-              if ($LASTEXITCODE -ne 0) {
-                gh release upload $tag dist\* -R $env:GITHUB_REPOSITORY --clobber
-              }
             }
           }
 
@@ -519,7 +502,7 @@ jobs:
 
   build-linux:
     needs: [preflight, acceptance, desktop-tests]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # The oldest supported: a package needs the system it was built on, or newer.
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -545,7 +528,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: rapport-tauri-linux-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+          key: rapport-tauri-linux-24.04-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli
         run: npm install -g @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}
@@ -616,9 +599,7 @@ jobs:
       - name: Check the app and bundled server for external libraries and unused files
         run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop
 
-      - name: Package & upload Linux builds
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package Linux builds
         run: |
           set -euo pipefail
           TAG="$RELEASE_TAG"
@@ -627,17 +608,109 @@ jobs:
           cp desktop/src-tauri/target/release/bundle/appimage/*.AppImage "dist/Rapport-${LABEL}-Linux-x86_64.AppImage"
           cp desktop/src-tauri/target/release/bundle/deb/*.deb "dist/Rapport-${LABEL}-Linux-amd64.deb"
 
-          if [ -n "$TAG" ]; then
-            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-            else
-              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Rapport $TAG" --generate-notes \
-                || gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-            fi
-          fi
+      - name: Check that no finished file needs a newer Linux
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/deb" "$RUNNER_TEMP/appimage"
+          dpkg-deb -x dist/*.deb "$RUNNER_TEMP/deb"
+          dpkg-deb -f dist/*.deb Depends Recommends
+          image="$(realpath dist/*.AppImage)"
+          (cd "$RUNNER_TEMP/appimage" && "$image" --appimage-extract > /dev/null)
+          ruby scripts/desktop-floor.rb "$RUNNER_TEMP/deb" "$RUNNER_TEMP/appimage" "$image"
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-linux
           path: dist/*
+
+  # The finished files, on the oldest system each is for.
+  start-macos:
+    needs: build-macos
+    permissions:
+      contents: read
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: rapport-macos
+          path: dist
+      - name: Install Rapport from the disk image and open it
+        run: |
+          set -euo pipefail
+          sw_vers
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" dist/*.dmg
+          ditto "$RUNNER_TEMP/image/Rapport.app" /Applications/Rapport.app
+          hdiutil detach "$RUNNER_TEMP/image"
+          bash scripts/desktop-start.sh "$HOME/Library/Application Support/com.lipforddutch.rapport" \
+            /Applications/Rapport.app/Contents/MacOS/rapport-desktop
+
+  start-windows:
+    needs: build-windows
+    permissions:
+      contents: read
+    runs-on: windows-2022 # The oldest there is to run on.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: rapport-windows
+          path: dist
+      - name: Install Rapport and open it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          [System.Environment]::OSVersion.VersionString
+          Start-Process -Wait (Get-Item dist\*.exe).FullName /S
+          & "C:\Program Files\Git\bin\bash.exe" scripts/desktop-start.sh "$env:APPDATA\com.lipforddutch.rapport" "$env:LOCALAPPDATA\Rapport\rapport-desktop.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Rapport did not start" }
+
+  start-linux:
+    needs: build-linux
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        recommended: ["true", "false"]
+        package: [deb, AppImage]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: rapport-linux
+          path: dist
+      - name: Install Rapport on a minimal Ubuntu 24.04 and open it
+        run: |
+          docker run --rm -v "$PWD:/rapport:ro" -e RECOMMENDED=${{ matrix.recommended }} ubuntu:24.04 \
+            bash /rapport/scripts/desktop-start-ubuntu.sh ${{ matrix.package }}
+      # A container cannot mount the AppImage as a desktop does.
+      - name: Open the AppImage the usual way
+        if: matrix.package == 'AppImage' && matrix.recommended == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus libgtk-3-0t64
+          chmod +x dist/*.AppImage
+          xvfb-run -a dbus-run-session -- bash scripts/desktop-start.sh \
+            "$HOME/.local/share/com.lipforddutch.rapport" dist/*.AppImage
+
+  publish:
+    if: inputs.release_tag != '' || github.event_name == 'push'
+    needs: [start-macos, start-windows, start-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach the installers to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --title "Rapport $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
