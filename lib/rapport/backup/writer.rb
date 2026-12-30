@@ -25,7 +25,7 @@ module Rapport
         check!
         # The snapshot is staged beside the archive, not in the data directory,
         # though SQLite still needs a writable data folder for WAL shared memory.
-        Dir.mktmpdir(".backup-", File.dirname(@target)) do |work|
+        work_beside_target do |work|
           snapshot = File.join(work, "primary.sqlite3")
           Snapshot.copy(@location.database, snapshot)
           members = [ [ DATABASE, snapshot ], *@location.upload_files ]
@@ -39,6 +39,18 @@ module Rapport
       end
 
       private
+        def work_beside_target
+          folder = File.dirname(@target)
+          work = begin
+            Dir.mktmpdir(".backup-", folder)
+          rescue Errno::EACCES, Errno::EPERM, Errno::EROFS
+            raise NotWritable, "Rapport may not write to #{folder}. Choose another place, or allow it, then try again."
+          end
+          yield work
+        ensure
+          FileUtils.remove_entry(work) if work
+        end
+
         def check!
           raise NotFound, "no database at #{@location.database}" unless @location.database?
           raise NotFound, "no directory #{File.dirname(@target)}" unless File.directory?(File.dirname(@target))

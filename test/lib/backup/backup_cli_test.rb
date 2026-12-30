@@ -141,10 +141,11 @@ class BackupCliTest < ActiveSupport::TestCase
 
     locked = File.join(@dir, "locked")
     Dir.mkdir(locked, 0o555)
-    out, err, code = run_child("bin/rapport", "backup", File.join(locked, "b.tar.gz"))
+    # As the desktop app runs it, which shows all of standard error.
+    out, err, code = run_child("bin/rapport", "backup", File.join(locked, "b.tar.gz"), "--force", env: { "RAPPORT_LOCAL" => "1" })
     assert_equal 1, code, out + err
-    assert_match(/^rapport: /, err)
-    assert_no_match(/\.rb:\d+:in /, err)
+    assert_equal "Rapport may not write to #{locked}. Choose another place, or allow it, then try again.\n", err
+    assert_match "using the local data folder", out
   ensure
     File.chmod(0o755, locked) if locked && File.directory?(locked)
   end

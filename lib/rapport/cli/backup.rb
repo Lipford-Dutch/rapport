@@ -98,6 +98,9 @@ module Rapport
       def report(cli)
         yield
         OK
+      rescue Rapport::Backup::NotWritable => e
+        cli.err.puts e.message
+        ERROR
       rescue Rapport::Backup::NotFound => e
         fail_with(cli, e, NOT_FOUND)
       rescue Rapport::Backup::Invalid => e

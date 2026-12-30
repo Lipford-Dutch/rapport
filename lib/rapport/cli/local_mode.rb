@@ -10,7 +10,8 @@ module Rapport
       # nil to go ahead, or the exit code of a refusal.
       def check(name, cli)
         if cli.cli_config.local_forced?
-          cli.err.puts "rapport: using the local data folder #{Rapport::DataDir.path}"
+          # The desktop app shows what a failed backup says on standard error.
+          (name == "backup" ? cli.out : cli.err).puts "rapport: using the local data folder #{Rapport::DataDir.path}"
           return nil
         end
         cfg = begin
