@@ -17,125 +17,106 @@ Download it from the
 
 There is no build for Intel Macs; run rapport there [from the source or in
 Docker](DEPLOY.md). To update, download the new release and install it over
-the old one: your data stays where it is (see below).
+the old one: your data stays where it is. Back up first, with **Workspace →
+Back up now…**.
 
-## Local Workspace
+## The first time you open it
 
-Rapport starts in **Local Workspace** on first launch. The bundled portable
-Ruby runtime runs Rapport's Rails server on a free port on `127.0.0.1` with
-background jobs enabled (`SOLID_QUEUE_IN_PUMA=1`), so outbound webhooks,
-Connected apps (Link) deliveries, and daily rotting and due-task events run
-while the desktop app is open.
+Rapport starts in the **Local Workspace**: everything stays on this computer.
+There is no account yet, so it asks you to create the owner and pick a pack, as
+in [First run](getting-started/first-run.md).
 
-On first launch the Local Workspace has no account yet: create the owner and
-pick a pack as in [First run](getting-started/first-run.md).
+If your team already has a rapport server, [connect to it](#connect-to-a-server)
+instead.
 
-The desktop app does not include libvips, the library that makes small copies
-of photos and logos, so it shows the originals. The start-up log then says
-"requires the ruby-vips gem. Please add gem…". The gem is there; it is libvips
-that is missing, and nothing needs adding.
+## Every day
 
-## Local Workspace data, backups, and moving
+Open Rapport like any other app.
 
-Your SQLite databases, uploaded files, and `secret_key_base` stay in the
-platform app data directory on this computer (for app identifier
-`com.lipforddutch.rapport`):
+Webhooks, connected apps and daily reminders from the Local Workspace stop when
+you quit the app, and also while you are [connected to a
+server](#connect-to-a-server). On the Mac, closing the window quits the app, so
+they stop then too.
 
-| Operating system | Data folder (`RAPPORT_DATA`) |
-|---|---|
-| **macOS** | `~/Library/Application Support/com.lipforddutch.rapport/data/` |
-| **Windows** | `%APPDATA%\com.lipforddutch.rapport\data\` |
-| **Linux** | `${XDG_DATA_HOME:-~/.local/share}/com.lipforddutch.rapport/data/` |
+Only one copy at a time can use the Local Workspace. A second one says **Rapport
+is already open with this workspace. Use that window, or quit it and then try
+again here.** Once the first is closed, press **Retry**. Or press **Switch
+Server…** to use a server in this window.
 
-Server profiles live in `server-profiles.json` inside the platform app config
-directory (with `0600` permissions on Unix).
+If the app is force quit or crashes, just open it again. In rare cases it can't
+be sure that an earlier copy has stopped. It then starts nothing and says what
+to do. On a Mac it says **Rapport's server from an earlier run is still using
+this workspace. Restart the computer, then open Rapport again.**
 
-- **Open the data folder:** Choose **Workspace → Show data folder** to open
-  your Local Workspace's `data/` directory in Finder, Explorer, or your file
-  manager.
-- **Back up now:** Choose **Workspace → Back up now…** and pick where to save
-  the `.tar.gz` archive. It uses the same snapshot format as
-  `bin/rapport backup` (safe while the Local Workspace is running) and includes
-  the SQLite database, uploaded files, and a checksummed manifest.
-- **Move to another computer or server:** Create a backup archive with
-  **Workspace → Back up now…** and restore it on the target machine with
-  `bin/rapport restore <archive.tar.gz> --force` (see
-  [Backup and restore](getting-started/backup.md)). You
-  can also quit Rapport and copy the entire `data/` folder and the
-  `secret_key_base` file beside it to the new computer's app data directory.
+## Downloads and exports
 
-## Downloads and CSV exports
+CSV exports and attached files go to your **Downloads** folder, and the folder
+opens to show the file. An export has the date in its name, such as
+`contacts-2026-12-30.csv`. Nothing is overwritten: if the name is taken, the new
+file gets a number, such as `contacts-2026-12-30 (1).csv`.
 
-CSV exports and attached files go straight to your Downloads folder, and the
-folder then opens to show the file (on macOS and Windows with the file
-selected). Nothing is overwritten: if the name is taken, the new file gets a
-number, such as `contacts (1).csv`. On a Linux desktop that names no Downloads
-folder, Rapport uses `~/Downloads` and creates it if needed.
+A Mac may ask once whether Rapport may use the Downloads folder. If you choose
+**Don't Allow**, downloads fail. You can change the answer in **System Settings →
+Privacy & Security → Files and Folders**.
 
-macOS may ask once whether Rapport may use the Downloads folder. If you choose
-**Don't Allow**, downloads fail with a message; you can change the answer in
-**System Settings → Privacy & Security → Files and Folders**.
+If you see **Download failed**, the file could not be saved to your Downloads
+folder. Check that Rapport may use that folder and that the disk has room, then
+try again.
 
-## Connect to a remote server
+## Back up
 
-1. Choose **Workspace → Switch Server / Workspace…** or press **Cmd+Shift+S**
-   on macOS or **Ctrl+Shift+S** on Windows and Linux.
-2. Choose **Add Remote Server**. Enter an address such as
-   `https://rapport.example.org` and an optional friendly name.
-3. Choose **Save and connect** and sign in on the server's own login page.
+Choose **Workspace → Back up now…** and pick where to save the file. When it is
+done you see **Backup complete**, with the place it was saved. The file holds
+your records and uploaded files, and you can keep working while it is made.
+Backups are not encrypted, so keep them where only you can read them.
 
-Rapport remembers the active profile and saved remote servers across restarts.
-Open the switcher again to edit or remove a saved address, return to the active
-workspace, or switch back to **Local Workspace**. Switching servers does not
-copy or sync data. Rapport stops the bundled local server (and any in-flight
-database setup) when you connect to a remote server or quit, and starts it
-again when you return to **Local Workspace**.
+**This does not back up a server.** It always saves the Local Workspace, even
+while you are connected to a server, and the message does not say which one it
+saved. To back up a server, follow [Backup and
+restore](getting-started/backup.md) on the server itself.
 
-The local server also stops when the app is force quit or crashes. Only one
-copy of the app at a time can use the Local Workspace: a second one says that
-Rapport is already open. If an earlier server still holds the workspace and
-Rapport cannot be sure that it is safe to stop, it starts nothing and says what
-to do. An assistant connected with [`bin/rapport mcp`](MCP.md) does not get in
-the way, except on Windows when another Ruby program is running too: Rapport
-then cannot tell the two apart, and asks you to close the assistant's
-connection or restart the computer.
+## Move to another computer or server
 
-A saved server is refused when the app no longer accepts its address, for
-example one not written out in full (`https://127.1`). Rapport never opens it, but
-keeps it in the list with a note, so you can see which server it was and its
-name and address are not lost. Click **Edit** to correct the address, or
-**Remove** to forget it. If it was the server in use, Rapport opens on the list
-and starts nothing until you choose a server, even after you correct or remove
-the refused one.
+Make a backup as above, then restore it on the other computer with
+`bin/rapport restore <file> --force`. That needs rapport
+[from the source or in Docker](DEPLOY.md) there. See
+[Backup and restore](getting-started/backup.md#restore).
 
-If the connection check fails, Rapport shows a recovery screen with **Retry**,
-**Switch Server…**, and **Use Local Workspace** instead of a blank browser
-error page. Rapport checks TCP reachability for HTTPS and leaves certificate
-validation to the webview; for plain HTTP, it checks for an HTTP response.
+To move to the desktop app on another computer, copy the app's data instead:
+[Moving the data folder](reference/desktop-technical.md#moving-the-data-folder).
 
-## Security and storage
+## Connect to a server
 
-- **Origin-only URL validation:** Enter only the `https://` origin, including a
-  port if needed (for example, `https://rapport.example.org` or
-  `https://rapport.example.org:8443`). Credentials, paths, query strings, and
-  fragments are rejected. Plain `http://` is permitted only for `localhost`,
-  loopback (`127.0.0.1`, `[::1]`), private LAN ranges (RFC 1918
-  `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, and RFC 4193 `fc00::/7`),
-  and Tailscale (`100.64.0.0/10`, `*.ts.net`) after an explicit unencrypted
-  connection warning. Public addresses always require `https://`. Non-HTTP
-  schemes (`javascript:`, `file:`, `data:`, `ftp:`) are rejected.
-- **Strict webview navigation:** The main window allows only the bundled
-  launcher/switcher UI and the active server's exact scheme, host, and port.
-  Other `http(s)` links open in your default system browser. Links with
-  embedded credentials and non-HTTP schemes are blocked, and new-window popups
-  open externally rather than spawning unguarded webviews.
-- **Scoped desktop IPC:** Only the bundled local launcher UI can invoke desktop
-  Tauri commands (`capabilities/default.json` has `"local": true` and no
-  `"remote"` entries). Server pages — including the local Rails app — never
-  receive desktop IPC access.
-- **No password storage:** Rapport saves profile names, origin URLs, and the
-  active selection in `server-profiles.json` inside the platform Tauri app
-  config directory (created with `0600` permissions on Unix). Profiles contain
-  no passwords or API tokens; the webview uses standard per-origin session
-  cookies. Removing a profile does not sign you out — sign out first on a
-  shared computer.
+1. Choose **Workspace → Switch Server / Workspace…**, or press **Cmd+Shift+S**
+   on a Mac or **Ctrl+Shift+S** on Windows and Linux.
+2. Press **Add Remote Server**. Type the address in full, such as
+   `https://rapport.example.org`, and a name if you like. Without `https://` it
+   is refused: **Enter a valid URL starting with https://**.
+3. Press **Save and connect** and sign in on the server's own page.
+
+A server on your home or office network may have an `http://` address. For that
+you must also tick **I understand this connection is not encrypted with HTTPS.**
+
+Rapport opens on the same server next time. Use the same menu to go back to the
+**Local Workspace**, or to edit or remove a server. Switching does not copy
+records from one to the other.
+
+Update the server before the desktop apps that connect to it.
+
+### A saved server is marked and won't open
+
+In red it says **Rapport no longer accepts this address. Edit or remove it.** One
+reason is an address that is not written out in full, such as `https://127.1`.
+Press **Edit**, correct it, press **Save changes**, then **Connect**. Or press
+**Remove** to forget it. If it was the one you were using, Rapport opens on the list and waits
+until you choose a server.
+
+### Could not reach the server
+
+Press **Retry**, or choose **Switch Server…** or **Use Local Workspace**. The
+server may be off, or you may need to be on the same network.
+
+## More
+
+Where the data is kept, which addresses are allowed and how the app protects
+itself: [Desktop app: technical notes](reference/desktop-technical.md).
