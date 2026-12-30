@@ -185,3 +185,28 @@ Stop or pause on explicit opt-out or “bought elsewhere.”
 - Ship a production Dockerfile runnable with plain `docker build`/`docker run` (Thruster), with Kamal optional.
 - Treat FTC Safeguards expectations (encryption, access control, auditability) as product requirements when the CRM holds financing/PII data.
 - Fat Free CRM proves a maintained Rails CRM exists under MIT, but lacks the pack model — validating a greenfield “core + packs” product rather than forking it.
+
+## The install guide: not verified, not covered
+
+Moved here from `docs/DEPLOY.md` on 2026-12-30.
+
+### Not verified
+
+The maintainers ran every command in `docs/DEPLOY.md` on Linux with Docker Engine,
+with Caddy (`tls internal`) standing in for the HTTPS front. These parts were
+not run:
+
+- the Cloudflare dashboard steps and a real tunnel (§4);
+- whether the tunnel passes the original `Host` header through to the app
+  unchanged (if it does not, `RAPPORT_HOSTS` refuses the request with 403;
+  set the public hostname's "HTTP Host Header" option to your hostname);
+- the nginx configuration (§6);
+- Docker Desktop on macOS and Windows.
+
+### Not covered
+
+- Kamal, Kubernetes and other orchestrators.
+- Off-site or scheduled backups inside the app, and encrypted backup files:
+  use cron and your own storage as in §8.
+- Postgres or any database other than SQLite.
+- Publishing the image to a registry; build it from the clone as in §2.

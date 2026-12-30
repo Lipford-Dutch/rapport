@@ -47,8 +47,10 @@ Ruby 3.4 with `mise` or `rbenv` (the system `/usr/bin/ruby` is 2.6 and will not
 run rapport). With `mise`, enable `.ruby-version` reading once:
 `mise settings add idiomatic_version_file_enable_tools ruby`, then `mise install`.
 
+The first command asks GitHub which release is the latest and fetches that one.
+
 ```bash
-git clone https://github.com/Lipford-Dutch/rapport.git
+git clone --branch "$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/rapport/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p')" https://github.com/Lipford-Dutch/rapport.git
 cd rapport
 bin/setup      # installs gems, prepares the database, starts http://localhost:3000
 ```
@@ -67,6 +69,8 @@ also open a rapport server you run elsewhere. Download it from the
 see [docs/DESKTOP.md](docs/DESKTOP.md).
 
 ## Quick start in Docker
+
+In the same `rapport` folder, fetched as above:
 
 ```bash
 cp .env.example .env     # then set SECRET_KEY_BASE (openssl rand -hex 64) and RAPPORT_HOSTS

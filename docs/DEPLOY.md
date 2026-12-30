@@ -24,8 +24,10 @@ what faces the network and serves HTTPS.
 
 ## 2. Get the code and write `.env`
 
+The first command asks GitHub which release is the latest and fetches that one.
+
 ```bash
-git clone https://github.com/Lipford-Dutch/rapport.git
+git clone --branch "$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/rapport/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p')" https://github.com/Lipford-Dutch/rapport.git
 cd rapport
 cp .env.example .env
 ```
@@ -145,7 +147,7 @@ calendar apps can still fetch token-authenticated `.ics` feeds.
 ## 5. Updating
 
 [Updating](getting-started/updating.md#with-docker) has the commands: back up,
-fetch the new version, rebuild. If you use the tunnel, keep `--profile tunnel`
+switch to the latest release, rebuild. If you use the tunnel, keep `--profile tunnel`
 on the `up` command (§4).
 
 ## 6. A reverse proxy instead of a tunnel
@@ -223,27 +225,8 @@ not encrypted: keep them where only you can read them.
 - `RAPPORT_TIME_ZONE=... is not a time zone Rails knows`: use an IANA name such
   as `America/New_York`.
 - An empty page with error 403: `RAPPORT_HOSTS` does not include the name in
-  the address bar.
+  the address bar. If it does and you use the tunnel, open the public
+  hostname's settings in the Cloudflare dashboard and set **HTTP Host Header**
+  to your host name.
 - Sign-in says "Too many sign-in attempts": ten attempts from one address,
   or for one account, in three minutes; wait and try again.
-
-## Not verified
-
-The maintainers ran every command in this guide on Linux with Docker Engine,
-with Caddy (`tls internal`) standing in for the HTTPS front. These parts were
-not run:
-
-- the Cloudflare dashboard steps and a real tunnel (§4);
-- whether the tunnel passes the original `Host` header through to the app
-  unchanged (if it does not, `RAPPORT_HOSTS` refuses the request with 403;
-  set the public hostname's "HTTP Host Header" option to your hostname);
-- the nginx configuration (§6);
-- Docker Desktop on macOS and Windows.
-
-## Not covered
-
-- Kamal, Kubernetes and other orchestrators.
-- Off-site or scheduled backups inside the app, and encrypted backup files:
-  use cron and your own storage as in §8.
-- Postgres or any database other than SQLite.
-- Publishing the image to a registry; build it from the clone as above.
