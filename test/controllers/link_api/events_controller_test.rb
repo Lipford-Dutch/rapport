@@ -65,6 +65,7 @@ class LinkApi::EventsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a bad signature, a stale or future timestamp, a re-serialized body and a mismatched id are refused" do
+    freeze_time # One tick would bring the time 301 s ahead inside the 300 s window.
     event = cairn_event(@deal)
     body = JSON.generate(event)
 
