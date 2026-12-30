@@ -49,6 +49,10 @@ extra_css:
 plugins:
   - search
 
+# Puts the released versions in CHANGELOG.md on the Changelog page.
+hooks:
+  - docs/_hooks/changelog.py
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -75,16 +79,16 @@ validation:
 
 # Only for building the site, not a page of it. docs/design/ holds the raw
 # design assets the app copies from; docs/features/ holds build plans for the
-# people working on rapport.
+# people working on rapport. DESIGN, PLAN, RAILS and RESEARCH are for those
+# people too: they stay in the repo, and docs/index.md links to them on GitHub.
 exclude_docs: |
   requirements.txt
+  /_hooks/
   /design/
   /features/
-
-# The planning documents stay in the repo and are built, but are not in the
-# navigation: they are for the people building rapport, not for its users.
-not_in_nav: |
+  /DESIGN.md
   /PLAN.md
+  /RAILS.md
   /RESEARCH.md
 
 nav:
@@ -100,7 +104,9 @@ nav:
       - Contacts and companies: guide/contacts-and-companies.md
       - Deals and pipelines: guide/deals.md
       - Activities and the timeline: guide/activities.md
+      - Today: guide/today.md
       - Tasks: guide/tasks.md
+      - Follow-up schedules: guide/schedules.md
       - Custom fields and tags: guide/custom-fields-and-tags.md
       - Saved views and filters: guide/saved-views.md
       - Search: guide/search.md
@@ -110,6 +116,7 @@ nav:
       - CSV reference: IMPORT.md
       - Keyboard shortcuts: guide/keyboard.md
       - Members and roles: guide/members.md
+      - API tokens: guide/api-tokens.md
       - Webhooks: guide/webhooks.md
       - Connected apps: guide/connected-apps.md
   - Packs:
@@ -127,6 +134,3 @@ nav:
       - Desktop app, technical notes: reference/desktop-technical.md
       - Changelog: reference/changelog.md
       - License: reference/license.md
-  - Project:
-      - Design: DESIGN.md
-      - Rails notes: RAILS.md

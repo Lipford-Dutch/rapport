@@ -104,6 +104,8 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 
 ## Conventions & Gotchas
+- The public docs site is built from the latest published release, so a docs
+  change shows there with the next release.
 - Nothing in the build or at runtime may need a paid service.
 - No trade-specific concept goes in the core. If a feature only makes sense for
   one industry, it belongs in a pack under `packs/`; trade words never appear in `app/` or `lib/`.

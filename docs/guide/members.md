@@ -53,8 +53,11 @@ account.
 
 **Deactivate** on the **Users** page stops someone signing in and signs them
 out everywhere at once. Their records, tasks and timeline entries stay, under
-their name. **Reactivate** lets them back in. You cannot deactivate your own
-account.
+their name. You cannot deactivate your own account.
+
+It also revokes their [API tokens](api-tokens.md) for good, so scripts and
+agents that work as them stop. **Reactivate** lets the person sign in again but
+does not bring the tokens back: they make new ones.
 
 ## Signing in
 
@@ -75,7 +78,7 @@ A browser stays signed in until it has gone 30 days unused. **Your account**
 Scripts and AI agents do not use the sign-in page. On the computer rapport
 runs on they work through the [command line](../reference/command-line.md)
 and the [MCP server](../MCP.md), acting for a named member (`--as`). From
-anywhere else they use an API token a member makes under **Settings**,
+anywhere else they use an [API token](api-tokens.md) a member makes under **Settings**,
 **API & Agents**, for the [REST API](../API.md), the remote MCP endpoint or
 the command line after `bin/rapport login`, and act as that member. Whatever
 they write is recorded under the member, with the agent's name beside it.
