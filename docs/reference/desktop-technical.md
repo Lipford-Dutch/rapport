@@ -40,8 +40,10 @@ files are started on them before they are attached to the release:
 | **Linux** | Ubuntu 24.04, or another system with glibc 2.39 | a minimal Ubuntu 24.04 |
 | **Windows** | not named yet | Windows Server 2022 |
 
-The AppImage brings GTK and WebKit, and expects the graphics libraries that
-every Linux desktop has.
+The `.deb` brings in every package it needs. The AppImage cannot. It carries GTK
+and WebKit, and takes the rest from the system, where a normal desktop has it.
+On a minimal Ubuntu, install `libgtk-3-0t64`, `libgl1`, `libegl1`, `libgles2`
+and `tzdata` first.
 
 ## Where the data is
 

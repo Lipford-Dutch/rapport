@@ -16,8 +16,9 @@ case "$1" in
     program=/usr/bin/rapport-desktop
     ;;
   AppImage)
-    # It brings its own GTK and WebKit, and expects what every desktop has.
-    "${install[@]}" libgtk-3-0t64 libgl1 libegl1 tzdata > /dev/null
+    # It brings its own GTK and WebKit. These it expects of the system, as
+    # docs/reference/desktop-technical.md says.
+    "${install[@]}" libgtk-3-0t64 libgl1 libegl1 libgles2 tzdata > /dev/null
     # A container has no FUSE to mount it with.
     cp /rapport/dist/*.AppImage /tmp/Rapport.AppImage
     chmod +x /tmp/Rapport.AppImage
