@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use the desktop app's own window: questions before a change, and a download.
+"""Use the desktop app's own window: questions, a download, and signing in once.
 
 Run by .github/workflows/release-desktop.yml with a build made for it:
   cargo build --release --locked --features tauri/custom-protocol,drive
@@ -64,7 +64,10 @@ class Window:
         try:
             result = self.results.get(timeout=seconds)
         except queue.Empty:
-            raise SystemExit(f"The app gave no answer for {seconds:.0f} s at: {expression}") from None
+            # Something it started can keep its output open after it has closed.
+            code = self.app.poll()
+            how = "" if code is None else f" and has closed (exit code {code})"
+            raise SystemExit(f"The app gave no answer for {seconds:.0f} s{how} at: {expression}") from None
         if result is None:
             raise self.closed(expression)
         return json.loads(result.strip() or "null")
@@ -127,16 +130,25 @@ class Window:
             raise SystemExit(f"Asked {asked!r}, not {question!r}")
         self.wait(f"!{OPEN}.querySelector('[data-answer={answer}]').disabled")
         # A script's click goes through anything, so ask what a second press of
-        # a double click would meet: nothing in the page, or a text field.
-        under = self.js(
+        # a double click would meet: nothing in the page, or a text field. Ask
+        # all over the window too: a text field there says nothing about the rest.
+        behind, reached = self.js(
             f"(() => {{ const button = {OPEN}.querySelector('[data-answer={answer}]'); "
             "const box = button.getBoundingClientRect(); button.click(); "
-            "const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2); "
+            "const at = (x, y) => { const under = document.elementFromPoint(x, y); "
             "if (!under || under === document.documentElement) return 'nothing'; "
-            f"return under.matches({json.dumps(TEXT_FIELD)}) ? 'a text field' : under.outerHTML.slice(0, 200) }})()"
+            f"return under.matches({json.dumps(TEXT_FIELD)}) ? 'a text field' : under.outerHTML.slice(0, 200) }}; "
+            "const steps = [...Array(12).keys()].map((n) => (n + 0.5) / 12); "
+            "const all = steps.flatMap((x) => steps.map((y) => at(x * innerWidth, y * innerHeight))); "
+            "return [at(box.x + box.width / 2, box.y + box.height / 2), "
+            "all.find((under) => !['nothing', 'a text field'].includes(under))] })()"
         )
-        if under not in ("nothing", "a text field"):
-            raise SystemExit(f"A second press on {answer!r} would reach {under!r} behind the question")
+        if behind not in ("nothing", "a text field"):
+            raise SystemExit(f"A second press on {answer!r} would reach {behind!r} behind the question")
+        if reached:
+            raise SystemExit(f"A press just after {answer!r} would reach {reached!r} elsewhere in the window")
+        if behind == "a text field":
+            print(f"NOTE a text field is right behind {answer!r}: {question[:40]}", flush=True)
         self.wait(f"!{OPEN}")
         self.wait("!document.documentElement.classList.contains('just-answered')")
 
@@ -233,6 +245,14 @@ def main():
         window.answer(question, "yes")
         window.wait(f"!document.querySelector({json.dumps(remove)})")
         check("yes removes the file", runner(files) == "0")
+
+        # Not on a Mac: it does not keep cookies in the home folder made above.
+        if sys.platform != "darwin":
+            window.quit()
+            window = Window(exe, env)
+            window.open()
+            window.visit("/contacts/1")
+            check("still signed in after quitting and opening again", window.js("location.pathname") == "/contacts/1")
     finally:
         window.quit()
 
