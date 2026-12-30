@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Use the desktop app's own window: questions before a change, and a download.
+
+Run by .github/workflows/release-desktop.yml with a build made for it:
+  cargo build --release --locked --features tauri/custom-protocol,drive
+The app keeps its usual folders, so this refuses to run where Rapport was used.
+"""
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+WINDOWS = os.name == "nt"
+LOGIN = ("owner@example.test", "accept-pass-1")
+OPEN = "document.querySelector('dialog.confirm-dialog[open]')"
+
+
+def wait_for(what, check, seconds=30):
+    deadline = time.monotonic() + seconds
+    while not (result := check()):
+        if time.monotonic() > deadline:
+            raise SystemExit(f"Waited {seconds} s for {what}")
+        time.sleep(0.1)
+    return result
+
+
+class Window:
+    """The app, and the page in its window."""
+
+    def __init__(self, exe, env):
+        self.app = subprocess.Popen([exe], env=env, text=True, encoding="utf-8",
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.results = queue.Queue()
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.app.stdout:
+            if line.startswith("drive: "):
+                self.results.put(line.removeprefix("drive: "))
+            else:
+                print(line, end="", flush=True)
+
+    def js(self, expression):
+        """The value of an expression, or None if the page gives none."""
+        self.app.stdin.write(f"(() => {{ try {{ return {expression} }} catch (e) {{ return null }} }})()\n")
+        self.app.stdin.flush()
+        try:
+            result = self.results.get(timeout=20)
+        except queue.Empty:
+            raise SystemExit(f"The app stopped answering at: {expression}") from None
+        return json.loads(result.strip() or "null")
+
+    def wait(self, expression, seconds=30):
+        return wait_for(expression, lambda: self.js(expression), seconds)
+
+    def visit(self, path):
+        self.js("window.left = true")
+        self.js(f"void (location.href = {json.dumps(path)})")
+        self.wait("!window.left && document.readyState === 'complete' && !!window.Turbo")
+
+    def click(self, selector):
+        if not self.js(f"(document.querySelector({json.dumps(selector)}).click(), true)"):
+            raise SystemExit(f"Nothing to click at {selector}")
+
+    def answer(self, question, answer):
+        self.wait(f"!!{OPEN}")
+        asked = self.js(f"{OPEN}.querySelector('p').textContent")
+        if asked != question:
+            raise SystemExit(f"Asked {asked!r}, not {question!r}")
+        self.wait(f"!{OPEN}.querySelector('[data-answer={answer}]').disabled")
+        self.click(f"dialog.confirm-dialog [data-answer={answer}]")
+        self.wait(f"!{OPEN}")
+
+
+def check(what, passed):
+    print(("PASS " if passed else "FAIL ") + what, flush=True)
+    if not passed:
+        raise SystemExit(1)
+
+
+def main():
+    source = Path("desktop/src-tauri").resolve()
+    exe = source / "target/release" / ("rapport-desktop.exe" if WINDOWS else "rapport-desktop")
+    ruby = source / "resources/ruby/bin" / ("ruby.exe" if WINDOWS else "ruby")
+    rails = source / "resources/app"
+
+    env = dict(os.environ)
+    if WINDOWS:
+        support = Path(env["APPDATA"])
+        downloads = Path(env["USERPROFILE"]) / "Downloads"
+    else:
+        home = Path(env["RUNNER_TEMP"]) / "desktop-window"
+        (home / "bin").mkdir(parents=True)
+        # Stands in for the program that shows the folder.
+        shower = home / "bin" / ("open" if sys.platform == "darwin" else "xdg-open")
+        shower.write_text("#!/bin/sh\n")
+        shower.chmod(0o755)
+        env = {name: value for name, value in env.items() if not name.startswith("XDG_")}
+        # macOS asks for the second one, not HOME.
+        env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), PATH=f"{home / 'bin'}:{env['PATH']}")
+        support = home / ("Library/Application Support" if sys.platform == "darwin" else ".local/share")
+        downloads = home / "Downloads"
+    data = support / "com.lipforddutch.rapport"
+    if (data / "data").exists():
+        raise SystemExit(f"Rapport was already used here: {data}")
+
+    window = Window(exe, env)
+    try:
+        window.wait("location.hostname === '127.0.0.1' && document.readyState === 'complete'", 180)
+        rails_env = dict(
+            env, PATH=f"{ruby.parent}{os.pathsep}{env['PATH']}", RAILS_ENV="production", RAPPORT_DATA=str(data / "data"),
+            SECRET_KEY_BASE=(data / "secret_key_base").read_text().strip(),
+            BUNDLE_GEMFILE=str(rails / "Gemfile"), BUNDLE_PATH=str(rails / "vendor/bundle"),
+            BUNDLE_DEPLOYMENT="true", BUNDLE_WITHOUT="development:test",
+        )
+
+        def runner(code):
+            return subprocess.run([ruby, "bin/rails", "runner", "-"], input=code, text=True, cwd=rails,
+                                  env=rails_env, check=True, timeout=120, stdout=subprocess.PIPE).stdout.split()
+
+        runner(f"""
+            User.create!(name: "Owner", email_address: "{LOGIN[0]}", password: "{LOGIN[1]}", role: "owner")
+            Company.create!(name: "Harbor Books")
+            contact = Contact.create!(first_name: "Ada", last_name: "Example")
+            contact.files.attach(io: StringIO.new("a file"), filename: "quote.txt", content_type: "text/plain")
+        """)
+
+        window.visit("/session/new")
+        window.js(f"void (document.querySelector('[name=email_address]').value = '{LOGIN[0]}')")
+        window.js(f"void (document.querySelector('[name=password]').value = '{LOGIN[1]}')")
+        window.click("form[action='/session'] [type=submit]")
+        window.wait("location.pathname !== '/session/new' && document.readyState === 'complete'")
+
+        def archived():
+            return runner('puts Company.find_by!(name: "Harbor Books").archived?') == ["true"]
+
+        window.visit("/companies")
+        window.click("tbody input[type=checkbox]")
+        window.js("void (document.querySelector('[name=bulk_action]').value = 'archive')")
+        window.click(".bulk-bar [type=submit]")
+        window.answer("Archive 1 company? They can be restored from the Archived list.", "no")
+        check("bulk archive asks, and no changes nothing", not archived())
+
+        remove = "form[data-turbo-confirm^='Remove quote.txt'] button"
+        question = "Remove quote.txt? The file is deleted for good; only a backup can bring it back."
+        window.visit("/contacts/1")
+        window.click(remove)
+        window.answer(question, "no")
+        files = 'puts Contact.first.files.count'
+        check("removing a file asks, and no changes nothing", runner(files) == ["1"])
+
+        window.click("a[href*='/files/']")
+        saved = downloads / "quote.txt"
+        wait_for("the download", lambda: saved.exists() and saved.read_bytes() == b"a file")
+        check("a download arrives and the window still answers", window.js("location.pathname") == "/contacts/1")
+
+        window.click(remove)
+        window.answer(question, "yes")
+        window.wait(f"!document.querySelector({json.dumps(remove)})")
+        check("yes removes the file", runner(files) == ["0"])
+    finally:
+        window.app.stdin.close()  # Quits the app, which stops its server.
+        try:
+            window.app.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            window.app.kill()
+            raise SystemExit("The app did not quit") from None
+
+
+if __name__ == "__main__":
+    main()

@@ -2,6 +2,8 @@
 
 mod dialogs;
 mod downloads;
+#[cfg(feature = "drive")]
+mod drive;
 mod profiles;
 
 use dialogs::{ask_where_to_save, show_message};
@@ -1172,6 +1174,9 @@ fn main() {
                 }
                 _ => {}
             });
+
+            #[cfg(feature = "drive")]
+            drive::start(handle.clone());
 
             // With the server in use refused, the person chooses what to open.
             if let Some(profile) = startup_profile {
