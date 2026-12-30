@@ -7,6 +7,8 @@ now does something only if the same button, link or field is still there. If the
 page has changed under it by then, the second press is ignored. Half a second
 later the spot can be pressed as usual (#264). The same goes for Enter pressed
 twice or held down: it no longer also presses what has just got the focus.
+**Next** and **Previous** under a list can still be pressed quickly to turn
+several pages.
 
 ## 0.5.3 (2026-12-30)
 

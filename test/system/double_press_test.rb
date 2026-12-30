@@ -22,6 +22,7 @@ class DoublePressTest < ApplicationSystemTestCase
     "a button that asks first" => [ "/saved_views/1/edit", "#main form[data-turbo-confirm] button" ]
   }.freeze
   WIDTHS = { "wide" => [ 1400, 900 ], "390" => [ 390, 844 ] }.freeze
+  SIZES = WIDTHS.merge("tall" => [ 1400, 5000 ]).freeze
 
   setup { sign_in users(:owner) }
 
@@ -263,6 +264,98 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
+  test "the half second begins when the first press is let go: mouse" do
+    put "<button type='button'>One</button>"
+    press_in_time do
+      page.driver.browser.action(duration: 0).move_to_location(60, 60).click_and_hold.perform
+      hold_on
+      page.driver.browser.action(duration: 0).release.perform
+      put "<button type='button'>Two</button>"
+      press [ 60, 60 ], :mouse
+    end
+    assert_equal 1, pressed
+  end
+
+  test "the half second begins when the first press is let go: touch" do
+    put "<button type='button'>One</button>"
+    press_in_time do
+      touch_screen true
+      touch "touchStart", [ { x: 60, y: 60 } ]
+      hold_on
+      touch "touchEnd", []
+      put "<button type='button'>Two</button>"
+      press [ 60, 60 ], :touch
+    end
+    assert_equal 1, pressed
+  end
+
+  test "the half second begins when the first press is let go: Enter" do
+    put "<button type='button'>One</button>"
+    press_in_time do
+      page.execute_script("window.thing.focus()")
+      key "keyDown"
+      hold_on
+      key "keyUp"
+      put "<button type='button'>Two</button>"
+      page.execute_script("window.thing.focus()")
+      key "keyDown"
+      key "keyUp"
+    end
+    assert_equal 1, pressed
+  end
+
+  test "a press just after dragging from the same spot is a press" do
+    put "<p>Words</p>"
+    press_in_time do
+      page.driver.browser.action(duration: 0).move_to_location(60, 60).click_and_hold.move_to_location(140, 60).release.perform
+      put "<button type='button'>One</button>"
+      press [ 60, 60 ], :mouse
+    end
+    assert_equal 1, pressed
+  end
+
+  test "a tap just after scrolling from the same spot is a tap" do
+    open_at "390", :touch, "/contacts"
+    x, y = page.evaluate_script(<<~JS)
+      (() => {
+        const box = document.querySelector("tr[data-row-link-url]").getBoundingClientRect()
+        window.cancelled = 0
+        window.addEventListener("pointercancel", () => { window.cancelled += 1 }, true)
+        return [Math.round(box.x + 60), Math.round(box.y + box.height / 2)]
+      })()
+    JS
+    press_in_time do
+      touch "touchStart", [ { x: x, y: y } ]
+      (20..160).step(20) { |way| touch "touchMove", [ { x: x, y: y - way } ] }
+      touch "touchEnd", []
+      assert_equal 1, page.evaluate_script("window.cancelled")
+      assert_operator page.evaluate_script("scrollY"), :>, 30
+      press [ x, y ], :touch
+      assert_current_path %r{\A/contacts/\d+\z}
+    end
+  end
+
+  # In a window that holds a whole page of the list, so that the same button
+  # comes to lie at the same spot.
+  { "Next" => [ 1, 2, 3 ], "Previous" => [ 3, 2, 1 ] }.each do |name, (from, middle, to)|
+    %i[ mouse touch ].each do |kind|
+      test "#{name} pressed twice quickly turns two pages: #{kind}" do
+        170.times { |n| Contact.create!(first_name: "Page", last_name: n.to_s.rjust(3, "0"), owner: users(:owner)) }
+        open_at "tall", kind, "/contacts?page=#{from}"
+        box = find_link(name).native.rect
+        spot = [ (box.x + box.width / 2).round, (box.y + box.height / 2).round ]
+        press_in_time do
+          press spot, kind
+          assert_text "Page #{middle} of 4"
+          assert_no_selector "html[aria-busy]"
+          assert_equal name, page.evaluate_script("document.elementFromPoint(...arguments[0]).textContent", spot)
+          press spot, kind
+          assert_text "Page #{to} of 4"
+        end
+      end
+    end
+  end
+
   test "a double click selects a word, and a drag after a click selects text" do
     put "<textarea>Wordsworth</textarea>"
     press_in_time do
@@ -277,7 +370,7 @@ class DoublePressTest < ApplicationSystemTestCase
 
   private
     def open_at(width, kind, path)
-      page.driver.browser.manage.window.resize_to(*WIDTHS.fetch(width))
+      page.driver.browser.manage.window.resize_to(*SIZES.fetch(width))
       touch_screen(kind == :touch)
       visit_loaded path
     end
@@ -342,12 +435,15 @@ class DoublePressTest < ApplicationSystemTestCase
     def press_in_time
       a_moment_later
       page.execute_script(<<~JS)
-        let at = performance.now() + window.eventsAhead
-        for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => { at += 250 }, true)
-        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return at } })
+        window.at = performance.now() + window.eventsAhead
+        for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => { window.at += 250 }, true)
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return window.at } })
       JS
       yield
     end
+
+    # What is down stays down for most of a half second.
+    def hold_on = page.execute_script("window.at += 400")
 
     def press((x, y), kind)
       if kind == :touch

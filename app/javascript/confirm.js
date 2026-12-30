@@ -72,8 +72,8 @@ const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
 // Whether a press is ignored is decided once, as it begins, for all of it.
 //
 // A pointer's press belongs to the question that was open as it began, or to the
-// page if none was. If a question opened or closed since, in whatever way, the
-// pointer is still heard going up but makes no click.
+// page if none was. If a different question, or none, is open when the pointer
+// goes up, it is still heard going up but makes no click.
 //
 // Known and accepted: a press without a pointer, such as an access key's or a
 // screen reader's, counts as a new one and goes through; and with a listed text

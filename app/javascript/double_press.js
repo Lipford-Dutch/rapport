@@ -9,7 +9,10 @@
 // that is on the page. A key held down goes on pressing, so it is asked again
 // each time.
 //
-// TIME is the usual double click time of Windows and macOS. NEAR is in CSS
+// Turning pages is the exception: Next pressed twice quickly means two pages on.
+//
+// TIME is the usual double click time of Windows and macOS, counted from when
+// the last press was let go. NEAR is in CSS
 // pixels: a hand on a mouse hardly moves between two clicks, a finger does.
 // Both are less than the way from one button to the middle of the next: 44
 // pixels on a touch screen.
@@ -22,10 +25,20 @@ const MODIFIERS = ["Shift", "Control", "Alt", "Meta"]
 const BUTTONS = ["button", "submit", "reset", "image", "checkbox", "radio"]
 
 let first = null // Of a pointer: { time, x, y, things }
+let down = null // Where the pointer that is down went down: { id, x, y }
 let firstKey = null // { time, key, thing }
 
 // Whoever has typed something since is not double clicking.
 window.addEventListener("beforeinput", () => { first = null }, true)
+
+window.addEventListener("pointerup", ({ pointerId, timeStamp, clientX, clientY, pointerType }) => {
+  if (!first || pointerId !== down?.id) return
+  if (Math.hypot(clientX - down.x, clientY - down.y) > nearFor(pointerType)) first = null // Whoever drags is not double clicking.
+  else first.time = timeStamp
+}, true)
+// The browser took the press for scrolling or for a drag of its own.
+window.addEventListener("pointercancel", ({ pointerId }) => { if (pointerId === down?.id) first = null }, true)
+window.addEventListener("keyup", ({ key, timeStamp }) => { if (firstKey?.key === key) firstKey.time = timeStamp }, true)
 
 // A page loaded in full starts without this memory: shared/_press_script reads it.
 window.addEventListener("pagehide", () => {
@@ -57,11 +70,12 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
 }
 
 function isStrayPointer(event) {
-  firstKey = null
+  firstKey = down = null
   if (event.button !== 0 || !event.isPrimary) return false
 
   const { timeStamp: time, clientX: x, clientY: y } = event
-  const near = NEAR[event.pointerType] ?? NEAR.mouse
+  const near = nearFor(event.pointerType)
+  down = { id: event.pointerId, x, y }
   const thing = thingAt(event.target)
   if (first && time - first.time < TIME && Math.hypot(x - first.x, y - first.y) <= near && !first.things.some(same(thing))) {
     first.time = time // A third press is no more meant than the second.
@@ -73,15 +87,19 @@ function isStrayPointer(event) {
   return false
 }
 
+function nearFor(pointerType) {
+  return NEAR[pointerType] ?? NEAR.mouse
+}
+
 // A page redrawn has new elements: a button in it that looks the same is another.
 function same(thing) {
-  return (other) => other.control === thing.control && other.does === thing.does
+  return (other) => (other.control === thing.control && other.does === thing.does) || (thing.turns && other.turns === thing.turns)
 }
 
 function thingAt(element) {
   const found = element instanceof Element ? element.closest(CONTROL) : null
   const control = found instanceof HTMLLabelElement ? found.control || found : found
-  return { control, does: control && whatItDoes(control) }
+  return { control, does: control && whatItDoes(control), turns: control?.matches("a[rel=next], a[rel=prev]") && control.rel }
 }
 
 function whatItDoes(control) {
