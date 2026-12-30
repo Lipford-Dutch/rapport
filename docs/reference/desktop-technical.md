@@ -16,7 +16,9 @@ the app is force quit or crashes. It starts again when you return to the
 
 Only one copy of the app at a time can use the Local Workspace. If an earlier
 server still holds it and Rapport cannot be sure that it is safe to stop, it
-starts nothing and says what to do. An assistant connected with
+starts nothing and says what to do. "Could not find out" means that the system
+did not say what holds the workspace, which can also be an open copy of the
+app. An assistant connected with
 [`bin/rapport mcp`](../MCP.md) does not get in the way, except on Windows when
 another Ruby program is running too: Rapport then cannot tell the two apart,
 and asks you to close the assistant's connection or restart the computer.

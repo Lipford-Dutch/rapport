@@ -14,6 +14,10 @@ In the desktop app, **Back up now…** says that it saves your Local Workspace.
 When the app is connected to a server, it says that the server is not in the
 backup (#247).
 
+When the desktop app cannot find out what is using the Local Workspace, it says
+so. It then asks you to quit Rapport in any other window first, and to restart
+the computer only if that does not help (#250).
+
 ## 0.5.2 (2026-12-30)
 
 0.5.1 was tagged but never released; 0.5.2 has everything listed under 0.5.1

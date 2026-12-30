@@ -42,6 +42,7 @@ const LOCAL_START_TIMEOUT: Duration = Duration::from_secs(60);
 // app may use the Local Workspace and says why not.
 const WORKSPACE_HELD: i32 = 75;
 const WORKSPACE_IN_USE: i32 = 76;
+const WORKSPACE_UNSURE: i32 = 77;
 // The same sentence as Rapport::ServerLock::IN_USE.
 const WORKSPACE_IN_USE_MESSAGE: &str = "Rapport is already open with this workspace. Use that window, or quit it and then try again here.";
 
@@ -848,7 +849,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
             let _ = errors.read_to_string(&mut said);
         }
         return Err(match status.code() {
-            Some(WORKSPACE_HELD | WORKSPACE_IN_USE) => said.trim().to_string(),
+            Some(WORKSPACE_HELD | WORKSPACE_IN_USE | WORKSPACE_UNSURE) => said.trim().to_string(),
             _ => format!("Could not check whether this workspace is in use ({status}). Press Retry. {}", said.trim()),
         });
     }
