@@ -124,6 +124,7 @@ nav:
       - Link v1: reference/link-v1.md
   - Reference:
       - Settings: reference/settings.md
+      - Desktop app, technical notes: reference/desktop-technical.md
       - Changelog: reference/changelog.md
       - License: reference/license.md
   - Project:
