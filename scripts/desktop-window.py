@@ -49,15 +49,40 @@ class Window:
 
     def js(self, expression, seconds=20):
         """The value of an expression, or None if the page gives none."""
-        self.app.stdin.write(f"(() => {{ try {{ return {expression} }} catch (e) {{ return null }} }})()\n")
-        self.app.stdin.flush()
+        try:
+            self.app.stdin.write(f"(() => {{ try {{ return {expression} }} catch (e) {{ return null }} }})()\n")
+            self.app.stdin.flush()
+        except OSError:
+            raise self.closed(expression) from None
         try:
             result = self.results.get(timeout=seconds)
         except queue.Empty:
             raise SystemExit(f"The app gave no answer for {seconds:.0f} s at: {expression}") from None
         if result is None:
-            raise SystemExit(f"The app closed at: {expression}")
+            raise self.closed(expression)
         return json.loads(result.strip() or "null")
+
+    def closed(self, expression):
+        try:
+            how = f"exit code {self.app.wait(timeout=5)}"
+        except subprocess.TimeoutExpired:
+            how = "but it is still running"
+        return SystemExit(f"The app closed ({how}) at: {expression}")
+
+    def quit(self):
+        """Quits the app, which stops its server. Says so if it would not."""
+        wrong = sys.exc_info()[1]  # What the test is already failing with.
+        try:
+            self.app.stdin.close()
+        except OSError:
+            pass  # It has closed already.
+        try:
+            self.app.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.app.kill()
+            if not wrong:
+                raise SystemExit("The app did not quit") from None
+            print("The app did not quit either", flush=True)
 
     def wait(self, expression, seconds=30):
         return wait_for(expression, lambda: self.js(expression), seconds)
@@ -115,6 +140,8 @@ def check(what, passed):
 
 
 def main():
+    # Windows prints in a narrow character set, and stops at any other character.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     source = Path("desktop/src-tauri").resolve()
     if len(sys.argv) > 1:
         exe = Path(sys.argv[1]).resolve() / "Contents/MacOS/rapport-desktop"
@@ -199,12 +226,7 @@ def main():
         window.wait(f"!document.querySelector({json.dumps(remove)})")
         check("yes removes the file", runner(files) == "0")
     finally:
-        window.app.stdin.close()  # Quits the app, which stops its server.
-        try:
-            window.app.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            window.app.kill()
-            raise SystemExit("The app did not quit") from None
+        window.quit()
 
 
 if __name__ == "__main__":
