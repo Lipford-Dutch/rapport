@@ -1,6 +1,6 @@
 [package]
 name = "rapport-desktop"
-version = "0.5.1"
+version = "0.5.2"
 description = "Rapport — Self-hosted CRM Desktop App"
 authors = ["Lipford-Dutch"]
 license = "MIT"
