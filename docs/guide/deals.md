@@ -134,7 +134,7 @@ the deal was made if it has none; stage moves and other system entries do not
 reset it. Once a deal has gone longer than its stage allows, the board card,
 the deals list and the deal's page show **Idle · 12d** in amber; at twice the
 limit it turns red, **Rotting · 24d**. Logging an activity on the deal clears
-it. Won, lost and archived deals never rot. [Today](tasks.md#today) lists every
+it. Won, lost and archived deals never rot. [Today](today.md) lists every
 rotting deal.
 
 ## Changing a pipeline's stages
