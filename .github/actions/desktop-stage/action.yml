@@ -165,4 +165,11 @@ runs:
         ruby bin\rails assets:precompile
         if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
+
+        # Gems built ahead of time bring one library for each Ruby, in folders
+        # such as lib\sqlite3\3.3. Only the one for this Ruby can be loaded.
+        $abi = ruby -e "print RUBY_VERSION[/\d+\.\d+/]"
+        Get-ChildItem "vendor\bundle" -Recurse -File -Filter "*.so" |
+          Where-Object { $_.Directory.Name -match '^\d+\.\d+$' -and $_.Directory.Name -ne $abi } |
+          ForEach-Object { Write-Host "Not for Ruby ${abi}: $($_.FullName)"; Remove-Item -Force $_.FullName }
         Pop-Location
