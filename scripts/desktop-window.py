@@ -33,6 +33,7 @@ class Window:
     """The app, and the page in its window."""
 
     def __init__(self, exe, env):
+        self.began = time.monotonic()
         self.app = subprocess.Popen([exe], env=env, text=True, encoding="utf-8",
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.results = queue.Queue()
@@ -44,19 +45,39 @@ class Window:
                 self.results.put(line.removeprefix("drive: "))
             else:
                 print(line, end="", flush=True)
+        self.results.put(None)
 
-    def js(self, expression):
+    def js(self, expression, seconds=20):
         """The value of an expression, or None if the page gives none."""
         self.app.stdin.write(f"(() => {{ try {{ return {expression} }} catch (e) {{ return null }} }})()\n")
         self.app.stdin.flush()
         try:
-            result = self.results.get(timeout=20)
+            result = self.results.get(timeout=seconds)
         except queue.Empty:
-            raise SystemExit(f"The app stopped answering at: {expression}") from None
+            raise SystemExit(f"The app gave no answer for {seconds:.0f} s at: {expression}") from None
+        if result is None:
+            raise SystemExit(f"The app closed at: {expression}")
         return json.loads(result.strip() or "null")
 
     def wait(self, expression, seconds=30):
         return wait_for(expression, lambda: self.js(expression), seconds)
+
+    def open(self, seconds=180):
+        """Waits for the workspace, and prints when each step of the start showed.
+
+        The first answer comes only once there is a window. That can take long on
+        a new Windows machine, so the whole start shares one limit.
+        """
+        shown = None
+        while (left := self.began + seconds - time.monotonic()) > 0:
+            page = self.js("[location.hostname, document.readyState, document.body.innerText]", left)
+            if page and page != shown:
+                host, ready, text = shown = page
+                print(f"{time.monotonic() - self.began:6.1f} s  {host} {ready}: {' '.join(text.split())[:90]}", flush=True)
+                if host == "127.0.0.1" and ready == "complete":
+                    return
+            time.sleep(0.1)
+        raise SystemExit(f"Waited {seconds} s for the workspace to open")
 
     def visit(self, path):
         self.js("window.left = true")
@@ -124,7 +145,7 @@ def main():
 
     window = Window(exe, env)
     try:
-        window.wait("location.hostname === '127.0.0.1' && document.readyState === 'complete'", 180)
+        window.open()
         rails_env = dict(
             env, PATH=f"{ruby.parent}{os.pathsep}{env['PATH']}", RAILS_ENV="production", RAPPORT_DATA=str(data / "data"),
             SECRET_KEY_BASE=(data / "secret_key_base").read_text().strip(),

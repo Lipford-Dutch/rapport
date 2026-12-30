@@ -10,6 +10,10 @@ A finger resting on a question no longer presses what is behind it when the
 question closes. A finger that was already down when a question opens does not
 answer it.
 
+In the desktop app, **Back up now…** says that it saves your Local Workspace.
+When the app is connected to a server, it says that the server is not in the
+backup (#247).
+
 ## 0.5.2 (2026-12-30)
 
 0.5.1 was tagged but never released; 0.5.2 has everything listed under 0.5.1
