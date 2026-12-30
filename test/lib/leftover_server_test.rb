@@ -1,0 +1,301 @@
+require "test_helper"
+require "rapport/leftover_server"
+require "net/http"
+
+# Real processes: Puma with config/puma.rb, started by a stand-in for the app.
+class LeftoverServerTest < ActiveSupport::TestCase
+  APP = <<~'RUBY'
+    options = { pgroup: true, %i[out err] => ENV["LOG"] }
+    options[:in], keep = IO.pipe if ENV["RAPPORT_STOP_WITH_APP"]
+    File.write(ENV["PID"], spawn(*ARGV, **options))
+    sleep
+  RUBY
+  # A job worker: forked from Puma, so it inherits the lock, and slow to stop.
+  RACKUP = <<~'RUBY'
+    File.write(ENV["WORKER"], fork { trap(:TERM, "IGNORE"); trap(:INT, "IGNORE"); sleep })
+    run ->(_env) { [ 200, {}, [ "up" ] ] }
+  RUBY
+
+  setup do
+    @dir = Dir.mktmpdir
+    @data = File.join(File.realpath(@dir), "data")
+    Dir.mkdir(@data)
+    @started = []
+  end
+
+  teardown do
+    @started.each do |pid|
+      Process.kill(:KILL, pid)
+    rescue Errno::ESRCH
+      nil
+    end
+    FileUtils.remove_entry(@dir)
+  end
+
+  test "a server stops by itself when its app is killed" do
+    app, server = start_server(pipe: true)
+    Process.kill(:KILL, read_pid("worker"))
+    kill_app(app)
+    wait_until("the server to stop") { !alive?(server) }
+    assert_not Rapport::ServerLock.held?(@data)
+  end
+
+  test "a server left by 0.5.0 is stopped with its workers when its app is gone" do
+    app, server = start_server
+    kill_app(app)
+    worker = read_pid("worker")
+    assert alive?(server) && alive?(worker)
+
+    assert_equal :clear, leftover(patience: 1).clear
+    assert_not alive?(server)
+    assert_not alive?(worker)
+    assert_not Rapport::ServerLock.held?(@data)
+  end
+
+  test "a server whose app still runs is left alone" do
+    _app, server = start_server
+    assert_equal :in_use, leftover.clear
+    assert alive?(server)
+    assert_equal "up", Net::HTTP.get(URI("http://127.0.0.1:#{@port}/"))
+  end
+
+  test "a server that is not the app's own is left alone" do
+    app, server = start_server
+    kill_app(app)
+    assert_equal :held, Rapport::LeftoverServer.new(@data, patience: 0).clear
+    assert alive?(server)
+  end
+
+  test "a number that now belongs to another program stops nothing" do
+    other = start(RbConfig.ruby, "-e", "sleep")
+    holder = hold_lock
+    File.write(lock, "#{other}\tthe web server\n#{holder}\tthe web server\n")
+    assert_equal :held, leftover(patience: 0).clear
+    assert alive?(other) && alive?(holder)
+  end
+
+  test "a server that started after the lock was written is left alone" do
+    app, server = start_server
+    kill_app(app)
+    File.utime(Time.now, Time.now - 60, lock)
+    assert_equal :held, leftover(patience: 0).clear
+    assert alive?(server)
+  end
+
+  test "an MCP server on the folder does not stop the app from starting" do
+    mcp = start_mcp
+    assert_equal :clear, leftover(patience: 0).clear
+    assert alive?(mcp)
+  end
+
+  test "a leftover server is stopped and an MCP server beside it is not" do
+    app, server = start_server
+    mcp = start_mcp
+    kill_app(app)
+    assert_equal :clear, leftover(patience: 1).clear
+    assert_not alive?(server)
+    assert_equal({}, ask_mcp("ping"))
+    assert alive?(mcp)
+  end
+
+  test "a process that only claims to be an MCP server keeps the folder held" do
+    holder = hold_lock
+    File.write(lock, "#{holder}\tbin/rapport mcp\n")
+    assert_equal :held, leftover(patience: 0).clear
+  end
+
+  test "on Windows only MCP servers make a held folder clear" do
+    hold_lock
+    mcp = %(12\t"C:\\Ruby\\bin\\ruby.exe" "C:\\rapport\\bin\\rapport" mcp --read-only\n)
+    checker = leftover(patience: 0)
+    checker.define_singleton_method(:windows?) { true }
+    {
+      mcp => :clear,
+      "#{mcp}34\truby.exe -C config/puma.rb\n" => :held,
+      "#{mcp}34\t\n" => :held,
+      %(34\truby.exe -C "C:\\rapport mcp \\config\\puma.rb"\n) => :held,
+      "" => :held
+    }.each do |rubies, expected|
+      checker.define_singleton_method(:run) { |command, *| command.end_with?("powershell.exe") ? rubies : "" }
+      assert_equal expected, checker.clear, rubies
+    end
+  end
+
+  test "without a way to ask the system nothing is stopped" do
+    app, server = start_server
+    kill_app(app)
+    checker = leftover(patience: 0)
+    checker.define_singleton_method(:run) { |*| "" }
+    assert_equal :held, checker.clear
+    assert alive?(server)
+  end
+
+  test "of two apps opened at the same moment one gets a server" do
+    both = <<~RUBY
+      require "./lib/rapport/leftover_server"
+      result = Rapport::LeftoverServer.new(program: %r{#{Regexp.escape(File.realpath(RbConfig.ruby))}}).clear
+      exit!({ in_use: 76, held: 75 }[result]) unless result == :clear
+      exec(*ARGV)
+    RUBY
+    10.times do |round|
+      outcomes = Array.new(2) do
+        env, command = server_command(pipe: true)
+        input, keep = IO.pipe
+        log = File.join(@dir, "log#{keep.fileno}")
+        pid = spawn(env, RbConfig.ruby, "-e", both, *command, in: input, %i[out err] => log)
+        input.close
+        @started << pid
+        { pid: pid, port: @port, keep: keep, log: log }
+      end
+      wait_until("one server and one refusal") do
+        outcomes.each { |o| o[:status] ||= Process.wait2(o[:pid], Process::WNOHANG)&.last }
+        outcomes.one? { |o| o[:status] } && outcomes.one? { |o| !o[:status] && answers?(o[:port]) }
+      end
+      refused, winner = outcomes.partition { |o| o[:status] }.map(&:first)
+      assert_equal Rapport::ServerLock::IN_USE_STATUS, refused[:status].exitstatus, "round #{round}"
+      assert_equal [ winner[:pid] ], File.readlines(lock).map(&:to_i) & outcomes.map { |o| o[:pid] }
+      outcomes.each { |o| o[:keep].close }
+      Process.kill(:KILL, read_pid("worker"))
+      Process.wait(winner[:pid])
+    end
+  end
+
+  test "the command says in one sentence why the app may not start" do
+    check = -> { Open3.capture3({ "RAPPORT_DATA" => @data }, RbConfig.ruby, "lib/rapport/leftover_server.rb") }
+    output, errors, status = check.call
+    assert_equal [ "", "", 0 ], [ output, errors, status.exitstatus ]
+
+    # Nothing named in the lock holds it, so the command waits, then refuses.
+    hold_lock
+    says = File.join(@dir, "says")
+    env = { "RAPPORT_DATA" => @data, "GOC_STEP_SAYS" => says }
+    script = [ RbConfig.ruby, "-r./lib/rapport/leftover_server", "-e", <<~RUBY ]
+      Rapport::LeftoverServer.prepend(Module.new { def initialize(*) = super(patience: 0) })
+      Rapport::LeftoverServer.run!
+      print "went on"
+    RUBY
+    Dir.mktmpdir do |free|
+      output, errors, status = Open3.capture3(env.merge("RAPPORT_DATA" => free), *script)
+      assert_equal [ "went on", "", 0 ], [ output, errors, status.exitstatus ]
+      assert_not File.exist?(says)
+    end
+    # The shell opens the empty file first and reads the sentence through it.
+    File.write(says, "")
+    File.open(says) do |shell|
+      [ says, nil, "", File.join(@dir, "no", "folder") ].each do |path|
+        output, errors, status = Open3.capture3(env.merge("GOC_STEP_SAYS" => path), *script)
+        assert_equal [ "", "#{Rapport::LeftoverServer::HELD}\n", 75 ], [ output, errors, status.exitstatus ]
+      end
+      assert_equal Rapport::LeftoverServer::HELD, shell.read
+    end
+    [ Rapport::LeftoverServer::HELD, Rapport::LeftoverServer::HELD_ON_WINDOWS, Rapport::ServerLock::IN_USE ].each do |sentence|
+      assert_match(/\A[^[:cntrl:]]{1,300}\z/, sentence)
+    end
+
+    in_use = Class.new(Rapport::LeftoverServer) { def clear = :in_use }
+    assert_equal [ 76, "Rapport is already open with this workspace. Use that window, or quit it and then try again here." ],
+      in_use.check
+  end
+
+  test "a server that starts while another app checks the folder still takes the lock" do
+    code = "f = File.open(ARGV[0], 'a'); f.flock(File::LOCK_EX); File.write(ARGV[1], ''); sleep 0.4"
+    ready = File.join(@dir, "ready")
+    start(RbConfig.ruby, "-e", code, lock, ready)
+    wait_until("the check") { File.exist?(ready) }
+    start_server
+    assert_equal [ read_pid("server") ], File.readlines(lock).map(&:to_i)
+  end
+
+  test "a free folder is clear" do
+    assert_equal :clear, leftover(patience: 0).clear
+  end
+
+  private
+    def leftover(patience: 10)
+      program = /\A#{Regexp.escape(File.realpath(RbConfig.ruby))}\z/
+      Rapport::LeftoverServer.new(@data, program: program, patience: patience)
+    end
+
+    def lock = File.join(@data, "server.lock")
+
+    def start(*command)
+      spawn(*command).tap { |pid| @started << pid; Process.detach(pid) }
+    end
+
+    def server_command(pipe:)
+      @port = Addrinfo.tcp("127.0.0.1", 0).bind { |socket| socket.local_address.ip_port }
+      rackup = File.join(@dir, "config.ru")
+      File.write(rackup, RACKUP)
+      env = {
+        "RAPPORT_DATA" => @data, "RAPPORT_STOP_WITH_APP" => pipe ? "1" : nil, "SOLID_QUEUE_IN_PUMA" => nil,
+        "PIDFILE" => nil, "PORT" => nil, "LOG" => File.join(@dir, "log"),
+        "PID" => File.join(@dir, "server"), "WORKER" => File.join(@dir, "worker")
+      }
+      [ env, [ RbConfig.ruby, "-rbundler/setup", "-e",
+        "load Gem.bin_path('puma', 'puma')", "--", "-C", "config/puma.rb", "-b", "tcp://127.0.0.1:#{@port}",
+        "-e", "production", rackup ] ]
+    end
+
+    def start_server(pipe: false)
+      env, command = server_command(pipe: pipe)
+      app = start(env, RbConfig.ruby, "-e", APP, *command)
+      wait_until("the server to start") { File.size?(lock) && answers? }
+      @started << read_pid("server") << read_pid("worker")
+      [ app, read_pid("server") ]
+    end
+
+    # The real command, on its own database in the same folder.
+    def start_mcp
+      env = { "RAPPORT_DATA" => @data, "RAILS_ENV" => "test", "RAPPORT_LOCAL" => "1" }
+      assert system(env, RbConfig.ruby, "bin/rails", "db:prepare", out: File::NULL, err: File::NULL)
+      input, @to_mcp = IO.pipe
+      @from_mcp, output = IO.pipe
+      pid = spawn(env, "bin/rapport", "mcp", in: input, out: output, err: File.join(@dir, "log"))
+      @started << pid
+      Process.detach(pid)
+      [ input, output ].each(&:close)
+      assert ask_mcp("initialize", protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" })
+      pid
+    end
+
+    def ask_mcp(method, **params)
+      @to_mcp.puts({ jsonrpc: "2.0", id: 1, method: method, params: params }.to_json)
+      assert @from_mcp.wait_readable(30), File.read(File.join(@dir, "log"))
+      JSON.parse(@from_mcp.gets)["result"]
+    end
+
+    def kill_app(pid)
+      Process.kill(:KILL, pid)
+      wait_until("the app to end") { !alive?(pid) }
+    end
+
+    def hold_lock
+      ready = File.join(@dir, "ready")
+      code = "f = File.open(ARGV[0], 'a'); f.flock(File::LOCK_SH); File.write(ARGV[1], ''); sleep"
+      start(RbConfig.ruby, "-e", code, lock, ready).tap { wait_until("the lock") { File.exist?(ready) } }
+    end
+
+    def read_pid(name) = File.read(File.join(@dir, name)).to_i
+
+    def answers?(port = @port)
+      Net::HTTP.get(URI("http://127.0.0.1:#{port}/")) == "up"
+    rescue SystemCallError, EOFError
+      false
+    end
+
+    # A killed orphan can stay as a zombie until something collects it.
+    def alive?(pid)
+      state = IO.popen([ "ps", "-o", "stat=", "-p", pid.to_s ], &:read).strip
+      !state.empty? && !state.start_with?("Z")
+    end
+
+    def wait_until(what, seconds: 20)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+      until yield
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+          flunk "Waited for #{what}\n#{Dir.glob(File.join(@dir, "log*")).map { |log| File.read(log) }.join("\n")}"
+        end
+        sleep 0.05
+      end
+    end
+end

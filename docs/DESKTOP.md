@@ -66,8 +66,15 @@ directory (with `0600` permissions on Unix).
 
 ## Downloads and CSV exports
 
-CSV exports and attached file downloads from the webview open the system save
-dialog so you can choose where to save the file.
+CSV exports and attached files go straight to your Downloads folder, and the
+folder then opens to show the file (on macOS and Windows with the file
+selected). Nothing is overwritten: if the name is taken, the new file gets a
+number, such as `contacts (1).csv`. On a Linux desktop that names no Downloads
+folder, Rapport uses `~/Downloads` and creates it if needed.
+
+macOS may ask once whether Rapport may use the Downloads folder. If you choose
+**Don't Allow**, downloads fail with a message; you can change the answer in
+**System Settings → Privacy & Security → Files and Folders**.
 
 ## Connect to a remote server
 
@@ -83,6 +90,15 @@ workspace, or switch back to **Local Workspace**. Switching servers does not
 copy or sync data. Rapport stops the bundled local server (and any in-flight
 database setup) when you connect to a remote server or quit, and starts it
 again when you return to **Local Workspace**.
+
+The local server also stops when the app is force quit or crashes. Only one
+copy of the app at a time can use the Local Workspace: a second one says that
+Rapport is already open. If an earlier server still holds the workspace and
+Rapport cannot be sure that it is safe to stop, it starts nothing and says what
+to do. An assistant connected with [`bin/rapport mcp`](MCP.md) does not get in
+the way, except on Windows when another Ruby program is running too: Rapport
+then cannot tell the two apart, and asks you to close the assistant's
+connection or restart the computer.
 
 A saved server is refused when the app no longer accepts its address, for
 example one not written out in full (`https://127.1`). Rapport never opens it, but

@@ -1,6 +1,8 @@
 """Start the bundled Local Workspace as desktop/src-tauri/src/main.rs does."""
 
+import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -104,7 +106,7 @@ def running_server(command, app, env):
 
 
 def smoke(resources, tmp):
-    # Puma creates tmp/restart.txt. Keep all test writes out of the installer.
+    # Keep all test writes out of the installer.
     app = shutil.copytree(resources / "app", tmp / "app")
     windows = os.name == "nt"
     ruby = resources / "ruby/bin" / ("ruby.exe" if windows else "ruby")
@@ -129,7 +131,9 @@ def smoke(resources, tmp):
     )
     if windows:
         root = os.environ["SYSTEMROOT"]
-        env.update(SYSTEMROOT=root, USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
+        env.update(USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
+        # With only these, PowerShell needs 20 s to list the processes, not 0.3 s.
+        env = {name: value for name, value in os.environ.items() if not re.search("RUBY|GEM|BUNDLE", name)} | env
 
     def runner(code):
         subprocess.run([*interpreter, "bin/rails", "runner", "-"], input=code, text=True,
@@ -141,6 +145,15 @@ def smoke(resources, tmp):
         "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
         "--pidfile", env["PIDFILE"],
     ]
+    # sandbox-exec becomes the server, so the shipped Ruby is what runs.
+    server = [ruby, *command[len(interpreter):]]
+    for pipe in (True, False):
+        killed_app(server, app, env, pipe)
+        # With an assistant connected the outcome is the same, on Windows too:
+        # a server left there is never taken for the assistant's.
+        with mcp_server(ruby, app, env):
+            killed_app(server, app, env, pipe)
+
     if windows:
         (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
         with running_server(command, app, env):
@@ -162,6 +175,74 @@ def smoke(resources, tmp):
                 end
                 puts "Interrupted job finished after restart"
             """)
+
+
+# Stands in for the desktop app: starts the server, then waits to be killed.
+APP = """
+import subprocess, sys, time
+pipe = subprocess.PIPE if sys.argv[1] == "pipe" else subprocess.DEVNULL
+server = subprocess.Popen(sys.argv[2:], stdin=pipe)
+time.sleep(600)
+"""
+
+
+def answers(port):
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+@contextmanager
+def mcp_server(ruby, app, env):
+    """A real assistant connection, which must go on answering."""
+    env = dict(env, RAPPORT_LOCAL="1")
+    del env["RAILS_LOG_TO_STDOUT"]  # Its standard output is the protocol.
+    server = subprocess.Popen([ruby, "bin/rapport", "mcp"], cwd=app, env=env, text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def ask(method, **params):
+        server.stdin.write(json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)) + "\n")
+        server.stdin.flush()
+        if "result" not in json.loads(server.stdout.readline()):
+            raise SystemExit("The MCP server did not answer")
+
+    try:
+        ask("initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="smoke", version="1"))
+        yield
+        ask("ping")
+    finally:
+        server.kill()
+        server.wait(timeout=10)
+
+
+def killed_app(command, app, env, pipe):
+    """Kill the app the hard way, then check the workspace as a new start does."""
+    port = int(env["PORT"])
+    env = dict(env, SOLID_QUEUE_IN_PUMA="1")
+    if pipe:
+        env["RAPPORT_STOP_WITH_APP"] = "1"
+    parent = subprocess.Popen([sys.executable, "-c", APP, "pipe" if pipe else "none", *map(str, command)],
+                              cwd=app, env=env)
+    try:
+        wait_for_health(parent, port)
+        check = [command[0], "lib/rapport/leftover_server.rb"]
+        if os.name != "nt":
+            code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
+            if code != 76 or not answers(port):
+                raise SystemExit(f"A server whose app is open was not left alone (exit {code})")
+    finally:
+        parent.kill()
+        parent.wait(timeout=10)
+    code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
+    # Windows cannot show that a server without the pipe is safe to stop.
+    held = os.name == "nt" and not pipe
+    if (code, answers(port)) != ((75, True) if held else (0, False)):
+        raise SystemExit(f"After a killed app (pipe={pipe}): exit {code}, server answers: {answers(port)}")
+    print(f"App killed (pipe={pipe}): " + ("left alone, start refused" if held else "server gone"), flush=True)
+    if held:
+        os.kill(int(Path(env["PIDFILE"]).read_text()), signal.SIGTERM)
 
 
 if __name__ == "__main__":

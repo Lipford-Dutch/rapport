@@ -137,6 +137,19 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_no_selector "body[data-leaving]", visible: :all
   end
 
+  # Runs the block (a click that asks first), checks the exact question and
+  # presses the answer. The document is searched, so it works inside `within`.
+  def answer_question(question, with:)
+    yield
+    dialog = page.document.find("dialog.confirm-dialog")
+    assert_equal question, dialog.find(".confirm-dialog__question").text
+    dialog.click_button with
+    page.document.assert_no_selector "dialog.confirm-dialog"
+  end
+
+  def say_yes(question, &) = answer_question(question, with: "OK", &)
+  def say_no(question, &) = answer_question(question, with: "Cancel", &)
+
   # Opens a saved view from the list's Views menu.
   def open_saved_view(name)
     find(".view-switcher__menu > summary").click

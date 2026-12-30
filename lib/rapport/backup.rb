@@ -14,6 +14,8 @@ module Rapport
     class Invalid < StandardError; end
     # Exit 1: a valid request this command will not carry out as asked.
     class Refused < StandardError; end
+    # The folder for the backup cannot be written to; the message stands alone.
+    class NotWritable < Refused; end
     # Exit 3: the file named does not exist.
     class NotFound < StandardError; end
 

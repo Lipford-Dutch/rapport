@@ -49,17 +49,16 @@ export default class extends Controller {
     })
   }
 
-  confirm(event) {
+  // Turbo asks the question before it sends the form.
+  submit(event) {
     const picked = this.pickedRows().length
-    if (picked === 0) {
-      event.preventDefault()
-      return
-    }
-    if (this.actionTarget.value !== "archive") return
+    if (picked === 0) event.preventDefault()
 
     const noun = picked === 1 ? this.singularValue : this.pluralValue
-    if (!window.confirm(`Archive ${picked} ${noun}? They can be restored from the Archived list.`)) {
-      event.preventDefault()
+    if (this.actionTarget.value === "archive") {
+      this.barTarget.dataset.turboConfirm = `Archive ${picked} ${noun}? They can be restored from the Archived list.`
+    } else {
+      delete this.barTarget.dataset.turboConfirm
     }
   }
 

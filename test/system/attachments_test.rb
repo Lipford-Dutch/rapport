@@ -47,7 +47,7 @@ class AttachmentsTest < ApplicationSystemTestCase
     assert_selector ".page-heading img.avatar__image"
 
     find(".avatar-uploader summary").click
-    accept_confirm { click_button "Remove photo" }
+    say_yes("Remove this photo? The image is deleted for good; only a backup can bring it back.") { click_button "Remove photo" }
     assert_text "Photo removed."
     assert_selector ".page-heading .avatar", text: "JE"
     assert_no_selector ".page-heading img.avatar__image"
@@ -65,7 +65,7 @@ class AttachmentsTest < ApplicationSystemTestCase
     assert_selector ".file-list__name", text: "photo.webp"
     assert_selector "a[href^='/deals/#{deal.id}/files/']", text: "Download", count: 2
 
-    accept_confirm { click_button "Remove welcome.txt" }
+    say_yes("Remove welcome.txt? The file is deleted for good; only a backup can bring it back.") { click_button "Remove welcome.txt" }
     assert_text "Removed welcome.txt."
     assert_no_selector ".file-list__name", text: "welcome.txt"
     assert_selector ".file-list__name", text: "photo.webp"

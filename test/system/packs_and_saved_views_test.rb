@@ -119,7 +119,9 @@ class PacksAndSavedViewsTest < ApplicationSystemTestCase
     row = find(".sidebar-view", text: "High value (copy)")
     row.hover
     row.find("summary[aria-label='Actions for High value (copy)']").click
-    accept_confirm { within(row) { click_button "Delete" } }
+    say_yes("Delete the view High value (copy)? No records are deleted. This cannot be undone.") do
+      within(row) { click_button "Delete" }
+    end
     assert_text "Deleted the view High value (copy)."
     assert_no_selector ".sidebar-view", text: "High value (copy)"
   ensure

@@ -31,13 +31,20 @@ threads threads_count, threads_count
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
 port ENV.fetch("PORT", 3000)
 
-# Allow puma to be restarted by `bin/rails restart` command.
-plugin :tmp_restart
+# Allow puma to be restarted by `bin/rails restart` command. Not in the desktop
+# app: the plugin writes tmp/restart.txt, and a signed app must not change.
+plugin :tmp_restart unless ENV["RAPPORT_STOP_WITH_APP"]
 
 # Windows Ruby cannot fork a supervisor. Run the queue in threads there.
 if ENV["SOLID_QUEUE_IN_PUMA"]
   plugin :solid_queue
   solid_queue_mode Process.respond_to?(:fork) ? :fork : :async
+end
+
+# The desktop app's server ends with the app (lib/puma/plugin/stop_with_app.rb).
+if ENV["RAPPORT_STOP_WITH_APP"]
+  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+  plugin :stop_with_app
 end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
@@ -48,4 +55,5 @@ pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
 # bin/rapport restore refuses while this server runs against the same data.
 require_relative "../lib/rapport/data_dir"
 require_relative "../lib/rapport/server_lock"
+Rapport::ServerLock.only_app_server! if ENV["RAPPORT_STOP_WITH_APP"]
 Rapport::ServerLock.acquire!

@@ -14,19 +14,29 @@ class PumaConfigurationTest < ActiveSupport::TestCase
     assert_equal "off", queue_mode(fork: false, enabled: false)
   end
 
+  test "only the desktop app's server leaves out the restart file" do
+    assert_equal "true", puma("print $LOADED_FEATURES.any?(/tmp_restart/)")
+    assert_equal "false", puma("print $LOADED_FEATURES.any?(/tmp_restart/)", { "RAPPORT_STOP_WITH_APP" => "1" })
+  end
+
   private
-    # Isolate Puma's data-folder lock and the simulated Ruby platform.
     def queue_mode(fork:, enabled: true)
+      puma("print config.options[:solid_queue_mode] || :off", { "SOLID_QUEUE_IN_PUMA" => enabled ? "1" : nil }, before: <<~RUBY)
+        Process.define_singleton_method(:fork) {} if #{fork}
+        Process.singleton_class.undef_method(:fork) if !#{fork} && Process.respond_to?(:fork)
+      RUBY
+    end
+
+    # Isolate Puma's data-folder lock and the simulated Ruby platform.
+    def puma(code, env = {}, before: "")
       Dir.mktmpdir do |dir|
-        env = { "RAPPORT_DATA" => dir, "SOLID_QUEUE_IN_PUMA" => enabled ? "1" : nil }
-        output, errors, status = Open3.capture3(env, RbConfig.ruby, "-rbundler/setup", "-e", <<~RUBY)
+        output, errors, status = Open3.capture3(env.merge("RAPPORT_DATA" => dir), RbConfig.ruby, "-rbundler/setup", "-e", <<~RUBY)
           require "puma"
           require "puma/configuration"
-          Process.define_singleton_method(:fork) {} if #{fork}
-          Process.singleton_class.undef_method(:fork) if !#{fork} && Process.respond_to?(:fork)
+          #{before}
           config = Puma::Configuration.new({}, { config_files: ["config/puma.rb"] }, ENV.to_h)
           config.clamp
-          print config.options[:solid_queue_mode] || :off
+          #{code}
         RUBY
         assert status.success?, errors
         output

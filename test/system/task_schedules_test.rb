@@ -41,7 +41,7 @@ class TaskSchedulesTest < ApplicationSystemTestCase
     assert_selector ".template-preview", text: "Introduction email"
     go_back
 
-    accept_confirm do
+    say_yes("Stop Renewal cadence? Its open tasks are removed; finished ones stay.") do
       within(".schedule-run") { click_button "Stop" }
     end
     assert_text "Stopped Renewal cadence; removed 2 open tasks."

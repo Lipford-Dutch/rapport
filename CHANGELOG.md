@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+The desktop app no longer freezes when you export a CSV or download an attached
+file. The file goes straight to your Downloads folder, under a new name if that
+one is taken, and the folder opens to show it. Before, the app stopped
+answering and saved nothing, in every release since 0.3.0 (#226).
+
+Rapport now asks "are you sure?" inside its own page, with the same words, in
+place of the browser's box. In the desktop app the old question did not work:
+archiving several records at once went ahead without asking, and removing a
+file, a timeline entry or a saved view did nothing. The question starts on
+Cancel, so Enter, Escape and a click outside all mean no. Known limit: when the
+0.5.1 desktop app is connected to a server older than 0.5.1, these questions on
+a Mac are answered "no" without being shown, so update the server too.
+
+"Back up now…" in the desktop app says in one sentence when it may not write to
+the folder you chose.
+
+When the desktop app is force quit or crashes, its server now stops too, and
+opening the app again never starts a second one on the same data. On macOS and
+Linux it also stops a server that an earlier version left running. If it cannot
+be sure that is safe, and always on Windows, it starts nothing and says what to
+do.
+
+The Mac app no longer changes itself when it starts. Before, its signature no
+longer matched after the first start.
+
+A file the app does not use is no longer shipped with the desktop app.
+
+An assistant connected with `bin/rapport mcp` no longer gets log lines mixed
+into its answers in production, which could stop it from connecting on a system
+without libvips.
+
 The desktop app accepts only its own launcher address for this system. Any
 other address on the launcher's host name is not opened, in the window or in
 the browser.

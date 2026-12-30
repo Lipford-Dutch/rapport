@@ -1,25 +1,29 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod dialogs;
+mod downloads;
+#[cfg(feature = "drive")]
+mod drive;
 mod profiles;
 
+use dialogs::{ask_where_to_save, show_message};
 use profiles::{
     evaluate_navigation, is_bundled_ui_url, may_open_in_browser, plan_switch, random_hex,
     write_owner_only, NavigationDecision, ProfileStore, RemoteProfileRecord, ServerMode,
     ServerProfile, SwitchPlan,
 };
+use rfd::MessageLevel;
 use serde::Serialize;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use url::Url;
 
 #[cfg(target_os = "windows")]
@@ -34,9 +38,18 @@ const MENU_SHOW_DATA_FOLDER: &str = "show_data_folder";
 const MENU_BACKUP_NOW: &str = "backup_now";
 const LOCAL_START_TIMEOUT: Duration = Duration::from_secs(60);
 
+// Exit statuses of lib/rapport/leftover_server.rb, which decides whether this
+// app may use the Local Workspace and says why not.
+const WORKSPACE_HELD: i32 = 75;
+const WORKSPACE_IN_USE: i32 = 76;
+// The same sentence as Rapport::ServerLock::IN_USE.
+const WORKSPACE_IN_USE_MESSAGE: &str = "Rapport is already open with this workspace. Use that window, or quit it and then try again here.";
+
 struct RuntimeState {
     store: ProfileStore,
     child: Option<LocalProcess>,
+    /// Held while this copy of the app uses the Local Workspace.
+    workspace_lock: Option<File>,
     /// Port of the bundled local server this app started, once it is listening.
     local_port: Option<u16>,
     /// The origin the webview last reached successfully.
@@ -258,7 +271,27 @@ fn build_puma_command(
         secret_key_base,
         port,
     );
-    cmd.env("SOLID_QUEUE_IN_PUMA", "1");
+    // The server stops itself when this pipe closes, so it never outlives the
+    // app (lib/puma/plugin/stop_with_app.rb).
+    cmd.env("SOLID_QUEUE_IN_PUMA", "1")
+        .env("RAPPORT_STOP_WITH_APP", "1")
+        .stdin(Stdio::piped());
+    cmd
+}
+
+/// Builds the check that no earlier server still uses the Local Workspace.
+fn build_leftover_check_command(ruby_bin: &Path, app_dir: &Path, data_dir: &Path) -> Command {
+    let mut cmd = Command::new(ruby_bin);
+    cmd.arg("lib/rapport/leftover_server.rb")
+        .current_dir(app_dir)
+        .env("RAPPORT_DATA", data_dir)
+        .env_remove("GEM_HOME")
+        .env_remove("GEM_PATH")
+        .env_remove("RUBYOPT")
+        .stderr(Stdio::piped());
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
 }
 
@@ -298,16 +331,6 @@ fn default_backup_filename() -> String {
     format!("rapport-backup-{secs}.tar.gz")
 }
 
-fn suggested_download_name(destination: &Path) -> String {
-    destination
-        .file_name()
-        .and_then(|n| n.to_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("download")
-        .to_string()
-}
-
 fn build_open_folder_command(path: &Path) -> Command {
     #[cfg(target_os = "macos")]
     {
@@ -336,24 +359,12 @@ fn open_folder(path: &Path) {
 
 fn run_local_backup(handle: AppHandle, state: AppState) {
     thread::spawn(move || {
-        let Some(chosen) = handle
-            .dialog()
-            .file()
-            .set_title("Back up Local Workspace")
-            .set_file_name(&default_backup_filename())
-            .add_filter("Backup archive", &["tar.gz", "gz"])
-            .blocking_save_file()
-        else {
-            return;
-        };
-
-        let Ok(dest_path) = chosen.into_path() else {
-            handle
-                .dialog()
-                .message("Could not resolve the selected backup path.")
-                .title("Backup failed")
-                .kind(MessageDialogKind::Error)
-                .blocking_show();
+        let Some(dest_path) = ask_where_to_save(
+            &handle,
+            "Back up Local Workspace",
+            &default_backup_filename(),
+            ("Backup archive", &["tar.gz", "gz"]),
+        ) else {
             return;
         };
 
@@ -394,22 +405,18 @@ fn run_local_backup(handle: AppHandle, state: AppState) {
         })();
 
         match result {
-            Ok(()) => {
-                handle
-                    .dialog()
-                    .message(format!("Backup saved to {}", dest_path.display()))
-                    .title("Backup complete")
-                    .kind(MessageDialogKind::Info)
-                    .blocking_show();
-            }
-            Err(err) => {
-                handle
-                    .dialog()
-                    .message(format!("Backup failed: {err}"))
-                    .title("Backup failed")
-                    .kind(MessageDialogKind::Error)
-                    .blocking_show();
-            }
+            Ok(()) => show_message(
+                &handle,
+                MessageLevel::Info,
+                "Backup complete",
+                &format!("Backup saved to {}", dest_path.display()),
+            ),
+            Err(err) => show_message(
+                &handle,
+                MessageLevel::Error,
+                "Backup failed",
+                &format!("Backup failed: {err}"),
+            ),
         }
     });
 }
@@ -667,6 +674,29 @@ impl RuntimeState {
         if let Some(child) = self.child.take() {
             child.stop();
         }
+        // Not only closed: a program being started at this moment has a copy.
+        if let Some(lock) = self.workspace_lock.take() {
+            let _ = lock.unlock();
+        }
+    }
+}
+
+/// Lets one copy of the app at a time use the Local Workspace. The system
+/// releases the lock when the app ends, however it ends.
+fn lock_workspace(app_data_dir: &Path) -> Result<File, String> {
+    let path = app_data_dir.join("local-workspace.lock");
+    let failed = |e| format!("Could not lock {}: {e}", path.display());
+    // Windows locks only a file opened for reading or writing, not for append.
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(WORKSPACE_IN_USE_MESSAGE.into()),
+        Err(TryLockError::Error(e)) => Err(failed(e)),
     }
 }
 
@@ -759,14 +789,18 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     let secret = {
         let mut rt = current()?;
         rt.stop_local();
+        rt.workspace_lock = Some(lock_workspace(app_data_dir)?);
         load_or_create_secret(app_data_dir)?
     };
-    let spawn_configured = |mut cmd: Command, control| -> Result<(), String> {
+    let logged = |mut cmd: Command| {
         if let Ok(f) = OpenOptions::new().create(true).append(true).open(&log_path) {
             if let Ok(f2) = f.try_clone() {
                 cmd.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
             }
         }
+        cmd
+    };
+    let spawn_configured = |mut cmd: Command, control| -> Result<(), String> {
         // Publish the handle before a switch can advance the generation.
         let mut rt = current()?;
         let child = cmd.spawn().map_err(|e| format!("Failed launching Ruby: {e}"))?;
@@ -782,6 +816,28 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
             .try_wait()
             .map_err(|e| e.to_string())
     };
+    let run = |cmd: Command| -> Result<ExitStatus, String> {
+        spawn_configured(cmd, None)?;
+        loop {
+            if let Some(status) = poll()? {
+                return Ok(status);
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    };
+
+    // Before the database is touched: a server may still be using it.
+    let status = run(build_leftover_check_command(&ruby_bin, &app_dir, &data_dir))?;
+    if !status.success() {
+        let mut said = String::new();
+        if let Some(mut errors) = current()?.child.as_mut().and_then(|c| c.child.stderr.take()) {
+            let _ = errors.read_to_string(&mut said);
+        }
+        return Err(match status.code() {
+            Some(WORKSPACE_HELD | WORKSPACE_IN_USE) => said.trim().to_string(),
+            _ => format!("Could not check whether this workspace is in use ({status}). Press Retry. {}", said.trim()),
+        });
+    }
 
     push_status(handle, state, generation, "Preparing local SQLite database…");
     let mut prep = Command::new(&ruby_bin);
@@ -789,18 +845,12 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     configure_rails_cmd(
         &mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
     );
-    spawn_configured(prep, None)?;
-    loop {
-        if let Some(status) = poll()? {
-            if !status.success() {
-                return Err(format!(
-                    "Database setup failed ({status}). See {}",
-                    log_path.display()
-                ));
-            }
-            break;
-        }
-        thread::sleep(Duration::from_millis(100));
+    let status = run(logged(prep))?;
+    if !status.success() {
+        return Err(format!(
+            "Database setup failed ({status}). See {}",
+            log_path.display()
+        ));
     }
 
     push_status(handle, state, generation, "Starting Rapport server…");
@@ -810,10 +860,13 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     } else {
         None
     };
-    spawn_configured(srv, control)?;
+    spawn_configured(logged(srv), control)?;
     let deadline = Instant::now() + LOCAL_START_TIMEOUT;
     while Instant::now() < deadline {
         if let Some(status) = poll()? {
+            if status.code() == Some(WORKSPACE_IN_USE) {
+                return Err(WORKSPACE_IN_USE_MESSAGE.into());
+            }
             return Err(format!(
                 "Rapport stopped during startup ({status}). See {}",
                 log_path.display()
@@ -1002,7 +1055,6 @@ fn remove_remote_profile(
 
 fn main() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             open_switcher,
             get_desktop_state,
@@ -1027,6 +1079,7 @@ fn main() {
                 store,
                 local_port: None,
                 child: None,
+                workspace_lock: None,
                 active_origin: None,
                 generation: 0,
                 status_message: "Starting Rapport…".to_string(),
@@ -1075,29 +1128,9 @@ fn main() {
                         NavigationDecision::Block => false,
                     }
                 })
-                .on_download(|webview, event| match event {
-                    DownloadEvent::Requested {
-                        url: _,
-                        destination,
-                    } => {
-                        let name = suggested_download_name(destination);
-                        match webview
-                            .app_handle()
-                            .dialog()
-                            .file()
-                            .set_file_name(&name)
-                            .blocking_save_file()
-                            .and_then(|p| p.into_path().ok())
-                        {
-                            Some(chosen) => {
-                                *destination = chosen;
-                                true
-                            }
-                            None => false,
-                        }
-                    }
-                    DownloadEvent::Finished { .. } => true,
-                    _ => true,
+                .on_download({
+                    let downloads = downloads::Downloads::default();
+                    move |webview, event| downloads.handle(webview.app_handle(), event)
                 })
                 .build()?;
 
@@ -1141,6 +1174,9 @@ fn main() {
                 }
                 _ => {}
             });
+
+            #[cfg(feature = "drive")]
+            drive::start(handle.clone());
 
             // With the server in use refused, the person chooses what to open.
             if let Some(profile) = startup_profile {
@@ -1230,6 +1266,34 @@ mod tests {
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert!(args.iter().any(|a| a == "tcp://127.0.0.1:4567"));
         assert!(args.iter().any(|a| a == "config/puma.rb"));
+        assert!(envs.contains_key(&OsString::from("RAPPORT_STOP_WITH_APP")));
+    }
+
+    #[test]
+    fn one_copy_of_the_app_uses_the_local_workspace() {
+        let dir = std::env::temp_dir().join(format!("rapport-lock-{}", random_hex::<6>()));
+        fs::create_dir_all(&dir).unwrap();
+        let first = lock_workspace(&dir).unwrap();
+        assert_eq!(lock_workspace(&dir).unwrap_err(), WORKSPACE_IN_USE_MESSAGE);
+        first.unlock().unwrap();
+        // Released, not only closed: a program another test starts has a copy.
+        lock_workspace(&dir).unwrap().unlock().unwrap();
+        // Two copies opened at the same moment.
+        for _ in 0..200 {
+            let start = Arc::new(std::sync::Barrier::new(2));
+            let copies = [(); 2].map(|()| {
+                let (dir, start) = (dir.clone(), Arc::clone(&start));
+                thread::spawn(move || {
+                    start.wait();
+                    lock_workspace(&dir)
+                })
+            });
+            // Both results are kept until the count, so neither lock is released.
+            let results = copies.map(|copy| copy.join().unwrap());
+            assert_eq!(results.iter().filter(|lock| lock.is_ok()).count(), 1);
+            results.into_iter().flatten().for_each(|lock| lock.unlock().unwrap());
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -1274,16 +1338,6 @@ mod tests {
         assert_eq!(args, vec![target.as_os_str()]);
     }
 
-    #[test]
-    fn suggested_download_name_extracts_filename_or_falls_back() {
-        assert_eq!(
-            suggested_download_name(Path::new("/tmp/downloads/contacts-2026.csv")),
-            "contacts-2026.csv"
-        );
-        assert_eq!(suggested_download_name(Path::new("/")), "download");
-        assert_eq!(suggested_download_name(Path::new("")), "download");
-    }
-
     #[cfg(unix)]
     #[test]
     fn cancelling_startup_reaps_child_but_keeps_a_ready_server() {
@@ -1293,6 +1347,7 @@ mod tests {
                 child: Command::new("sleep").arg("60").spawn().unwrap(),
                 control: None,
             }),
+            workspace_lock: None,
             local_port: Some(12345),
             active_origin: None,
             generation: 0,

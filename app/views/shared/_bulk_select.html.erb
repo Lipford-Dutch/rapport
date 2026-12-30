@@ -11,7 +11,7 @@
   <div class="bulk-slot">
   <%= form_with url: bulk_edit_path(record_type: record_type), id: bulk_form_id(record_type), class: "bulk-bar",
         aria: { label: "Change the selected #{record_type}" },
-        data: { bulk_select_target: "bar", action: "submit->bulk-select#confirm" },
+        data: { bulk_select_target: "bar", action: "submit->bulk-select#submit" },
         html: { hidden: true } do %>
     <%= hidden_field_tag :return_to, request.fullpath, id: nil %>
     <span class="bulk-bar__count" data-bulk-select-target="count" aria-live="polite">No <%= record_type %> selected</span>

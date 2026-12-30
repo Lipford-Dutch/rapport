@@ -27,7 +27,7 @@ class MessageTemplatesTest < ApplicationSystemTestCase
     assert_selector ".template-row__name", text: "Price check-in"
 
     find(".template-row summary", text: "Price check-in").click
-    accept_confirm do
+    say_yes("Archive the template Price check-in? It leaves the composer; you can restore it from Archived.") do
       within(find(".template-row", text: "Price check-in")) { click_button "Archive" }
     end
     assert_text "Archived the template Price check-in."
