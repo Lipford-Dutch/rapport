@@ -150,7 +150,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
       stub_const(Rapport::LeftoverServer, :LSOF, stand_in) do
         stub_const(Rapport::LeftoverServer, :ANSWER_TIME, 1) { assert_answer expected, checker, script }
       end
-      assert_match(/lsof.*: exit (none|\d), [\d.]+ s, said/, checker.saw)
+      assert_match(/lsof: exit (none|\d), [\d.]+ s, \d+ lines$/, checker.saw)
       assert alive?(server)
     end
   end
@@ -235,6 +235,29 @@ class LeftoverServerTest < ActiveSupport::TestCase
     assert_equal [ read_pid("server") ], File.readlines(lock).map(&:to_i)
   end
 
+  test "what the check saw has no command lines, unless a build's log asks for them" do
+    ready = File.join(@dir, "ready")
+    code = "f = File.open(ARGV[1], 'a'); f.flock(File::LOCK_SH); File.write(ARGV[2], ''); sleep"
+    holder = start(RbConfig.ruby, "-e", code, "s3cret", lock, ready)
+    wait_until("the lock") { File.exist?(ready) }
+    File.write(lock, "#{holder}\tthe web server\n")
+
+    checker = leftover(patience: 0)
+    assert_answer :held, checker
+    checker.send(:processes) # Every program on the computer, as when a server is stopped.
+    assert_match(/#{holder} of parent \d+, started .*, does not have the title/, checker.saw)
+    assert_no_match(/s3cret|LOCK_SH/, checker.saw)
+    assert_match(/s3cret/, checker.saw(full: true)[/^  ps: .*#{holder}.*/])
+    [ nil, "1" ].each do |full|
+      output, = Open3.capture2e({ "RAPPORT_DATA" => @data, "RAPPORT_CHECK_FULL" => full }, RbConfig.ruby,
+        "-r./lib/rapport/leftover_server", "-e", <<~RUBY)
+          Rapport::LeftoverServer.prepend(Module.new { def initialize(*) = super(patience: 0) })
+          Rapport::LeftoverServer.run!
+        RUBY
+      assert_equal full == "1", output.include?("s3cret"), output
+    end
+  end
+
   test "a free folder is clear" do
     assert_answer :clear, leftover(patience: 0)
   end
@@ -242,7 +265,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
   private
     def assert_answer(expected, checker, about = nil)
       answer = checker.clear
-      assert_equal expected, answer, [ about, checker.saw ].compact.join("\n")
+      assert_equal expected, answer, [ about, checker.saw(full: true) ].compact.join("\n")
     end
 
     def leftover(patience: 10)

@@ -14,7 +14,9 @@ module Rapport
   #
   # Exit status 0: go on. 75, 76 or 77: start nothing and show the one sentence
   # on standard error. Anything else: the check failed, so start nothing either.
-  # Standard output then has what the check saw, for a log.
+  # Standard output then has what the check saw. A system can keep that on disk,
+  # so it has no command lines, which can hold another program's secrets. With
+  # RAPPORT_CHECK_FULL=1, for a build's log, it has them.
   # When GOC_STEP_SAYS names a file, the sentence is also written into it. The
   # shared desktop kit keeps that file open, so it must not be replaced.
   #
@@ -62,7 +64,7 @@ module Rapport
     # The exit status, the sentence for the person and what the check saw.
     def self.check
       checker = new
-      [ *answer(checker.clear), checker.saw ]
+      [ *answer(checker.clear), checker.saw(full: ENV["RAPPORT_CHECK_FULL"] == "1") ]
     end
 
     def self.answer(result)
@@ -100,10 +102,11 @@ module Rapport
       @looks, @began = [], now
     end
 
-    # The first and the last look at the folder: each command and its answer.
-    def saw
+    # The first and the last look at the folder. Full: with each command's answer.
+    def saw(full: false)
       shown = @looks.size > 2 ? [ @looks.first, @looks.last ] : @looks
-      [ "The workspace check looked #{@looks.size} times in #{(now - @began).round(1)} s.", *shown.flatten ].join("\n")
+      lines = shown.flatten(1).map { |text, answer| full && answer ? "#{text}, said #{answer}" : text }
+      [ "The workspace check looked #{@looks.size} times in #{(now - @began).round(1)} s.", *lines ].join("\n")
     end
 
     # :clear when a server may start, :in_use when another copy of the app is
@@ -164,11 +167,15 @@ module Rapport
 
           info = process(pid)
           @unsure ||= info.nil?
+          titled = info&.title&.match?(TITLE)
+          note "#{pid} #{info ? "of parent #{info.parent}, started #{info.started}" : "not found"}, " \
+            "#{titled ? "has" : "does not have"} the title of Rapport's web server"
           # ps gives whole seconds, and Linux works them out from the boot time.
-          next unless named[pid] == "the web server" && info&.title&.match?(TITLE) && info.started <= written + 2
+          next unless named[pid] == "the web server" && titled && info.started <= written + 2
 
           path = program(pid)
-          note "#{pid} runs #{path || "an unknown program"}"
+          note "#{pid} runs #{path ? File.basename(path) : "an unknown program"}, " \
+            "#{path&.match?(@program) ? "Rapport's own" : "not Rapport's own"}", path
           @unsure ||= path.nil?
           info if path&.match?(@program)
         end
@@ -253,14 +260,15 @@ module Rapport
           ""
         end
         said = output.empty? ? "nothing" : output.strip.gsub(/\s*\n\s*/, " | ")[0, 300]
-        note "#{command.join(" ")[0, 200]}: exit #{status || "none"}, #{(now - asked).round(1)} s, said #{said}"
+        note "#{File.basename(command.first)}: exit #{status || "none"}, #{(now - asked).round(1)} s, " \
+          "#{output.lines.size} lines", "#{said} to #{command.join(" ")[0, 200]}"
         output
       rescue SystemCallError => error
-        note "#{command.first}: #{error.message}"
+        note "#{File.basename(command.first)}: #{error.class}"
         ""
       end
 
-      def note(text) = @looks.last&.push("  #{text}")
+      def note(text, answer = nil) = @looks.last&.push([ "  #{text}", answer ])
 
       def wait(seconds)
         deadline = now + seconds

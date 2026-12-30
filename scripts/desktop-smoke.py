@@ -220,7 +220,7 @@ def mcp_server(ruby, app, env):
 def killed_app(command, app, env, pipe, unsure=False):
     """Kill the app the hard way, then check the workspace as a new start does."""
     port = int(env["PORT"])
-    env = dict(env, SOLID_QUEUE_IN_PUMA="1")
+    env = dict(env, SOLID_QUEUE_IN_PUMA="1", RAPPORT_CHECK_FULL="1")
     if pipe:
         env["RAPPORT_STOP_WITH_APP"] = "1"
     parent = subprocess.Popen([sys.executable, "-c", APP, "pipe" if pipe else "none", *map(str, command)],
