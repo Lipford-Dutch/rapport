@@ -15,10 +15,10 @@ module Rapport
   # When GOC_STEP_SAYS names a file, the sentence is also written into it. The
   # shared desktop kit keeps that file open, so it must not be replaced.
   #
-  # A desktop server can outlive its app: one from
-  # before 0.5.1 keeps running after the app is killed, and a later one needs a
-  # moment to stop. server.lock stays held until the server and its job workers
-  # are gone, because the workers inherit it.
+  # A desktop server can outlive its app: one from before 0.5.1 keeps running
+  # after the app is killed, and a later one needs a moment to stop. server.lock
+  # stays held until the server and its job workers are gone, because the workers
+  # inherit it.
   #
   # A server is stopped only when the system confirms all of this: it holds this
   # folder's lock and is named in it as the web server, it is the app's own Ruby
