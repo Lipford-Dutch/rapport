@@ -41,8 +41,8 @@
 .menu__item:hover { background: var(--surface-hover); color: var(--ink); }
 .menu__item--danger { color: var(--danger); }
 .menu__item--danger:hover { background: var(--danger-tint); color: var(--danger); }
-/* A native popover (Reset password, a board card's Move): in the top layer, so no scrolling container clips it. The popover controller places it. */
-.popover { position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-100); color: var(--ink); box-shadow: var(--shadow-md); cursor: auto; }
+/* A native popover (Reset password, a board card's Move): in the top layer, so no scrolling container clips it. The popover controller places it. The height is for Safari and the Mac app, which make it as tall as the window without it. */
+.popover { position: fixed; inset: auto; height: auto; margin: 0; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-100); color: var(--ink); box-shadow: var(--shadow-md); cursor: auto; }
 .popover:popover-open { display: grid; gap: 2px; }
 /* Open but still in the window's corner: it takes no press and no focus there. */
 .popover:not([data-placed]) { visibility: hidden; }

@@ -140,6 +140,21 @@ class Window:
         self.wait(f"!{OPEN}")
         self.wait("!document.documentElement.classList.contains('just-answered')")
 
+    def menu_fits(self, button):
+        """Opens a menu: is it as tall as what is in it, and is its button in sight?"""
+        self.click(button)
+        menu = f"document.getElementById(document.querySelector({json.dumps(button)}).getAttribute('popovertarget'))"
+        self.wait(f"'placed' in {menu}.dataset")
+        height, content, covers = self.js(
+            f"(() => {{ const menu = {menu}; const box = menu.getBoundingClientRect(); "
+            f"const button = document.querySelector({json.dumps(button)}).getBoundingClientRect(); "
+            "menu.style.height = 0; const content = menu.scrollHeight + menu.offsetHeight - menu.clientHeight; menu.style.height = ''; "
+            "return [box.height, content, box.left < button.right && button.left < box.right "
+            "&& box.top < button.bottom && button.top < box.bottom] })()"
+        )
+        print(f"{button}: {height:.0f} high, {content:.0f} needed{', covers its button' if covers else ''}", flush=True)
+        return abs(height - content) <= 1 and not covers
+
 
 def check(what, passed):
     print(("PASS " if passed else "FAIL ") + what, flush=True)
@@ -196,8 +211,11 @@ def main():
 
         runner(f"""
             User.create!(name: "Owner", email_address: "{LOGIN[0]}", password: "{LOGIN[1]}", role: "owner")
+            sam = User.create!(name: "Sam", email_address: "sam@example.test", password: "{LOGIN[1]}", role: "member")
             Company.create!(name: "Harbor Books")
             contact = Contact.create!(first_name: "Ada", last_name: "Example")
+            stage = Pipeline.current.stages.first
+            Deal.create!(name: "First deal", contact: contact, owner: sam, pipeline: stage.pipeline, stage: stage)
             contact.files.attach(io: StringIO.new("a file"), filename: "quote.txt", content_type: "text/plain")
             puts "ready"
         """)
@@ -207,6 +225,11 @@ def main():
         window.js(f"void (document.querySelector('[name=password]').value = '{LOGIN[1]}')")
         window.click("form[action='/session'] [type=submit]")
         window.wait("location.pathname !== '/session/new' && document.readyState === 'complete'")
+
+        window.visit("/deals/board")
+        check("a card's menu sits beside its button", window.menu_fits("[aria-label='Move First deal']"))
+        window.visit("/users")
+        check("Reset password sits beside its button", window.menu_fits("[aria-label='Reset password for Sam']"))
 
         window.visit("/companies")
         window.click("tbody input[type=checkbox]")

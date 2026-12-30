@@ -14,6 +14,9 @@ A quick second press after opening a card's menu on the deal board, or **Reset
 password** on the users page, no longer lands in the menu before it is in place
 (#255).
 
+In the Mac app, a card's menu on the deal board and **Reset password** are only
+as tall as what is in them and no longer cover their button (#259).
+
 In the desktop app, **Back up now…** says that it saves your Local Workspace.
 When the app is connected to a server, it says that the server is not in the
 backup (#247). If there is no Local Workspace on this computer yet, it says that
