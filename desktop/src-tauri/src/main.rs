@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod downloads;
 mod profiles;
 
 use profiles::{
@@ -8,16 +9,15 @@ use profiles::{
     ServerProfile, SwitchPlan,
 };
 use serde::Serialize;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use url::Url;
@@ -34,9 +34,22 @@ const MENU_SHOW_DATA_FOLDER: &str = "show_data_folder";
 const MENU_BACKUP_NOW: &str = "backup_now";
 const LOCAL_START_TIMEOUT: Duration = Duration::from_secs(60);
 
+// Exit codes of Rapport::LeftoverServer (lib/rapport/leftover_server.rb).
+const WORKSPACE_HELD: i32 = 75;
+const WORKSPACE_IN_USE: i32 = 76;
+// Windows cannot always tell an earlier server from an MCP server.
+const WORKSPACE_HELD_MESSAGE: &str = if cfg!(windows) {
+    "Something else is using this workspace: Rapport's server from an earlier run, or an assistant connected to it. Close the assistant's connection or restart the computer, then open Rapport again."
+} else {
+    "Rapport's server from an earlier run is still using this workspace. Restart the computer, then open Rapport again."
+};
+const WORKSPACE_IN_USE_MESSAGE: &str = "Rapport is already open with this workspace. Use that window, or quit it and then try again here.";
+
 struct RuntimeState {
     store: ProfileStore,
     child: Option<LocalProcess>,
+    /// Held while this copy of the app uses the Local Workspace.
+    workspace_lock: Option<File>,
     /// Port of the bundled local server this app started, once it is listening.
     local_port: Option<u16>,
     /// The origin the webview last reached successfully.
@@ -258,7 +271,31 @@ fn build_puma_command(
         secret_key_base,
         port,
     );
-    cmd.env("SOLID_QUEUE_IN_PUMA", "1");
+    // The server stops itself when this pipe closes, so it never outlives the
+    // app (lib/puma/plugin/stop_with_app.rb).
+    cmd.env("SOLID_QUEUE_IN_PUMA", "1")
+        .env("RAPPORT_STOP_WITH_APP", "1")
+        .stdin(Stdio::piped());
+    cmd
+}
+
+/// Builds the check that no earlier server still uses the Local Workspace.
+fn build_leftover_check_command(ruby_bin: &Path, app_dir: &Path, data_dir: &Path) -> Command {
+    let mut cmd = Command::new(ruby_bin);
+    cmd.args([
+        "-r./lib/rapport/data_dir",
+        "-r./lib/rapport/leftover_server",
+        "-e",
+        "exit Rapport::LeftoverServer.exit_code",
+    ])
+    .current_dir(app_dir)
+    .env("RAPPORT_DATA", data_dir)
+    .env_remove("GEM_HOME")
+    .env_remove("GEM_PATH")
+    .env_remove("RUBYOPT");
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
 }
 
@@ -296,16 +333,6 @@ fn default_backup_filename() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     format!("rapport-backup-{secs}.tar.gz")
-}
-
-fn suggested_download_name(destination: &Path) -> String {
-    destination
-        .file_name()
-        .and_then(|n| n.to_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("download")
-        .to_string()
 }
 
 fn build_open_folder_command(path: &Path) -> Command {
@@ -667,6 +694,27 @@ impl RuntimeState {
         if let Some(child) = self.child.take() {
             child.stop();
         }
+        // Not only closed: a program being started at this moment has a copy.
+        if let Some(lock) = self.workspace_lock.take() {
+            let _ = lock.unlock();
+        }
+    }
+}
+
+/// Lets one copy of the app at a time use the Local Workspace. The system
+/// releases the lock when the app ends, however it ends.
+fn lock_workspace(app_data_dir: &Path) -> Result<File, String> {
+    let path = app_data_dir.join("local-workspace.lock");
+    let failed = |e| format!("Could not lock {}: {e}", path.display());
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(WORKSPACE_IN_USE_MESSAGE.into()),
+        Err(TryLockError::Error(e)) => Err(failed(e)),
     }
 }
 
@@ -759,6 +807,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     let secret = {
         let mut rt = current()?;
         rt.stop_local();
+        rt.workspace_lock = Some(lock_workspace(app_data_dir)?);
         load_or_create_secret(app_data_dir)?
     };
     let spawn_configured = |mut cmd: Command, control| -> Result<(), String> {
@@ -782,6 +831,29 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
             .try_wait()
             .map_err(|e| e.to_string())
     };
+    let run = |cmd: Command| -> Result<ExitStatus, String> {
+        spawn_configured(cmd, None)?;
+        loop {
+            if let Some(status) = poll()? {
+                return Ok(status);
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    };
+
+    // Before the database is touched: a server may still be using it.
+    let status = run(build_leftover_check_command(&ruby_bin, &app_dir, &data_dir))?;
+    match status.code() {
+        Some(0) => {}
+        Some(WORKSPACE_HELD) => return Err(WORKSPACE_HELD_MESSAGE.into()),
+        Some(WORKSPACE_IN_USE) => return Err(WORKSPACE_IN_USE_MESSAGE.into()),
+        _ => {
+            return Err(format!(
+                "Could not check whether this workspace is in use ({status}). See {}",
+                log_path.display()
+            ))
+        }
+    }
 
     push_status(handle, state, generation, "Preparing local SQLite database…");
     let mut prep = Command::new(&ruby_bin);
@@ -789,18 +861,12 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     configure_rails_cmd(
         &mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
     );
-    spawn_configured(prep, None)?;
-    loop {
-        if let Some(status) = poll()? {
-            if !status.success() {
-                return Err(format!(
-                    "Database setup failed ({status}). See {}",
-                    log_path.display()
-                ));
-            }
-            break;
-        }
-        thread::sleep(Duration::from_millis(100));
+    let status = run(prep)?;
+    if !status.success() {
+        return Err(format!(
+            "Database setup failed ({status}). See {}",
+            log_path.display()
+        ));
     }
 
     push_status(handle, state, generation, "Starting Rapport server…");
@@ -1027,6 +1093,7 @@ fn main() {
                 store,
                 local_port: None,
                 child: None,
+                workspace_lock: None,
                 active_origin: None,
                 generation: 0,
                 status_message: "Starting Rapport…".to_string(),
@@ -1075,29 +1142,9 @@ fn main() {
                         NavigationDecision::Block => false,
                     }
                 })
-                .on_download(|webview, event| match event {
-                    DownloadEvent::Requested {
-                        url: _,
-                        destination,
-                    } => {
-                        let name = suggested_download_name(destination);
-                        match webview
-                            .app_handle()
-                            .dialog()
-                            .file()
-                            .set_file_name(&name)
-                            .blocking_save_file()
-                            .and_then(|p| p.into_path().ok())
-                        {
-                            Some(chosen) => {
-                                *destination = chosen;
-                                true
-                            }
-                            None => false,
-                        }
-                    }
-                    DownloadEvent::Finished { .. } => true,
-                    _ => true,
+                .on_download({
+                    let downloads = downloads::Downloads::default();
+                    move |webview, event| downloads.handle(webview.app_handle(), event)
                 })
                 .build()?;
 
@@ -1230,6 +1277,18 @@ mod tests {
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert!(args.iter().any(|a| a == "tcp://127.0.0.1:4567"));
         assert!(args.iter().any(|a| a == "config/puma.rb"));
+        assert!(envs.contains_key(&OsString::from("RAPPORT_STOP_WITH_APP")));
+    }
+
+    #[test]
+    fn one_copy_of_the_app_uses_the_local_workspace() {
+        let dir = std::env::temp_dir().join(format!("rapport-lock-{}", random_hex::<6>()));
+        fs::create_dir_all(&dir).unwrap();
+        let first = lock_workspace(&dir).unwrap();
+        assert_eq!(lock_workspace(&dir).unwrap_err(), WORKSPACE_IN_USE_MESSAGE);
+        first.unlock().unwrap();
+        assert!(lock_workspace(&dir).is_ok());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -1274,16 +1333,6 @@ mod tests {
         assert_eq!(args, vec![target.as_os_str()]);
     }
 
-    #[test]
-    fn suggested_download_name_extracts_filename_or_falls_back() {
-        assert_eq!(
-            suggested_download_name(Path::new("/tmp/downloads/contacts-2026.csv")),
-            "contacts-2026.csv"
-        );
-        assert_eq!(suggested_download_name(Path::new("/")), "download");
-        assert_eq!(suggested_download_name(Path::new("")), "download");
-    }
-
     #[cfg(unix)]
     #[test]
     fn cancelling_startup_reaps_child_but_keeps_a_ready_server() {
@@ -1293,6 +1342,7 @@ mod tests {
                 child: Command::new("sleep").arg("60").spawn().unwrap(),
                 control: None,
             }),
+            workspace_lock: None,
             local_port: Some(12345),
             active_origin: None,
             generation: 0,

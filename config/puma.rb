@@ -40,6 +40,12 @@ if ENV["SOLID_QUEUE_IN_PUMA"]
   solid_queue_mode Process.respond_to?(:fork) ? :fork : :async
 end
 
+# The desktop app's server ends with the app (lib/puma/plugin/stop_with_app.rb).
+if ENV["RAPPORT_STOP_WITH_APP"]
+  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+  plugin :stop_with_app
+end
+
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]

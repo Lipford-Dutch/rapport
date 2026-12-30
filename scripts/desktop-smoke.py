@@ -141,6 +141,11 @@ def smoke(resources, tmp):
         "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
         "--pidfile", env["PIDFILE"],
     ]
+    # sandbox-exec becomes the server, so the shipped Ruby is what runs.
+    server = [ruby, *command[len(interpreter):]]
+    for pipe in (True, False):
+        killed_app(server, app, env, pipe)
+
     if windows:
         (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
         with running_server(command, app, env):
@@ -162,6 +167,52 @@ def smoke(resources, tmp):
                 end
                 puts "Interrupted job finished after restart"
             """)
+
+
+# Stands in for the desktop app: starts the server, then waits to be killed.
+APP = """
+import subprocess, sys, time
+pipe = subprocess.PIPE if sys.argv[1] == "pipe" else subprocess.DEVNULL
+server = subprocess.Popen(sys.argv[2:], stdin=pipe)
+time.sleep(600)
+"""
+
+
+def answers(port):
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+def killed_app(command, app, env, pipe):
+    """Kill the app the hard way, then check the workspace as a new start does."""
+    port = int(env["PORT"])
+    env = dict(env, SOLID_QUEUE_IN_PUMA="1")
+    if pipe:
+        env["RAPPORT_STOP_WITH_APP"] = "1"
+    parent = subprocess.Popen([sys.executable, "-c", APP, "pipe" if pipe else "none", *map(str, command)],
+                              cwd=app, env=env)
+    try:
+        wait_for_health(parent, port)
+        check = [command[0], "-r./lib/rapport/data_dir", "-r./lib/rapport/leftover_server",
+                 "-e", "exit Rapport::LeftoverServer.exit_code"]
+        if os.name != "nt":
+            code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
+            if code != 76 or not answers(port):
+                raise SystemExit(f"A server whose app is open was not left alone (exit {code})")
+    finally:
+        parent.kill()
+        parent.wait(timeout=10)
+    code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
+    # Windows cannot show that a server without the pipe is safe to stop.
+    held = os.name == "nt" and not pipe
+    if (code, answers(port)) != ((75, True) if held else (0, False)):
+        raise SystemExit(f"After a killed app (pipe={pipe}): exit {code}, server answers: {answers(port)}")
+    print(f"App killed (pipe={pipe}): " + ("left alone, start refused" if held else "server gone"), flush=True)
+    if held:
+        os.kill(int(Path(env["PIDFILE"]).read_text()), signal.SIGTERM)
 
 
 if __name__ == "__main__":
