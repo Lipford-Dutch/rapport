@@ -7,7 +7,8 @@ there and spaces you type are kept. After a double click on an answer, the
 keyboard focus stays on the button that asked (#233).
 
 A finger resting on a question no longer presses what is behind it when the
-question closes.
+question closes. A finger that was already down when a question opens does not
+answer it.
 
 ## 0.5.2 (2026-12-30)
 

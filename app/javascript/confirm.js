@@ -14,8 +14,6 @@ export function ask(question, opener) {
 
   return new Promise((resolve) => {
     const dialog = current = build(question)
-    // A finger or button already down may still be down when this closes.
-    for (const [id, press] of presses) if (typeof id === "number") press.question ||= dialog
     const no = dialog.querySelector("[data-answer=no]")
     const yes = dialog.querySelector("[data-answer=yes]")
     const refuse = () => finish(false)
@@ -69,9 +67,9 @@ const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
 //
 // Whether a press is ignored is decided once, as it begins, for all of it.
 //
-// A pointer that is down while a question is open belongs to that question. If
-// the question closes first, however it closes, the page still hears the
-// pointer go up but gets no click from it.
+// A pointer's press belongs to the question that was open as it began, or to the
+// page if none was. If a question opened or closed since, in whatever way, the
+// pointer is still heard going up but makes no click.
 //
 // Known and accepted: a press without a pointer, such as an access key's or a
 // screen reader's, counts as a new one and goes through; and with a listed text
@@ -122,12 +120,12 @@ function guard(event) {
   const begins = event.type === "pointerdown" || (event.type === "keydown" && !event.repeat)
   if (begins || !presses.has(id)) {
     const letThrough = mayBegin(event)
-    presses.set(id, { letThrough, question: typeof id === "number" ? openQuestion() : null })
+    presses.set(id, { letThrough, question: openQuestion() })
     if (!letThrough) waitAgain()
   }
   const { letThrough, question } = presses.get(id)
-  const outlived = question && question !== openQuestion() && !RELEASES.includes(event.type)
-  if (!letThrough || outlived) {
+  const elsewhere = typeof id === "number" && question !== openQuestion() && !RELEASES.includes(event.type)
+  if (!letThrough || elsewhere) {
     event.preventDefault()
     event.stopImmediatePropagation()
   }
