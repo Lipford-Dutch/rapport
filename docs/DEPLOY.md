@@ -24,8 +24,10 @@ what faces the network and serves HTTPS.
 
 ## 2. Get the code and write `.env`
 
+The first command asks GitHub which release is the latest and fetches that one.
+
 ```bash
-git clone https://github.com/Lipford-Dutch/rapport.git
+git clone --branch "$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/rapport/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p')" https://github.com/Lipford-Dutch/rapport.git
 cd rapport
 cp .env.example .env
 ```
@@ -145,7 +147,7 @@ calendar apps can still fetch token-authenticated `.ics` feeds.
 ## 5. Updating
 
 [Updating](getting-started/updating.md#with-docker) has the commands: back up,
-fetch the new version, rebuild. If you use the tunnel, keep `--profile tunnel`
+switch to the latest release, rebuild. If you use the tunnel, keep `--profile tunnel`
 on the `up` command (§4).
 
 ## 6. A reverse proxy instead of a tunnel
