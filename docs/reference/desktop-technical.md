@@ -21,7 +21,8 @@ did not say what holds the workspace, which can also be an open copy of the
 app. An assistant connected with
 [`bin/rapport mcp`](../MCP.md) does not get in the way, except on Windows when
 another Ruby program is running too: Rapport then cannot tell the two apart,
-and asks you to close the assistant's connection or restart the computer.
+and asks you to quit any other open Rapport and close the assistant's
+connection, and to restart the computer only if that does not help.
 
 The app does not include libvips, the library that makes small copies of photos
 and logos, so it shows the originals. The start-up log then says "requires the

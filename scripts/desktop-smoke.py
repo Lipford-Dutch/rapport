@@ -148,7 +148,7 @@ def smoke(resources, tmp):
     # sandbox-exec becomes the server, so the shipped Ruby is what runs.
     server = [ruby, *command[len(interpreter):]]
     for pipe in (True, False):
-        killed_app(server, app, env, pipe)
+        killed_app(server, app, env, pipe, unsure=pipe and sys.platform == "darwin")
         # With an assistant connected the outcome is the same, on Windows too:
         # a server left there is never taken for the assistant's.
         with mcp_server(ruby, app, env):
@@ -217,7 +217,7 @@ def mcp_server(ruby, app, env):
         server.wait(timeout=10)
 
 
-def killed_app(command, app, env, pipe):
+def killed_app(command, app, env, pipe, unsure=False):
     """Kill the app the hard way, then check the workspace as a new start does."""
     port = int(env["PORT"])
     env = dict(env, SOLID_QUEUE_IN_PUMA="1")
@@ -232,6 +232,12 @@ def killed_app(command, app, env, pipe):
             code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
             if code != 76 or not answers(port):
                 raise SystemExit(f"A server whose app is open was not left alone (exit {code})")
+        if unsure:  # A Mac that does not say who uses the workspace.
+            silent = "Rapport::LeftoverServer::LSOF.replace('/usr/bin/true'); Rapport::LeftoverServer.run!"
+            code = subprocess.run([command[0], "-r./lib/rapport/leftover_server", "-e", silent],
+                                  cwd=app, env=env, timeout=60).returncode
+            if code != 77 or not answers(port):
+                raise SystemExit(f"Without lsof the workspace check did not say it was unsure (exit {code})")
     finally:
         parent.kill()
         parent.wait(timeout=10)

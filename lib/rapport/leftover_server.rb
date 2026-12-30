@@ -46,9 +46,10 @@ module Rapport
     POWERSHELL
     HELD = "Rapport's server from an earlier run is still using this workspace. " \
       "Restart the computer, then open Rapport again."
-    # Windows cannot always tell an earlier server from an MCP server.
-    HELD_ON_WINDOWS = "Something else is using this workspace: Rapport's server from an earlier run, or an " \
-      "assistant connected to it. Close the assistant's connection or restart the computer, then open Rapport again."
+    # Windows cannot always tell an earlier server, an open app and an MCP server apart.
+    HELD_ON_WINDOWS = "Something else is using this workspace: an open Rapport, its server from an earlier run, or an " \
+      "assistant connected to it. If Rapport is open in another window, quit it there, and close the assistant's " \
+      "connection. Then try again here. If that does not help, restart the computer."
     UNSURE = "Rapport could not find out what is using this workspace. If Rapport is open in another window, " \
       "quit it there, then try again here. If that does not help, restart the computer."
     HELD_STATUS = 75
@@ -155,7 +156,8 @@ module Rapport
       def web_servers
         written = File.mtime(ServerLock.path(@data_dir))
         openers, named = lock_openers, roles
-        note "lock written #{written}, held by #{openers.map { |pid| "#{pid} (#{named[pid] || "not named"})" }.join(", ")}"
+        holders = openers.map { |pid| "#{pid} (#{named[pid] || "not named"})" }
+        note "lock written #{written}, held by #{holders.empty? ? "nobody the system names" : holders.join(", ")}"
         @unsure = openers.empty?
         openers.filter_map do |pid|
           next unless named[pid]
