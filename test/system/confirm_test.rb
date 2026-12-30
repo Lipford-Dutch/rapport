@@ -14,6 +14,9 @@ class ConfirmTest < ApplicationSystemTestCase
     select "Archive", from: "Action"
   end
 
+  # The next test gets the same browser, and a touch screen makes rows taller.
+  teardown { page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false) }
+
   test "it is a dialog named by its question, with the focus on Cancel" do
     ask
     dialog = find("dialog.confirm-dialog")
