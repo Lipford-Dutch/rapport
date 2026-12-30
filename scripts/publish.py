@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Attaches the desktop installers to the GitHub release: all of them or none.
+"""Attaches the desktop installers to the GitHub release.
 
     publish.py <folder>             with RELEASE_TAG, GITHUB_SHA, GITHUB_REPOSITORY and GH_TOKEN set
     publish.py --rehearse <folder>  reads what publishing reads, about the newest release, changes nothing
@@ -7,6 +7,10 @@
 A file on a published release is never replaced. One that is already there is
 skipped, so a failed run can be run again. If the name is taken by another file,
 such as one of an earlier build, nothing is attached at all.
+
+A release made here is a draft until all four are there. One that a person has
+published already is public meanwhile: people see some of the files until the
+rest are uploaded, or until a run that broke off is run again.
 """
 import hashlib
 import json
@@ -49,9 +53,13 @@ def find(tag):
     return next((release for release in releases() if release["tag_name"] == tag), None)
 
 
+def number(tag):
+    return tuple(int(part) for part in tag[1:].split(".")) if re.fullmatch(r"v\d+\.\d+\.\d+", tag) else ()
+
+
 def newest():
     """The newest published release, and its commit found another way than publishing does."""
-    tag = next((r["tag_name"] for r in releases() if not r["draft"] and re.fullmatch(r"v\d+\.\d+\.\d+", r["tag_name"])), None)
+    tag = next((r["tag_name"] for r in releases() if not r["draft"] and number(r["tag_name"])), None)
     if not tag:
         sys.exit("::error::There is no release to rehearse with")
     named = read(f"git/ref/tags/{tag}")["object"]
@@ -92,7 +100,9 @@ def main(folder):
         # Without --clobber: a name taken since is an error.
         change("release", "upload", tag, "-R", REPO, *missing)
     if ours:
-        change("release", "edit", tag, "-R", REPO, "--draft=false")
+        # GitHub calls the release published last "Latest", even an old draft finished late.
+        newer = any(number(r["tag_name"]) > number(tag) for r in releases() if not r["draft"] and not r["prerelease"])
+        change("release", "edit", tag, "-R", REPO, "--draft=false", f"--latest={'false' if newer else 'true'}")
     if REHEARSE:
         print(f"PASS rehearsed with {tag} at {commit}, and changed nothing")
     else:

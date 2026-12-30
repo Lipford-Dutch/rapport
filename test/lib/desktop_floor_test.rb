@@ -53,6 +53,13 @@ class DesktopFloorTest < ActiveSupport::TestCase
     assert_match "Info.plist names macOS 10.13, not 15.0", output
   end
 
+  test "a name that is not plain English is read in any language setting" do
+    library "naïve.so", "GLIBC_2.39", "naïve"
+    output, status = check("LC_ALL" => "C")
+    assert status.success?, output
+    assert_match "checked 1 native files", output
+  end
+
   test "a folder without any program is refused" do
     output, status = check
     assert_not status.success?
@@ -68,7 +75,7 @@ class DesktopFloorTest < ActiveSupport::TestCase
       File.binwrite(File.join(@app, name), "#{MACH_O}\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform 1\n    minos #{version}\n      sdk 26.0\n")
     end
 
-    def check
-      Open3.capture2e({ "PATH" => "#{@dir}:#{ENV["PATH"]}" }, RbConfig.ruby, "scripts/desktop-floor.rb", @app)
+    def check(env = {})
+      Open3.capture2e({ "PATH" => "#{@dir}:#{ENV["PATH"]}" }.merge(env), RbConfig.ruby, "scripts/desktop-floor.rb", @app)
     end
 end

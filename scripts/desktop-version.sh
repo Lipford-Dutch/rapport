@@ -10,7 +10,7 @@
 set -euo pipefail
 label="$1" installer="$2" installed="${3:-}"
 
-server_version() { grep -o 'VERSION = "[^"]*"' "$1/lib/rapport/version.rb" | cut -d '"' -f 2; }
+server_version() { grep -a -o 'VERSION = "[^"]*"' "$1/lib/rapport/version.rb" | cut -d '"' -f 2; }
 version="$(server_version .)"
 commit="$(git rev-parse HEAD)"
 wrong=0

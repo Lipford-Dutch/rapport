@@ -19,14 +19,16 @@ class PublishTest < ActiveSupport::TestCase
     when "api repos/o/r/git/tags/note" then puts({ object: { type: "commit", sha: state["tag"] } }.to_json); writes = false
     when %r{\Aapi --method DELETE repos/o/r/releases/assets/(\d+)} then release["assets"].reject! { |a| a["id"] == $1.to_i }
     when /\Arelease create (\S+) .*--draft --verify-tag/
-      state["releases"].unshift({ tag_name: $1, draft: true, author: { login: "github-actions[bot]" }, assets: [] })
+      state["releases"].unshift({ tag_name: $1, draft: true, prerelease: false, author: { login: "github-actions[bot]" }, assets: [] })
     when /\Arelease upload/
       ARGV.grep(%r{\A/}).each_with_index do |path, index|
         abort "stopped halfway" if ENV["BREAK_AFTER"] == index.to_s && File.write(file, state.to_json)
         abort "taken" if release["assets"].any? { |a| a["name"] == File.basename(path) }
         release["assets"] << { id: 100 + index, name: File.basename(path), state: "uploaded", digest: "sha256:#{Digest::SHA256.file(path).hexdigest}" }
       end
-    when /\Arelease edit .*--draft=false/ then release["draft"] = false
+    when /\Arelease edit (\S+) .*--draft=false --latest=(true|false)\z/
+      release["draft"] = false
+      state["latest"] = $1 if $2 == "true"
     else abort "unexpected: #{args}"
     end
     state["writes"] += 1 if writes
@@ -82,6 +84,18 @@ class PublishTest < ActiveSupport::TestCase
     assert_equal 4, state["releases"].first["assets"].size
   end
 
+  test "a release is the latest unless a newer version is out" do
+    repository draft: true, assets: []
+    assert_published "attached 4 files"
+    assert_equal "v1.2.3", state["latest"]
+
+    { "v1.10.0" => nil, "v1.2.2" => "v1.2.3" }.each do |other, latest|
+      repository draft: true, assets: [], others: [ other ]
+      assert_published "attached 4 files"
+      latest ? assert_equal(latest, state["latest"]) : assert_nil(state["latest"])
+    end
+  end
+
   test "nothing is attached for a tag that names another commit, or without every file" do
     before = state
     assert_match "does not name the commit that was built", publish(env: { "GITHUB_SHA" => "other" }).first
@@ -101,9 +115,10 @@ class PublishTest < ActiveSupport::TestCase
   end
 
   private
-    def repository(assets: nil, draft: false, author: "github-actions[bot]")
-      release = { tag_name: "v1.2.3", draft: draft, author: { login: author }, assets: assets }
-      File.write(File.join(@dir, "state"), { tag: "built", writes: 0, releases: assets ? [ release ] : [] }.to_json)
+    def repository(assets: nil, draft: false, author: "github-actions[bot]", others: [])
+      release = { tag_name: "v1.2.3", draft: draft, prerelease: false, author: { login: author }, assets: assets }
+      others = others.map { |tag| { tag_name: tag, draft: false, prerelease: false, author: { login: author }, assets: [] } }
+      File.write(File.join(@dir, "state"), { tag: "built", writes: 0, releases: (assets ? [ release ] : []) + others }.to_json)
     end
 
     def asset(kind, content, id = 1)
