@@ -119,14 +119,16 @@ def main():
         )
 
         def runner(code):
+            """The last line printed: without libvips the log puts one before it."""
             return subprocess.run([ruby, "bin/rails", "runner", "-"], input=code, text=True, cwd=rails,
-                                  env=rails_env, check=True, timeout=120, stdout=subprocess.PIPE).stdout.split()
+                                  env=rails_env, check=True, timeout=120, stdout=subprocess.PIPE).stdout.splitlines()[-1]
 
         runner(f"""
             User.create!(name: "Owner", email_address: "{LOGIN[0]}", password: "{LOGIN[1]}", role: "owner")
             Company.create!(name: "Harbor Books")
             contact = Contact.create!(first_name: "Ada", last_name: "Example")
             contact.files.attach(io: StringIO.new("a file"), filename: "quote.txt", content_type: "text/plain")
+            puts "ready"
         """)
 
         window.visit("/session/new")
@@ -135,15 +137,13 @@ def main():
         window.click("form[action='/session'] [type=submit]")
         window.wait("location.pathname !== '/session/new' && document.readyState === 'complete'")
 
-        def archived():
-            return runner('puts Company.find_by!(name: "Harbor Books").archived?') == ["true"]
-
         window.visit("/companies")
         window.click("tbody input[type=checkbox]")
         window.js("void (document.querySelector('[name=bulk_action]').value = 'archive')")
         window.click(".bulk-bar [type=submit]")
         window.answer("Archive 1 company? They can be restored from the Archived list.", "no")
-        check("bulk archive asks, and no changes nothing", not archived())
+        check("bulk archive asks, and no changes nothing",
+              runner('puts Company.find_by!(name: "Harbor Books").archived?') == "false")
 
         remove = "form[data-turbo-confirm^='Remove quote.txt'] button"
         question = "Remove quote.txt? The file is deleted for good; only a backup can bring it back."
@@ -151,7 +151,7 @@ def main():
         window.click(remove)
         window.answer(question, "no")
         files = 'puts Contact.first.files.count'
-        check("removing a file asks, and no changes nothing", runner(files) == ["1"])
+        check("removing a file asks, and no changes nothing", runner(files) == "1")
 
         window.click("a[href*='/files/']")
         saved = downloads / "quote.txt"
@@ -161,7 +161,7 @@ def main():
         window.click(remove)
         window.answer(question, "yes")
         window.wait(f"!document.querySelector({json.dumps(remove)})")
-        check("yes removes the file", runner(files) == ["0"])
+        check("yes removes the file", runner(files) == "0")
     finally:
         window.app.stdin.close()  # Quits the app, which stops its server.
         try:
