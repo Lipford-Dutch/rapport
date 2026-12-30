@@ -100,7 +100,9 @@ nav:
       - Contacts and companies: guide/contacts-and-companies.md
       - Deals and pipelines: guide/deals.md
       - Activities and the timeline: guide/activities.md
+      - Today: guide/today.md
       - Tasks: guide/tasks.md
+      - Follow-up schedules: guide/schedules.md
       - Custom fields and tags: guide/custom-fields-and-tags.md
       - Saved views and filters: guide/saved-views.md
       - Search: guide/search.md

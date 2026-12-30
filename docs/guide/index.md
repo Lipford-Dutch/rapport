@@ -35,7 +35,9 @@ one, an add button.
   stages, won and lost.
 - [Activities and the timeline](activities.md): logging calls, notes,
   meetings and messages.
-- [Tasks](tasks.md): what to do next, and the Today page.
+- [Today](today.md): the page you start on: what is late, due or gone quiet.
+- [Tasks](tasks.md): what to do next.
+- [Follow-up schedules](schedules.md): a set of tasks added in one go.
 - [Custom fields and tags](custom-fields-and-tags.md): the extra facts you
   keep.
 - [Saved views and filters](saved-views.md): lists cut the way you need them.
