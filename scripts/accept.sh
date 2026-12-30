@@ -47,9 +47,15 @@ stop_server() {
   server_pidfile=""
 }
 
+# The bash of macOS ends with 0 when a variable is not set and there is a trap,
+# so only a script that got to its last line has passed.
+finished=""
 cleanup() {
+  local status=$?
   stop_server
   rm -rf "$scratch"
+  [ -n "$finished" ] || [ "$status" -ne 0 ] || status=1
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -343,3 +349,4 @@ ruby -ropen3 -rjson -e '
 '
 
 echo "accept: ok"
+finished=yes
