@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -130,7 +131,9 @@ def smoke(resources, tmp):
     )
     if windows:
         root = os.environ["SYSTEMROOT"]
-        env.update(SYSTEMROOT=root, USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
+        env.update(USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
+        # With only these, PowerShell needs 20 s to list the processes, not 0.3 s.
+        env = {name: value for name, value in os.environ.items() if not re.search("RUBY|GEM|BUNDLE", name)} | env
 
     def runner(code):
         subprocess.run([*interpreter, "bin/rails", "runner", "-"], input=code, text=True,
