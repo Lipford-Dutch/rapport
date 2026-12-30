@@ -357,11 +357,25 @@ fn open_folder(path: &Path) {
     let _ = build_open_folder_command(path).spawn();
 }
 
+/// The save panel's heading, and what is added to the message at the end, so
+/// nobody takes a backup of the Local Workspace for one of their server.
+fn backup_words(open: &ServerProfile) -> (String, String) {
+    let heading = "Back up Local Workspace";
+    match open.mode {
+        ServerMode::Local => (heading.into(), String::new()),
+        ServerMode::Remote => (
+            format!("{heading} (not the server “{}”)", open.name),
+            format!("\n\nThis backup does not include the server “{}”.", open.name),
+        ),
+    }
+}
+
 fn run_local_backup(handle: AppHandle, state: AppState) {
+    let (heading, left_out) = backup_words(&state.snapshot().active_profile);
     thread::spawn(move || {
         let Some(dest_path) = ask_where_to_save(
             &handle,
-            "Back up Local Workspace",
+            &heading,
             &default_backup_filename(),
             ("Backup archive", &["tar.gz", "gz"]),
         ) else {
@@ -409,13 +423,13 @@ fn run_local_backup(handle: AppHandle, state: AppState) {
                 &handle,
                 MessageLevel::Info,
                 "Backup complete",
-                &format!("Backup saved to {}", dest_path.display()),
+                &format!("Your Local Workspace was saved to {}{left_out}", dest_path.display()),
             ),
             Err(err) => show_message(
                 &handle,
                 MessageLevel::Error,
                 "Backup failed",
-                &format!("Backup failed: {err}"),
+                &format!("Your Local Workspace was not backed up: {err}"),
             ),
         }
     });
@@ -1294,6 +1308,21 @@ mod tests {
             results.into_iter().flatten().for_each(|lock| lock.unlock().unwrap());
         }
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_backup_says_which_workspace_it_saves() {
+        let local = backup_words(&ServerProfile::local());
+        assert_eq!(local, ("Back up Local Workspace".into(), String::new()));
+
+        let (heading, left_out) = backup_words(&ServerProfile {
+            id: "shop".into(),
+            name: "Shop".into(),
+            mode: ServerMode::Remote,
+            url: Some("https://crm.example.test".into()),
+        });
+        assert_eq!(heading, "Back up Local Workspace (not the server “Shop”)");
+        assert_eq!(left_out, "\n\nThis backup does not include the server “Shop”.");
     }
 
     #[test]
