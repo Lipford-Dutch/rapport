@@ -172,6 +172,24 @@ class DoublePressTest < ApplicationSystemTestCase
     assert_current_path "/contacts"
   end
 
+  test "Enter pressed twice on Move in a card's menu acts once" do
+    visit_loaded deal_board_path
+    open_card_menu "Northstar renewal"
+    within("#move_deal_301") { select "Proposal", from: "Move to" }
+    record_sent
+    page.execute_script("document.querySelector('#move_deal_301 [type=submit]').focus()")
+    press_in_time do
+      key "keyDown"
+      key "keyUp"
+      assert_selector "#column_stage_13 #card_deal_301"
+      assert page.evaluate_async_script("requestAnimationFrame(() => requestAnimationFrame(() => arguments[0](true)))")
+      3.times { key "keyDown"; key "keyUp" }
+    end
+    assert_equal 1, page.evaluate_script("window.sent.length")
+    assert_current_path deal_board_path
+    assert_no_selector "html[aria-busy]"
+  end
+
   test "Enter on two buttons with Tab between them presses both, and twice on one presses it twice" do
     put "<div><button type='button'>One</button><button type='button'>Two</button></div>"
     page.execute_script("window.thing.querySelector('button').focus()")
