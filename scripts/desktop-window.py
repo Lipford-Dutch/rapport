@@ -17,6 +17,13 @@ from pathlib import Path
 
 WINDOWS = os.name == "nt"
 LOGIN = ("owner@example.test", "accept-pass-1")
+# The only things a press just after an answer may reach: the list in shell.css.
+TEXT_FIELD = (
+    ':is(textarea, input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"]))'
+    ':not(:disabled, :read-only, [role], [list], [aria-haspopup], [draggable="true"], [data-action*="click"], '
+    '[data-action*="down"], [data-action*="focus"], '
+    ':is(a, button, summary, [role="button"], [role="link"], [draggable="true"]) *)'
+)
 OPEN = "document.querySelector('dialog.confirm-dialog[open]')"
 
 
@@ -120,14 +127,15 @@ class Window:
             raise SystemExit(f"Asked {asked!r}, not {question!r}")
         self.wait(f"!{OPEN}.querySelector('[data-answer={answer}]').disabled")
         # A script's click goes through anything, so ask what a second press of
-        # a double click would meet: nothing in the page, only its root or none.
+        # a double click would meet: nothing in the page, or a text field.
         under = self.js(
             f"(() => {{ const button = {OPEN}.querySelector('[data-answer={answer}]'); "
             "const box = button.getBoundingClientRect(); button.click(); "
             "const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2); "
-            "return under ? under.localName : 'none' })()"
+            "if (!under || under === document.documentElement) return 'nothing'; "
+            f"return under.matches({json.dumps(TEXT_FIELD)}) ? 'a text field' : under.outerHTML.slice(0, 200) }})()"
         )
-        if under not in ("html", "none"):
+        if under not in ("nothing", "a text field"):
             raise SystemExit(f"A second press on {answer!r} would reach {under!r} behind the question")
         self.wait(f"!{OPEN}")
         self.wait("!document.documentElement.classList.contains('just-answered')")
