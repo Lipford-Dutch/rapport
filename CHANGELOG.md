@@ -1,53 +1,55 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-29)
 
-Desktop installers now build only after Rails acceptance and the desktop
-tests pass on the commit being packaged (#206).
+Before you update:
 
-You can change a deal's owner directly on the deal page again (#194).
+- **Everyone is signed out once.** Sign in again with the same password. API
+  tokens and inbound webhooks keep working (#199).
+- **Take a backup first, and keep it.** To go back to the version you had after
+  this update, stop rapport, restore that backup with the earlier version, and
+  only then start the earlier version. Do not start the earlier version on the
+  updated data. The
+  [update guide](https://lipfordutch.com/rapport/docs/getting-started/updating/#going-back)
+  has the steps in order. The same goes for the desktop app: do not open an
+  earlier release of it on data this one has updated (#199).
+- The image library is updated to image_processing 2.3.4, which clears two
+  critical security advisories. Photos and logos look the same, except that new
+  ones are no longer sharpened after they are resized. An install that runs
+  outside Docker needs libvips 8.13 or later, as before (#200).
 
-Local Workspace now starts on Macs without Homebrew's OpenSSL. The Linux
-desktop app also no longer needs the build machine's OpenSSL for Puma (#203).
+Desktop app:
 
-The image library is updated to image_processing 2.3.4, which clears two
-critical security advisories. Photos and logos look the same, except that new
-ones are no longer sharpened after they are resized. An install that runs
-outside Docker needs libvips 8.13 or later, as before.
+- On a Mac, Local Workspace starts without Homebrew installed (#203).
+- On Windows, Local Workspace starts, and background jobs run (#209).
+- On Linux, Local Workspace no longer needs the OpenSSL version of the machine
+  it was built on (#203).
+- Installers are built only after the Rails and desktop tests pass on the
+  commit being packaged (#206).
 
-On Windows, Local Workspace starts again and runs background jobs in the
-desktop app's server (#209).
+People and permissions:
 
-Deactivating a user now asks first, and says that their API tokens are revoked
-for good.
+- Resetting someone's password asks first, and says that it signs them out
+  everywhere and that their API tokens keep working (#213).
+- Deactivating a user asks first, and says that their API tokens are revoked
+  for good (#201).
+- Confirmations say what will happen before you remove a file or picture, make
+  an owner a member, revoke a token, delete a webhook, connected app or view,
+  or unlink a record, and whether it can be undone (#198).
 
-Long text fields still show formatting such as bold, lists and links, but a
-`class` written in the text is no longer used when the text is shown. The
-stored text is unchanged.
+Records:
 
-**Updating signs everyone out once.** Each session now carries a secret of its
-own, and sign-in cookies from before this version are no longer accepted. Sign
-in again with the same password. API tokens keep working.
-
-To go back to the version you had after this update, restore the backup you
-took before it, and only then start the old version. Do not start the old
-version on the updated data. The update guide has the steps in order.
-
-A CSV import that is running when its upload turns a day old is no longer cut
-off. Before, it could fail without importing anything, or import every row and
-then say "That import has already been started." instead of showing its report
-(#188).
-
-Confirmations now say what will happen before you remove a file or picture, make
-an owner a member, revoke a token, delete a webhook, connected app or view, or
-unlink a record, and whether it can be undone.
-
-After you forget or disconnect a connected app, a link request that was still
-waiting shows as a plain address. Before, it kept its Approve and Decline
-buttons.
-
-Resetting someone's password now asks first, and says that it signs them out
-everywhere and that their API tokens keep working.
+- You can change a deal's owner directly on the deal page again (#194).
+- Long text fields still show formatting such as bold, lists and links, but a
+  `class` written in the text is no longer used when the text is shown. The
+  stored text is unchanged (#202).
+- After you forget or disconnect a connected app, a link request that was still
+  waiting can no longer be approved. It shows as a plain address without its
+  Approve and Decline buttons, and unlinking it says "Unlinked" (#198).
+- A CSV import that is running when its upload turns a day old is no longer cut
+  off. Before, it could fail without importing anything, or import every row
+  and then say "That import has already been started." instead of showing its
+  report (#188).
 
 ## 0.4.1 (2026-12-29)
 
