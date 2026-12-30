@@ -28,6 +28,7 @@ module Rapport
 
         return cli.usage_error("unexpected arguments: #{args.join(' ')}", text: USAGE_TEXT) if args.any?
 
+        keep_stdout_for_the_protocol
         cli.boot_rails
         begin
           actor = nil
@@ -49,6 +50,14 @@ module Rapport
           cli.err.puts "rapport: #{e.message}"
           ERROR
         end
+      end
+
+      # The client reads standard output as the protocol, and in production the
+      # log goes there too. From here on only the server writes to it, through
+      # $stdout; the log and everything else goes to standard error.
+      def keep_stdout_for_the_protocol
+        $stdout = STDOUT.dup
+        STDOUT.reopen(STDERR)
       end
     end
   end

@@ -161,6 +161,26 @@ class RapportMcpTest < ActiveSupport::TestCase
     end
   end
 
+  # In production the log goes to standard output, which is the protocol here.
+  test "the production log stays out of the protocol" do
+    Dir.mktmpdir do |dir|
+      env = { "RAILS_ENV" => "production", "RAPPORT_DATA" => dir, "RAPPORT_LOCAL" => "1",
+              "SECRET_KEY_BASE" => "x" * 64, "RAILS_LOG_LEVEL" => "debug" }
+      out, status = Open3.capture2e(env, "bin/rails", "db:prepare", chdir: Rails.root.to_s)
+      assert status.success?, out
+
+      requests = [
+        { id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "t", version: "1" } } },
+        { id: 2, method: "tools/call", params: { name: "list_records", arguments: { type: "contacts" } } }
+      ].map { |request| JSON.generate(jsonrpc: "2.0", **request) }
+      out, err, status = Open3.capture3(env, "bin/rapport", "mcp", stdin_data: requests.join("\n") + "\n", chdir: Rails.root.to_s)
+
+      assert status.success?, err
+      assert_equal [ 1, 2 ], out.lines.map { |line| JSON.parse(line)["id"] }
+      assert_match "SELECT", err
+    end
+  end
+
   test "read-only mode omits write tools and refuses calling them" do
     with_mcp_session("--read-only") do |rpc, init_res|
       assert_match(/read-only/i, init_res.dig("result", "instructions"))

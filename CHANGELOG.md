@@ -13,6 +13,10 @@ Linux it also stops a server that an earlier version left running. If it cannot
 be sure that is safe, and always on Windows, it starts nothing and says what to
 do.
 
+An assistant connected with `bin/rapport mcp` no longer gets log lines mixed
+into its answers in production, which could stop it from connecting on a system
+without libvips.
+
 The desktop app accepts only its own launcher address for this system. Any
 other address on the launcher's host name is not opened, in the window or in
 the browser.
