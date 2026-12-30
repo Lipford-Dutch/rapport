@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag to attach desktop builds to (e.g. v0.2.2; leave blank for dry-run artifacts only)"
+        description: "Release tag to attach desktop builds to (e.g. v0.2.2; start the run on that same tag; leave blank for a dry run)"
         required: false
         default: ""
 
@@ -29,7 +29,8 @@ env:
 jobs:
   preflight:
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
       - name: Require signing credentials before publishing any installer
         shell: bash
@@ -41,6 +42,7 @@ jobs:
           AZURE_READY: >-
             ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' &&
                 secrets.AZURE_TENANT_ID != '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ -z "$RELEASE_TAG" ]]; then exit 0; fi
           if [[ ! "$RELEASE_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]*$ ]]; then
@@ -49,6 +51,10 @@ jobs:
           fi
           if [[ "$APPLE_READY" != true || "$AZURE_READY" != true ]]; then
             echo "::error::Releases require both Apple signing and notarization credentials and Azure signing credentials."
+            exit 1
+          fi
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::$RELEASE_TAG is not the commit this run builds. Start the run on the tag."
             exit 1
           fi
 
@@ -86,6 +92,8 @@ jobs:
 
   build-macos:
     needs: [preflight, acceptance, desktop-tests]
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -326,6 +334,7 @@ jobs:
         run: ruby scripts/desktop-floor.rb desktop/src-tauri/target/release/bundle/macos/Rapport.app
 
       - name: Upload macOS artifact
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-macos
@@ -333,6 +342,8 @@ jobs:
 
   build-windows:
     needs: [preflight, acceptance, desktop-tests]
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     runs-on: windows-latest
     env:
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -495,6 +506,7 @@ jobs:
           }
 
       - name: Upload Windows artifact
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-windows
@@ -502,6 +514,8 @@ jobs:
 
   build-linux:
     needs: [preflight, acceptance, desktop-tests]
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     runs-on: ubuntu-24.04 # The oldest supported: a package needs the system it was built on, or newer.
     steps:
       - name: Checkout repository
@@ -619,12 +633,15 @@ jobs:
           ruby scripts/desktop-floor.rb "$RUNNER_TEMP/deb" "$RUNNER_TEMP/appimage" "$image"
 
       - name: Upload Linux artifact
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-linux
           path: dist/*
 
-  # The finished files, on the oldest system each is for.
+  # The finished files, on the oldest system each is for. These jobs and the last
+  # one take the very uploads the builds made, by id, so that a rerun of what
+  # failed never publishes a file that was not checked.
   start-macos:
     needs: build-macos
     permissions:
@@ -634,7 +651,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: rapport-macos
+          artifact-ids: ${{ needs.build-macos.outputs.artifact }}
+          merge-multiple: true
           path: dist
       - name: Install Rapport from the disk image and open it
         run: |
@@ -655,7 +673,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: rapport-windows
+          artifact-ids: ${{ needs.build-windows.outputs.artifact }}
+          merge-multiple: true
           path: dist
       - name: Install Rapport and open it
         shell: pwsh
@@ -680,7 +699,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: rapport-linux
+          artifact-ids: ${{ needs.build-linux.outputs.artifact }}
+          merge-multiple: true
           path: dist
       - name: Install Rapport on a minimal Ubuntu 24.04 and open it
         run: |
@@ -698,19 +718,36 @@ jobs:
 
   publish:
     if: inputs.release_tag != '' || github.event_name == 'push'
-    needs: [start-macos, start-windows, start-linux]
+    needs: [build-macos, build-windows, build-linux, start-macos, start-windows, start-linux]
     runs-on: ubuntu-latest
+    concurrency: publish-${{ inputs.release_tag || github.ref_name }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          path: dist
+          artifact-ids: ${{ needs.build-macos.outputs.artifact }},${{ needs.build-windows.outputs.artifact }},${{ needs.build-linux.outputs.artifact }}
           merge-multiple: true
+          path: dist
       - name: Attach the installers to the release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --title "Rapport $RELEASE_TAG" --generate-notes
-          fi
-          gh release upload "$RELEASE_TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish.py dist
+
+  # In a dry run: the same up to the first change, about the newest release.
+  rehearse:
+    if: inputs.release_tag == '' && github.event_name != 'push'
+    needs: [build-macos, build-windows, build-linux, start-macos, start-windows, start-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.build-macos.outputs.artifact }},${{ needs.build-windows.outputs.artifact }},${{ needs.build-linux.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Publish to the newest release, without changing anything
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish.py --rehearse dist
