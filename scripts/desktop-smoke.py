@@ -1,4 +1,7 @@
-"""Start the bundled Local Workspace as desktop/src-tauri/src/main.rs does."""
+"""Start the bundled Local Workspace as desktop/src-tauri/src/main.rs does.
+
+Usage: desktop-smoke.py <resources folder>. On macOS the release workflow runs
+it with Homebrew unreadable."""
 
 import os
 import secrets
@@ -108,10 +111,6 @@ def smoke(resources, tmp):
     app = shutil.copytree(resources / "app", tmp / "app")
     windows = os.name == "nt"
     ruby = resources / "ruby/bin" / ("ruby.exe" if windows else "ruby")
-    interpreter = [ruby]
-    if sys.platform == "darwin":
-        policy = '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew"))'
-        interpreter = ["/usr/bin/sandbox-exec", "-p", policy, ruby]
     port = str(free_port())
 
     # Only the shipped Ruby and system programs should be on PATH.
@@ -132,12 +131,12 @@ def smoke(resources, tmp):
         env.update(SYSTEMROOT=root, USERPROFILE=str(tmp), PATH=f"{ruby.parent};{root}/System32;{root}")
 
     def runner(code):
-        subprocess.run([*interpreter, "bin/rails", "runner", "-"], input=code, text=True,
+        subprocess.run([ruby, "bin/rails", "runner", "-"], input=code, text=True,
                        cwd=app, env=env, check=True, timeout=90)
 
-    subprocess.run([*interpreter, "bin/rails", "db:prepare"], env=env, cwd=app, check=True, timeout=180)
+    subprocess.run([ruby, "bin/rails", "db:prepare"], env=env, cwd=app, check=True, timeout=180)
     command = [
-        *interpreter, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
+        ruby, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
         "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
         "--pidfile", env["PIDFILE"],
     ]
@@ -165,6 +164,6 @@ def smoke(resources, tmp):
 
 
 if __name__ == "__main__":
-    resources = Path(sys.argv[1] if len(sys.argv) > 1 else "desktop/src-tauri/resources")
+    resources = Path(sys.argv[1])
     with tempfile.TemporaryDirectory() as tmp:
         smoke(resources.resolve(), Path(tmp))
