@@ -28,8 +28,9 @@ the computer only if that does not help (#250).
 
 The desktop app now names the oldest systems it runs on: macOS 15 on Apple
 silicon, and Ubuntu 24.04 for both the `.deb` and the AppImage, which needed
-26.04 before. On Linux, when the computer's list of time zones is missing, the
-app says which package to install (#258).
+26.04 before. A Mac on macOS 14 or older can no longer open it. On Linux, when
+the computer's list of time zones is missing, the app says which package to
+install (#258).
 
 ## 0.5.2 (2026-12-30)
 
