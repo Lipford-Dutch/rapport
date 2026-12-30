@@ -49,6 +49,10 @@ extra_css:
 plugins:
   - search
 
+# Puts the released versions in CHANGELOG.md on the Changelog page.
+hooks:
+  - docs/_hooks/changelog.py
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -78,6 +82,7 @@ validation:
 # people working on rapport.
 exclude_docs: |
   requirements.txt
+  /_hooks/
   /design/
   /features/
 
