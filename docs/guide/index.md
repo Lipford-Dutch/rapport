@@ -48,13 +48,38 @@ one, an add button.
   taking lists out.
 - [Keyboard shortcuts](keyboard.md).
 - [Members and roles](members.md): who can sign in and what they can do.
+- [API tokens](api-tokens.md): letting a script or an AI agent work as you.
 - [Webhooks](webhooks.md): sending changes to other services, and taking
   leads in from a website form.
 - [Connected apps](connected-apps.md): pairing with another app so records
   link to each other.
 
-## Nothing is deleted
+## Archiving and deleting
 
-rapport archives instead of deleting. An archived contact, company or deal
-leaves the lists but stays in the database, and **Restore** brings it back.
-Search still finds archived records and marks them.
+**Archive** is the normal way to put away a contact, company or deal. It leaves
+the lists but stays in the database, and **Restore** brings it back. Search
+still finds archived records and marks them.
+
+These do delete, and only a backup brings the data back:
+
+| What | Who can |
+|---|---|
+| **Erase permanently…** on a contact, company or deal ([what it removes](contacts-and-companies.md#erasing-permanently-owners-only)) | Owners |
+| **Merge** two contacts or two companies: the duplicate is removed after its details and history move to the one you keep | Any member |
+| **Delete** on a timeline entry | Its author, or an owner |
+| Removing a file, photo or logo | Any member |
+| **Stop** on a running follow-up schedule: its open tasks are removed, finished ones stay | Any member |
+
+Saved views, webhooks and connected apps can be deleted too. The question
+rapport asks first says what goes with them.
+
+## When rapport asks "are you sure?"
+
+Before an action that is hard to undo, rapport shows a question in the middle
+of the page that says what will happen, with **Cancel** and **OK**. Only **OK**
+goes ahead. **Cancel** is already selected, so pressing Enter, pressing Escape
+or clicking outside the question all mean no.
+
+**OK** can be pressed half a second after the question appears, and for half a
+second after you answer, the page takes no clicks. That way a double click
+never answers the question or presses what is behind it.
