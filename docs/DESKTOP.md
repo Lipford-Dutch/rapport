@@ -71,9 +71,9 @@ your records and uploaded files, and you can keep working while it is made.
 Backups are not encrypted, so keep them where only you can read them.
 
 **This does not back up a server.** It always saves the Local Workspace, even
-while you are connected to a server, and the message does not say which one it
-saved. To back up a server, follow [Backup and
-restore](getting-started/backup.md) on the server itself.
+while you are connected to a server. Then the save panel and the message at the
+end both say that the server is not in the backup. To back up a server, follow
+[Backup and restore](getting-started/backup.md) on the server itself.
 
 ## Move to another computer or server
 
