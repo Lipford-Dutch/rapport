@@ -51,7 +51,7 @@ class BoardOutcomesTest < ApplicationSystemTestCase
   test "the card menu marks a deal won or lost, and a move focuses the card and announces it" do
     visit deal_board_path
     within "#card_deal_301" do
-      find("button[aria-label='Move Northstar renewal']").click
+      open_card_menu "Northstar renewal"
       select "Proposal", from: "Move to"
       click_button "Move"
     end
@@ -60,16 +60,18 @@ class BoardOutcomesTest < ApplicationSystemTestCase
     assert_selector "#card_deal_301 .deal__name:focus", text: "Northstar renewal"
 
     within "#card_deal_#{@sams.id}" do
-      find("button[aria-label=\"Move Sam's deal\"]").click
+      open_card_menu "Sam's deal"
       fill_in "Lost reason", with: "Timing"
       click_button "Mark as lost"
     end
+    assert page.has_css?("#board_status", text: "Marked Sam's deal as lost.", visible: :all),
+      "the board did not say the deal is lost; the page is #{page.current_path}"
     assert_no_selector "#card_deal_#{@sams.id}"
     assert_equal "Timing", @sams.reload.lost_reason
     assert_selector "#column_stage_12 h2:focus", text: "Qualified"
 
     within "#card_deal_301" do
-      find("button[aria-label='Move Northstar renewal']").click
+      open_card_menu "Northstar renewal"
       click_button "Mark as won"
     end
     assert_no_selector "#card_deal_301"
@@ -81,7 +83,7 @@ class BoardOutcomesTest < ApplicationSystemTestCase
     visit deal_board_path
     assert_selector "#board-stage option", text: "Qualified (2)"
     within "#card_deal_301" do
-      find("button[aria-label='Move Northstar renewal']").click
+      open_card_menu "Northstar renewal"
       select "Proposal", from: "Move to"
       click_button "Move"
     end

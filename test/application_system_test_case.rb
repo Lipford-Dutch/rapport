@@ -127,6 +127,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     JS
   end
 
+  # Opens a board card's menu and waits until it is beside its button. It opens
+  # in the window's corner, so a click aimed too early lands on the sidebar.
+  def open_card_menu(deal_name)
+    find("button[aria-label=\"Move #{deal_name}\"]").click
+    assert_selector ".deal-menu[data-placed]"
+  end
+
   # Runs the block (a click that loads a page), then waits until the page it
   # left is gone. For an action that comes back to the same address showing the
   # same things: an assertion alone would pass on the old page, and the next
