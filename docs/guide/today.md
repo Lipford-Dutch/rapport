@@ -7,6 +7,8 @@ and which deals need you. It is at the top of the sidebar, or press ++g++ then
 It opens on your own work; **Team** shows everyone's. The number beside it in
 the sidebar adds up your overdue and due-today tasks and your rotting deals.
 
+![The Today page with the general pack's sample data: four tiles for the open pipeline, deals won this month, tasks due and rotting deals; the Get started checklist with two of four steps done; then three tasks overdue or due today and the start of Coming up](../assets/screens/today.png)
+
 ## What is on it
 
 - **Four tiles** (a single summary line on phones): the open pipeline (deals
