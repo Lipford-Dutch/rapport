@@ -28,11 +28,12 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
     click_button "Add a task"
     assert_selector ".task", text: "Send the revised catalog"
 
-    click_link "Tasks"
+    expecting_new_page { click_link "Tasks" } # The deal's page has the same check box.
     page.execute_script("window.pageMarker = 'kept'")
     task = Task.find_by!(title: "Send the revised catalog")
     find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
-    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}.task--done"
+    assert page.has_css?("##{ActionView::RecordIdentifier.dom_id(task)}.task--done"),
+      "the task does not show as done; the page is #{page.current_path}, done in the database: #{task.reload.done?}"
     assert task.reload.done?
 
     find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
