@@ -706,9 +706,11 @@ impl RuntimeState {
 fn lock_workspace(app_data_dir: &Path) -> Result<File, String> {
     let path = app_data_dir.join("local-workspace.lock");
     let failed = |e| format!("Could not lock {}: {e}", path.display());
+    // Windows locks only a file opened for reading or writing, not for append.
     let file = OpenOptions::new()
         .create(true)
-        .append(true)
+        .truncate(false)
+        .write(true)
         .open(&path)
         .map_err(failed)?;
     match file.try_lock() {
