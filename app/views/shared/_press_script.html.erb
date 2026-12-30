@@ -1,0 +1,15 @@
+<%# The second press of a double click may come just after a page was loaded in
+    full, even before the app's scripts run. double_press.js left the time of the
+    first one, and until half a second after it this page takes no press either
+    (.just-answered in shell.css). In every layout, as theme_script is: a Turbo
+    visit would bring in a script the page before did not have, and be refused. %>
+<%= javascript_tag nonce: true do %>
+  try {
+    const ago = Date.now() - Number(window.sessionStorage.getItem("rapport:pressed"))
+    window.sessionStorage.removeItem("rapport:pressed")
+    if (ago >= 0 && ago < 500) {
+      document.documentElement.classList.add("just-answered")
+      window.setTimeout(() => document.documentElement.classList.remove("just-answered"), 500 - ago)
+    }
+  } catch {}
+<% end %>

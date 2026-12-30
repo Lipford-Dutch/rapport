@@ -95,6 +95,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "Today"
   end
 
+  # A page opened within half a second of a press takes no press at first
+  # (app/views/shared/_press_script.html.erb), and a select drops it unsaid.
+  def visit(...)
+    super
+    assert_no_selector "html.just-answered"
+  end
+
   # Waits until the page, its stylesheet and fonts have loaded, so a click
   # never lands on a control that is still moving into place.
   def visit_loaded(path)

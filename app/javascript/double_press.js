@@ -19,6 +19,12 @@ let first = null // { time, x, y, things }
 // Whoever has typed something since is not double clicking.
 window.addEventListener("beforeinput", () => { first = null }, true)
 
+// A page loaded in full starts without this memory: shared/_press_script reads it.
+window.addEventListener("pagehide", () => {
+  if (!first?.things[0].control) return
+  try { window.sessionStorage.setItem("rapport:pressed", Math.round(performance.timeOrigin + first.time)) } catch {}
+})
+
 export function isStrayPress(event) {
   if (event.button !== 0 || !event.isPrimary) return false
 

@@ -71,6 +71,71 @@ class DoublePressTest < ApplicationSystemTestCase
     assert_current_path deal_board_path
   end
 
+  # Pages that are loaded in full after a press.
+  LOADS = {
+    "a merge" => ->(test) {
+      test.visit_loaded "/contacts/202/merge?into=201"
+      test.check "confirm"
+      ".form-section--danger button"
+    },
+    "an erasure" => ->(test) {
+      test.visit_loaded "/contacts/202/erase"
+      test.fill_in "confirmation", with: test.find_field("confirmation")[:placeholder]
+      test.assert_selector ".button--danger-solid:not([disabled])"
+      ".button--danger-solid"
+    },
+    "an import" => ->(test) {
+      test.visit_loaded "/import/new?record_type=Contact"
+      test.attach_file "CSV file", test.file_fixture("contacts.csv")
+      test.click_button "Upload and map columns"
+      test.click_button "Check rows"
+      test.assert_selector "#import-run-form button"
+      "#import-run-form button"
+    }
+  }.freeze
+
+  WIDTHS.each_key do |width|
+    %i[ mouse touch ].each do |kind|
+      LOADS.each do |name, prepare|
+        test "a double press acts once over a full page load: #{name}, #{width}, #{kind}" do
+          open_at width, kind, "/account"
+          selector = prepare.call(self)
+          a_moment_later
+          stop_the_clock_after_a_load do
+            spot = page.evaluate_script(<<~JS, selector)
+              (() => {
+                const button = document.querySelector(arguments[0])
+                button.scrollIntoView({ block: "center", behavior: "instant" })
+                const box = button.getBoundingClientRect()
+                return [Math.round(box.x + 30), Math.round(box.y + box.height / 2)]
+              })()
+            JS
+            expecting_new_page { press spot, kind }
+            page.execute_script(<<~JS)
+              window.reached = []
+              document.addEventListener("click", (event) => window.reached.push(event.target.outerHTML.slice(0, 120)), true)
+            JS
+            2.times { press spot, kind }
+            assert_empty page.evaluate_script("window.reached")
+
+            page.execute_script("window.endTheHalfSecond()")
+            a_moment_later
+            press spot, kind
+            assert_not_empty page.evaluate_script("window.reached")
+          end
+        end
+      end
+    end
+  end
+
+  test "a page loaded long after a press takes one at once" do
+    visit_loaded "/account"
+    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now() - 501)")
+    visit_loaded "/account"
+    assert_no_selector "html.just-answered"
+    assert_nil page.evaluate_script("sessionStorage.getItem('rapport:pressed')")
+  end
+
   { mouse: 10, touch: 30 }.each do |kind, near|
     test "what appears where the last press was takes no press until later: #{kind}" do
       put "<button type='button'>One</button>"
@@ -167,6 +232,27 @@ class DoublePressTest < ApplicationSystemTestCase
         press spot, kind
       end
       assert_empty page.evaluate_script("window.reached")
+    end
+
+    # However slow the computer is, a page loaded in the block opens a quarter of
+    # a second after the press before it, and stays there until endTheHalfSecond.
+    def stop_the_clock_after_a_load
+      script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
+        const at = sessionStorage.getItem("rapport:pressed")
+        const real = window.setTimeout
+        if (at) {
+          const now = Date.now
+          Date.now = () => Number(at) + 250
+          window.endTheHalfSecond = () => { Date.now = now }
+          window.setTimeout = (run, wait, ...rest) => {
+            if (!String(run).includes("just-answered")) return real(run, wait, ...rest)
+            window.endTheHalfSecond = () => { Date.now = now; window.setTimeout = real; run() }
+          }
+        }
+      JS
+      yield
+    ensure
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: script["identifier"])
     end
 
     # However slow the computer is, the presses in the block come a quarter of a
