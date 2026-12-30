@@ -370,8 +370,33 @@ fn backup_words(open: &ServerProfile) -> (String, String) {
     }
 }
 
+/// Whether anything was ever kept in the Local Workspace's data folder. A
+/// folder that cannot be read counts, so the backup itself says what is wrong.
+fn local_workspace_exists(data_dir: &Path) -> bool {
+    match fs::read_dir(data_dir) {
+        // Finder leaves a .DS_Store in a folder it has shown.
+        Ok(mut files) => files.any(|file| {
+            file.map_or(true, |f| !f.file_name().to_string_lossy().starts_with('.'))
+        }),
+        Err(err) => err.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
+fn nothing_to_back_up(open: &ServerProfile) -> String {
+    let nothing = "There is no Local Workspace on this computer yet, so there is nothing to back up.";
+    match open.mode {
+        ServerMode::Local => nothing.into(),
+        ServerMode::Remote => format!("{nothing} This does not back up the server “{}”.", open.name),
+    }
+}
+
 fn run_local_backup(handle: AppHandle, state: AppState) {
-    let (heading, left_out) = backup_words(&state.snapshot().active_profile);
+    let open = state.snapshot().active_profile;
+    if !local_workspace_exists(&state.app_data_dir.join("data")) {
+        show_message(&handle, MessageLevel::Info, "Nothing to back up", &nothing_to_back_up(&open));
+        return;
+    }
+    let (heading, left_out) = backup_words(&open);
     thread::spawn(move || {
         let Some(dest_path) = ask_where_to_save(
             &handle,
@@ -1310,17 +1335,45 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    fn shop() -> ServerProfile {
+        ServerProfile {
+            id: "shop".into(),
+            name: "Shop".into(),
+            mode: ServerMode::Remote,
+            url: Some("https://crm.example.test".into()),
+        }
+    }
+
+    #[test]
+    fn without_a_local_workspace_there_is_nothing_to_back_up() {
+        let nothing = "There is no Local Workspace on this computer yet, so there is nothing to back up.";
+        assert_eq!(nothing_to_back_up(&ServerProfile::local()), nothing);
+        assert_eq!(
+            nothing_to_back_up(&shop()),
+            format!("{nothing} This does not back up the server “Shop”.")
+        );
+
+        let dir = std::env::temp_dir().join(format!("rapport-data-{}", random_hex::<6>()));
+        assert!(!local_workspace_exists(&dir));
+        fs::create_dir_all(&dir).unwrap();
+        assert!(!local_workspace_exists(&dir));
+        fs::write(dir.join(".DS_Store"), "").unwrap();
+        assert!(!local_workspace_exists(&dir));
+        // A folder that lost its database is a fault, and the backup says so.
+        fs::write(dir.join("production_queue.sqlite3"), "").unwrap();
+        assert!(local_workspace_exists(&dir));
+        fs::remove_dir_all(&dir).unwrap();
+        fs::write(&dir, "").unwrap(); // a file where the folder should be
+        assert!(local_workspace_exists(&dir));
+        fs::remove_file(dir).unwrap();
+    }
+
     #[test]
     fn a_backup_says_which_workspace_it_saves() {
         let local = backup_words(&ServerProfile::local());
         assert_eq!(local, ("Back up Local Workspace".into(), String::new()));
 
-        let (heading, left_out) = backup_words(&ServerProfile {
-            id: "shop".into(),
-            name: "Shop".into(),
-            mode: ServerMode::Remote,
-            url: Some("https://crm.example.test".into()),
-        });
+        let (heading, left_out) = backup_words(&shop());
         assert_eq!(heading, "Back up Local Workspace (not the server “Shop”)");
         assert_eq!(left_out, "\n\nThis backup does not include the server “Shop”.");
     }
