@@ -8,7 +8,7 @@ For whoever looks after the computers. Everyday use is in
 The app carries its own Ruby and runs Rapport's Rails server on a free port on
 `127.0.0.1`, with background jobs in the same process
 (`SOLID_QUEUE_IN_PUMA=1`). Outbound webhooks, connected apps, and daily rotting
-and due-task events run while the app is open.
+and due-task events run only while this server does.
 
 The server stops when you quit, when you connect to a remote server, and when
 the app is force quit or crashes. It starts again when you return to the

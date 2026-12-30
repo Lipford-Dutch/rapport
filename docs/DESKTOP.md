@@ -31,32 +31,49 @@ instead.
 
 ## Every day
 
-Open Rapport like any other app. Webhooks, connected apps and daily reminders
-from the Local Workspace run only while the app is open.
+Open Rapport like any other app.
 
-Only one copy at a time can use the Local Workspace. A second one says
-**Rapport is already open with this workspace.** Use the first window, or quit
-it and try again.
+Webhooks, connected apps and daily reminders from the Local Workspace stop when
+you quit the app, and also while you are [connected to a
+server](#connect-to-a-server). On the Mac, closing the window quits the app, so
+they stop then too.
+
+Only one copy at a time can use the Local Workspace. A second one says **Rapport
+is already open with this workspace. Use that window, or quit it and then try
+again here.** Once the first is closed, press **Retry**. Or press **Switch
+Server…** to use a server in this window.
 
 If the app is force quit or crashes, just open it again. In rare cases it can't
 be sure that an earlier copy has stopped. It then starts nothing and says what
-to do.
+to do. On a Mac it says **Rapport's server from an earlier run is still using
+this workspace. Restart the computer, then open Rapport again.**
 
 ## Downloads and exports
 
 CSV exports and attached files go to your **Downloads** folder, and the folder
-opens to show the file. Nothing is overwritten: if the name is taken, the new
-file gets a number, such as `contacts (1).csv`.
+opens to show the file. An export has the date in its name, such as
+`contacts-2026-12-30.csv`. Nothing is overwritten: if the name is taken, the new
+file gets a number, such as `contacts-2026-12-30 (1).csv`.
 
 A Mac may ask once whether Rapport may use the Downloads folder. If you choose
-**Don't Allow**, downloads fail with a message. You can change the answer in
-**System Settings → Privacy & Security → Files and Folders**.
+**Don't Allow**, downloads fail. You can change the answer in **System Settings →
+Privacy & Security → Files and Folders**.
+
+If you see **Download failed**, the file could not be saved to your Downloads
+folder. Check that Rapport may use that folder and that the disk has room, then
+try again.
 
 ## Back up
 
-Choose **Workspace → Back up now…** and pick where to save the file. It holds
+Choose **Workspace → Back up now…** and pick where to save the file. When it is
+done you see **Backup complete**, with the place it was saved. The file holds
 your records and uploaded files, and you can keep working while it is made.
 Backups are not encrypted, so keep them where only you can read them.
+
+**This does not back up a server.** It always saves the Local Workspace, even
+while you are connected to a server, and the message does not say which one it
+saved. To back up a server, follow [Backup and
+restore](getting-started/backup.md) on the server itself.
 
 ## Move to another computer or server
 
@@ -73,8 +90,12 @@ To move to the desktop app on another computer, copy the app's data instead:
 1. Choose **Workspace → Switch Server / Workspace…**, or press **Cmd+Shift+S**
    on a Mac or **Ctrl+Shift+S** on Windows and Linux.
 2. Press **Add Remote Server**. Type the address in full, such as
-   `https://rapport.example.org`, and a name if you like.
+   `https://rapport.example.org`, and a name if you like. Without `https://` it
+   is refused: **Enter a valid URL starting with https://**.
 3. Press **Save and connect** and sign in on the server's own page.
+
+A server on your home or office network may have an `http://` address. For that
+you must also tick **I understand this connection is not encrypted with HTTPS.**
 
 Rapport opens on the same server next time. Use the same menu to go back to the
 **Local Workspace**, or to edit or remove a server. Switching does not copy
@@ -84,12 +105,13 @@ Update the server before the desktop apps that connect to it.
 
 ### A saved server is marked and won't open
 
-The app no longer accepts its address, for example because it is not written
-out in full (`https://127.1`). Press **Edit** to correct it, or **Remove** to
-forget it. If it was the one you were using, Rapport opens on the list and waits
+In red it says **Rapport no longer accepts this address. Edit or remove it.** One
+reason is an address that is not written out in full, such as `https://127.1`.
+Press **Edit**, correct it, press **Save changes**, then **Connect**. Or press
+**Remove** to forget it. If it was the one you were using, Rapport opens on the list and waits
 until you choose a server.
 
-### Rapport can't reach the server
+### Could not reach the server
 
 Press **Retry**, or choose **Switch Server…** or **Use Local Workspace**. The
 server may be off, or you may need to be on the same network.
