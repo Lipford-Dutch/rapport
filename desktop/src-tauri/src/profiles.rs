@@ -161,13 +161,11 @@ pub fn validate_and_normalize_origin(raw: &str) -> Result<String, String> {
         .host_str()
         .ok_or_else(|| "Server URL must include a hostname.".to_string())?;
 
-    if scheme == "http" {
-        if !is_plain_http_allowed_host(host) {
-            return Err(
-                "Public servers must use https:// (http:// is only allowed for localhost, private LAN ranges, or Tailscale)."
-                    .to_string(),
-            );
-        }
+    if scheme == "http" && !is_plain_http_allowed_host(host) {
+        return Err(
+            "Public servers must use https:// (http:// is only allowed for localhost, private LAN ranges, or Tailscale)."
+                .to_string(),
+        );
     }
 
     if parsed.path() != "" && parsed.path() != "/" {
