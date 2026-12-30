@@ -166,4 +166,6 @@ def smoke(resources, tmp):
 if __name__ == "__main__":
     resources = Path(sys.argv[1])
     with tempfile.TemporaryDirectory() as tmp:
-        smoke(resources.resolve(), Path(tmp))
+        # Written out in full: with a short Windows name such as RUNNER~1 in the
+        # path, Rails loads files it is told to leave out.
+        smoke(resources.resolve(), Path(tmp).resolve())
