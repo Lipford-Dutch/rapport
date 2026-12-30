@@ -1276,7 +1276,8 @@ mod tests {
         let first = lock_workspace(&dir).unwrap();
         assert_eq!(lock_workspace(&dir).unwrap_err(), WORKSPACE_IN_USE_MESSAGE);
         first.unlock().unwrap();
-        assert!(lock_workspace(&dir).is_ok());
+        // Released, not only closed: a program another test starts has a copy.
+        lock_workspace(&dir).unwrap().unlock().unwrap();
         // Two copies opened at the same moment.
         for _ in 0..200 {
             let start = Arc::new(std::sync::Barrier::new(2));
