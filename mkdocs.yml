@@ -75,16 +75,15 @@ validation:
 
 # Only for building the site, not a page of it. docs/design/ holds the raw
 # design assets the app copies from; docs/features/ holds build plans for the
-# people working on rapport.
+# people working on rapport. DESIGN, PLAN, RAILS and RESEARCH are for those
+# people too: they stay in the repo, and docs/index.md links to them on GitHub.
 exclude_docs: |
   requirements.txt
   /design/
   /features/
-
-# The planning documents stay in the repo and are built, but are not in the
-# navigation: they are for the people building rapport, not for its users.
-not_in_nav: |
+  /DESIGN.md
   /PLAN.md
+  /RAILS.md
   /RESEARCH.md
 
 nav:
@@ -126,6 +125,3 @@ nav:
       - Settings: reference/settings.md
       - Changelog: reference/changelog.md
       - License: reference/license.md
-  - Project:
-      - Design: DESIGN.md
-      - Rails notes: RAILS.md
