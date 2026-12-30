@@ -6,6 +6,14 @@ The desktop app accepts only its own launcher address for this system. Any
 other address on the launcher's host name is not opened, in the window or in
 the browser.
 
+The desktop app takes a server address only written out in full, such as
+`https://rapport.example.org` or `https://rapport.example.org:8443`. A saved
+server whose address it no longer accepts stays in the list, marked to edit or
+remove, and is not opened. If it was the one in use, the app opens on the list
+and waits for you to choose. Every other saved server works as before,
+including `http://` ones on a private network. An address typed with another
+full stop, such as `。`, gets a hint to use a period.
+
 ## 0.5.0 (2026-12-29)
 
 Before you update:
