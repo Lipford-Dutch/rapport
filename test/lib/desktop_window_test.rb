@@ -8,5 +8,7 @@ class DesktopWindowTest < ActiveSupport::TestCase
     list = script[/^TEXT_FIELD = \(\n(.*?)^\)$/m, 1].scan(/'([^'\n]*)'/).join
 
     assert_equal rules, [ list ], "TEXT_FIELD in scripts/desktop-window.py is not the list in shell.css"
+    all = Rails.root.glob("app/assets/stylesheets/*.css").map(&:read).join
+    assert_equal 1, all.scan(/\.just-answered[^{}]*\{[^{}]*pointer-events:\s*auto/).size, "another rule lets presses through"
   end
 end

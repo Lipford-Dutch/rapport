@@ -130,6 +130,40 @@ class LeftoverServerTest < ActiveSupport::TestCase
     assert alive?(server)
   end
 
+  test "a folder let go during the last look is clear" do
+    holder = hold_lock
+    checker = leftover(patience: 0)
+    checker.define_singleton_method(:lock_openers) do
+      Process.kill(:KILL, holder) if Rapport::ServerLock.held?(@data_dir)
+      sleep 0.05 while Rapport::ServerLock.held?(@data_dir)
+      [] # The system named nobody, and meanwhile the other copy was quit.
+    end
+    assert_answer :clear, checker
+  end
+
+  test "what the check saw stays short when a server was stopped and the folder is still held" do
+    app, server = start_server
+    hold_lock
+    kill_app(app)
+    checker = leftover(patience: 1)
+    assert_answer :held, checker
+    assert_not alive?(server)
+    assert_operator checker.saw.lines.size, :<, 30, checker.saw
+    assert_match(/^Look 1, .*^Look \d+, after [5-9]/m, checker.saw)
+  end
+
+  test "a date that cannot be read is not quoted" do
+    script = <<~RUBY
+      checker = Rapport::LeftoverServer.new("/nowhere")
+      def checker.run(*) = "12 1 S s3cret words that are no date"
+      checker.send(:processes)
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, "-r./lib/rapport/leftover_server", "-e", script)
+    assert_not status.success?
+    assert_includes output, "The start time ps gave could not be read"
+    assert_no_match(/s3cret|no date/, output)
+  end
+
   # Stand-ins for lsof, with the real server of an open app on the folder.
   test "what lsof says about an open app's server decides the answer" do
     _app, server = start_server
