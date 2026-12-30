@@ -51,16 +51,16 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
-  test "Undo opens again what a double press on Done completed" do
+  test "a double press on Done on Today finishes the task and does not open it again" do
     open_at "wide", :mouse, "/today?owner=team"
     open_tasks = Task.open.ids
     assert_acts_once ".tasks li:nth-child(2) .task__check", :mouse
     done = Task.find((open_tasks - Task.open.ids).sole)
-    assert_selector ".today-status", text: "Task completed: #{done.title}"
+    assert_selector "#task_#{done.id}.task--done"
 
     a_moment_later
-    click_button "Undo"
-    assert_selector ".today-status", text: "Task reopened: #{done.title}"
+    find("#task_#{done.id} .task__check").click
+    assert_selector "#task_#{done.id}:not(.task--done)"
     assert_equal open_tasks.sort, Task.open.ids.sort
   end
 

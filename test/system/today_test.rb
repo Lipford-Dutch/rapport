@@ -20,22 +20,48 @@ class TodayTest < ApplicationSystemTestCase
     assert_selector ".page-heading .chip--rot", text: /Rotting · \d+d/
   end
 
-  test "a task completed on Today leaves the queue" do
+  test "a task completed on Today stays in its place, crossed out, until the page is reloaded" do
     visit needs_attention_path
     task = tasks(:call_jordan)
     assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
     find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
-    assert_no_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
+    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}.task--done"
     assert_selector ".today-status", text: "Task completed: #{task.title}"
     assert_selector "[data-metric='due-tasks']", text: /\A2\z/
     assert_selector "#taskless-deals", text: "Northstar renewal"
     assert_selector "#nav_count_attention", text: /\A3\z/
     assert task.reload.done?
 
-    click_button "Undo"
-    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
+    a_moment_later
+    find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
+    assert_selector "##{ActionView::RecordIdentifier.dom_id(task)}:not(.task--done)"
     assert_selector "#nav_count_attention", text: /\A4\z/
     assert_not task.reload.done?
+
+    task.complete!
+    visit today_path
+    assert_no_selector "##{ActionView::RecordIdentifier.dom_id(task)}"
+  end
+
+  test "nothing on Today moves when a task is ticked, and all of a list can be ticked quickly" do
+    original_size = page.current_window.size
+    Task.create!(title: "Order the sign", due_on: Date.current + 2, owner: users(:owner))
+    [ [ 1400, 900 ], [ 390, 844 ] ].each do |size|
+      Task.update_all(completed_at: nil)
+      page.current_window.resize_to(*size)
+      visit today_path
+      boxes = "[...document.querySelectorAll('.today-work .task__check')].map((box) => Math.round(box.getBoundingClientRect().y + scrollY))"
+      before = page.evaluate_script(boxes)
+      assert_operator before.size, :>=, 3
+      all(".today-work .task__check").size.times do |n|
+        page.execute_script("document.querySelectorAll('.today-work .task__check')[arguments[0]].click()", n)
+        assert_selector ".today-work .task--done", count: n + 1
+        assert_equal before, page.evaluate_script(boxes)
+      end
+      assert_equal 0, Task.where(owner: users(:owner)).open.where(due_on: ..Date.current + 7).count
+    end
+  ensure
+    page.current_window.resize_to(*original_size) if original_size
   end
 
   test "getting-started panel appears on a fresh install and each step ticks from real data" do

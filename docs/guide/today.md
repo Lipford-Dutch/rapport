@@ -18,8 +18,9 @@ the sidebar adds up your overdue and due-today tasks and your rotting deals.
   import contacts, add a deal, add a teammate (owners only), and connect an
   agent or the command line. Dismiss it any time.
 - **Overdue and due today**: [tasks](tasks.md), with the same complete,
-  **Tomorrow** and **Next week** buttons as the Tasks page. Ticked one by
-  mistake? **Undo** appears at the top.
+  **Tomorrow** and **Next week** buttons as the Tasks page. A task you tick
+  stays in its place, crossed out, until you leave or reload the page. Ticked
+  one by mistake? Press its box again.
 - **Coming up**: open tasks due in the next seven days, grouped by day.
 - **Rotting deals**: open deals that have gone longer than their stage's
   rotting limit with no activity, oldest first, with the stage, the days idle,

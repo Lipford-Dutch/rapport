@@ -419,7 +419,9 @@ Concrete specifications for every M1–M5 surface so milestones stay aligned.
   rotting deals, open deals that have no next task (ten, then a link), and
   the last ten member-written activities. Today and Tasks open on `Mine`,
   with a `Mine | Team` segmented filter; the sidebar badge counts only the
-  member's own due tasks and rotting deals.
+  member's own due tasks and rotting deals. A task ticked on Today stays in
+  its place, crossed out, until the page is left or reloaded, so that nothing
+  in the list moves.
   - A task row keeps the record it is about beside the title (`meta`,
     `ink-muted`), then a quiet note icon that opens the task's notes in a
     floating panel, then one date column (a chip for overdue and today, a

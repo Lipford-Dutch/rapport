@@ -24,6 +24,6 @@ class NeedsAttentionController < ApplicationController
 
   private
     def set_today
-      @today = Today.new(member: Current.user, scope: params[:owner])
+      @today = Today.new(member: Current.user, scope: params[:owner], since: Time.current)
     end
 end
