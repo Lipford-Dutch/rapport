@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+The desktop app accepts only its own launcher address for this system. Any
+other address on the launcher's host name is not opened, in the window or in
+the browser.
+
 ## 0.5.0 (2026-12-29)
 
 Before you update:
