@@ -45,6 +45,9 @@ const WORKSPACE_IN_USE: i32 = 76;
 const WORKSPACE_UNSURE: i32 = 77;
 // The same sentence as Rapport::ServerLock::IN_USE.
 const WORKSPACE_IN_USE_MESSAGE: &str = "Rapport is already open with this workspace. Use that window, or quit it and then try again here.";
+// scripts/desktop-version.sh reads this from the finished program without running it.
+const BUILT_FROM: &str = concat!("Rapport ", env!("CARGO_PKG_VERSION"), " (commit ", env!("RAPPORT_COMMIT"), ")");
+const NO_TIME_ZONES: &str = "Rapport needs this computer's list of time zones, which is missing. Install the package tzdata, then press Retry.";
 
 struct RuntimeState {
     store: ProfileStore,
@@ -808,6 +811,15 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
     });
 }
 
+/// Whether one of these folders has the time zones, with the two lists that
+/// Ruby's tzinfo needs beside them.
+fn has_time_zones(folders: &[PathBuf]) -> bool {
+    folders.iter().any(|folder| {
+        folder.join("iso3166.tab").is_file()
+            && ["zone1970.tab", "zone.tab"].iter().any(|list| folder.join(list).is_file())
+    })
+}
+
 fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<u16, String> {
     let app_data_dir = &state.app_data_dir;
     let resource_dir = handle.path().resource_dir().map_err(|e| e.to_string())?;
@@ -819,6 +831,9 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
             .map_err(|e| format!("Could not prepare {}: {e}", dir.display()))?;
     }
     let log_path = log_dir.join("desktop.log");
+    if let Ok(mut log) = OpenOptions::new().create(true).append(true).open(&log_path) {
+        let _ = writeln!(log, "{BUILT_FROM}");
+    }
     let port = pick_free_port()?;
     let (ruby_bin, app_dir) = resolve_ruby_and_app(&resource_dir)?;
     let current = || {
@@ -879,6 +894,13 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
             Some(WORKSPACE_HELD | WORKSPACE_IN_USE | WORKSPACE_UNSURE) => said.trim().to_string(),
             _ => format!("Could not check whether this workspace is in use ({status}). Press Retry. {}", said.trim()),
         });
+    }
+
+    // Windows builds bring their own, and macOS always has them. An AppImage
+    // cannot ask for the package as the .deb does.
+    let folders = ["/usr/share/zoneinfo", "/usr/share/lib/zoneinfo", "/etc/zoneinfo"].map(PathBuf::from);
+    if cfg!(target_os = "linux") && !has_time_zones(&folders) {
+        return Err(NO_TIME_ZONES.into());
     }
 
     push_status(handle, state, generation, "Preparing local SQLite database…");
@@ -948,8 +970,15 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
     #[cfg(target_os = "macos")]
     {
+        // "Version 0.5.4 (commit 1a2b3c4)"
+        let commit = env!("RAPPORT_COMMIT");
+        let about = tauri::menu::AboutMetadata {
+            short_version: Some(env!("CARGO_PKG_VERSION").into()),
+            version: Some(format!("commit {}", &commit[..commit.len().min(7)])),
+            ..Default::default()
+        };
         let app_menu = SubmenuBuilder::new(handle, "Rapport")
-            .about(None)
+            .about(Some(about))
             .separator()
             .services()
             .separator()
@@ -1315,6 +1344,20 @@ mod tests {
         assert!(args.iter().any(|a| a == "tcp://127.0.0.1:4567"));
         assert!(args.iter().any(|a| a == "config/puma.rb"));
         assert!(envs.contains_key(&OsString::from("RAPPORT_STOP_WITH_APP")));
+    }
+
+    #[test]
+    fn missing_time_zones_are_noticed() {
+        let dir = std::env::temp_dir().join(format!("rapport-zones-{}", rand::random::<u64>()));
+        let folders = [dir.join("none"), dir.clone()];
+        fs::create_dir_all(&dir).unwrap();
+        assert!(!has_time_zones(&folders));
+        fs::write(dir.join("zone.tab"), "").unwrap();
+        assert!(!has_time_zones(&folders));
+        fs::write(dir.join("iso3166.tab"), "").unwrap();
+        assert!(has_time_zones(&folders));
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(NO_TIME_ZONES.contains("tzdata"));
     }
 
     #[test]

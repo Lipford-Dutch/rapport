@@ -14,6 +14,14 @@ class RapportCliTest < ActiveSupport::TestCase
     assert_equal 0, status.exitstatus
   end
 
+  test "the desktop app's copy adds the commit it was built from" do
+    Dir.mktmpdir do |root|
+      assert_equal Rapport::VERSION, Rapport.version_with_commit(root)
+      File.write(File.join(root, "REVISION"), "1a2b3c4d5e\n")
+      assert_equal "#{Rapport::VERSION} (commit 1a2b3c4)", Rapport.version_with_commit(root)
+    end
+  end
+
   test "no arguments prints usage on stderr and exits 2" do
     out, err, status = Open3.capture3(BIN)
     assert_empty out

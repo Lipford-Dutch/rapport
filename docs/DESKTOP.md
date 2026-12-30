@@ -11,9 +11,12 @@ Download it from the
 
 | Computer | File |
 |---|---|
-| Mac with Apple silicon (M1 or later) | `Rapport-<version>-macOS-arm64-signed.dmg`, signed and notarized by Apple |
+| Mac with Apple silicon (M1 or later), macOS 15 or newer | `Rapport-<version>-macOS-arm64-signed.dmg`, signed and notarized by Apple |
 | Windows (64-bit) | `Rapport-<version>-Windows-x64-setup.exe`, a signed installer |
-| Linux (64-bit) | `Rapport-<version>-Linux-amd64.deb`, or `Rapport-<version>-Linux-x86_64.AppImage` for other distributions |
+| Linux (64-bit), Ubuntu 24.04 or newer | `Rapport-<version>-Linux-amd64.deb`, or `Rapport-<version>-Linux-x86_64.AppImage` for other distributions as new as that |
+
+If the Linux app says that the list of time zones is missing, install the
+package `tzdata` and press **Retry**. The `.deb` brings it in by itself.
 
 There is no build for Intel Macs; run rapport there [from the source or in
 Docker](DEPLOY.md). To update, download the new release and install it over
