@@ -113,6 +113,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
       mcp => :clear,
       "#{mcp}34\truby.exe -C config/puma.rb\n" => :held,
       "#{mcp}34\t\n" => :held,
+      %(34\truby.exe -C "C:\\rapport mcp \\config\\puma.rb"\n) => :held,
       "" => :held
     }.each do |rubies, expected|
       checker.define_singleton_method(:run) { |command, *| command.end_with?("powershell.exe") ? rubies : "" }

@@ -99,12 +99,12 @@ module Rapport
 
       # Windows neither lets a process add its line to a locked file nor says
       # who has it open. If every Ruby on the computer is an MCP server, no web
-      # server holds the lock.
+      # server holds the lock. One whose command cannot be read is not.
       def only_mcp_on_windows?
         rubies = run(POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", WINDOWS_RUBIES)
           .lines(chomp: true).map { |line| line.split("\t", 2) }
           .reject { |pid, _| pid.to_i == Process.pid }
-        rubies.any? && rubies.all? { |_, command| command.to_s.match?(MCP) }
+        rubies.any? && rubies.all? { |_, command| command.to_s.match?(MCP) && !command.match?(/puma/i) }
       end
 
       def web_servers

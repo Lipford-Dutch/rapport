@@ -1,5 +1,6 @@
 """Start the bundled Local Workspace as desktop/src-tauri/src/main.rs does."""
 
+import json
 import os
 import secrets
 import shutil
@@ -145,6 +146,10 @@ def smoke(resources, tmp):
     server = [ruby, *command[len(interpreter):]]
     for pipe in (True, False):
         killed_app(server, app, env, pipe)
+        # With an assistant connected the outcome is the same, on Windows too:
+        # a server left there is never taken for the assistant's.
+        with mcp_server(ruby, app, env):
+            killed_app(server, app, env, pipe)
 
     if windows:
         (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
@@ -184,6 +189,27 @@ def answers(port):
         return True
     except OSError:
         return False
+
+
+@contextmanager
+def mcp_server(ruby, app, env):
+    """A real assistant connection, which must go on answering."""
+    server = subprocess.Popen([ruby, "bin/rapport", "mcp"], cwd=app, env=dict(env, RAPPORT_LOCAL="1"), text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def ask(method, **params):
+        server.stdin.write(json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)) + "\n")
+        server.stdin.flush()
+        if "result" not in json.loads(server.stdout.readline()):
+            raise SystemExit("The MCP server did not answer")
+
+    try:
+        ask("initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="smoke", version="1"))
+        yield
+        ask("ping")
+    finally:
+        server.kill()
+        server.wait(timeout=10)
 
 
 def killed_app(command, app, env, pipe):
