@@ -9,10 +9,10 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.5.1 released 2026-12-30 (tag `v0.5.1`): the desktop app downloads files without
+v0.5.2 released 2026-12-30 (tag `v0.5.2`; 0.5.1 was tagged but never released): the desktop app downloads files without
 freezing (#226), stops its server when it is force quit and never starts a second
 one, and the Mac app no longer changes itself at start; "are you sure?" is asked in
-the page and starts on Cancel (#227). Update the server before the desktop apps.
+the page and starts on Cancel (#227, #232). Update the server before the desktop apps.
 
 Before it: v0.5.0 released 2026-12-29 (tag `v0.5.0`): updating signs everyone out once and
 going back needs the backup restored first (#199), the desktop app starts on Macs

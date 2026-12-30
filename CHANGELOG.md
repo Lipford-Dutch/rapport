@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.2 (2026-12-30)
+
+0.5.1 was tagged but never released; 0.5.2 has everything listed under 0.5.1
+below.
+
 A double click on a question's button no longer also presses what is behind it.
 
 ## 0.5.1 (2026-12-30)
@@ -16,7 +21,7 @@ place of the browser's box. In the desktop app the old question did not work:
 archiving several records at once went ahead without asking, and removing a
 file, a timeline entry or a saved view did nothing. The question starts on
 Cancel, so Enter, Escape and a click outside all mean no. Known limit: when the
-0.5.1 desktop app is connected to a server older than 0.5.1, these questions on
+0.5.2 desktop app is connected to a server older than 0.5.2, these questions on
 a Mac are answered "no" without being shown, so update the server too.
 
 "Back up now…" in the desktop app says in one sentence when it may not write to
