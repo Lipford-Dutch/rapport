@@ -12,7 +12,8 @@ answer it.
 
 In the desktop app, **Back up now…** says that it saves your Local Workspace.
 When the app is connected to a server, it says that the server is not in the
-backup (#247).
+backup (#247). If there is no Local Workspace on this computer yet, it says that
+there is nothing to back up instead of showing an error.
 
 When the desktop app cannot find out what is using the Local Workspace, it says
 so. It then asks you to quit Rapport in any other window first, and to restart

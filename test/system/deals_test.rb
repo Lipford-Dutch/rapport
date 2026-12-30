@@ -64,7 +64,7 @@ class DealsTest < ApplicationSystemTestCase
     assert_equal stages(:proposal), deals(:renewal).reload.stage
 
     within "#card_deal_301" do
-      find("button[aria-label='Move Northstar renewal']").click
+      open_card_menu "Northstar renewal"
       select "Negotiation", from: "Move to"
       click_button "Move"
     end
