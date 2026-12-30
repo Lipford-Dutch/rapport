@@ -154,6 +154,7 @@ class DoublePressTest < ApplicationSystemTestCase
           key "keyDown"
           key "keyUp" if how == :twice
           assert_selector ":is(input, select):focus"
+          page.execute_script("window.sent = []") # Opening the form is what the first press is for.
           3.times { key "keyDown", autoRepeat: how == :held }
           key "keyUp"
           a_moment_later
@@ -166,10 +167,11 @@ class DoublePressTest < ApplicationSystemTestCase
 
   test "Enter pressed twice on Open navigation goes nowhere" do
     open_at "390", :mouse, "/contacts"
+    record_sent
     page.execute_script("document.querySelector(\"[aria-label='Open navigation']\").focus()")
     press_in_time { 2.times { key "keyDown"; key "keyUp" } }
     assert_selector ".sidebar.is-open"
-    assert_current_path "/contacts"
+    assert_empty page.evaluate_script("window.sent")
   end
 
   test "Enter pressed twice on Move in a card's menu acts once" do
@@ -186,8 +188,6 @@ class DoublePressTest < ApplicationSystemTestCase
       3.times { key "keyDown"; key "keyUp" }
     end
     assert_equal 1, page.evaluate_script("window.sent.length")
-    assert_current_path deal_board_path
-    assert_no_selector "html[aria-busy]"
   end
 
   test "Enter on two buttons with Tab between them presses both, and twice on one presses it twice" do
@@ -364,10 +364,12 @@ class DoublePressTest < ApplicationSystemTestCase
       page.driver.browser.execute_cdp("Input.dispatchKeyEvent", type: type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, **text.to_h, **options)
     end
 
+    # Every form sent and every page asked for.
     def record_sent
       page.execute_script(<<~JS)
         window.sent = []
         document.addEventListener("turbo:submit-start", (event) => window.sent.push(event.target.action))
+        document.addEventListener("turbo:before-visit", (event) => window.sent.push(event.detail.url))
       JS
     end
 
