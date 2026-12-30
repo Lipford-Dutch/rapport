@@ -194,7 +194,9 @@ def answers(port):
 @contextmanager
 def mcp_server(ruby, app, env):
     """A real assistant connection, which must go on answering."""
-    server = subprocess.Popen([ruby, "bin/rapport", "mcp"], cwd=app, env=dict(env, RAPPORT_LOCAL="1"), text=True,
+    env = dict(env, RAPPORT_LOCAL="1")
+    del env["RAILS_LOG_TO_STDOUT"]  # Its standard output is the protocol.
+    server = subprocess.Popen([ruby, "bin/rapport", "mcp"], cwd=app, env=env, text=True,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def ask(method, **params):
