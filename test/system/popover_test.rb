@@ -57,7 +57,34 @@ class PopoverTest < ApplicationSystemTestCase
     assert_predicate deals(:renewal).reload, :open?
   end
 
+  # Chrome passes this without the height in buttons.css; the Mac app does not,
+  # so scripts/desktop-window.py asks the same in the app's own window.
+  test "a menu is as tall as what is in it and leaves its button in sight" do
+    visit_loaded deal_board_path
+    assert_beside_its_button "Move Northstar renewal", "#move_deal_301"
+    visit_loaded users_path
+    assert_beside_its_button "Reset password for Sam Chen", "#reset_password_user_2"
+  end
+
   private
+    def assert_beside_its_button(button, menu)
+      find("button[aria-label='#{button}']").click
+      assert_selector "#{menu}[data-placed]"
+      height, content, covers = page.evaluate_script(<<~JS)
+        (() => {
+          const menu = document.querySelector("#{menu}")
+          const box = menu.getBoundingClientRect()
+          const button = document.querySelector("[popovertarget='" + menu.id + "']").getBoundingClientRect()
+          menu.style.height = 0
+          const content = menu.scrollHeight + menu.offsetHeight - menu.clientHeight
+          menu.style.height = ""
+          return [box.height, content, box.left < button.right && button.left < box.right && box.top < button.bottom && button.top < box.bottom]
+        })()
+      JS
+      assert_in_delta content, height, 1, "the menu is as tall as what is in it"
+      assert_not covers, "the menu covers its button"
+    end
+
     def assert_waits_until_in_place(button, menu)
       page.execute_script(HOLD)
       find("button[aria-label='#{button}']").click
