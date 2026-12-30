@@ -34,15 +34,11 @@ const MENU_SHOW_DATA_FOLDER: &str = "show_data_folder";
 const MENU_BACKUP_NOW: &str = "backup_now";
 const LOCAL_START_TIMEOUT: Duration = Duration::from_secs(60);
 
-// Exit codes of Rapport::LeftoverServer (lib/rapport/leftover_server.rb).
+// Exit statuses of lib/rapport/leftover_server.rb, which decides whether this
+// app may use the Local Workspace and says why not.
 const WORKSPACE_HELD: i32 = 75;
 const WORKSPACE_IN_USE: i32 = 76;
-// Windows cannot always tell an earlier server from an MCP server.
-const WORKSPACE_HELD_MESSAGE: &str = if cfg!(windows) {
-    "Something else is using this workspace: Rapport's server from an earlier run, or an assistant connected to it. Close the assistant's connection or restart the computer, then open Rapport again."
-} else {
-    "Rapport's server from an earlier run is still using this workspace. Restart the computer, then open Rapport again."
-};
+// The same sentence as Rapport::ServerLock::IN_USE.
 const WORKSPACE_IN_USE_MESSAGE: &str = "Rapport is already open with this workspace. Use that window, or quit it and then try again here.";
 
 struct RuntimeState {
@@ -282,17 +278,13 @@ fn build_puma_command(
 /// Builds the check that no earlier server still uses the Local Workspace.
 fn build_leftover_check_command(ruby_bin: &Path, app_dir: &Path, data_dir: &Path) -> Command {
     let mut cmd = Command::new(ruby_bin);
-    cmd.args([
-        "-r./lib/rapport/data_dir",
-        "-r./lib/rapport/leftover_server",
-        "-e",
-        "exit Rapport::LeftoverServer.exit_code",
-    ])
-    .current_dir(app_dir)
-    .env("RAPPORT_DATA", data_dir)
-    .env_remove("GEM_HOME")
-    .env_remove("GEM_PATH")
-    .env_remove("RUBYOPT");
+    cmd.arg("lib/rapport/leftover_server.rb")
+        .current_dir(app_dir)
+        .env("RAPPORT_DATA", data_dir)
+        .env_remove("GEM_HOME")
+        .env_remove("GEM_PATH")
+        .env_remove("RUBYOPT")
+        .stderr(Stdio::piped());
 
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
@@ -812,12 +804,15 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
         rt.workspace_lock = Some(lock_workspace(app_data_dir)?);
         load_or_create_secret(app_data_dir)?
     };
-    let spawn_configured = |mut cmd: Command, control| -> Result<(), String> {
+    let logged = |mut cmd: Command| {
         if let Ok(f) = OpenOptions::new().create(true).append(true).open(&log_path) {
             if let Ok(f2) = f.try_clone() {
                 cmd.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
             }
         }
+        cmd
+    };
+    let spawn_configured = |mut cmd: Command, control| -> Result<(), String> {
         // Publish the handle before a switch can advance the generation.
         let mut rt = current()?;
         let child = cmd.spawn().map_err(|e| format!("Failed launching Ruby: {e}"))?;
@@ -845,16 +840,15 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
 
     // Before the database is touched: a server may still be using it.
     let status = run(build_leftover_check_command(&ruby_bin, &app_dir, &data_dir))?;
-    match status.code() {
-        Some(0) => {}
-        Some(WORKSPACE_HELD) => return Err(WORKSPACE_HELD_MESSAGE.into()),
-        Some(WORKSPACE_IN_USE) => return Err(WORKSPACE_IN_USE_MESSAGE.into()),
-        _ => {
-            return Err(format!(
-                "Could not check whether this workspace is in use ({status}). See {}",
-                log_path.display()
-            ))
+    if !status.success() {
+        let mut said = String::new();
+        if let Some(mut errors) = current()?.child.as_mut().and_then(|c| c.child.stderr.take()) {
+            let _ = errors.read_to_string(&mut said);
         }
+        return Err(match status.code() {
+            Some(WORKSPACE_HELD | WORKSPACE_IN_USE) => said.trim().to_string(),
+            _ => format!("Could not check whether this workspace is in use ({status}). {}", said.trim()),
+        });
     }
 
     push_status(handle, state, generation, "Preparing local SQLite database…");
@@ -863,7 +857,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     configure_rails_cmd(
         &mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
     );
-    let status = run(prep)?;
+    let status = run(logged(prep))?;
     if !status.success() {
         return Err(format!(
             "Database setup failed ({status}). See {}",
@@ -878,10 +872,13 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
     } else {
         None
     };
-    spawn_configured(srv, control)?;
+    spawn_configured(logged(srv), control)?;
     let deadline = Instant::now() + LOCAL_START_TIMEOUT;
     while Instant::now() < deadline {
         if let Some(status) = poll()? {
+            if status.code() == Some(WORKSPACE_IN_USE) {
+                return Err(WORKSPACE_IN_USE_MESSAGE.into());
+            }
             return Err(format!(
                 "Rapport stopped during startup ({status}). See {}",
                 log_path.display()
@@ -1290,6 +1287,21 @@ mod tests {
         assert_eq!(lock_workspace(&dir).unwrap_err(), WORKSPACE_IN_USE_MESSAGE);
         first.unlock().unwrap();
         assert!(lock_workspace(&dir).is_ok());
+        // Two copies opened at the same moment.
+        for _ in 0..200 {
+            let start = Arc::new(std::sync::Barrier::new(2));
+            let copies = [(); 2].map(|()| {
+                let (dir, start) = (dir.clone(), Arc::clone(&start));
+                thread::spawn(move || {
+                    start.wait();
+                    lock_workspace(&dir)
+                })
+            });
+            // Both results are kept until the count, so neither lock is released.
+            let results = copies.map(|copy| copy.join().unwrap());
+            assert_eq!(results.iter().filter(|lock| lock.is_ok()).count(), 1);
+            results.into_iter().flatten().for_each(|lock| lock.unlock().unwrap());
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 

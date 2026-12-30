@@ -1,11 +1,21 @@
 require "open3"
 require "time"
 require "timeout"
+require_relative "data_dir"
 require_relative "server_lock"
 
 module Rapport
-  # Run by the desktop app before it starts its server, so that a data folder
-  # never gets a second one. A desktop server can outlive its app: one from
+  # A desktop app runs this file before it prepares the database or starts its
+  # server, so that a data folder never gets a second one:
+  #
+  #   RAPPORT_DATA=<data folder> ruby lib/rapport/leftover_server.rb
+  #
+  # Exit status 0: go on. 75 or 76: start nothing and show the one sentence on
+  # standard error. Anything else: the check failed, so start nothing either.
+  # When GOC_STEP_SAYS names a path, the sentence is also written there, to a
+  # new file only, for a shell that shows such a file by itself.
+  #
+  # A desktop server can outlive its app: one from
   # before 0.5.1 keeps running after the app is killed, and a later one needs a
   # moment to stop. server.lock stays held until the server and its job workers
   # are gone, because the workers inherit it.
@@ -30,12 +40,23 @@ module Rapport
       Get-CimInstance Win32_Process -Filter "Name LIKE 'ruby%'" |
         ForEach-Object { "{0}`t{1}" -f $_.ProcessId, $_.CommandLine }
     POWERSHELL
-    # What the desktop app reads (desktop/src-tauri/src/main.rs).
-    EXIT_CODES = { clear: 0, held: 75, in_use: 76 }.freeze
+    HELD = "Rapport's server from an earlier run is still using this workspace. " \
+      "Restart the computer, then open Rapport again."
+    # Windows cannot always tell an earlier server from an MCP server.
+    HELD_ON_WINDOWS = "Something else is using this workspace: Rapport's server from an earlier run, or an " \
+      "assistant connected to it. Close the assistant's connection or restart the computer, then open Rapport again."
+    HELD_STATUS = 75
 
     Info = Struct.new(:pid, :parent, :started, :title)
 
-    def self.exit_code = EXIT_CODES.fetch(new.clear)
+    # The exit status and the sentence for the person.
+    def self.check
+      case new.clear
+      when :clear then [ 0, nil ]
+      when :in_use then [ ServerLock::IN_USE_STATUS, ServerLock::IN_USE ]
+      else [ HELD_STATUS, Gem.win_platform? ? HELD_ON_WINDOWS : HELD ]
+      end
+    end
 
     def initialize(data_dir = DataDir.path, program: PROGRAM, patience: 15)
       @data_dir, @program, @patience = data_dir, program, patience
@@ -44,14 +65,22 @@ module Rapport
     # :clear when a server may start, :in_use when another copy of the app is
     # running one, :held when something else holds the folder.
     def clear
-      return :clear if clear?
+      old = []
+      # Looked at again each time: a server that has just started is not yet
+      # named in the lock.
+      done = wait(@patience) do
+        next true if gone?(old) && clear?
 
-      servers = web_servers
-      return :in_use if servers.any? { |server| !app_gone?(server) }
+        servers = web_servers
+        return :in_use if servers.any? { |server| !app_gone?(server) }
 
-      old = servers.flat_map { |server| [ server, *descendants(server.pid) ] }
-      servers.each { |server| signal(:TERM, server) }
-      return :clear if wait(@patience) { gone?(old) && clear? }
+        (servers - old).each do |server|
+          old.push(server, *descendants(server.pid))
+          signal(:TERM, server)
+        end
+        false
+      end
+      return :clear if done
       return :held if old.empty?
 
       old.each { |info| signal(:KILL, info) }
@@ -180,4 +209,18 @@ module Rapport
 
       def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
+end
+
+if $PROGRAM_NAME == __FILE__
+  status, sentence = Rapport::LeftoverServer.check
+  if sentence
+    warn sentence
+    path = ENV["GOC_STEP_SAYS"].to_s
+    begin
+      File.write(path, sentence, mode: File::WRONLY | File::CREAT | File::EXCL) unless path.empty?
+    rescue SystemCallError
+      nil
+    end
+  end
+  exit status
 end

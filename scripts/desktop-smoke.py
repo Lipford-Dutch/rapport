@@ -196,8 +196,7 @@ def killed_app(command, app, env, pipe):
                               cwd=app, env=env)
     try:
         wait_for_health(parent, port)
-        check = [command[0], "-r./lib/rapport/data_dir", "-r./lib/rapport/leftover_server",
-                 "-e", "exit Rapport::LeftoverServer.exit_code"]
+        check = [command[0], "lib/rapport/leftover_server.rb"]
         if os.name != "nt":
             code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
             if code != 76 or not answers(port):

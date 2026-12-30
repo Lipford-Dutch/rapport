@@ -54,4 +54,5 @@ pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
 # bin/rapport restore refuses while this server runs against the same data.
 require_relative "../lib/rapport/data_dir"
 require_relative "../lib/rapport/server_lock"
+Rapport::ServerLock.only_app_server! if ENV["RAPPORT_STOP_WITH_APP"]
 Rapport::ServerLock.acquire!

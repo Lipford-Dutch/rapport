@@ -13,6 +13,10 @@ module Rapport
     # A process that must not run without the lock could not take it.
     class Busy < StandardError; end
 
+    ALONE_FILENAME = "app-server.lock"
+    IN_USE = "Rapport is already open with this workspace. Use that window, or quit it and then try again here."
+    IN_USE_STATUS = 76
+
     class << self
       # Through any symlink, so two spellings of one folder share one lock.
       def path(data_dir = DataDir.path)
@@ -29,7 +33,7 @@ module Rapport
         return @file if @file && !@file.closed?
 
         file = open_lock(data_dir)
-        if file.flock(File::LOCK_SH | File::LOCK_NB)
+        if lock_shared(file)
           register(file, holder)
           @file = file
         else
@@ -42,6 +46,18 @@ module Rapport
       rescue SystemCallError => e
         warn_to.puts "rapport: no server lock in #{data_dir} (#{e.message}); a restore will not see this server"
         nil
+      end
+
+      # Taken by a web server that a desktop app starts, for the life of the
+      # process and its workers, so that of two apps opened at the same moment
+      # only one gets a server: LeftoverServer's check cannot promise that,
+      # since both can pass it before either server starts.
+      def only_app_server!(data_dir = DataDir.path)
+        @alone = File.open(File.join(File.dirname(path(data_dir)), ALONE_FILENAME), File::RDWR | File::CREAT, 0o600)
+        return if @alone.flock(File::LOCK_EX | File::LOCK_NB)
+
+        warn IN_USE
+        exit! IN_USE_STATUS
       end
 
       # Runs the block holding the lock exclusively; nil without running it
@@ -89,6 +105,17 @@ module Rapport
           lock_path = path(data_dir)
           FileUtils.mkdir_p(File.dirname(lock_path))
           File.open(lock_path, File::RDWR | File::CREAT, 0o600)
+        end
+
+        # held? takes the lock for an instant, which must not leave a server that
+        # starts right then without it. A restore keeps it longer than this.
+        def lock_shared(file)
+          20.times do
+            return true if file.flock(File::LOCK_SH | File::LOCK_NB)
+
+            sleep 0.05
+          end
+          false
         end
 
         def register(file, holder)
