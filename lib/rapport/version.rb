@@ -1,4 +1,4 @@
 module Rapport
   # The one place the version lives; bin/rapport and the app both read it.
-  VERSION = "0.5.2"
+  VERSION = "0.5.3"
 end
