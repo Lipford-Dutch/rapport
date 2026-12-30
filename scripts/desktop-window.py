@@ -73,8 +73,18 @@ class Window:
         if asked != question:
             raise SystemExit(f"Asked {asked!r}, not {question!r}")
         self.wait(f"!{OPEN}.querySelector('[data-answer={answer}]').disabled")
-        self.click(f"dialog.confirm-dialog [data-answer={answer}]")
+        # A script's click goes through anything, so ask what a second press of
+        # a double click would meet: nothing in the page, only its root or none.
+        under = self.js(
+            f"(() => {{ const button = {OPEN}.querySelector('[data-answer={answer}]'); "
+            "const box = button.getBoundingClientRect(); button.click(); "
+            "const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2); "
+            "return under ? under.localName : 'none' })()"
+        )
+        if under not in ("html", "none"):
+            raise SystemExit(f"A second press on {answer!r} would reach {under!r} behind the question")
         self.wait(f"!{OPEN}")
+        self.wait("!document.documentElement.classList.contains('just-answered')")
 
 
 def check(what, passed):

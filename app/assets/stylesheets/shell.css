@@ -125,6 +125,8 @@
 .confirm-dialog::backdrop { background: var(--backdrop); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .confirm-dialog__question { overflow-wrap: anywhere; white-space: pre-line; }
 .confirm-dialog__actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-6); }
+/* Just after an answer, so that a double click on it presses nothing behind it. */
+.just-answered, .just-answered * { pointer-events: none !important; }
 
 /* The ? list of keyboard shortcuts, and the search dialog's footer that points to it. */
 .shortcuts-dialog { width: min(440px, calc(100vw - 2 * var(--space-4))); margin: 10vh auto auto; padding: var(--space-4) var(--space-6) var(--space-6); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-100); color: var(--ink); box-shadow: var(--shadow-lg); }
