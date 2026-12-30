@@ -258,6 +258,12 @@ class LeftoverServerTest < ActiveSupport::TestCase
     end
   end
 
+  test "only the desktop build's smoke test asks for the full output" do
+    # The app only takes the setting away (its own test shows that).
+    named = `git grep -l RAPPORT_CHECK_FULL`.split - [ "test/lib/leftover_server_test.rb" ]
+    assert_equal %w[desktop/src-tauri/src/main.rs lib/rapport/leftover_server.rb scripts/desktop-smoke.py], named.sort
+  end
+
   test "a free folder is clear" do
     assert_answer :clear, leftover(patience: 0)
   end

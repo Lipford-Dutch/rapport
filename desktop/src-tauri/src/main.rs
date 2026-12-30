@@ -289,6 +289,8 @@ fn build_leftover_check_command(ruby_bin: &Path, app_dir: &Path, data_dir: &Path
         .env_remove("GEM_HOME")
         .env_remove("GEM_PATH")
         .env_remove("RUBYOPT")
+        // Its output would have the command lines of other programs.
+        .env_remove("RAPPORT_CHECK_FULL")
         .stderr(Stdio::piped());
 
     #[cfg(target_os = "windows")]
@@ -1247,6 +1249,12 @@ mod tests {
         cmd.get_envs()
             .map(|(k, v)| (k.to_os_string(), v.map(|val| val.to_os_string())))
             .collect()
+    }
+
+    #[test]
+    fn the_leftover_check_never_shows_command_lines() {
+        let cmd = build_leftover_check_command(Path::new("ruby"), Path::new("app"), Path::new("data"));
+        assert_eq!(env_map(&cmd).get(&OsString::from("RAPPORT_CHECK_FULL")), Some(&None));
     }
 
     #[test]
