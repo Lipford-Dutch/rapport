@@ -8,7 +8,8 @@ keyboard focus stays on the button that asked (#233).
 
 In the desktop app, **Back up now…** says that it saves your Local Workspace.
 When the app is connected to a server, it says that the server is not in the
-backup (#247).
+backup (#247). If there is no Local Workspace on this computer yet, it says that
+there is nothing to back up instead of showing an error.
 
 ## 0.5.2 (2026-12-30)
 

@@ -73,7 +73,9 @@ Backups are not encrypted, so keep them where only you can read them.
 **This does not back up a server.** It always saves the Local Workspace, even
 while you are connected to a server. Then the save panel and the message at the
 end both say that the server is not in the backup. To back up a server, follow
-[Backup and restore](getting-started/backup.md) on the server itself.
+[Backup and restore](getting-started/backup.md) on the server itself. If you
+have only ever used a server, there is no Local Workspace yet, and the app says
+that there is nothing to back up.
 
 ## Move to another computer or server
 
