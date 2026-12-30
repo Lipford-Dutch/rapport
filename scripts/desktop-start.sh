@@ -38,8 +38,9 @@ done
 echo "PASS the server answers and the window has loaded a page, after $SECONDS s"
 
 kill "$app"
-until ! answers "$port"; do
-  [ "$SECONDS" -lt 220 ] || fail "the server still answers after the app has quit"
+limit=$((SECONDS + 40))
+until ! answers "$port" && ! kill -0 "$app" 2> /dev/null; do
+  [ "$SECONDS" -lt "$limit" ] || fail "the app or its server still runs after it was quit"
   sleep 1
 done
-echo "PASS the server stopped with the app"
+echo "PASS the app and its server have stopped"
