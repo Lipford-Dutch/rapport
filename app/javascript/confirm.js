@@ -59,31 +59,65 @@ const DOUBLE_CLICK = 500
 const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
 
 // The press that answers must not also press something in the page: not as the
-// second press of a double click, nor as a key held down or pressed twice.
-// While shielded the page takes no pointer (shell.css), and no Enter or Space.
-// Each further press starts the wait again.
+// second press of a double click, nor as a key held down or pressed twice. For
+// half a second after an answer the page ignores presses of a pointer, Enter
+// and Space, and each ignored one starts the wait again. Let through are only
+// the text fields listed in shell.css: a press there places the cursor, and
+// Space types a space. Enter could send their form.
+//
+// Whether a press is ignored is decided once, as it begins, for all of it.
 const root = document.documentElement
+const letThrough = new Map() // By key, or by the pointer's id.
+let pointer = null // The last one that pressed: mouse events do not name theirs.
 let shieldTimer = null
-let keyStillDown = false
+const ENDS = ["click", "auxclick", "pointercancel", "keyup"]
 
 function shieldPage() {
-  keyStillDown = true
+  // A key still down was meant for the question.
+  for (const press of letThrough.keys()) if (typeof press === "string") letThrough.set(press, false)
   root.classList.add("just-answered")
+  waitAgain()
+}
+
+function waitAgain() {
   window.clearTimeout(shieldTimer)
   shieldTimer = window.setTimeout(() => root.classList.remove("just-answered"), DOUBLE_CLICK)
 }
 
-function shielded() { return root.classList.contains("just-answered") }
+function pressOf(event) {
+  if (event.type.startsWith("key")) return event.key === "Enter" || event.key === " " ? event.key : null
+  if (event.type.startsWith("pointer")) return event.pointerId
+  // A click has no pointer when a key or a script made it.
+  return event.isTrusted && event.detail > 0 ? pointer : null
+}
 
-window.addEventListener("pointerdown", () => { if (shielded()) shieldPage() }, true)
-window.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" && event.key !== " ") return
-  if (!event.repeat) keyStillDown = false
-  if (!shielded() && !keyStillDown) return
-  event.preventDefault()
-  event.stopImmediatePropagation()
-  if (shielded()) shieldPage()
-}, true)
+function mayBegin(event) {
+  if (!root.classList.contains("just-answered")) return true
+  if (event.key === "Enter") return false
+  // One list for both: shell.css takes the pointer from everything else.
+  return window.getComputedStyle(event.target).pointerEvents !== "none"
+}
+
+function guard(event) {
+  if (event.type === "pointerdown") pointer = event.pointerId
+  const press = pressOf(event)
+  if (press === null) return
+
+  const begins = event.type === "pointerdown" || (event.type === "keydown" && !event.repeat)
+  if (begins || !letThrough.has(press)) {
+    letThrough.set(press, mayBegin(event))
+    if (!letThrough.get(press)) waitAgain()
+  }
+  if (!letThrough.get(press)) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  if (ENDS.includes(event.type)) letThrough.delete(press)
+}
+
+for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "keydown", ...ENDS]) {
+  window.addEventListener(type, guard, true)
+}
 
 function build(question) {
   const dialog = document.createElement("dialog")
