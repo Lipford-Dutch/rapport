@@ -1,0 +1,175 @@
+name: Stage Rapport for the desktop app
+description: Puts Ruby and the Rails app, with its gems, into the desktop app's resources
+inputs:
+  label:
+    description: The version being built, a tag or dev-<commit>. The app knows its own.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Ruby and the app (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        PUMA_DISABLE_SSL: "1" # Puma serves only HTTP on loopback.
+        PORTABLE_RUBY_VERSION: "3.4.5"
+        PORTABLE_RUBY_SHA256: "20fa657858e44a4b39171d6e4111f8a9716eb62a78ebbd1491d94f90bb7b830a"
+      run: |
+        set -euo pipefail
+        RES_DIR="desktop/src-tauri/resources"
+        rm -rf "$RES_DIR/ruby" "$RES_DIR/app"
+        mkdir -p "$RES_DIR/ruby" "$RES_DIR/app" /tmp/portable-ruby
+
+        curl -fSL -o /tmp/portable-ruby/ruby.tar.gz \
+          "https://github.com/Homebrew/homebrew-portable-ruby/releases/download/${PORTABLE_RUBY_VERSION}/portable-ruby-${PORTABLE_RUBY_VERSION}.arm64_big_sur.bottle.tar.gz"
+        echo "${PORTABLE_RUBY_SHA256}  /tmp/portable-ruby/ruby.tar.gz" | shasum -a 256 -c -
+        tar -xzf /tmp/portable-ruby/ruby.tar.gz -C /tmp/portable-ruby
+        cp -R "/tmp/portable-ruby/portable-ruby/${PORTABLE_RUBY_VERSION}/." "$RES_DIR/ruby/"
+
+        rsync -a \
+          --exclude='.git' \
+          --exclude='desktop' \
+          --exclude='docs' \
+          --exclude='test' \
+          --exclude='tmp' \
+          --exclude='log' \
+          --exclude='storage' \
+          --exclude='.github' \
+          --exclude='.venv*' \
+          --exclude='site' \
+          ./ "$RES_DIR/app/"
+        mkdir -p "$RES_DIR/app/tmp" "$RES_DIR/app/log" "$RES_DIR/app/storage"
+
+        RUBY_BIN="$(pwd)/$RES_DIR/ruby/bin"
+        export PATH="$RUBY_BIN:$PATH"
+        unset GEM_HOME GEM_PATH RUBYOPT
+
+        cd "$RES_DIR/app"
+        "$RUBY_BIN/ruby" --version
+        "$RUBY_BIN/bundle" config set --local deployment 'true'
+        "$RUBY_BIN/bundle" config set --local path 'vendor/bundle'
+        "$RUBY_BIN/bundle" config set --local without 'development test'
+        "$RUBY_BIN/bundle" install --jobs 4 --retry 3
+        SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
+        rm -rf tmp/cache log/* storage/*.sqlite3*
+
+        # Apple refuses the unsigned programs in these. Signing has to write to the rest.
+        cd "$GITHUB_WORKSPACE/$RES_DIR"
+        find . -name '*.dSYM' -prune -exec rm -rf {} +
+        find . -name '*.gem' -delete
+        chmod -R u+w .
+    - name: Ruby and the app (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        PUMA_DISABLE_SSL: "1" # Puma serves only HTTP on loopback.
+        PORTABLE_RUBY_VERSION: "3.4.5"
+        PORTABLE_RUBY_SHA256: "5ea0e3a30feef0743da5a2924c8a71baead1b9f1d571afbd675bc556e59705f5"
+      run: |
+        set -euo pipefail
+        RES_DIR="desktop/src-tauri/resources"
+        rm -rf "$RES_DIR/ruby" "$RES_DIR/app"
+        mkdir -p "$RES_DIR/ruby" "$RES_DIR/app" /tmp/portable-ruby
+
+        curl -fSL -o /tmp/portable-ruby/ruby.tar.gz \
+          "https://github.com/Homebrew/homebrew-portable-ruby/releases/download/${PORTABLE_RUBY_VERSION}/portable-ruby-${PORTABLE_RUBY_VERSION}.x86_64_linux.bottle.tar.gz"
+        echo "${PORTABLE_RUBY_SHA256}  /tmp/portable-ruby/ruby.tar.gz" | sha256sum -c -
+        tar -xzf /tmp/portable-ruby/ruby.tar.gz -C /tmp/portable-ruby
+        cp -R "/tmp/portable-ruby/portable-ruby/${PORTABLE_RUBY_VERSION}/." "$RES_DIR/ruby/"
+
+        rsync -a \
+          --exclude='.git' \
+          --exclude='desktop' \
+          --exclude='docs' \
+          --exclude='test' \
+          --exclude='tmp' \
+          --exclude='log' \
+          --exclude='storage' \
+          --exclude='.github' \
+          --exclude='.venv*' \
+          --exclude='site' \
+          ./ "$RES_DIR/app/"
+        mkdir -p "$RES_DIR/app/tmp" "$RES_DIR/app/log" "$RES_DIR/app/storage"
+
+        RUBY_BIN="$(pwd)/$RES_DIR/ruby/bin"
+        export PATH="$RUBY_BIN:$PATH"
+        unset GEM_HOME GEM_PATH RUBYOPT
+
+        cd "$RES_DIR/app"
+        "$RUBY_BIN/ruby" --version
+        "$RUBY_BIN/bundle" config set --local deployment 'true'
+        "$RUBY_BIN/bundle" config set --local path 'vendor/bundle'
+        "$RUBY_BIN/bundle" config set --local without 'development test'
+        "$RUBY_BIN/bundle" install --jobs 4 --retry 3
+
+        # The bottle and compiled gems retain their build directories in RUNPATH.
+        chmod -R u+w "$RUBY_BIN/ruby" vendor/bundle
+        patchelf --remove-rpath "$RUBY_BIN/ruby"
+        find vendor/bundle -name '*.so' -type f -exec patchelf --remove-rpath {} +
+
+        SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
+        rm -rf tmp/cache log/* storage/*.sqlite3*
+        chmod -R u+w "$GITHUB_WORKSPACE/$RES_DIR"
+    - name: Ruby with a compiler for the gems (Windows)
+      if: runner.os == 'Windows'
+      uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
+      with:
+        ruby-version: "3.4"
+        bundler-cache: false
+    - name: Ruby and the app (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        PUMA_DISABLE_SSL: "1" # Puma serves only HTTP on loopback.
+        WINDOWS_RUBY_VERSION: "3.4.13-1"
+        WINDOWS_RUBY_SHA256: "228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42"
+      run: |
+        $ErrorActionPreference = "Stop"
+        $resDir = Join-Path (Get-Location) "desktop\src-tauri\resources"
+        $rubyDir = Join-Path $resDir "ruby"
+        $appDir = Join-Path $resDir "app"
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $rubyDir, $appDir
+        New-Item -ItemType Directory -Force -Path $rubyDir, $appDir | Out-Null
+
+        $archive = Join-Path $env:RUNNER_TEMP "rubyinstaller.7z"
+        $extract = Join-Path $env:RUNNER_TEMP "ruby-extract"
+        $url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-$env:WINDOWS_RUBY_VERSION/rubyinstaller-$env:WINDOWS_RUBY_VERSION-x64.7z"
+        Invoke-WebRequest -Uri $url -OutFile $archive
+        $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
+        if ($actual -ne $env:WINDOWS_RUBY_SHA256.ToLowerInvariant()) {
+          throw "SHA-256 mismatch for $archive (expected $env:WINDOWS_RUBY_SHA256, got $actual)"
+        }
+        & "C:\Program Files\7-Zip\7z.exe" x $archive "-o$extract" -y | Out-Null
+        $inner = Get-ChildItem -Directory $extract | Select-Object -First 1
+        Copy-Item -Path (Join-Path $inner.FullName "*") -Destination $rubyDir -Recurse -Force
+
+        $excludeDirs = @(".git", "desktop", "docs", "test", "tmp", "log", "storage", ".github", "site")
+        Get-ChildItem -Force | Where-Object { $excludeDirs -notcontains $_.Name -and $_.Name -notlike ".venv*" } | ForEach-Object {
+          Copy-Item -Path $_.FullName -Destination (Join-Path $appDir $_.Name) -Recurse -Force
+        }
+        New-Item -ItemType Directory -Force -Path (Join-Path $appDir "tmp"), (Join-Path $appDir "log"), (Join-Path $appDir "storage") | Out-Null
+
+        # Use setup-ruby's Ruby 3.4.13 + MSYS2 DevKit to compile native gems into vendor/bundle
+        # (identical 3.4.13 x64-mingw-ucrt ABI as the clean bundled rubyinstaller-3.4.13-1-x64.7z)
+        Push-Location $appDir
+        ruby --version
+        bundle lock --add-platform x64-mingw-ucrt
+        if ($LASTEXITCODE -ne 0) { throw "bundle lock failed" }
+        bundle config set --local deployment "true"
+        bundle config set --local path "vendor/bundle"
+        bundle config set --local without "development test"
+        bundle install --jobs 4 --retry 3
+        if ($LASTEXITCODE -ne 0) { throw "bundle install failed" }
+        $env:SECRET_KEY_BASE_DUMMY = "1"
+        $env:RAILS_ENV = "production"
+        ruby bin\rails assets:precompile
+        if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
+
+        # Gems built ahead of time bring one library for each Ruby, in folders
+        # such as lib\sqlite3\3.3. Only the one for this Ruby can be loaded.
+        $abi = ruby -e "print RUBY_VERSION[/\d+\.\d+/]"
+        Get-ChildItem "vendor\bundle" -Recurse -File -Filter "*.so" |
+          Where-Object { $_.Directory.Name -match '^\d+\.\d+$' -and $_.Directory.Name -ne $abi } |
+          ForEach-Object { Write-Host "Not for Ruby ${abi}: $($_.FullName)"; Remove-Item -Force $_.FullName }
+        Pop-Location
