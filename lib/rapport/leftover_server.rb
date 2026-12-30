@@ -10,6 +10,8 @@ module Rapport
   #
   #   RAPPORT_DATA=<data folder> ruby lib/rapport/leftover_server.rb
   #
+  # Another Ruby script calls LeftoverServer.run! and goes on if it returns.
+  #
   # Exit status 0: go on. 75 or 76: start nothing and show the one sentence on
   # standard error. Anything else: the check failed, so start nothing either.
   # When GOC_STEP_SAYS names a file, the sentence is also written into it. The
@@ -56,6 +58,21 @@ module Rapport
       when :in_use then [ ServerLock::IN_USE_STATUS, ServerLock::IN_USE ]
       else [ HELD_STATUS, Gem.win_platform? ? HELD_ON_WINDOWS : HELD ]
       end
+    end
+
+    # The whole command, for this file and for another script: returns when the
+    # way is clear, and otherwise says why not and exits with the status.
+    def self.run!
+      status, sentence = check
+      return if status.zero?
+
+      $stderr.puts sentence
+      begin
+        File.write(ENV["GOC_STEP_SAYS"], sentence) unless ENV["GOC_STEP_SAYS"].to_s.empty?
+      rescue SystemCallError
+        nil
+      end
+      exit status
     end
 
     def initialize(data_dir = DataDir.path, program: PROGRAM, patience: 15)
@@ -211,15 +228,4 @@ module Rapport
   end
 end
 
-if $PROGRAM_NAME == __FILE__
-  status, sentence = Rapport::LeftoverServer.check
-  if sentence
-    $stderr.puts sentence
-    begin
-      File.write(ENV["GOC_STEP_SAYS"], sentence) unless ENV["GOC_STEP_SAYS"].to_s.empty?
-    rescue SystemCallError
-      nil
-    end
-  end
-  exit status
-end
+Rapport::LeftoverServer.run! if $PROGRAM_NAME == __FILE__
