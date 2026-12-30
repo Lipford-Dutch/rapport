@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.1 (2026-12-30)
+
 The desktop app no longer freezes when you export a CSV or download an attached
 file. The file goes straight to your Downloads folder, under a new name if that
 one is taken, and the folder opens to show it. Before, the app stopped

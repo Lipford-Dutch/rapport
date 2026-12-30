@@ -9,15 +9,15 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.5.0 released 2026-12-29 (tag `v0.5.0`): updating signs everyone out once and
+v0.5.1 released 2026-12-30 (tag `v0.5.1`): the desktop app downloads files without
+freezing (#226), stops its server when it is force quit and never starts a second
+one, and the Mac app no longer changes itself at start; "are you sure?" is asked in
+the page and starts on Cancel (#227). Update the server before the desktop apps.
+
+Before it: v0.5.0 released 2026-12-29 (tag `v0.5.0`): updating signs everyone out once and
 going back needs the backup restored first (#199), the desktop app starts on Macs
 without Homebrew and on Windows (#203, #209), confirmations say what will happen
 (#198, #201, #213), and image_processing is on 2.x (#200).
-
-Before it: v0.4.1 released 2026-12-29 (tag `v0.4.1`): every change to a record sends its own
-events, in order (#183), pack samples send none (#182), an import sweep race is
-fixed (#186), Docker images leave out `*.tar.gz` backups (#190), and unused code
-is removed.
 
 `CHANGELOG.md` has every earlier release; replace this section at a release,
 do not add to it. `docs/PLAN.md` is the plan and issues #1 to #9 are M0 to M8.
