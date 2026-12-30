@@ -145,6 +145,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_equal question, dialog.find(".confirm-dialog__question").text
     dialog.click_button with
     page.document.assert_no_selector "dialog.confirm-dialog"
+    page.document.assert_no_selector "html.just-answered" # The page takes no press until then.
   end
 
   def say_yes(question, &) = answer_question(question, with: "OK", &)

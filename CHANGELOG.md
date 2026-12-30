@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A double click on a question's button no longer also presses what is behind it.
+
 ## 0.5.1 (2026-12-30)
 
 The desktop app no longer freezes when you export a CSV or download an attached

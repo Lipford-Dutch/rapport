@@ -37,6 +37,7 @@ export function ask(question, opener) {
       else if (event.target === no) finish(false)
       // The second press of a double click may land outside.
       else if (event.detail < 2 && outside(dialog, event)) finish(false)
+      if (current !== dialog) shieldPage()
     })
     dialog.addEventListener("keydown", (event) => {
       event.stopPropagation() // Page shortcuts and menus listen for keys too.
@@ -56,6 +57,33 @@ export function ask(question, opener) {
 
 const DOUBLE_CLICK = 500
 const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
+
+// The press that answers must not also press something in the page: not as the
+// second press of a double click, nor as a key held down or pressed twice.
+// While shielded the page takes no pointer (shell.css), and no Enter or Space.
+// Each further press starts the wait again.
+const root = document.documentElement
+let shieldTimer = null
+let keyStillDown = false
+
+function shieldPage() {
+  keyStillDown = true
+  root.classList.add("just-answered")
+  window.clearTimeout(shieldTimer)
+  shieldTimer = window.setTimeout(() => root.classList.remove("just-answered"), DOUBLE_CLICK)
+}
+
+function shielded() { return root.classList.contains("just-answered") }
+
+window.addEventListener("pointerdown", () => { if (shielded()) shieldPage() }, true)
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return
+  if (!event.repeat) keyStillDown = false
+  if (!shielded() && !keyStillDown) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  if (shielded()) shieldPage()
+}, true)
 
 function build(question) {
   const dialog = document.createElement("dialog")

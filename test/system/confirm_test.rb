@@ -4,6 +4,9 @@ require "application_system_test_case"
 class ConfirmTest < ApplicationSystemTestCase
   QUESTION = "Archive 1 company? They can be restored from the Archived list."
 
+  ENTER = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }
+  SPACE = { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " }
+
   setup do
     sign_in users(:owner)
     visit_loaded companies_path
@@ -120,11 +123,137 @@ class ConfirmTest < ApplicationSystemTestCase
     assert_text "1 company archived."
   end
 
+  { mouse: 100, touch: 200, pen: 300 }.each do |kind, gap|
+    test "the second press of a double click on Cancel presses nothing behind it: #{kind}" do
+      ask
+      put_a_button_behind "Cancel"
+      press_twice "Cancel", kind, gap
+      assert_refused
+      assert_equal 0, page.evaluate_script("window.pressed")
+    end
+  end
+
+  test "the second press of a double click on OK presses nothing on the next page" do
+    ask
+    answer_and_keep_pressing do
+      pointer = Selenium::WebDriver::Interactions.pointer(:mouse, name: "mouse")
+      action = page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button("OK").native).click
+      25.times { action.pause(device: pointer, duration: 0.1).click }
+      action.perform
+    end
+  end
+
+  test "Enter still held down after OK presses nothing on the next page" do
+    ask
+    assert_button "OK", disabled: false
+    focused.send_keys :tab
+    answer_and_keep_pressing do
+      key_down ENTER
+      25.times { sleep 0.1; key_down ENTER, repeat: true }
+      page.execute_script("if (window.nextPage) window.onNextPage += 1")
+      key_down ENTER, repeat: true
+      key_up ENTER
+    end
+  end
+
+  test "the page can be pressed again soon after an answer" do
+    ask
+    put_a_button_behind "Cancel"
+    click_button "Cancel"
+    assert_no_selector "html.just-answered"
+    click_button "Behind"
+    assert_equal 1, page.evaluate_script("window.pressed")
+  end
+
+  test "Enter held down on Cancel does not ask again" do
+    ask
+    key_down ENTER
+    2.times { key_down ENTER, repeat: true }
+    assert_refused
+    assert_no_selector "html.just-answered"
+    key_down ENTER, repeat: true
+    key_up ENTER
+    assert_refused
+
+    press ENTER # Pressed anew.
+    assert_selector "dialog.confirm-dialog"
+  end
+
+  { "Enter" => :ENTER, "Space" => :SPACE }.each do |name, key|
+    test "#{name} pressed twice on Cancel does not ask again" do
+      ask
+      2.times { press self.class.const_get(key) }
+      assert_refused
+      assert_equal "Apply", focused.text
+    end
+  end
+
   private
     def ask
       click_button "Apply"
       assert_selector ".confirm-dialog__question", text: QUESTION
     end
+
+    # A button in the page at the very spot of the answer, counting its presses.
+    def put_a_button_behind(answer)
+      page.execute_script(<<~JS, find_button(answer))
+        const box = arguments[0].getBoundingClientRect()
+        const button = document.createElement("button")
+        button.textContent = "Behind"
+        button.type = "button"
+        button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px`
+        window.pressed = 0
+        button.addEventListener("click", () => { window.pressed += 1 })
+        document.body.append(button)
+      JS
+    end
+
+    def press_twice(answer, kind, gap)
+      pointer = Selenium::WebDriver::Interactions.pointer(kind, name: kind.to_s)
+      page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button(answer).native)
+        .click.pause(device: pointer, duration: gap / 1000.0).click.perform
+    end
+
+    # Holds the request back 250 ms, and puts a focused button on the page that
+    # follows at the spot of OK. The block presses OK and goes on pressing.
+    def answer_and_keep_pressing
+      assert_button "OK", disabled: false
+      page.execute_script(<<~JS, find_button("OK"))
+        const box = arguments[0].getBoundingClientRect()
+        Object.assign(window, { pressed: 0, sent: 0, onNextPage: 0, nextPage: false })
+        document.addEventListener("turbo:before-fetch-request", (event) => {
+          if (event.detail.fetchOptions.method.toUpperCase() === "GET") return
+          window.sent += 1
+          event.preventDefault()
+          setTimeout(() => event.detail.resume(), 250)
+        })
+        document.addEventListener("turbo:render", () => {
+          const button = document.createElement("button")
+          button.type = "button"
+          button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px`
+          button.addEventListener("click", () => { window.pressed += 1 })
+          document.body.append(button)
+          button.focus()
+          window.nextPage = true
+        })
+        window.addEventListener("pointerdown", () => { if (window.nextPage) window.onNextPage += 1 }, true)
+      JS
+      yield
+      assert_text "1 company archived."
+      assert_operator page.evaluate_script("window.onNextPage"), :>, 0, "nothing was pressed after the page changed"
+      assert_equal 0, page.evaluate_script("window.pressed")
+      assert_equal 1, page.evaluate_script("window.sent")
+    end
+
+    def key_down(key, repeat: false) = key_event("keyDown", **key, autoRepeat: repeat)
+    def key_up(key) = key_event("keyUp", **key.except(:text))
+
+    def press(key)
+      key_down key
+      key_up key
+    end
+
+    def key_event(type, **key) = page.driver.browser.execute_cdp("Input.dispatchKeyEvent", type:, **key)
 
     def focused = page.driver.browser.switch_to.active_element
 
