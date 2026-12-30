@@ -14,6 +14,9 @@ class ConfirmTest < ApplicationSystemTestCase
     select "Archive", from: "Action"
   end
 
+  # The next test gets the same browser, and a touch screen makes rows taller.
+  teardown { page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false) }
+
   test "it is a dialog named by its question, with the focus on Cancel" do
     ask
     dialog = find("dialog.confirm-dialog")
@@ -268,6 +271,105 @@ class ConfirmTest < ApplicationSystemTestCase
     assert_equal " ", page.evaluate_script("window.behind.querySelector('input').value")
   end
 
+  # Every way a question can close while a finger rests on it.
+  CLOSINGS = {
+    "Cancel" => ->(test) { test.click_button "Cancel" },
+    "OK" => ->(test) { test.click_button "OK" },
+    "Escape" => ->(test) { test.send(:focused).send_keys :escape },
+    "Enter" => ->(test) { test.send(:press, ENTER) },
+    "Space" => ->(test) { test.send(:press, SPACE) },
+    "a page visit" => ->(test) { test.page.execute_script("window.Turbo.visit('/contacts')") },
+    "a refresh" => ->(test) { test.page.execute_script("window.Turbo.session.refresh(location.href)") },
+    "a stream that replaces it" => ->(test) {
+      test.page.execute_script(<<~JS)
+        document.querySelector("dialog.confirm-dialog").id = "replaced"
+        window.Turbo.renderStreamMessage('<turbo-stream action="replace" target="replaced"><template></template></turbo-stream>')
+      JS
+    }
+  }.freeze
+
+  CLOSINGS.each do |name, close|
+    %w[ soon late ].each do |lifted|
+      test "a finger resting on a question presses nothing behind it when it closes: #{name}, lifted #{lifted}" do
+        ask
+        assert_button "OK", disabled: false
+        put_behind find(".confirm-dialog__question"), "<button type='button'>Behind</button>"
+        page.execute_script("document.addEventListener('turbo:render', () => document.body.append(window.behind.parentElement || window.behind))")
+        hold_the_half_second
+        finger_down
+        instance_exec(self, &close)
+        assert_no_selector "dialog.confirm-dialog", visible: :all
+        assert_current_path contacts_path if name == "a page visit"
+        assert_selector "button", text: "Behind"
+        end_the_half_second if lifted == "late" && page.evaluate_script("!!window.endTheHalfSecond")
+        finger_up
+        assert_not_includes arrived, "click"
+        assert_not_includes arrived, "mousedown"
+
+        end_the_half_second if lifted == "soon" && page.evaluate_script("!!window.endTheHalfSecond")
+        forget_arrived
+        finger_down
+        finger_up
+        assert_includes arrived, "click" # A new press is one again.
+      end
+    end
+  end
+
+  test "a finger resting on a question answers nothing in the next one" do
+    ask
+    finger_down middle_of(find_button("OK"))
+    focused.send_keys :escape
+    assert_no_selector "dialog.confirm-dialog", visible: :all
+    press ENTER # On the button that asked.
+    assert_button "OK", disabled: false
+    finger_up
+    assert_selector "dialog.confirm-dialog"
+    assert_not archived?
+    finger_down middle_of(find_button("OK"))
+    finger_up
+    assert_text "1 company archived."
+  end
+
+  test "a mouse button held on a question presses nothing behind it when it closes" do
+    ask
+    put_behind find(".confirm-dialog__question"), "<button type='button'>Behind</button>"
+    spot = middle_of(page.evaluate_script("window.behind"))
+    mouse_down spot
+    focused.send_keys :escape
+    assert_no_selector "dialog.confirm-dialog", visible: :all
+    mouse_up spot
+    assert_not_includes arrived, "click"
+    mouse_down spot
+    mouse_up spot
+    assert_includes arrived, "click"
+  end
+
+  { "a finger, asked by a key" => [ :finger, :key ], "a finger, asked by the mouse" => [ :finger, :mouse ],
+    "a mouse button, asked by a key" => [ :mouse, :key ] }.each do |name, (held, asked_by)|
+    %w[ OK Cancel ].product(%w[ soon late ]).each do |answer, lifted|
+      test "a press that began before the question does not answer it: #{name}, on #{answer}, lifted #{lifted}" do
+        ask
+        spot = middle_of(find_button(answer, disabled: :all))
+        focused.send_keys :escape
+        assert_no_selector "dialog.confirm-dialog", visible: :all
+
+        held == :finger ? finger_down(spot) : mouse_down(spot)
+        page.execute_script("arguments[0].focus()", find_button("Apply")) # The mouse took the focus.
+        asked_by == :key ? press(ENTER) : click_button("Apply")
+        assert_selector "dialog.confirm-dialog"
+        assert_button "OK", disabled: false if lifted == "late"
+        held == :finger ? finger_up : mouse_up(spot)
+        assert_selector "dialog.confirm-dialog"
+        assert_not archived?
+
+        assert_button "OK", disabled: false if answer == "OK"
+        held == :finger ? finger_down(spot) : mouse_down(spot)
+        held == :finger ? finger_up : mouse_up(spot)
+        answer == "OK" ? assert_text("1 company archived.") : assert_refused
+      end
+    end
+  end
+
   # What a press just after an answer may reach: fields it only puts a cursor in.
   TEXT_FIELDS = [
     "<textarea></textarea>", "<input>", *%w[ text email tel url ].map { |type| "<input type='#{type}'>" }
@@ -319,7 +421,7 @@ class ConfirmTest < ApplicationSystemTestCase
       page.execute_script(<<~JS)
         const real = window.realTimeout ||= window.setTimeout
         window.setTimeout = (run, wait, ...rest) => {
-          if (wait !== 500) return real(run, wait, ...rest)
+          if (wait !== 500 || !String(run).includes("just-answered")) return real(run, wait, ...rest) // Turbo has one too.
           window.endTheHalfSecond = run
         }
       JS
@@ -345,10 +447,30 @@ class ConfirmTest < ApplicationSystemTestCase
       assert_no_selector "html.just-answered"
     end
 
-    # Puts a control in the page at the very spot of the answer, and notes every
-    # press that reaches it.
-    def put_behind(answer, html)
-      page.execute_script(<<~JS, find_button(answer), html)
+    def middle_of(element)
+      box = element.native.rect
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    end
+
+    # On what put_behind covers, or at a spot.
+    def finger_down(spot = middle_of(page.evaluate_script("window.behind")))
+      page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true)
+      page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ spot ])
+    end
+
+    def finger_up = page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
+
+    def mouse_down(spot) = mouse_event("mousePressed", spot, buttons: 1)
+    def mouse_up(spot) = mouse_event("mouseReleased", spot, buttons: 0)
+    def mouse_event(type, spot, buttons:)
+      page.driver.browser.execute_cdp("Input.dispatchMouseEvent", type:, button: "left", buttons:, clickCount: 1, **spot)
+    end
+
+    # Puts a control in the page at the very spot of an answer or the question,
+    # and notes every press that reaches it.
+    def put_behind(covered, html)
+      covered = find_button(covered) if covered.is_a?(String)
+      page.execute_script(<<~JS, covered, html)
         const box = arguments[0].getBoundingClientRect()
         window.putBehind = (html) => {
           window.behind?.remove()

@@ -66,15 +66,29 @@ const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
 // Space types a space. Enter could send their form.
 //
 // Whether a press is ignored is decided once, as it begins, for all of it.
+//
+// A pointer's press belongs to the question that was open as it began, or to the
+// page if none was. If a question opened or closed since, in whatever way, the
+// pointer is still heard going up but makes no click.
+//
+// Known and accepted: a press without a pointer, such as an access key's or a
+// screen reader's, counts as a new one and goes through; and with a listed text
+// field behind Cancel, the second click of a double click puts the cursor there.
 const root = document.documentElement
-const letThrough = new Map() // By key, or by the pointer's id.
-let pointer = null // The last one that pressed: mouse events do not name theirs.
+const presses = new Map() // By key, or by the pointer's id: { letThrough, question }
+let pointer = null // The last one that went down or up: mouse events do not name theirs.
 let shieldTimer = null
 const ENDS = ["click", "auxclick", "pointercancel", "keyup"]
+const RELEASES = ["pointerup", "mouseup", "pointercancel"]
+
+// One can also leave the page without closing, when what holds it is replaced.
+function openQuestion() {
+  return current?.isConnected && current.open ? current : null
+}
 
 function shieldPage() {
   // A key still down was meant for the question.
-  for (const press of letThrough.keys()) if (typeof press === "string") letThrough.set(press, false)
+  for (const [id, press] of presses) if (typeof id === "string") press.letThrough = false
   root.classList.add("just-answered")
   waitAgain()
 }
@@ -99,20 +113,23 @@ function mayBegin(event) {
 }
 
 function guard(event) {
-  if (event.type === "pointerdown") pointer = event.pointerId
-  const press = pressOf(event)
-  if (press === null) return
+  if (event.type === "pointerdown" || event.type === "pointerup") pointer = event.pointerId
+  const id = pressOf(event)
+  if (id === null) return
 
   const begins = event.type === "pointerdown" || (event.type === "keydown" && !event.repeat)
-  if (begins || !letThrough.has(press)) {
-    letThrough.set(press, mayBegin(event))
-    if (!letThrough.get(press)) waitAgain()
+  if (begins || !presses.has(id)) {
+    const letThrough = mayBegin(event)
+    presses.set(id, { letThrough, question: openQuestion() })
+    if (!letThrough) waitAgain()
   }
-  if (!letThrough.get(press)) {
+  const { letThrough, question } = presses.get(id)
+  const elsewhere = typeof id === "number" && question !== openQuestion() && !RELEASES.includes(event.type)
+  if (!letThrough || elsewhere) {
     event.preventDefault()
     event.stopImmediatePropagation()
   }
-  if (ENDS.includes(event.type)) letThrough.delete(press)
+  if (ENDS.includes(event.type)) presses.delete(id)
 }
 
 for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "keydown", ...ENDS]) {

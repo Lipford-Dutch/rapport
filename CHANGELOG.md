@@ -6,6 +6,10 @@ Just after you answer a question, a click into a text field places the cursor
 there and spaces you type are kept. After a double click on an answer, the
 keyboard focus stays on the button that asked (#233).
 
+A finger resting on a question no longer presses what is behind it when the
+question closes. A finger that was already down when a question opens does not
+answer it.
+
 In the desktop app, **Back up now…** says that it saves your Local Workspace.
 When the app is connected to a server, it says that the server is not in the
 backup (#247).
