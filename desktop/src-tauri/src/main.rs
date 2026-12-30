@@ -4,7 +4,8 @@ mod profiles;
 
 use profiles::{
     evaluate_navigation, is_bundled_ui_url, may_open_in_browser, plan_switch, random_hex,
-    write_owner_only, NavigationDecision, ProfileStore, ServerMode, ServerProfile, SwitchPlan,
+    write_owner_only, NavigationDecision, ProfileStore, RemoteProfileRecord, ServerMode,
+    ServerProfile, SwitchPlan,
 };
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
@@ -57,6 +58,10 @@ struct AppState {
 #[derive(Debug, Clone, Serialize)]
 struct DesktopStateSnapshot {
     profiles: Vec<ServerProfile>,
+    /// Saved servers whose address is no longer accepted.
+    rejected_profiles: Vec<RemoteProfileRecord>,
+    /// The person has still to choose a server: show the list, open nothing.
+    choice_pending: bool,
     active_profile_id: String,
     active_profile: ServerProfile,
     active_origin: Option<String>,
@@ -72,11 +77,7 @@ impl AppState {
         edit: impl FnOnce(&mut ProfileStore) -> Result<T, String>,
     ) -> Result<T, String> {
         let mut rt = self.runtime.lock().expect("runtime mutex poisoned");
-        let mut store = rt.store.clone();
-        let result = edit(&mut store)?;
-        store.save(&self.config_path)?;
-        rt.store = store;
-        Ok(result)
+        rt.store.change_and_save(&self.config_path, edit)
     }
 
     fn snapshot(&self) -> DesktopStateSnapshot {
@@ -84,6 +85,8 @@ impl AppState {
         let active_profile = rt.store.active_profile();
         DesktopStateSnapshot {
             profiles: rt.store.all_profiles(),
+            rejected_profiles: rt.store.rejected_profiles.clone(),
+            choice_pending: rt.store.choice_pending,
             active_profile_id: active_profile.id.clone(),
             active_profile,
             active_origin: rt.active_origin.clone(),
@@ -939,9 +942,11 @@ fn connect_profile(
 fn retry_active(handle: AppHandle, state: State<'_, AppState>) -> DesktopStateSnapshot {
     let target = {
         let rt = state.runtime.lock().expect("runtime mutex poisoned");
-        rt.store.active_profile()
+        rt.store.startup_profile()
     };
-    activate_profile(handle, state.inner().clone(), target);
+    if let Some(target) = target {
+        activate_profile(handle, state.inner().clone(), target);
+    }
     state.snapshot()
 }
 
@@ -1016,7 +1021,7 @@ fn main() {
 
             let config_path = app_config_dir.join("server-profiles.json");
             let store = ProfileStore::load(&config_path);
-            let initial_profile = store.active_profile();
+            let startup_profile = store.startup_profile();
 
             let runtime = Arc::new(Mutex::new(RuntimeState {
                 store,
@@ -1137,7 +1142,10 @@ fn main() {
                 _ => {}
             });
 
-            activate_profile(handle, state, initial_profile);
+            // With the server in use refused, the person chooses what to open.
+            if let Some(profile) = startup_profile {
+                activate_profile(handle, state, profile);
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

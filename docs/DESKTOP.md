@@ -84,6 +84,14 @@ copy or sync data. Rapport stops the bundled local server (and any in-flight
 database setup) when you connect to a remote server or quit, and starts it
 again when you return to **Local Workspace**.
 
+A saved server is refused when the app no longer accepts its address, for
+example one not written out in full (`https://127.1`). Rapport never opens it, but
+keeps it in the list with a note, so you can see which server it was and its
+name and address are not lost. Click **Edit** to correct the address, or
+**Remove** to forget it. If it was the server in use, Rapport opens on the list
+and starts nothing until you choose a server, even after you correct or remove
+the refused one.
+
 If the connection check fails, Rapport shows a recovery screen with **Retry**,
 **Switch Server…**, and **Use Local Workspace** instead of a blank browser
 error page. Rapport checks TCP reachability for HTTPS and leaves certificate
