@@ -136,6 +136,70 @@ class DoublePressTest < ApplicationSystemTestCase
     assert_nil page.evaluate_script("sessionStorage.getItem('rapport:pressed')")
   end
 
+  # What puts the focus on something new.
+  KEYS = {
+    "Edit on a contact" => [ "/contacts/201", "a.button[href$='/edit']" ],
+    "Edit a contact's email" => [ "/contacts/201", "[aria-label='Edit Email']" ],
+    "Edit a deal's owner" => [ "/deals/301", "[aria-label='Edit Owner']" ],
+    "Edit on a task" => [ "/tasks", ".task__edit" ]
+  }.freeze
+
+  KEYS.each do |name, (path, selector)|
+    %i[ twice held ].each do |how|
+      test "Enter pressed #{how} acts once: #{name}" do
+        visit_loaded path
+        record_sent
+        page.execute_script("window.firstPressed = document.querySelector(arguments[0]); window.firstPressed.focus()", selector)
+        press_in_time do
+          key "keyDown"
+          key "keyUp" if how == :twice
+          assert_selector ":is(input, select):focus"
+          3.times { key "keyDown", autoRepeat: how == :held }
+          key "keyUp"
+          a_moment_later
+        end
+        assert_selector ":is(input, select):focus"
+        assert_empty page.evaluate_script("window.sent")
+      end
+    end
+  end
+
+  test "Enter pressed twice on Open navigation goes nowhere" do
+    open_at "390", :mouse, "/contacts"
+    page.execute_script("document.querySelector(\"[aria-label='Open navigation']\").focus()")
+    press_in_time { 2.times { key "keyDown"; key "keyUp" } }
+    assert_selector ".sidebar.is-open"
+    assert_current_path "/contacts"
+  end
+
+  test "Enter on two buttons with Tab between them presses both, and twice on one presses it twice" do
+    put "<div><button type='button'>One</button><button type='button'>Two</button></div>"
+    page.execute_script("window.thing.querySelector('button').focus()")
+    press_in_time do
+      2.times { key "keyDown"; key "keyUp" }
+      assert_equal 2, pressed
+      page.driver.browser.action.send_keys(:tab).perform
+      key "keyDown"
+      key "keyUp"
+      assert_equal 3, pressed
+    end
+  end
+
+  test "what is typed and sent with Enter just after Enter on Edit is saved" do
+    visit_loaded "/contacts/201"
+    page.execute_script("document.querySelector(\"[aria-label='Edit Phone']\").focus()")
+    press_in_time do
+      key "keyDown"
+      key "keyUp"
+      assert_selector "input[type=tel]:focus"
+      page.driver.browser.action.send_keys("99").perform
+      key "keyDown"
+      key "keyUp"
+    end
+    assert_no_selector "input[type=tel]"
+    assert_match(/\A99/, contacts(:jordan).reload.phone)
+  end
+
   { mouse: 10, touch: 30 }.each do |kind, near|
     test "what appears where the last press was takes no press until later: #{kind}" do
       put "<button type='button'>One</button>"
@@ -261,7 +325,7 @@ class DoublePressTest < ApplicationSystemTestCase
       a_moment_later
       page.execute_script(<<~JS)
         let at = performance.now() + window.eventsAhead
-        window.addEventListener("pointerdown", () => { at += 250 }, true)
+        for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => { at += 250 }, true)
         Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return at } })
       JS
       yield
@@ -275,6 +339,18 @@ class DoublePressTest < ApplicationSystemTestCase
       else
         page.driver.browser.action(duration: 0).move_to_location(x, y).click.perform
       end
+    end
+
+    def key(type, **options)
+      text = { text: "\r" } if type == "keyDown"
+      page.driver.browser.execute_cdp("Input.dispatchKeyEvent", type: type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, **text.to_h, **options)
+    end
+
+    def record_sent
+      page.execute_script(<<~JS)
+        window.sent = []
+        document.addEventListener("turbo:submit-start", (event) => window.sent.push(event.target.action))
+      JS
     end
 
     def touch(type, points) = page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: type, touchPoints: points)

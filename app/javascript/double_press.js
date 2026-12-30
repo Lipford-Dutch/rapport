@@ -2,8 +2,12 @@
 // first one acted on. If something else lies there by then, or the same button
 // now does something else, it does nothing, and nothing is shown.
 //
-// This is asked once, as a press goes down; confirm.js carries the answer to
-// the rest of that press.
+// This is asked as a press goes down; confirm.js carries the answer to the rest
+// of that press.
+//
+// Enter and Space press what has the focus, so the same goes for them, wherever
+// that is on the page. A key held down goes on pressing, so it is asked again
+// each time.
 //
 // TIME is the usual double click time of Windows and macOS. NEAR is in CSS
 // pixels: a hand on a mouse hardly moves between two clicks, a finger does.
@@ -14,18 +18,46 @@ const NEAR = { mouse: 10, touch: 30, pen: 30 }
 const CONTROL = "a[href], button, summary, input, select, textarea, label, [role=button], [role=option], " +
   "[data-row-link-url], [data-action*='click']:not(body)"
 
-let first = null // { time, x, y, things }
+const MODIFIERS = ["Shift", "Control", "Alt", "Meta"]
+const BUTTONS = ["button", "submit", "reset", "image", "checkbox", "radio"]
+
+let first = null // Of a pointer: { time, x, y, things }
+let firstKey = null // { time, key, thing }
 
 // Whoever has typed something since is not double clicking.
 window.addEventListener("beforeinput", () => { first = null }, true)
 
 // A page loaded in full starts without this memory: shared/_press_script reads it.
 window.addEventListener("pagehide", () => {
-  if (!first?.things[0].control) return
-  try { window.sessionStorage.setItem("rapport:pressed", Math.round(performance.timeOrigin + first.time)) } catch {}
+  const time = Math.max(first?.things[0].control ? first.time : 0, firstKey?.thing.control ? firstKey.time : 0)
+  if (!time) return
+  try { window.sessionStorage.setItem("rapport:pressed", Math.round(performance.timeOrigin + time)) } catch {}
 })
 
 export function isStrayPress(event) {
+  return event.type === "keydown" ? isStrayKey(event) : isStrayPointer(event)
+}
+
+function isStrayKey({ key, repeat, timeStamp: time, target }) {
+  if (key !== "Enter" && key !== " ") {
+    if (!MODIFIERS.includes(key)) firstKey = null // Whoever pressed Tab chose what has the focus.
+    return false
+  }
+  const thing = thingAt(target)
+  if (key === " " && thing.control?.matches("input, textarea") && !BUTTONS.includes(thing.control.type)) return false // Typed.
+
+  // One held down since before this page was loaded has no first.
+  const again = firstKey ? firstKey.key === key && (repeat || time - firstKey.time < TIME) : repeat
+  if (again && !(firstKey && same(thing)(firstKey.thing))) {
+    if (firstKey) firstKey.time = time
+    return true
+  }
+  firstKey = { time, key, thing }
+  return false
+}
+
+function isStrayPointer(event) {
+  firstKey = null
   if (event.button !== 0 || !event.isPrimary) return false
 
   const { timeStamp: time, clientX: x, clientY: y } = event
