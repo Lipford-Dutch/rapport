@@ -80,3 +80,7 @@ computer.
     planned for the first version is built and passes its tests on Linux and
     macOS, but no real team has used it yet. Expect bugs, and keep backups.
     The [changelog](reference/changelog.md) lists each release.
+
+**For contributors:** how rapport is built and why is on GitHub:
+[Rails notes](https://github.com/Lipford-Dutch/rapport/blob/main/docs/RAILS.md), [design](https://github.com/Lipford-Dutch/rapport/blob/main/docs/DESIGN.md), [plan](https://github.com/Lipford-Dutch/rapport/blob/main/docs/PLAN.md) and
+[research](https://github.com/Lipford-Dutch/rapport/blob/main/docs/RESEARCH.md).
