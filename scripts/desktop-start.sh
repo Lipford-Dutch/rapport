@@ -29,7 +29,7 @@ fail() {
 "$@" &
 app=$!
 port=""
-until [ -n "$port" ] && answers "$port" && grep 'Started GET' "$log" | grep -qv '"/up"'; do
+until [ -n "$port" ] && answers "$port" && grep -q 'Started GET "/[^u]' "$log"; do # Not /up.
   kill -0 "$app" 2> /dev/null || fail "the app closed"
   [ "$SECONDS" -lt 180 ] || fail "no page in the window after $SECONDS s"
   sleep 1
