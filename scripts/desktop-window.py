@@ -3,6 +3,7 @@
 
 Run by .github/workflows/release-desktop.yml with a build made for it:
   cargo build --release --locked --features tauri/custom-protocol,drive
+On a Mac, pass a Rapport.app to use that one.
 The app keeps its usual folders, so this refuses to run where Rapport was used.
 """
 import json
@@ -84,7 +85,10 @@ def check(what, passed):
 
 def main():
     source = Path("desktop/src-tauri").resolve()
-    exe = source / "target/release" / ("rapport-desktop.exe" if WINDOWS else "rapport-desktop")
+    if len(sys.argv) > 1:
+        exe = Path(sys.argv[1]).resolve() / "Contents/MacOS/rapport-desktop"
+    else:
+        exe = source / "target/release" / ("rapport-desktop.exe" if WINDOWS else "rapport-desktop")
     ruby = source / "resources/ruby/bin" / ("ruby.exe" if WINDOWS else "ruby")
     rails = source / "resources/app"
 
@@ -116,6 +120,7 @@ def main():
             SECRET_KEY_BASE=(data / "secret_key_base").read_text().strip(),
             BUNDLE_GEMFILE=str(rails / "Gemfile"), BUNDLE_PATH=str(rails / "vendor/bundle"),
             BUNDLE_DEPLOYMENT="true", BUNDLE_WITHOUT="development:test",
+            BOOTSNAP_CACHE_DIR=str(data / "tmp/bootsnap"),  # Not in the app that is shipped next.
         )
 
         def runner(code):

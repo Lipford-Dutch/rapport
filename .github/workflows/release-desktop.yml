@@ -149,15 +149,15 @@ jobs:
           "$RUBY_BIN/bundle" config set --local without 'development test'
           "$RUBY_BIN/bundle" install --jobs 4 --retry 3
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
-          rm -rf tmp/cache log/* storage/*.sqlite3*
+          rm -rf tmp/* log/* storage/*
 
       - name: Start Local Workspace and run a background job
         run: python3 scripts/desktop-smoke.py
 
-      - name: Answer a question and download a file in the app's own window
+      - name: Build the app's program for the window test
         run: |
           cargo build --release --locked --manifest-path desktop/src-tauri/Cargo.toml --features tauri/custom-protocol,drive
-          python3 scripts/desktop-window.py
+          mv desktop/src-tauri/target/release/rapport-desktop "$RUNNER_TEMP/window-test-program"
 
       - name: Build Rapport.app (Tauri v2)
         working-directory: desktop
@@ -166,8 +166,26 @@ jobs:
           rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
           tauri build --bundles app -- --locked
 
-      - name: Check the app and bundled server for external libraries
+      - name: Check the app and bundled server for external libraries and unused files
         run: ruby scripts/desktop-links.rb desktop/src-tauri/target/release/bundle/macos/Rapport.app
+
+      # A signed app that changes itself is refused by macOS. This one is a
+      # copy with the test's program in it, signed again for that.
+      - name: Answer a question and download a file in the app, which must not change
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/window-test/Rapport.app"
+          ditto desktop/src-tauri/target/release/bundle/macos/Rapport.app "$APP"
+          cp "$RUNNER_TEMP/window-test-program" "$APP/Contents/MacOS/rapport-desktop"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          list() { find "$APP" -exec stat -f '%N %z %Fm %Sp' {} + | sort; }
+          list > "$RUNNER_TEMP/before"
+          python3 scripts/desktop-window.py "$APP"
+          list > "$RUNNER_TEMP/after"
+          diff "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          codesign --verify --deep --strict "$APP"
+          echo "PASS the app is unchanged and its signature is intact"
 
       - name: Sign, Apple-notarize, staple DMG & upload
         env:
@@ -394,7 +412,7 @@ jobs:
           $env:RAILS_ENV = "production"
           ruby bin\rails assets:precompile
           if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\*", "log\*", "storage\*"
           Pop-Location
 
       - name: Start Local Workspace and run a background job
@@ -432,7 +450,7 @@ jobs:
           # PowerShell consumes -- when invoking npm's .ps1 shim.
           tauri.cmd build --bundles nsis -- --locked
 
-      - name: Check the app and bundled server for absolute DLL imports
+      - name: Check the app and bundled server for absolute DLL imports and unused files
         run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop.exe
 
       - name: Check Azure Artifact Signing secrets & authenticate
@@ -578,7 +596,7 @@ jobs:
           find vendor/bundle -name '*.so' -type f -exec patchelf --remove-rpath {} +
 
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
-          rm -rf tmp/cache log/* storage/*.sqlite3*
+          rm -rf tmp/* log/* storage/*
 
       - name: Start Local Workspace and run a background job
         run: python3 scripts/desktop-smoke.py
@@ -595,7 +613,7 @@ jobs:
           rm -rf src-tauri/target/release/bundle src-tauri/target/release/resources
           tauri build --bundles deb,appimage -- --locked
 
-      - name: Check the app and bundled server for external libraries
+      - name: Check the app and bundled server for external libraries and unused files
         run: ruby scripts/desktop-links.rb desktop/src-tauri/resources desktop/src-tauri/target/release/rapport-desktop
 
       - name: Package & upload Linux builds

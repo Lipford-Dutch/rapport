@@ -835,7 +835,7 @@ fn start_local(handle: &AppHandle, state: &AppState, generation: u64) -> Result<
         }
         return Err(match status.code() {
             Some(WORKSPACE_HELD | WORKSPACE_IN_USE) => said.trim().to_string(),
-            _ => format!("Could not check whether this workspace is in use ({status}). {}", said.trim()),
+            _ => format!("Could not check whether this workspace is in use ({status}). Press Retry. {}", said.trim()),
         });
     }
 

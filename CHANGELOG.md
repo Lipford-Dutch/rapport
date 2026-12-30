@@ -24,6 +24,11 @@ Linux it also stops a server that an earlier version left running. If it cannot
 be sure that is safe, and always on Windows, it starts nothing and says what to
 do.
 
+The Mac app no longer changes itself when it starts. Before, its signature no
+longer matched after the first start.
+
+A file the app does not use is no longer shipped with the desktop app.
+
 An assistant connected with `bin/rapport mcp` no longer gets log lines mixed
 into its answers in production, which could stop it from connecting on a system
 without libvips.

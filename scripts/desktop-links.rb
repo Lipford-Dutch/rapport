@@ -1,5 +1,6 @@
 # Inspect the app before signing. Ruby and its gems must be portable even on
-# machines without the libraries installed on the build runner.
+# machines without the libraries installed on the build runner, and nothing the
+# build itself left behind may be shipped.
 require "find"
 
 def inspect_binary(*command)
@@ -59,6 +60,12 @@ ARGV.each do |path|
 
     checked += 1
     links.each { |lib| errors << "#{file} -> #{lib}" }
+  end
+  if File.directory?(root)
+    app = [ "app", "Contents/Resources/resources/app" ].map { |dir| File.join(root, dir) }.find { |dir| File.directory?(dir) }
+    abort "No server app found in #{path}" unless app
+    left = Dir.glob("#{app}/{tmp,log,storage}/**/*", File::FNM_DOTMATCH).reject { |file| File.directory?(file) }
+    errors.concat(left.map { |file| "Not used by the app: #{file}" })
   end
   puts "#{path}: checked #{checked} native files"
   abort "No native files found in #{path}" if checked.zero?

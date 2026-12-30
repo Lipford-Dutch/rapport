@@ -106,7 +106,7 @@ def running_server(command, app, env):
 
 
 def smoke(resources, tmp):
-    # Puma creates tmp/restart.txt. Keep all test writes out of the installer.
+    # Keep all test writes out of the installer.
     app = shutil.copytree(resources / "app", tmp / "app")
     windows = os.name == "nt"
     ruby = resources / "ruby/bin" / ("ruby.exe" if windows else "ruby")
