@@ -45,6 +45,11 @@ and WebKit, and takes the rest from the system, where a normal desktop has it.
 On a minimal Ubuntu, install `libgtk-3-0t64`, `libgl1`, `libegl1`, `libgles2`
 and `tzdata` first.
 
+The app and its server carry the commit they were built from, and a release is
+refused if either is from another one. On a Mac, **Rapport → About Rapport**
+shows it; on every system it is a line in `logs/desktop.log`, beside the data
+folder, each time the Local Workspace starts.
+
 ## Where the data is
 
 The databases, uploaded files and `secret_key_base` are in the app's data

@@ -17,6 +17,7 @@ permissions:
 env:
   RELEASE_TAG: ${{ inputs.release_tag || (github.event_name == 'push' && github.ref_name) || '' }}
   LABEL: ${{ inputs.release_tag || (github.event_name == 'push' && github.ref_name) || 'dryrun' }} # In the file names.
+  RAPPORT_COMMIT: ${{ github.sha }} # Compiled into the app's program.
   TAURI_CLI_VERSION: "2.13.0" # Match tauri in desktop/src-tauri/Cargo.lock
   PORTABLE_RUBY_VERSION: "3.4.5"
   PORTABLE_RUBY_MACOS_SHA256: "20fa657858e44a4b39171d6e4111f8a9716eb62a78ebbd1491d94f90bb7b830a"
@@ -149,6 +150,7 @@ jobs:
             --exclude='site' \
             ./ "$RES_DIR/app/"
           mkdir -p "$RES_DIR/app/tmp" "$RES_DIR/app/log" "$RES_DIR/app/storage"
+          echo "$GITHUB_SHA" > "$RES_DIR/app/REVISION"
 
           RUBY_BIN="$(pwd)/$RES_DIR/ruby/bin"
           export PATH="$RUBY_BIN:$PATH"
@@ -404,6 +406,8 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path (Join-Path $appDir "tmp"), (Join-Path $appDir "log"), (Join-Path $appDir "storage") | Out-Null
 
+          Set-Content -Path (Join-Path $appDir "REVISION") -Value $env:GITHUB_SHA
+
           # Use setup-ruby's Ruby 3.4.13 + MSYS2 DevKit to compile native gems into vendor/bundle
           # (identical 3.4.13 x64-mingw-ucrt ABI as the clean bundled rubyinstaller-3.4.13-1-x64.7z)
           Push-Location $appDir
@@ -574,6 +578,7 @@ jobs:
             --exclude='site' \
             ./ "$RES_DIR/app/"
           mkdir -p "$RES_DIR/app/tmp" "$RES_DIR/app/log" "$RES_DIR/app/storage"
+          echo "$GITHUB_SHA" > "$RES_DIR/app/REVISION"
 
           RUBY_BIN="$(pwd)/$RES_DIR/ruby/bin"
           export PATH="$RUBY_BIN:$PATH"
