@@ -2,29 +2,39 @@
 
 ## Unreleased
 
-Just after you answer a question, a click into a text field places the cursor
-there and spaces you type are kept. After a double click on an answer, the
-keyboard focus stays on the button that asked (#233).
+## 0.5.3 (2026-12-30)
+
+Updating: no steps beyond the usual update. Nobody is signed out. Update every
+copy on a computer; do not open an older Rapport while a newer one is open.
+
+Just after you answer a question, you can click into a text field and type.
+After a double click on an answer, the keyboard focus stays on the button that
+asked (#233).
 
 A finger resting on a question no longer presses what is behind it when the
 question closes. A finger that was already down when a question opens does not
 answer it.
 
-A quick second press after opening a card's menu on the deal board, or **Reset
-password** on the users page, no longer lands in the menu before it is in place
-(#255).
+A card's menu on the deal board and **Reset password** on the users page take no
+press before they are in place (#255). In the Mac app they no longer cover their
+button (#259).
 
-In the Mac app, a card's menu on the deal board and **Reset password** are only
-as tall as what is in them and no longer cover their button (#259).
+**Back up now…** in the desktop app says what it saves and what it leaves out
+(#247). If there is no Local Workspace on this computer yet, it says that there
+is nothing to back up.
 
-In the desktop app, **Back up now…** says that it saves your Local Workspace.
-When the app is connected to a server, it says that the server is not in the
-backup (#247). If there is no Local Workspace on this computer yet, it says that
-there is nothing to back up instead of showing an error.
+When the desktop app is not sure what is using the workspace, it says so and
+asks you to look for another open window before you restart the computer (#250).
 
-When the desktop app cannot find out what is using the Local Workspace, it says
-so. It then asks you to quit Rapport in any other window first, and to restart
-the computer only if that does not help (#250).
+The guide:
+
+- Installing and updating with Docker or Ruby now follow the latest release,
+  with a check that stops you from putting an older version on newer data.
+- New pages for Today, follow-up schedules and API tokens, new pictures, and a
+  clear account of what is deleted and what can be brought back.
+- The desktop app page is rewritten for everyday use: downloads, connecting to a
+  server, what to do when a server won't open, and what a backup does and does
+  not cover.
 
 ## 0.5.2 (2026-12-30)
 

@@ -116,7 +116,7 @@ bin/dev
 ```
 
 If the restore fails, do not start the earlier version. Switch back to the newer
-one, for example `git checkout v0.5.2`, and start that: with Docker, `docker
+one, for example `git checkout v0.5.3`, and start that: with Docker, `docker
 compose up -d --build`; on your own computer, `bundle install` and `bin/dev`.
 
 The desktop app starts its server when it opens, so do not open an earlier
