@@ -115,6 +115,7 @@ nav:
       - CSV reference: IMPORT.md
       - Keyboard shortcuts: guide/keyboard.md
       - Members and roles: guide/members.md
+      - API tokens: guide/api-tokens.md
       - Webhooks: guide/webhooks.md
       - Connected apps: guide/connected-apps.md
   - Packs:
