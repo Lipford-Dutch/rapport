@@ -9,12 +9,14 @@ const EDGE = 8
 
 export default class extends Controller {
   connect() {
-    // Asked for before it opens, run once it is open and before it is painted,
-    // so it never shows unplaced. The toggle event, which comes later, places
-    // it again for a page that is not drawing frames.
+    // Asked for before it opens, run once it is open and before it is painted.
+    // The toggle event, which comes later, places it again for a page that is
+    // not drawing frames. Until then the stylesheet keeps it hidden, so on a
+    // busy page a quick second press or Tab does not land in it.
     this.onBeforeToggle = (event) => {
+      if (event.newState !== "open") return
       delete this.element.dataset.placed
-      if (event.newState === "open") requestAnimationFrame(() => this.place())
+      requestAnimationFrame(() => this.place())
     }
     this.onToggle = (event) => {
       if (event.newState === "open") this.place()
@@ -25,6 +27,7 @@ export default class extends Controller {
     window.addEventListener("resize", this.onMove)
     // Capture: a board or table scrolling under it does not bubble.
     window.addEventListener("scroll", this.onMove, true)
+    this.place() // It can have been opened before this ran.
   }
 
   disconnect() {
