@@ -10,8 +10,10 @@ create it before the app is reachable from the internet.
 You need Ruby 3.4 (see `.ruby-version` in the repository) with the tools to
 build native gems. No Node, no Redis, no database server.
 
+The first command asks GitHub which release is the latest and fetches that one.
+
 ```sh
-git clone https://github.com/Lipford-Dutch/rapport.git
+git clone --branch "$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/rapport/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p')" https://github.com/Lipford-Dutch/rapport.git
 cd rapport
 bin/setup
 ```
