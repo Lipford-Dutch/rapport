@@ -46,7 +46,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
     worker = read_pid("worker")
     assert alive?(server) && alive?(worker)
 
-    assert_equal :clear, leftover(patience: 1).clear
+    assert_answer :clear, leftover(patience: 1)
     assert_not alive?(server)
     assert_not alive?(worker)
     assert_not Rapport::ServerLock.held?(@data)
@@ -54,7 +54,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
 
   test "a server whose app still runs is left alone" do
     _app, server = start_server
-    assert_equal :in_use, leftover.clear
+    assert_answer :in_use, leftover
     assert alive?(server)
     assert_equal "up", Net::HTTP.get(URI("http://127.0.0.1:#{@port}/"))
   end
@@ -62,7 +62,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
   test "a server that is not the app's own is left alone" do
     app, server = start_server
     kill_app(app)
-    assert_equal :held, Rapport::LeftoverServer.new(@data, patience: 0).clear
+    assert_answer :held, Rapport::LeftoverServer.new(@data, patience: 0)
     assert alive?(server)
   end
 
@@ -70,7 +70,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
     other = start(RbConfig.ruby, "-e", "sleep")
     holder = hold_lock
     File.write(lock, "#{other}\tthe web server\n#{holder}\tthe web server\n")
-    assert_equal :held, leftover(patience: 0).clear
+    assert_answer :held, leftover(patience: 0)
     assert alive?(other) && alive?(holder)
   end
 
@@ -78,13 +78,13 @@ class LeftoverServerTest < ActiveSupport::TestCase
     app, server = start_server
     kill_app(app)
     File.utime(Time.now, Time.now - 60, lock)
-    assert_equal :held, leftover(patience: 0).clear
+    assert_answer :held, leftover(patience: 0)
     assert alive?(server)
   end
 
   test "an MCP server on the folder does not stop the app from starting" do
     mcp = start_mcp
-    assert_equal :clear, leftover(patience: 0).clear
+    assert_answer :clear, leftover(patience: 0)
     assert alive?(mcp)
   end
 
@@ -92,7 +92,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
     app, server = start_server
     mcp = start_mcp
     kill_app(app)
-    assert_equal :clear, leftover(patience: 1).clear
+    assert_answer :clear, leftover(patience: 1)
     assert_not alive?(server)
     assert_equal({}, ask_mcp("ping"))
     assert alive?(mcp)
@@ -101,7 +101,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
   test "a process that only claims to be an MCP server keeps the folder held" do
     holder = hold_lock
     File.write(lock, "#{holder}\tbin/rapport mcp\n")
-    assert_equal :held, leftover(patience: 0).clear
+    assert_answer :held, leftover(patience: 0)
   end
 
   test "on Windows only MCP servers make a held folder clear" do
@@ -117,7 +117,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
       "" => :held
     }.each do |rubies, expected|
       checker.define_singleton_method(:run) { |command, *| command.end_with?("powershell.exe") ? rubies : "" }
-      assert_equal expected, checker.clear, rubies
+      assert_answer expected, checker
     end
   end
 
@@ -126,8 +126,33 @@ class LeftoverServerTest < ActiveSupport::TestCase
     kill_app(app)
     checker = leftover(patience: 0)
     checker.define_singleton_method(:run) { |*| "" }
-    assert_equal :held, checker.clear
+    assert_answer :unsure, checker
     assert alive?(server)
+  end
+
+  # Stand-ins for lsof, with the real server of an open app on the folder.
+  test "what lsof says about an open app's server decides the answer" do
+    _app, server = start_server
+    program = File.realpath(RbConfig.ruby)
+    answer = ->(holders, runs) { "if echo \"$*\" | grep -q -- ' -p '; then #{runs}; else #{holders}; fi" }
+    {
+      "exec sleep 20" => :unsure, # no answer in time
+      "echo 'lsof: status error' >&2; exit 1" => :unsure,
+      "exit 0" => :unsure, # an empty answer
+      answer["echo #{server}", "exec sleep 20"] => :unsure, # names the server, not its program
+      answer["echo #{server}", "echo n#{program}"] => :in_use, # only the app's own server
+      answer["echo #{server}", "echo n/usr/bin/other"] => :held
+    }.each do |script, expected|
+      stand_in = File.join(@dir, "lsof")
+      File.write(stand_in, "#!/bin/sh\n#{script}\n", perm: 0o700)
+      checker = leftover(patience: 0)
+      checker.define_singleton_method(:linux?) { false }
+      stub_const(Rapport::LeftoverServer, :LSOF, stand_in) do
+        stub_const(Rapport::LeftoverServer, :ANSWER_TIME, 1) { assert_answer expected, checker, script }
+      end
+      assert_match(/lsof: exit (none|\d), [\d.]+ s, \d+ lines$/, checker.saw)
+      assert alive?(server)
+    end
   end
 
   test "of two apps opened at the same moment one gets a server" do
@@ -184,17 +209,21 @@ class LeftoverServerTest < ActiveSupport::TestCase
     File.open(says) do |shell|
       [ says, nil, "", File.join(@dir, "no", "folder") ].each do |path|
         output, errors, status = Open3.capture3(env.merge("GOC_STEP_SAYS" => path), *script)
-        assert_equal [ "", "#{Rapport::LeftoverServer::HELD}\n", 75 ], [ output, errors, status.exitstatus ]
+        assert_equal [ "#{Rapport::LeftoverServer::HELD}\n", 75 ], [ errors, status.exitstatus ]
+        assert_match(/\AThe workspace check looked 1 times in .*held by \d+ \(not named\)/m, output)
       end
       assert_equal Rapport::LeftoverServer::HELD, shell.read
     end
-    [ Rapport::LeftoverServer::HELD, Rapport::LeftoverServer::HELD_ON_WINDOWS, Rapport::ServerLock::IN_USE ].each do |sentence|
+    [ Rapport::LeftoverServer::HELD, Rapport::LeftoverServer::HELD_ON_WINDOWS,
+      Rapport::LeftoverServer::UNSURE, Rapport::ServerLock::IN_USE ].each do |sentence|
       assert_match(/\A[^[:cntrl:]]{1,300}\z/, sentence)
     end
 
     in_use = Class.new(Rapport::LeftoverServer) { def clear = :in_use }
     assert_equal [ 76, "Rapport is already open with this workspace. Use that window, or quit it and then try again here." ],
-      in_use.check
+      in_use.check.first(2)
+    unsure = Class.new(Rapport::LeftoverServer) { def clear = :unsure }
+    assert_equal [ 77, Rapport::LeftoverServer::UNSURE ], unsure.check.first(2)
   end
 
   test "a server that starts while another app checks the folder still takes the lock" do
@@ -206,11 +235,45 @@ class LeftoverServerTest < ActiveSupport::TestCase
     assert_equal [ read_pid("server") ], File.readlines(lock).map(&:to_i)
   end
 
+  test "what the check saw has no command lines, unless a build's log asks for them" do
+    ready = File.join(@dir, "ready")
+    code = "f = File.open(ARGV[1], 'a'); f.flock(File::LOCK_SH); File.write(ARGV[2], ''); sleep"
+    holder = start(RbConfig.ruby, "-e", code, "s3cret", lock, ready)
+    wait_until("the lock") { File.exist?(ready) }
+    File.write(lock, "#{holder}\tthe web server\n")
+
+    checker = leftover(patience: 0)
+    assert_answer :held, checker
+    checker.send(:processes) # Every program on the computer, as when a server is stopped.
+    assert_match(/#{holder} of parent \d+, started .*, does not have the title/, checker.saw)
+    assert_no_match(/s3cret|LOCK_SH/, checker.saw)
+    assert_match(/s3cret/, checker.saw(full: true)[/^  ps: .*#{holder}.*/])
+    [ nil, "1" ].each do |full|
+      output, = Open3.capture2e({ "RAPPORT_DATA" => @data, "RAPPORT_CHECK_FULL" => full }, RbConfig.ruby,
+        "-r./lib/rapport/leftover_server", "-e", <<~RUBY)
+          Rapport::LeftoverServer.prepend(Module.new { def initialize(*) = super(patience: 0) })
+          Rapport::LeftoverServer.run!
+        RUBY
+      assert_equal full == "1", output.include?("s3cret"), output
+    end
+  end
+
+  test "only the desktop build's smoke test asks for the full output" do
+    # The app only takes the setting away (its own test shows that).
+    named = `git grep -l RAPPORT_CHECK_FULL`.split - [ "test/lib/leftover_server_test.rb" ]
+    assert_equal %w[desktop/src-tauri/src/main.rs lib/rapport/leftover_server.rb scripts/desktop-smoke.py], named.sort
+  end
+
   test "a free folder is clear" do
-    assert_equal :clear, leftover(patience: 0).clear
+    assert_answer :clear, leftover(patience: 0)
   end
 
   private
+    def assert_answer(expected, checker, about = nil)
+      answer = checker.clear
+      assert_equal expected, answer, [ about, checker.saw(full: true) ].compact.join("\n")
+    end
+
     def leftover(patience: 10)
       program = /\A#{Regexp.escape(File.realpath(RbConfig.ruby))}\z/
       Rapport::LeftoverServer.new(@data, program: program, patience: patience)

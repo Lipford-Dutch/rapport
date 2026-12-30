@@ -46,7 +46,9 @@ Server…** to use a server in this window.
 If the app is force quit or crashes, just open it again. In rare cases it can't
 be sure that an earlier copy has stopped. It then starts nothing and says what
 to do. On a Mac it says **Rapport's server from an earlier run is still using
-this workspace. Restart the computer, then open Rapport again.**
+this workspace. Restart the computer, then open Rapport again.** If it could not
+find out what is using the workspace, it says so. Quit Rapport if it is open in
+another window, and restart the computer only if that does not help.
 
 ## Downloads and exports
 

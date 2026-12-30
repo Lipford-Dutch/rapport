@@ -12,8 +12,11 @@ module Rapport
   #
   # Another Ruby script calls LeftoverServer.run! and goes on if it returns.
   #
-  # Exit status 0: go on. 75 or 76: start nothing and show the one sentence on
-  # standard error. Anything else: the check failed, so start nothing either.
+  # Exit status 0: go on. 75, 76 or 77: start nothing and show the one sentence
+  # on standard error. Anything else: the check failed, so start nothing either.
+  # Standard output then has what the check saw. A system can keep that on disk,
+  # so it has no command lines, which can hold another program's secrets. With
+  # RAPPORT_CHECK_FULL=1, for a build's log, it has them.
   # When GOC_STEP_SAYS names a file, the sentence is also written into it. The
   # shared desktop kit keeps that file open, so it must not be replaced.
   #
@@ -25,7 +28,8 @@ module Rapport
   # A server is stopped only when the system confirms all of this: it holds this
   # folder's lock and is named in it as the web server, it is the app's own Ruby
   # running Puma, it started before the lock was last written, and its app is
-  # gone. In every other case nothing is stopped and the folder counts as held.
+  # gone. In every other case nothing is stopped and the folder counts as held,
+  # or as unsure if the system did not say who holds it: that can be an open app.
   # Windows offers no such proof here, so there it only waits.
   #
   # An MCP server (bin/rapport mcp) shares the lock and may run beside a web
@@ -44,18 +48,30 @@ module Rapport
     POWERSHELL
     HELD = "Rapport's server from an earlier run is still using this workspace. " \
       "Restart the computer, then open Rapport again."
-    # Windows cannot always tell an earlier server from an MCP server.
-    HELD_ON_WINDOWS = "Something else is using this workspace: Rapport's server from an earlier run, or an " \
-      "assistant connected to it. Close the assistant's connection or restart the computer, then open Rapport again."
+    # Windows cannot always tell an earlier server, an open app and an MCP server apart.
+    HELD_ON_WINDOWS = "Something else is using this workspace: an open Rapport, its server from an earlier run, or an " \
+      "assistant connected to it. If Rapport is open in another window, quit it there, and close the assistant's " \
+      "connection. Then try again here. If that does not help, restart the computer."
+    UNSURE = "Rapport could not find out what is using this workspace. If Rapport is open in another window, " \
+      "quit it there, then try again here. If that does not help, restart the computer."
     HELD_STATUS = 75
+    UNSURE_STATUS = 77
+    # Seconds one system command may take to answer.
+    ANSWER_TIME = 10
 
     Info = Struct.new(:pid, :parent, :started, :title)
 
-    # The exit status and the sentence for the person.
+    # The exit status, the sentence for the person and what the check saw.
     def self.check
-      case new.clear
+      checker = new
+      [ *answer(checker.clear), checker.saw(full: ENV["RAPPORT_CHECK_FULL"] == "1") ]
+    end
+
+    def self.answer(result)
+      case result
       when :clear then [ 0, nil ]
       when :in_use then [ ServerLock::IN_USE_STATUS, ServerLock::IN_USE ]
+      when :unsure then [ UNSURE_STATUS, UNSURE ]
       else [ HELD_STATUS, Gem.win_platform? ? HELD_ON_WINDOWS : HELD ]
       end
     end
@@ -63,9 +79,15 @@ module Rapport
     # The whole command, for this file and for another script: returns when the
     # way is clear, and otherwise says why not and exits with the status.
     def self.run!
-      status, sentence = check
+      status, sentence, saw = check
       return if status.zero?
 
+      begin
+        $stdout.puts saw
+        $stdout.flush
+      rescue SystemCallError, IOError
+        nil # An app without a console has nowhere to write it.
+      end
       $stderr.puts sentence
       begin
         File.write(ENV["GOC_STEP_SAYS"], sentence) unless ENV["GOC_STEP_SAYS"].to_s.empty?
@@ -77,15 +99,25 @@ module Rapport
 
     def initialize(data_dir = DataDir.path, program: PROGRAM, patience: 15)
       @data_dir, @program, @patience = data_dir, program, patience
+      @looks, @began = [], now
+    end
+
+    # The first and the last look at the folder. Full: with each command's answer.
+    def saw(full: false)
+      shown = @looks.size > 2 ? [ @looks.first, @looks.last ] : @looks
+      lines = shown.flatten(1).map { |text, answer| full && answer ? "#{text}, said #{answer}" : text }
+      [ "The workspace check looked #{@looks.size} times in #{(now - @began).round(1)} s.", *lines ].join("\n")
     end
 
     # :clear when a server may start, :in_use when another copy of the app is
-    # running one, :held when something else holds the folder.
+    # running one, :held when something else holds the folder, :unsure when the
+    # system does not say what holds it.
     def clear
       old = []
       # Looked at again each time: a server that has just started is not yet
       # named in the lock.
       done = wait(@patience) do
+        @looks << [ "Look #{@looks.size + 1}, after #{(now - @began).round(1)} s:" ]
         next true if gone?(old) && clear?
 
         servers = web_servers
@@ -98,7 +130,7 @@ module Rapport
         false
       end
       return :clear if done
-      return :held if old.empty?
+      return @unsure && !windows? ? :unsure : :held if old.empty?
 
       old.each { |info| signal(:KILL, info) }
       wait(5) { gone?(old) && clear? } ? :clear : :held
@@ -126,12 +158,26 @@ module Rapport
 
       def web_servers
         written = File.mtime(ServerLock.path(@data_dir))
-        lock_openers.filter_map do |pid|
-          next unless roles[pid] == "the web server"
+        openers, named = lock_openers, roles
+        holders = openers.map { |pid| "#{pid} (#{named[pid] || "not named"})" }
+        note "lock written #{written}, held by #{holders.empty? ? "nobody the system names" : holders.join(", ")}"
+        @unsure = openers.empty?
+        openers.filter_map do |pid|
+          next unless named[pid]
 
           info = process(pid)
+          @unsure ||= info.nil?
+          titled = info&.title&.match?(TITLE)
+          note "#{pid} #{info ? "of parent #{info.parent}, started #{info.started}" : "not found"}, " \
+            "#{titled ? "has" : "does not have"} the title of Rapport's web server"
           # ps gives whole seconds, and Linux works them out from the boot time.
-          info if info&.title&.match?(TITLE) && info.started <= written + 2 && program(pid)&.match?(@program)
+          next unless named[pid] == "the web server" && titled && info.started <= written + 2
+
+          path = program(pid)
+          note "#{pid} runs #{path ? File.basename(path) : "an unknown program"}, " \
+            "#{path&.match?(@program) ? "Rapport's own" : "not Rapport's own"}", path
+          @unsure ||= path.nil?
+          info if path&.match?(@program)
         end
       rescue Errno::ENOENT
         []
@@ -205,16 +251,24 @@ module Rapport
 
       # Empty when the program is missing (Windows) or does not answer.
       def run(*command)
-        Open3.popen2({ "LC_ALL" => "C" }, *command, err: File::NULL) do |input, output, thread|
+        asked, status = now, nil
+        output = Open3.popen2({ "LC_ALL" => "C" }, *command, err: File::NULL) do |input, out, thread|
           input.close
-          Timeout.timeout(10) { output.read }
+          Timeout.timeout(ANSWER_TIME) { out.read.tap { status = thread.value.exitstatus } }
         rescue Timeout::Error
           Process.kill(:KILL, thread.pid)
           ""
         end
-      rescue SystemCallError
+        said = output.empty? ? "nothing" : output.strip.gsub(/\s*\n\s*/, " | ")[0, 300]
+        note "#{File.basename(command.first)}: exit #{status || "none"}, #{(now - asked).round(1)} s, " \
+          "#{output.lines.size} lines", "#{said} to #{command.join(" ")[0, 200]}"
+        output
+      rescue SystemCallError => error
+        note "#{File.basename(command.first)}: #{error.class}"
         ""
       end
+
+      def note(text, answer = nil) = @looks.last&.push([ "  #{text}", answer ])
 
       def wait(seconds)
         deadline = now + seconds
