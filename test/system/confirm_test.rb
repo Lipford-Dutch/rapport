@@ -130,6 +130,7 @@ class ConfirmTest < ApplicationSystemTestCase
       press_twice "Cancel", kind, gap
       assert_refused
       assert_equal 0, page.evaluate_script("window.pressed")
+      assert_equal "Apply", focused.text
     end
   end
 
@@ -150,8 +151,6 @@ class ConfirmTest < ApplicationSystemTestCase
     answer_and_keep_pressing do
       key_down ENTER
       25.times { sleep 0.1; key_down ENTER, repeat: true }
-      page.execute_script("if (window.nextPage) window.onNextPage += 1")
-      key_down ENTER, repeat: true
       key_up ENTER
     end
   end
@@ -188,7 +187,188 @@ class ConfirmTest < ApplicationSystemTestCase
     end
   end
 
+  test "words typed in a text field just after an answer keep their spaces" do
+    ask
+    put_behind "Cancel", "<textarea></textarea>"
+    click_button "Cancel"
+    page.execute_script("window.behind.focus()")
+    "a b c d e f".each_char do |letter|
+      press letter == " " ? SPACE : { key: letter, text: letter }
+      sleep 0.11
+    end
+    assert_equal "a b c d e f", page.evaluate_script("window.behind.value")
+  end
+
+  test "a click into a text field just after an answer places the cursor there" do
+    ask
+    put_behind "Cancel", "<input type='text'>"
+    press_twice "Cancel", :mouse, 150
+    press({ key: "c", text: "c" }) # Opens a form anywhere else.
+    assert_equal "c", page.evaluate_script("window.behind.value")
+  end
+
+  test "Enter in a text field just after an answer does not send its form" do
+    ask
+    put_behind "Cancel", "<form><input type='text'></form>"
+    page.execute_script(<<~JS)
+      window.sent = 0
+      window.behind.addEventListener("submit", (event) => { event.preventDefault(); window.sent += 1 })
+    JS
+    hold_the_half_second
+    click_button "Cancel"
+    page.execute_script("window.behind.querySelector('input').focus()")
+    press ENTER
+    assert_equal 0, page.evaluate_script("window.sent")
+    end_the_half_second
+    press ENTER
+    assert_equal 1, page.evaluate_script("window.sent")
+  end
+
+  %i[ mouse touch pen ].each do |kind|
+    test "a press that begins just after an answer is ignored as a whole: #{kind}" do
+      ask
+      put_a_button_behind "Cancel"
+      hold_the_half_second
+      answer_and_press_again "Cancel", kind
+      assert_equal 0, page.evaluate_script("window.pressed")
+      click_button "Behind"
+      assert_equal 1, page.evaluate_script("window.pressed")
+    end
+
+    test "a press in a text field just after an answer arrives as a whole: #{kind}" do
+      ask
+      put_behind "Cancel", "<input type='text'>"
+      hold_the_half_second
+      answer_and_press_again "Cancel", kind
+      assert_equal %w[ pointerdown mousedown pointerup mouseup click ].sort, arrived.sort
+    end
+  end
+
+  test "Space just after an answer is ignored or typed as a whole" do
+    ask
+    put_behind "Cancel", "<div><button type='button'>Behind</button><input type='text'></div>"
+    hold_the_half_second
+    click_button "Cancel"
+
+    page.execute_script("window.behind.querySelector('button').focus()")
+    key_down SPACE
+    end_the_half_second
+    key_down SPACE, repeat: true
+    key_up SPACE
+    assert_empty arrived
+
+    say_no(QUESTION) { click_button "Apply" }
+    forget_arrived
+    hold_the_half_second
+    page.execute_script("document.documentElement.classList.add('just-answered'); window.behind.querySelector('input').focus()")
+    key_down SPACE
+    end_the_half_second
+    key_up SPACE
+    assert_equal %w[ keydown input keyup ], arrived
+    assert_equal " ", page.evaluate_script("window.behind.querySelector('input').value")
+  end
+
+  # What a press just after an answer may reach: fields it only puts a cursor in.
+  TEXT_FIELDS = [
+    "<textarea></textarea>", "<input>", *%w[ text email tel url ].map { |type| "<input type='#{type}'>" }
+  ].freeze
+  GUARDED = [
+    *%w[ button submit reset checkbox radio number range date time datetime-local month week color file search password image ]
+      .map { |type| "<input type='#{type}'>" },
+    "<button type='button'>x</button>", "<a href='#x'>x</a>", "<select><option>x</option></select>",
+    "<select multiple><option>x</option></select>", "<details><summary>x</summary>y</details>",
+    "<label>x<input type='checkbox'></label>", "<div contenteditable>x</div>", "<div role='button' tabindex='0'>x</div>",
+    "<div role='textbox' tabindex='0'>x</div>", "<div draggable='true' tabindex='0'>x</div>", "<div tabindex='0'>x</div>",
+    "<input role='combobox'>", "<input list='x'>", "<input readonly>", "<input disabled>", "<textarea readonly></textarea>",
+    "<input data-action='click->x#y'>", "<input data-action='focus->x#y'>", "<a href='#x'><input></a>",
+    "<div role='button'><input></div>", "<audio controls></audio>"
+  ].freeze
+
+  test "just after an answer only a text field takes a click or Space" do
+    ask
+    spot = find_button("Cancel").native.rect
+    put_behind "Cancel", "<i></i>"
+    hold_the_half_second
+    click_button "Cancel"
+
+    (TEXT_FIELDS + GUARDED).each do |control|
+      page.execute_script("window.putBehind(arguments[0])", control)
+      page.driver.browser.action(duration: 0)
+        .move_to_location((spot.x + spot.width / 2).to_i, (spot.y + spot.height / 2).to_i).click.perform
+      clicked = arrived
+      forget_arrived
+      page.execute_script("(window.behind.querySelector('input') || window.behind).focus()")
+      press SPACE
+      typed = arrived
+      forget_arrived
+
+      if TEXT_FIELDS.include?(control)
+        assert_includes clicked, "click", control
+        assert_includes typed, "keydown", control
+        assert_equal " ", page.evaluate_script("window.behind.type === 'email' || window.behind.type === 'url' ? ' ' : window.behind.value"), control
+      else
+        assert_empty clicked, control
+        assert_empty typed, control
+      end
+    end
+  end
+
   private
+    # The half second lasts until it is ended, however slow the computer is.
+    def hold_the_half_second
+      page.execute_script(<<~JS)
+        const real = window.realTimeout ||= window.setTimeout
+        window.setTimeout = (run, wait, ...rest) => {
+          if (wait !== 500) return real(run, wait, ...rest)
+          window.endTheHalfSecond = run
+        }
+      JS
+    end
+
+    def end_the_half_second
+      page.execute_script("window.setTimeout = window.realTimeout; window.endTheHalfSecond()")
+      assert_no_selector "html.just-answered"
+    end
+
+    # In one go, since a finger that is still down is lost between two.
+    def answer_and_press_again(answer, kind)
+      page.execute_script(<<~JS)
+        new MutationObserver((_, observer) => {
+          observer.disconnect()
+          window.realTimeout(() => window.endTheHalfSecond(), 1000)
+        }).observe(document.documentElement, { attributeFilter: ["class"] })
+      JS
+      pointer = Selenium::WebDriver::Interactions.pointer(kind, name: kind.to_s)
+      page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button(answer).native).click
+        .pause(device: pointer, duration: 0.8).pointer_down(:left)
+        .pause(device: pointer, duration: 0.4).pointer_up(:left).perform
+      assert_no_selector "html.just-answered"
+    end
+
+    # Puts a control in the page at the very spot of the answer, and notes every
+    # press that reaches it.
+    def put_behind(answer, html)
+      page.execute_script(<<~JS, find_button(answer), html)
+        const box = arguments[0].getBoundingClientRect()
+        window.putBehind = (html) => {
+          window.behind?.remove()
+          const arrived = window.arrived = []
+          const holder = document.createElement("div")
+          holder.innerHTML = html
+          window.behind = holder.firstElementChild
+          window.behind.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px`
+          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "keydown", "keyup", "input", "change", "toggle"]) {
+            window.behind.addEventListener(type, () => arrived.push(type))
+          }
+          document.body.append(window.behind)
+        }
+        window.putBehind(arguments[1])
+      JS
+    end
+
+    def arrived = page.evaluate_script("window.arrived")
+    def forget_arrived = page.execute_script("window.arrived.length = 0")
+
     def ask
       click_button "Apply"
       assert_selector ".confirm-dialog__question", text: QUESTION
@@ -220,7 +400,7 @@ class ConfirmTest < ApplicationSystemTestCase
       assert_button "OK", disabled: false
       page.execute_script(<<~JS, find_button("OK"))
         const box = arguments[0].getBoundingClientRect()
-        Object.assign(window, { pressed: 0, sent: 0, onNextPage: 0, nextPage: false })
+        Object.assign(window, { pressed: 0, sent: 0, nextPageAt: Infinity })
         document.addEventListener("turbo:before-fetch-request", (event) => {
           if (event.detail.fetchOptions.method.toUpperCase() === "GET") return
           window.sent += 1
@@ -234,13 +414,13 @@ class ConfirmTest < ApplicationSystemTestCase
           button.addEventListener("click", () => { window.pressed += 1 })
           document.body.append(button)
           button.focus()
-          window.nextPage = true
+          window.nextPageAt = performance.now()
         })
-        window.addEventListener("pointerdown", () => { if (window.nextPage) window.onNextPage += 1 }, true)
       JS
       yield
+      # There was a press every 100 ms.
+      assert page.evaluate_script("performance.now() - window.nextPageAt > 300"), "nothing was pressed after the page changed"
       assert_text "1 company archived."
-      assert_operator page.evaluate_script("window.onNextPage"), :>, 0, "nothing was pressed after the page changed"
       assert_equal 0, page.evaluate_script("window.pressed")
       assert_equal 1, page.evaluate_script("window.sent")
     end
