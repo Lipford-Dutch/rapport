@@ -12,8 +12,8 @@ module Rapport
   #
   # Exit status 0: go on. 75 or 76: start nothing and show the one sentence on
   # standard error. Anything else: the check failed, so start nothing either.
-  # When GOC_STEP_SAYS names a path, the sentence is also written there, to a
-  # new file only, for a shell that shows such a file by itself.
+  # When GOC_STEP_SAYS names a file, the sentence is also written into it. The
+  # shared desktop kit keeps that file open, so it must not be replaced.
   #
   # A desktop server can outlive its app: one from
   # before 0.5.1 keeps running after the app is killed, and a later one needs a
@@ -214,10 +214,9 @@ end
 if $PROGRAM_NAME == __FILE__
   status, sentence = Rapport::LeftoverServer.check
   if sentence
-    warn sentence
-    path = ENV["GOC_STEP_SAYS"].to_s
+    $stderr.puts sentence
     begin
-      File.write(path, sentence, mode: File::WRONLY | File::CREAT | File::EXCL) unless path.empty?
+      File.write(ENV["GOC_STEP_SAYS"], sentence) unless ENV["GOC_STEP_SAYS"].to_s.empty?
     rescue SystemCallError
       nil
     end

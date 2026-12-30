@@ -168,16 +168,19 @@ class LeftoverServerTest < ActiveSupport::TestCase
     hold_lock
     says = File.join(@dir, "says")
     env = { "RAPPORT_DATA" => @data, "GOC_STEP_SAYS" => says }
-    refuse = [ RbConfig.ruby, "-r./lib/rapport/leftover_server", "-e", <<~RUBY ]
+    refuse = [ RbConfig.ruby, "-W0", "-r./lib/rapport/leftover_server", "-e", <<~RUBY ]
       Rapport::LeftoverServer.prepend(Module.new { def initialize(*) = super(patience: 0) })
       $PROGRAM_NAME = "lib/rapport/leftover_server.rb"
       load $PROGRAM_NAME
     RUBY
-    [ nil, "already here" ].each do |before|
-      File.write(says, before) if before
-      _, errors, status = Open3.capture3(env, *refuse)
-      assert_equal [ "#{Rapport::LeftoverServer::HELD}\n", 75 ], [ errors.lines.last, status.exitstatus ]
-      assert_equal before || Rapport::LeftoverServer::HELD, File.read(says)
+    # The shell opens the empty file first and reads the sentence through it.
+    File.write(says, "")
+    File.open(says) do |shell|
+      [ says, nil, "", File.join(@dir, "no", "folder") ].each do |path|
+        _, errors, status = Open3.capture3(env.merge("GOC_STEP_SAYS" => path), *refuse)
+        assert_equal [ "#{Rapport::LeftoverServer::HELD}\n", 75 ], [ errors, status.exitstatus ]
+      end
+      assert_equal Rapport::LeftoverServer::HELD, shell.read
     end
     [ Rapport::LeftoverServer::HELD, Rapport::LeftoverServer::HELD_ON_WINDOWS, Rapport::ServerLock::IN_USE ].each do |sentence|
       assert_match(/\A[^[:cntrl:]]{1,300}\z/, sentence)

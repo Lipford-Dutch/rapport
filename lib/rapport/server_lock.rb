@@ -56,7 +56,7 @@ module Rapport
         @alone = File.open(File.join(File.dirname(path(data_dir)), ALONE_FILENAME), File::RDWR | File::CREAT, 0o600)
         return if @alone.flock(File::LOCK_EX | File::LOCK_NB)
 
-        warn IN_USE
+        $stderr.puts IN_USE
         exit! IN_USE_STATUS
       end
 
