@@ -94,8 +94,11 @@ again when you return to **Local Workspace**.
 The local server also stops when the app is force quit or crashes. Only one
 copy of the app at a time can use the Local Workspace: a second one says that
 Rapport is already open. If an earlier server still holds the workspace and
-Rapport cannot be sure that it is safe to stop, it starts nothing and asks you
-to restart the computer.
+Rapport cannot be sure that it is safe to stop, it starts nothing and says what
+to do. An assistant connected with [`bin/rapport mcp`](MCP.md) does not get in
+the way, except on Windows when another Ruby program is running too: Rapport
+then cannot tell the two apart, and asks you to close the assistant's
+connection or restart the computer.
 
 A saved server is refused when the app no longer accepts its address, for
 example one not written out in full (`https://127.1`). Rapport never opens it, but

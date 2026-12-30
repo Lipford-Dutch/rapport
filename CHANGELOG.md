@@ -10,8 +10,8 @@ answering and saved nothing, in every release since 0.3.0 (#226).
 When the desktop app is force quit or crashes, its server now stops too, and
 opening the app again never starts a second one on the same data. On macOS and
 Linux it also stops a server that an earlier version left running. If it cannot
-be sure that is safe, and always on Windows, it starts nothing and asks you to
-restart the computer.
+be sure that is safe, and always on Windows, it starts nothing and says what to
+do.
 
 The desktop app accepts only its own launcher address for this system. Any
 other address on the launcher's host name is not opened, in the window or in
