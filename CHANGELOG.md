@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+A quick second press at the same spot, as in a double click or a double tap,
+now does something only if the same button, link or field is still there. If the
+page has changed under it by then, the second press is ignored. Half a second
+later the spot can be pressed as usual (#264).
+
 Just after you answer a question, a click into a text field places the cursor
 there and spaces you type are kept. After a double click on an answer, the
 keyboard focus stays on the button that asked (#233).

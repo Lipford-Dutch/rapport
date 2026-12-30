@@ -106,6 +106,19 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     JS
   end
 
+  # Sets the clock the page reads from its events: a press after this is no
+  # second press of a double click (app/javascript/double_press.js), however
+  # soon the test makes it. Lasts until the page is loaded anew.
+  def a_moment_later
+    page.execute_script(<<~JS)
+      window.eventTime ||= Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp").get
+      window.eventsAhead = (window.eventsAhead || 0) + 1000
+      Object.defineProperty(Event.prototype, "timeStamp", {
+        configurable: true, get() { return window.eventTime.call(this) + window.eventsAhead }
+      })
+    JS
+  end
+
   # Drags a board card onto a column or a drop zone, which shows a tick after
   # dragstart. Selenium's native drag is unreliable in headless Chrome, so
   # dispatch the same HTML5 drag events a browser fires; the board controller

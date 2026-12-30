@@ -234,6 +234,7 @@ class ConfirmTest < ApplicationSystemTestCase
       hold_the_half_second
       answer_and_press_again "Cancel", kind
       assert_equal 0, page.evaluate_script("window.pressed")
+      a_moment_later
       click_button "Behind"
       assert_equal 1, page.evaluate_script("window.pressed")
     end
@@ -308,6 +309,7 @@ class ConfirmTest < ApplicationSystemTestCase
 
         end_the_half_second if lifted == "soon" && page.evaluate_script("!!window.endTheHalfSecond")
         forget_arrived
+        a_moment_later
         finger_down
         finger_up
         assert_includes arrived, "click" # A new press is one again.
@@ -325,6 +327,7 @@ class ConfirmTest < ApplicationSystemTestCase
     finger_up
     assert_selector "dialog.confirm-dialog"
     assert_not archived?
+    a_moment_later
     finger_down middle_of(find_button("OK"))
     finger_up
     assert_text "1 company archived."
@@ -339,6 +342,7 @@ class ConfirmTest < ApplicationSystemTestCase
     assert_no_selector "dialog.confirm-dialog", visible: :all
     mouse_up spot
     assert_not_includes arrived, "click"
+    a_moment_later
     mouse_down spot
     mouse_up spot
     assert_includes arrived, "click"
@@ -363,6 +367,7 @@ class ConfirmTest < ApplicationSystemTestCase
         assert_not archived?
 
         assert_button "OK", disabled: false if answer == "OK"
+        a_moment_later
         held == :finger ? finger_down(spot) : mouse_down(spot)
         held == :finger ? finger_up : mouse_up(spot)
         answer == "OK" ? assert_text("1 company archived.") : assert_refused
