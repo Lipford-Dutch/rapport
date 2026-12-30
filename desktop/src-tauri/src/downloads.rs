@@ -4,13 +4,14 @@
 //! nothing here may wait for the person: a save dialog opened there never
 //! appears, and the whole app stops answering.
 
+use crate::dialogs::show_message;
+use rfd::MessageLevel;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use url::Url;
 
 #[cfg(target_os = "windows")]
@@ -150,16 +151,7 @@ fn failure_message(name: &str) -> String {
 }
 
 fn show_failure(app: &AppHandle, name: &str) {
-    let mut dialog = app
-        .dialog()
-        .message(failure_message(name))
-        .title("Download failed")
-        .kind(MessageDialogKind::Error);
-    if let Some(window) = app.get_webview_window("main") {
-        dialog = dialog.parent(&window);
-    }
-    // Not `blocking_show`: this is the thread that draws the window.
-    dialog.show(|_| {});
+    show_message(app, MessageLevel::Error, "Download failed", &failure_message(name));
 }
 
 #[cfg(test)]

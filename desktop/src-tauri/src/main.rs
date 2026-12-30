@@ -1,13 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod dialogs;
 mod downloads;
 mod profiles;
 
+use dialogs::{ask_where_to_save, show_message};
 use profiles::{
     evaluate_navigation, is_bundled_ui_url, may_open_in_browser, plan_switch, random_hex,
     write_owner_only, NavigationDecision, ProfileStore, RemoteProfileRecord, ServerMode,
     ServerProfile, SwitchPlan,
 };
+use rfd::MessageLevel;
 use serde::Serialize;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
@@ -19,7 +22,6 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use url::Url;
 
 #[cfg(target_os = "windows")]
@@ -355,24 +357,12 @@ fn open_folder(path: &Path) {
 
 fn run_local_backup(handle: AppHandle, state: AppState) {
     thread::spawn(move || {
-        let Some(chosen) = handle
-            .dialog()
-            .file()
-            .set_title("Back up Local Workspace")
-            .set_file_name(&default_backup_filename())
-            .add_filter("Backup archive", &["tar.gz", "gz"])
-            .blocking_save_file()
-        else {
-            return;
-        };
-
-        let Ok(dest_path) = chosen.into_path() else {
-            handle
-                .dialog()
-                .message("Could not resolve the selected backup path.")
-                .title("Backup failed")
-                .kind(MessageDialogKind::Error)
-                .blocking_show();
+        let Some(dest_path) = ask_where_to_save(
+            &handle,
+            "Back up Local Workspace",
+            &default_backup_filename(),
+            ("Backup archive", &["tar.gz", "gz"]),
+        ) else {
             return;
         };
 
@@ -413,22 +403,18 @@ fn run_local_backup(handle: AppHandle, state: AppState) {
         })();
 
         match result {
-            Ok(()) => {
-                handle
-                    .dialog()
-                    .message(format!("Backup saved to {}", dest_path.display()))
-                    .title("Backup complete")
-                    .kind(MessageDialogKind::Info)
-                    .blocking_show();
-            }
-            Err(err) => {
-                handle
-                    .dialog()
-                    .message(format!("Backup failed: {err}"))
-                    .title("Backup failed")
-                    .kind(MessageDialogKind::Error)
-                    .blocking_show();
-            }
+            Ok(()) => show_message(
+                &handle,
+                MessageLevel::Info,
+                "Backup complete",
+                &format!("Backup saved to {}", dest_path.display()),
+            ),
+            Err(err) => show_message(
+                &handle,
+                MessageLevel::Error,
+                "Backup failed",
+                &format!("Backup failed: {err}"),
+            ),
         }
     });
 }
@@ -1067,7 +1053,6 @@ fn remove_remote_profile(
 
 fn main() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             open_switcher,
             get_desktop_state,
