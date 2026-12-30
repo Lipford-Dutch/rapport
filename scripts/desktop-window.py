@@ -131,24 +131,24 @@ class Window:
         self.wait(f"!{OPEN}.querySelector('[data-answer={answer}]').disabled")
         # A script's click goes through anything, so ask what a second press of
         # a double click would meet: nothing in the page, or a text field. Ask
-        # all over the window too: a text field there says nothing about the rest.
+        # all over the window too, every 16 pixels, which no button fits between:
+        # a text field there says nothing about the rest.
         behind, reached = self.js(
             f"(() => {{ const button = {OPEN}.querySelector('[data-answer={answer}]'); "
             "const box = button.getBoundingClientRect(); button.click(); "
             "const at = (x, y) => { const under = document.elementFromPoint(x, y); "
             "if (!under || under === document.documentElement) return 'nothing'; "
             f"return under.matches({json.dumps(TEXT_FIELD)}) ? 'a text field' : under.outerHTML.slice(0, 200) }}; "
-            "const steps = [...Array(12).keys()].map((n) => (n + 0.5) / 12); "
-            "const all = steps.flatMap((x) => steps.map((y) => at(x * innerWidth, y * innerHeight))); "
-            "return [at(box.x + box.width / 2, box.y + box.height / 2), "
-            "all.find((under) => !['nothing', 'a text field'].includes(under))] })()"
+            "let reached; for (let x = 8; x < innerWidth && !reached; x += 16) for (let y = 8; y < innerHeight && !reached; y += 16) "
+            "{ const under = at(x, y); if (!['nothing', 'a text field'].includes(under)) reached = under } "
+            "return [at(box.x + box.width / 2, box.y + box.height / 2), reached] })()"
         )
         if behind not in ("nothing", "a text field"):
             raise SystemExit(f"A second press on {answer!r} would reach {behind!r} behind the question")
         if reached:
             raise SystemExit(f"A press just after {answer!r} would reach {reached!r} elsewhere in the window")
         if behind == "a text field":
-            print(f"NOTE a text field is right behind {answer!r}: {question[:40]}", flush=True)
+            note(f"a text field is right behind {answer!r}: {question[:40]}")
         self.wait(f"!{OPEN}")
         self.wait("!document.documentElement.classList.contains('just-answered')")
 
@@ -166,6 +166,14 @@ class Window:
         )
         print(f"{button}: {height:.0f} high, {content:.0f} needed{', covers its button' if covers else ''}", flush=True)
         return abs(height - content) <= 1 and not covers
+
+
+def note(what):
+    """Says it in the log and on the run's summary page."""
+    print(f"NOTE {what}", flush=True)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as page:
+            page.write(f"- Window test on {sys.platform}: {what}\n")
 
 
 def check(what, passed):

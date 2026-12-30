@@ -99,12 +99,13 @@ module Rapport
 
     def initialize(data_dir = DataDir.path, program: PROGRAM, patience: 15)
       @data_dir, @program, @patience = data_dir, program, patience
-      @looks, @began = [], now
+      @looks, @stopping, @began = [], [], now
     end
 
-    # The first and the last look at the folder. Full: with each command's answer.
+    # The first and the last look at the folder, and the ones that stopped a
+    # server. Full: with each command's answer.
     def saw(full: false)
-      shown = @looks.size > 2 ? [ @looks.first, @looks.last ] : @looks
+      shown = [ @looks.first, *@stopping, @looks.last ].compact.uniq
       lines = shown.flatten(1).map { |text, answer| full && answer ? "#{text}, said #{answer}" : text }
       [ "The workspace check looked #{@looks.size} times in #{(now - @began).round(1)} s.", *lines ].join("\n")
     end
@@ -117,23 +118,25 @@ module Rapport
       # Looked at again each time: a server that has just started is not yet
       # named in the lock.
       done = wait(@patience) do
-        @looks << [ "Look #{@looks.size + 1}, after #{(now - @began).round(1)} s:" ]
+        look
         next true if gone?(old) && clear?
 
         servers = web_servers
         return :in_use if servers.any? { |server| !app_gone?(server) }
 
         (servers - old).each do |server|
+          @stopping << @looks.last
           old.push(server, *descendants(server.pid))
           signal(:TERM, server)
         end
         false
       end
-      return :clear if done
+      # A look can take long, and the other copy can have been quit during it.
+      return :clear if done || (old.empty? && !ServerLock.held?(@data_dir))
       return @unsure && !windows? ? :unsure : :held if old.empty?
 
       old.each { |info| signal(:KILL, info) }
-      wait(5) { gone?(old) && clear? } ? :clear : :held
+      wait(5) { look && gone?(old) && clear? } ? :clear : :held
     end
 
     private
@@ -221,8 +224,15 @@ module Rapport
         which = [ "-ax" ] if which.empty?
         run("ps", "-ww", *which, "-o", "pid=,ppid=,stat=,lstart=,command=").lines.filter_map do |line|
           pid, parent, state, *started, title = line.strip.split(/\s+/, 9)
-          Info.new(pid.to_i, parent.to_i, Time.parse(started.join(" ")), title.to_s) unless state.start_with?("Z")
+          Info.new(pid.to_i, parent.to_i, time(started.join(" ")), title.to_s) unless state.start_with?("Z")
         end
+      end
+
+      # Ruby's own error would quote the text, which can be another program's.
+      def time(text)
+        Time.parse(text)
+      rescue ArgumentError
+        raise ArgumentError, "The start time ps gave could not be read", cause: nil
       end
 
       def program(pid)
@@ -267,6 +277,8 @@ module Rapport
         note "#{File.basename(command.first)}: #{error.class}"
         ""
       end
+
+      def look = @looks << [ "Look #{@looks.size + 1}, after #{(now - @began).round(1)} s:" ]
 
       def note(text, answer = nil) = @looks.last&.push([ "  #{text}", answer ])
 
