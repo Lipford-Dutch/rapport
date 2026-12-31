@@ -12,10 +12,9 @@
 // Turning pages is the exception: Next pressed twice quickly means two pages on.
 //
 // TIME is the usual double click time of Windows and macOS, counted from when
-// the last press was let go. NEAR is in CSS
-// pixels: a hand on a mouse hardly moves between two clicks, a finger does.
-// Both are less than the way from one button to the middle of the next: 44
-// pixels on a touch screen.
+// the last press was let go. NEAR is in CSS pixels: a hand on a mouse hardly
+// moves between two clicks, a finger does. Both are less than the way from one
+// button to the middle of the next: 44 pixels on a touch screen.
 const TIME = 500
 const NEAR = { mouse: 10, touch: 30, pen: 30 }
 const CONTROL = "a[href], button, summary, input, select, textarea, label, [role=button], [role=option], " +
@@ -27,6 +26,7 @@ const BUTTONS = ["button", "submit", "reset", "image", "checkbox", "radio"]
 let first = null // Of a pointer: { time, x, y, things }
 let down = null // Where the pointer that is down went down: { id, x, y }
 let firstKey = null // { time, key, thing }
+let sent = null // The form that press has sent: { form, submitter }
 
 // Whoever has typed something since is not double clicking.
 window.addEventListener("beforeinput", () => { first = null }, true)
@@ -39,6 +39,14 @@ window.addEventListener("pointerup", ({ pointerId, timeStamp, clientX, clientY, 
 // The browser took the press for scrolling or for a drag of its own.
 window.addEventListener("pointercancel", ({ pointerId }) => { if (pointerId === down?.id) first = null }, true)
 window.addEventListener("keyup", ({ key, timeStamp }) => { if (firstKey?.key === key) firstKey.time = timeStamp }, true)
+
+// On a slow page a button still lies there after its form was sent and answered.
+// Pressing it again would do the same thing twice. What could not be sent, or was
+// refused, can be sent again at once.
+document.addEventListener("turbo:submit-start", ({ detail: { formSubmission } }) => {
+  sent = { form: formSubmission.formElement, submitter: formSubmission.submitter }
+})
+document.addEventListener("turbo:submit-end", ({ detail }) => { if (!detail.success) sent = null })
 
 // A page loaded in full starts without this memory: shared/_press_script reads it.
 // The time is one by the computer's clock, reckoned now: the page's own clock,
@@ -65,11 +73,14 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
 
   // One held down since before this page was loaded has no first.
   const again = firstKey ? firstKey.key === key && (repeat || time - firstKey.time < TIME) : repeat
-  if (again && !(firstKey && same(thing)(firstKey.thing))) {
+  // Enter in a text field sends its form too.
+  const hasSent = sent && thing.control && (sent.submitter === thing.control || sent.form === thing.control.form)
+  if (again && (hasSent || !(firstKey && same(thing)(firstKey.thing)))) {
     if (firstKey) firstKey.time = time
     return true
   }
   firstKey = { time, key, thing }
+  sent = null
   return false
 }
 
@@ -81,12 +92,14 @@ function isStrayPointer(event) {
   const near = nearFor(event.pointerType)
   down = { id: event.pointerId, x, y }
   const thing = thingAt(event.target)
-  if (first && time - first.time < TIME && Math.hypot(x - first.x, y - first.y) <= near && !first.things.some(same(thing))) {
+  const hasSent = sent && thing.control && sent.submitter === thing.control
+  if (first && time - first.time < TIME && Math.hypot(x - first.x, y - first.y) <= near && (hasSent || !first.things.some(same(thing)))) {
     first.time = time // A third press is no more meant than the second.
     return true
   }
   // A press beside a button did nothing, so the next may well be on the button,
   // if that was there already.
+  sent = null
   first = { time, x, y, things: thing.control ? [ thing ] : [ thing, ...around(x, y, near) ] }
   return false
 }

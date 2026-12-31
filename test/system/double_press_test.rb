@@ -274,6 +274,99 @@ class DoublePressTest < ApplicationSystemTestCase
     assert_equal "Wordsworth", page.evaluate_script("document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)")
   end
 
+  # The answer is there, but the page is not drawn yet: the same button still
+  # lies there and can be pressed.
+  { "Advance" => [ "/deals/301", "form[action$='/advance'] button", -> { deals(:renewal).reload.stage.name }, "Proposal" ],
+    "Move down" => [ "/pipelines", "[aria-label='Move Lead down']", -> { stages(:lead).reload.position - stages(:qualified).reload.position }, 1 ]
+  }.each do |name, (path, selector, outcome, once)|
+    %i[ mouse touch ].each do |kind|
+      test "a double press sends once while the page is still being drawn: #{name}, #{kind}" do
+        open_at "wide", kind, path
+        hold_the_drawing
+        press_it = pressing(selector, kind)
+        press_in_time do
+          press_it.call
+          assert_answered 1
+          2.times { press_it.call }
+          assert_equal 1, page.evaluate_script("window.sent.length")
+          a_moment_later
+          draw
+        end
+        assert_equal once, instance_exec(&outcome)
+      end
+    end
+  end
+
+  test "Enter pressed twice in a text field sends its form once while the page is still being drawn" do
+    visit_loaded "/deals/301"
+    hold_the_drawing
+    fill_in "Task", with: "Call back"
+    press_in_time do
+      key "keyDown"
+      key "keyUp"
+      assert_answered 1
+      key "keyDown"
+      5.times { key "keyDown", autoRepeat: true }
+      key "keyUp"
+      assert_equal 1, page.evaluate_script("window.sent.length")
+      draw
+    end
+    assert_text "Task added"
+    assert_equal 1, Task.where(title: "Call back").count
+  end
+
+  test "half a second later the same button sends again" do
+    open_at "wide", :mouse, "/deals/301"
+    hold_the_drawing
+    press_it = pressing("form[action$='/advance'] button", :mouse)
+    press_in_time { press_it.call }
+    assert_answered 1
+    a_moment_later
+    press_it.call
+    assert_answered 2
+  end
+
+  %i[ mouse touch ].each do |kind|
+    test "what could not be sent can be sent again at once: offline, #{kind}" do
+      open_at "wide", kind, "/deals/301"
+      hold_the_drawing
+      press_it = pressing("form[action$='/advance'] button", kind)
+      press_in_time do
+        offline { press_it.call; assert_answered 1 }
+        press_it.call
+        assert_answered 2
+        draw
+      end
+      assert_text "Advance to Negotiation"
+      assert_equal "Proposal", deals(:renewal).reload.stage.name
+    end
+
+    test "what could not be sent can be sent again at once: refused, #{kind}" do
+      open_at "wide", kind, "/deals/301"
+      hold_the_drawing
+      page.execute_script("document.querySelector('.task-form').noValidate = true") # An empty title gets a 422.
+      press_it = pressing(".task-form [type=submit]", kind)
+      press_in_time do
+        2.times { |n| press_it.call; assert_answered n + 1 }
+      end
+    end
+  end
+
+  test "what could not be sent can be sent again at once: Enter in a text field" do
+    visit_loaded "/deals/301"
+    hold_the_drawing
+    fill_in "Task", with: "Call back"
+    press_in_time do
+      offline { key "keyDown"; key "keyUp"; assert_answered 1 }
+      key "keyDown"
+      key "keyUp"
+      assert_answered 2
+      draw
+    end
+    assert_text "Task added"
+    assert_equal 1, Task.where(title: "Call back").count
+  end
+
   test "Enter on two buttons with Tab between them presses both, and twice on one presses it twice" do
     put "<div><button type='button'>One</button><button type='button'>Two</button></div>"
     page.execute_script("window.thing.querySelector('button').focus()")
@@ -553,6 +646,60 @@ class DoublePressTest < ApplicationSystemTestCase
         Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return window.at } })
       JS
       yield
+    end
+
+    # Every answer waits to be drawn until draw, however fast the computer is.
+    def hold_the_drawing
+      page.execute_script(<<~JS)
+        window.sent = []
+        document.addEventListener("turbo:submit-start", (event) => window.sent.push(event.target.action))
+        window.answered = 0
+        window.drawings = []
+        document.addEventListener("turbo:submit-end", () => { window.answered += 1 })
+        window.holding = true
+        document.addEventListener("turbo:before-render", (event) => {
+          if (!window.holding) return
+          event.preventDefault()
+          window.drawings.push(event.detail.resume)
+        })
+        document.addEventListener("turbo:before-stream-render", ({ detail }) => {
+          const { render } = detail
+          detail.render = async (stream) => {
+            if (window.holding) await new Promise((drawn) => window.drawings.push(drawn))
+            return render(stream)
+          }
+        })
+      JS
+    end
+
+    def draw = page.execute_script("window.holding = false; window.drawings.forEach((go) => go())")
+
+    def assert_answered(times)
+      page.document.synchronize do
+        raise Capybara::ExpectationNotMet, "not answered yet" unless page.evaluate_script("window.answered") == times
+      end
+    end
+
+    # Presses the same control at the same spot each time.
+    def pressing(selector, kind)
+      spot = page.evaluate_script(<<~JS, selector)
+        (() => {
+          const control = document.querySelector(arguments[0])
+          control.scrollIntoView({ block: "center", behavior: "instant" })
+          const box = control.getBoundingClientRect()
+          return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)]
+        })()
+      JS
+      -> { press spot, kind }
+    end
+
+    def offline
+      page.driver.browser.execute_cdp("Network.enable")
+      page.driver.browser.execute_cdp("Network.emulateNetworkConditions", offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1)
+      yield
+    ensure
+      page.driver.browser.execute_cdp("Network.emulateNetworkConditions", offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1)
+      page.driver.browser.execute_cdp("Network.disable")
     end
 
     # What is down stays down for most of a half second.
