@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+On a phone, the record types on the import page are tall enough to tap without
+hitting the one beside it.
+
 ## 0.5.3 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every

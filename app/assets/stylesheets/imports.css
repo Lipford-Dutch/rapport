@@ -11,6 +11,9 @@
 .import-types { margin: 0; padding: 0; border: 0; }
 .import-types legend { margin-bottom: var(--space-1); font: var(--type-meta); color: var(--ink); }
 .import-types__option { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-4); font: var(--type-body); }
+@media (max-width: 640px), (pointer: coarse) {
+  .import-types__option { min-height: 44px; }
+}
 
 .import-mapping { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-6); align-items: start; }
 .import-mapping__columns th[scope="row"] { font-weight: 600; color: var(--ink); }
