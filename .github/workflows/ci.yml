@@ -22,11 +22,48 @@ env:
   RUBOCOP_CACHE_ROOT: tmp/rubocop
 
 jobs:
+  browser:
+    name: Browser tests (part ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      RAILS_ENV: test
+      RAPPORT_TIME_ZONE: UTC
+      RAPPORT_DATA: ${{ github.workspace }}/tmp/browser-${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Install libvips
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips
+      - run: bin/rails db:test:prepare
+      - run: bin/rails test:system
+        env:
+          RAPPORT_SYSTEM_SHARD: ${{ strategy.job-index }}/${{ strategy.job-total }}
+      - name: Keep screenshots from failed system tests
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots-linux-${{ matrix.part }}
+          path: tmp/screenshots
+          if-no-files-found: ignore
+
   linux:
     name: accept (ubuntu-latest)
+    needs: browser
+    # A skipped required job can count as passing. Fail it explicitly instead.
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
+      - name: Require every browser job
+        run: test "${{ needs.browser.result }}" = success
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -59,15 +96,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips
 
       - name: Run the acceptance
-        run: bash scripts/accept.sh
-
-      - name: Keep screenshots from failed system tests
-        uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: screenshots-linux
-          path: tmp/screenshots
-          if-no-files-found: ignore
+        run: bash scripts/accept.sh --browsers-passed
 
   desktop:
     name: desktop (cargo check & test)

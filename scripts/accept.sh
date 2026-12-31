@@ -94,13 +94,16 @@ echo "== gate"
 bin/rubocop
 bin/brakeman --quiet --no-pager
 bin/rails db:test:prepare
-if [ -n "${TMPDIR:-}" ] && [ "${#TMPDIR}" -gt 60 ] && [ -d /tmp ]; then
-  TMPDIR=/tmp bin/rails test
-  TMPDIR=/tmp bin/rails test:system
-else
+# Only Linux CI supplies the flag, after every browser job has passed.
+(
+  if [ -n "${TMPDIR:-}" ] && [ "${#TMPDIR}" -gt 60 ] && [ -d /tmp ]; then
+    export TMPDIR=/tmp
+  fi
   bin/rails test
-  bin/rails test:system
-fi
+  if [ "${1:-}" != --browsers-passed ]; then
+    bin/rails test:system
+  fi
+)
 
 echo "== db/schema.rb matches a fresh db:migrate"
 # Migrate an empty scratch database from nothing and dump it beside, never over, db/schema.rb.

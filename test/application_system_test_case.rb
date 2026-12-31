@@ -11,6 +11,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # workers contend on SQLite and the shared data folder).
   parallelize(workers: 1)
 
+  if ENV.key?("RAPPORT_SYSTEM_SHARD")
+    require_relative "support/system_test_shard"
+
+    def self.runnable_methods
+      SystemTestShard.select(name, super, ENV.fetch("RAPPORT_SYSTEM_SHARD"))
+    end
+  end
+
   # Headless Chrome. Selenium Manager finds Chrome and its driver on CI and on
   # most desktops. Where only Chromium is installed it is used with the
   # chromedriver beside it; CHROME_BIN and CHROMEDRIVER_BIN override both.
