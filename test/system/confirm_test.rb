@@ -185,6 +185,7 @@ class ConfirmTest < ApplicationSystemTestCase
     key_up ENTER
     assert_refused
 
+    a_moment_later
     press ENTER # Pressed anew.
     assert_selector "dialog.confirm-dialog"
   end
