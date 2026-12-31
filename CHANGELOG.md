@@ -29,6 +29,12 @@ offers its own saved name and phone for the business.
 A member who signs in for a page only owners may use sees the page that says so,
 instead of staying on the sign-in page.
 
+A double press saves a change just once, a preview you close stays closed, and a
+field you save keeps its new value even if you press Cancel straight away.
+
+While the desktop app is open, a second Rapport, of any version, cannot set up
+or update the same workspace.
+
 ## 0.5.5 (2026-12-31)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every
