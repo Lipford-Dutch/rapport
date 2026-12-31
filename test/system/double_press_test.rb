@@ -534,6 +534,15 @@ class DoublePressTest < ApplicationSystemTestCase
       end
     end
 
+    { "data-quick-press" => 3, "" => 1 }.each do |mark, times|
+      test "a button whose label changes with each press is pressed #{times} times in three#{" with #{mark}" if mark.present?}: #{kind}" do
+        put "<button type='button' #{mark} aria-label='0'>One</button>"
+        page.execute_script("window.thing.addEventListener('click', () => { window.thing.ariaLabel = Number(window.thing.ariaLabel) + 1 })")
+        press_in_time { 3.times { press [ 60, 60 ], kind } }
+        assert_equal times, pressed
+      end
+    end
+
     test "a new security token does not make it another button: #{kind}" do
       put "<form action='/one'><input type='hidden' name='authenticity_token' value='a'><button type='button'>One</button></form>"
       press_in_time do
