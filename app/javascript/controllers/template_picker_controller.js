@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { emptyFrame } from "frame_loads"
 
 // The activity composer's "Use template" picker. Templates of the kind chosen
 // in the composer come first, the rest under "Other templates", and a search
@@ -100,8 +101,6 @@ export default class extends Controller {
   }
 
   dismiss() {
-    if (!this.hasFrameTarget) return
-    this.frameTarget.removeAttribute("src")
-    this.frameTarget.replaceChildren()
+    if (this.hasFrameTarget) emptyFrame(this.frameTarget)
   }
 }
