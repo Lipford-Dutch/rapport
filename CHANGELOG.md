@@ -15,6 +15,9 @@ long as the button stays in the same place.
 On a phone, the record types on the import page are tall enough to tap without
 hitting the one beside it.
 
+The desktop app less often says by mistake that the workspace is in use: it
+looks once more before it refuses.
+
 ## 0.5.3 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every

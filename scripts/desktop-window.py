@@ -131,8 +131,8 @@ class Window:
         self.wait(f"!{OPEN}.querySelector('[data-answer={answer}]').disabled")
         # A script's click goes through anything, so ask what a second press of
         # a double click would meet: nothing in the page, or a text field. Ask
-        # all over the window too, every 16 pixels, which no button fits between:
-        # a text field there says nothing about the rest.
+        # all over the window too, since a text field there says nothing about the
+        # rest: every 16 pixels, which can miss only what is smaller than that.
         behind, reached = self.js(
             f"(() => {{ const button = {OPEN}.querySelector('[data-answer={answer}]'); "
             "const box = button.getBoundingClientRect(); button.click(); "
