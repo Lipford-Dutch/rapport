@@ -302,6 +302,27 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     assert_equal 0, times_seen
   end
 
+  # Turbo could show the copy it kept until the answer is there, which is late here.
+  test "a link to a page seen before does not show it once the session has ended" do
+    sign_in @owner
+    load_in_full contacts_path
+    a_moment_later
+    click_link PRIVATE, match: :first
+    assert_selector "h1", text: PRIVATE
+    follow "Contacts"
+    watch_for_in_this_page PRIVATE
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = async (...request) => { await new Promise((done) => setTimeout(done, 600)); return send(...request) }
+    JS
+    Session.delete_all
+    a_moment_later
+    start_watching
+    click_link PRIVATE, match: :first
+    assert_selector "h1", text: "Sign in"
+    assert_equal 0, times_seen
+  end
+
   # The tab is out of sight meanwhile. The answer to the check comes late.
   { "another person signed in" => [ :sign_in_another, false ], "another person signed in, unheard" => [ :sign_in_another, true ],
     "another person signed in by a page loaded in full" => [ :sign_in_another_in_full, false ],
@@ -521,7 +542,13 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     # Looks before each repaint whether the text can be read, and counts the pages
     # gone to: loaded in full, or by Turbo.
     def watch_for(text)
-      on_every_page(<<~JS)
+      on_every_page watching(text)
+    end
+
+    def watch_for_in_this_page(text) = page.execute_script(watching(text))
+
+    def watching(text)
+      <<~JS
         window.onpageshow = window.onpopstate = ({ persisted }) => {
           if (persisted) sessionStorage.kept = true
           sessionStorage.arrivals = Number(sessionStorage.arrivals || 0) + 1
