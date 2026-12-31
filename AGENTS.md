@@ -128,16 +128,21 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
   job, the only one that may write. It makes the release a draft, puts the four
   desktop files on it, reads them back and publishes it, not marked Latest. Its
   notes are the version's section in `CHANGELOG.md`, so write that to be read
-  there, and then what every release says, `.github/release-notes.md`. If a build fails nothing is public. Run by hand it is always a dry run.
+  there, and then what every release says, `.github/release-notes.md`. A draft that
+  a person made before keeps its own notes. If a build fails nothing is public, and
+  a tag that is not the version inside stops before any build. Run by hand it is
+  always a dry run.
 - Then a person downloads and opens the four files, reads the version inside, and
   only after that runs `gh release edit vX.Y.Z --latest`. Until then
   `releases/latest`, which the install and update commands use, leads to the older
   version on purpose. Make no other edit of the release before that, since one may
   move Latest.
 - If a job of a release fails, use "Re-run failed jobs" on the tag's own run: it
-  publishes the files that were built first. A complete re-run signs new files, and
-  is refused once others are there: delete a draft by hand and run it again; if the
-  release is public, make a new version. A file on a release is never replaced.
+  publishes the files that were built first. But if it says that Latest moved, run
+  the command it prints first. A complete re-run signs new files, and is refused
+  once others are there, which changes nothing. If the release is a draft, delete it
+  by hand and run it again. If it is public with its four files, there is nothing to
+  do; if files are missing, make a new version. A file on a release is never replaced.
 - Never re-run that workflow for v0.5.5 or older: a re-run uses the workflow of its
   own tag, and those replace published files.
 - Commits: `<type>: <description>`. The author is the person who ran the

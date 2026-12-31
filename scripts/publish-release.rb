@@ -3,6 +3,7 @@
 # release public only when all four are there:
 #
 #   ruby scripts/publish-release.rb [--dry-run] <folder>
+#   ruby scripts/publish-release.rb --check-tag   # before building: only TAG is needed
 #
 # with TAG, SHA (the commit that was built), GITHUB_REPOSITORY and GH_TOKEN set.
 # The release's notes are the version's section in CHANGELOG.md, and under it what
@@ -16,6 +17,7 @@
 require "digest"
 require "json"
 require "open3"
+require_relative "../lib/rapport/version"
 
 class PublishRelease
   Refused = Class.new(StandardError)
@@ -30,15 +32,38 @@ class PublishRelease
   CHANGELOG = File.expand_path("../CHANGELOG.md", __dir__)
   EVERY_RELEASE = File.expand_path("../.github/release-notes.md", __dir__)
 
+  # GitHub may be slow to show a change that it has taken.
+  LOOKS = 6
+  SECONDS_BETWEEN = 5
+
   def self.names(tag) = KINDS.map { |kind| "Rapport-#{tag}-#{kind}" }
 
-  def initialize(folder:, tag:, sha:, repo:, dry_run: false, gh: GH, out: $stdout, changelog: CHANGELOG)
-    @folder, @tag, @sha, @repo, @dry_run, @gh, @out, @changelog = folder, tag, sha, repo, dry_run, gh, out, changelog
+  # The versions the app and the desktop files say they are.
+  def self.versions_inside
+    desktop = File.expand_path("../desktop/src-tauri", __dir__)
+    { "lib/rapport/version.rb" => Rapport::VERSION,
+      "desktop/src-tauri/tauri.conf.json" => JSON.parse(File.read("#{desktop}/tauri.conf.json", encoding: "UTF-8"))["version"],
+      "desktop/src-tauri/Cargo.toml" => File.read("#{desktop}/Cargo.toml", encoding: "UTF-8")[/^version = "(.*)"/, 1] }
+  end
+
+  def initialize(tag:, folder: nil, sha: nil, repo: nil, dry_run: false, gh: GH, out: $stdout,
+    changelog: CHANGELOG, versions: self.class.versions_inside, pause: method(:sleep))
+    @folder, @tag, @sha, @repo, @dry_run, @gh, @out = folder, tag, sha, repo, dry_run, gh, out
+    @changelog, @versions, @pause = changelog, versions, pause
     @names = self.class.names(tag)
+  end
+
+  # What can be known of a tag before anything is built.
+  def check_version
+    raise Refused, "#{@tag} is not a version such as v1.2.3" unless @tag.match?(/\Av\d+(\.\d+)+\z/)
+    other = @versions.reject { |_, version| "v#{version}" == @tag }
+    raise Refused, "the tag is #{@tag}, but #{other.map { |file, version| "#{file} says #{version}" }.join(", ")}" if other.any?
+    notes_from_changelog
   end
 
   # What it left, in one sentence. Raises Refused if it stopped.
   def run
+    check_version
     check_folder
     notes = notes_from_changelog
     check_tag
@@ -62,7 +87,7 @@ class PublishRelease
     raise Refused, "other files are on it: #{others.join(", ")}" if others.any?
     check_tag
     gh "release", "edit", @tag, "--draft=false", "--latest=false"
-    raise Refused, "it is still a draft after publishing" if read_back["draft"]
+    read_back(published: true)
 
     now = latest_tag
     if now != latest
@@ -80,7 +105,6 @@ class PublishRelease
   def ask(path, *flags) = JSON.parse(@gh.call("api", *flags, "repos/#{@repo}/#{path}"))
 
   def check_folder
-    raise Refused, "#{@tag} is not a version" unless @tag.match?(/\Av\d+(\.\d+)+\z/)
     found = Dir.children(@folder).sort
     raise Refused, "#{@folder} does not hold the files of #{@tag}, but: #{found.join(", ")}" if found != @names.sort
     empty = @names.select { |name| File.zero?(File.join(@folder, name)) }
@@ -89,13 +113,13 @@ class PublishRelease
   end
 
   # The section's text as it is, but each paragraph on one line: GitHub shows a
-  # line break in a release's notes as a line break.
+  # line break in a release's notes as a line break. A fenced block stays as it is.
   def notes_from_changelog
     heading = /^## #{Regexp.escape(@tag.delete_prefix("v"))} .*\n/
     notes = File.read(@changelog, encoding: "UTF-8")[/#{heading}(.*?)(?=^## |\z)/m, 1].to_s.strip
     raise Refused, "CHANGELOG.md says nothing about #{@tag}" if notes.empty?
     every = File.read(EVERY_RELEASE, encoding: "UTF-8").gsub("THIS_TAG", @tag).strip
-    notes = notes.gsub(/(?<=\S)\n(?! *(?:[-*+>|#]|\d+\. |```)|\n) */, " ")
+    notes = notes.gsub(/(^ *```.*?^ *```[^\n]*(?:\n|\z))|(?<=\S)\n(?! *(?:[-*+>|#]|\d+\. |```)|\n) */m) { $1 || " " }
     "#{notes}\n\n#{every}"
   end
 
@@ -146,13 +170,23 @@ class PublishRelease
       "    gh api --method DELETE repos/#{@repo}/releases/assets/#{there["id"]}"
   end
 
-  def read_back
-    release = find_release or raise Refused, "GitHub does not show the release"
+  def read_back(published: false)
+    wrong = nil
+    LOOKS.times do |look|
+      @pause.call(SECONDS_BETWEEN) if look.positive?
+      release = find_release
+      wrong = wrong_with(release) || ("it is still a draft after publishing" if published && release["draft"])
+      return release unless wrong
+    end
+    raise Refused, wrong
+  end
+
+  def wrong_with(release)
+    return "GitHub does not show the release" unless release
     wrong = @names.reject do |name|
       release["assets"].any? { |asset| asset["name"] == name && asset["state"] == "uploaded" && asset["digest"] == @digests[name] }
     end
-    raise Refused, "read back, these are missing or not the same: #{wrong.join(", ")}" if wrong.any?
-    release
+    "read back, these are missing or not the same: #{wrong.join(", ")}" if wrong.any?
   end
 
   # A person published it early, or this is a run after the one that did.
@@ -186,8 +220,14 @@ end
 
 if $PROGRAM_NAME == __FILE__
   dry_run = ARGV.delete("--dry-run")
-  abort "usage: ruby scripts/publish-release.rb [--dry-run] <folder>" unless ARGV.size == 1
+  check_tag = ARGV.delete("--check-tag")
+  abort "usage: ruby scripts/publish-release.rb [--dry-run] <folder> | --check-tag" unless ARGV.size == (check_tag ? 0 : 1)
   begin
+    if check_tag
+      PublishRelease.new(tag: ENV.fetch("TAG")).check_version
+      puts "#{ENV["TAG"]} is the version inside, and CHANGELOG.md has its notes."
+      exit
+    end
     $stdout.sync = true
     said = PublishRelease.new(folder: ARGV.first, tag: ENV.fetch("TAG"), sha: ENV.fetch("SHA"),
       repo: ENV.fetch("GITHUB_REPOSITORY"), dry_run: dry_run).run

@@ -15,7 +15,7 @@ class PublishReleaseTest < ActiveSupport::TestCase
   # Stands in for GitHub: it answers from what it holds, and does what it is told
   # so that reading back is real. on_change may spoil what a command did.
   class Hub
-    attr_accessor :releases, :latest, :tag_names, :on_change, :silent
+    attr_accessor :releases, :latest, :tag_names, :on_change, :silent, :hide # From so many looks.
     attr_reader :done
 
     def initialize
@@ -29,7 +29,10 @@ class PublishReleaseTest < ActiveSupport::TestCase
       in [ "api", *, "repos/o/r/commits/refs/tags/#{TAG}" ] then answer("sha" => tag_names)
       in [ "api", "repos/o/r/releases/latest" ] then answer("tag_name" => latest)
       # Two pages.
-      in [ "api", "--paginate", "--slurp", "repos/o/r/releases?per_page=100" ] then answer([ releases.first(1), releases.drop(1) ])
+      in [ "api", "--paginate", "--slurp", "repos/o/r/releases?per_page=100" ]
+        hidden = hide.to_i.positive?
+        self.hide = hide - 1 if hidden
+        answer([ releases.first(1), hidden ? [] : releases.drop(1) ])
       in [ "release", verb, TAG, *rest, "--repo", "o/r" ]
         done << [ "release", verb, TAG, *rest.map { |word| word.start_with?("/") ? File.basename(word) : word } ].join(" ")
         case verb
@@ -54,7 +57,9 @@ class PublishReleaseTest < ActiveSupport::TestCase
   end
 
   setup do
-    @dist, @hub, @out = Dir.mktmpdir, Hub.new, StringIO.new
+    @dist = Dir.mktmpdir
+    @versions = { "a file" => "1.2.3" }
+    setup_again
     NAMES.each { |name| File.write(File.join(@dist, name), "the file #{name}") }
     changelog <<~TEXT
       Updating: no steps. Update every
@@ -81,6 +86,67 @@ class PublishReleaseTest < ActiveSupport::TestCase
     assert_match "only then: gh release edit #{TAG} --latest --repo o/r. No other edit", said
   end
 
+  test "stops before any change when the tag is not the version inside" do
+    PublishRelease.versions_inside.each_key do |file|
+      @versions = PublishRelease.versions_inside.transform_values { "1.2.3" }.merge(file => "1.2.2")
+      refused "the tag is v1.2.3, but #{file} says 1.2.2."
+    end
+  end
+
+  test "the versions inside are all this version" do
+    assert_equal [ Rapport::VERSION ], PublishRelease.versions_inside.values.uniq
+    assert_equal %w[lib/rapport/version.rb desktop/src-tauri/tauri.conf.json desktop/src-tauri/Cargo.toml], PublishRelease.versions_inside.keys
+  end
+
+  test "a version without notes is seen before anything is built" do
+    changelog ""
+    release = PublishRelease.new(tag: TAG, versions: @versions, changelog: @changelog.path)
+    assert_match "says nothing about #{TAG}", assert_raises(PublishRelease::Refused) { release.check_version }.message
+  end
+
+  # As preflight of release-desktop.yml asks, with nothing but the tag.
+  test "a tag is checked before anything is built" do
+    check = ->(tag) { Open3.capture2e({ "TAG" => tag }, RbConfig.ruby, Rails.root.join("scripts/publish-release.rb").to_s, "--check-tag") }
+    said, status = check.("v#{Rapport::VERSION}")
+    assert status.success?, said
+    assert_equal "v#{Rapport::VERSION} is the version inside, and CHANGELOG.md has its notes.\n", said
+
+    { "v#{Rapport::VERSION}-rc1" => "is not a version", "v#{Rapport::VERSION}\nv1" => "is not a version", Rapport::VERSION => "is not a version",
+      "v99.0.0" => "but lib/rapport/version.rb says #{Rapport::VERSION}, desktop" }.each do |tag, why|
+      said, status = check.(tag)
+      assert_not status.success?, tag
+      assert_match(/\A::error::/, said)
+      assert_match why, said
+    end
+
+    jobs = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))["jobs"]
+    step = jobs["preflight"]["steps"].find { |step| step["run"] == "ruby scripts/publish-release.rb --check-tag" }
+    assert_equal [ "github.event_name == 'push'", { "TAG" => "${{ github.ref_name }}" } ], step.values_at("if", "env")
+  end
+
+  test "leaves the lines of a fenced block alone" do
+    changelog "One\nline:\n```bash\nbin/one\nbin/two\n\n  bin/three\n```\nand\non.\n\n- In a list\n  too:\n  ```\n  a\n  b\n  ```\n  after\n  it\n"
+    publish
+    assert_includes @hub.done.first,
+      "One line:\n```bash\nbin/one\nbin/two\n\n  bin/three\n```\nand on.\n\n- In a list too:\n  ```\n  a\n  b\n  ```\n  after it\n\n"
+  end
+
+  test "waits a little when GitHub is slow to show a change, and not for ever" do
+    late = { "create" => ->(hub) { hub.hide = 3 }, "upload" => ->(hub) { hub.hide = 5 }, "edit" => ->(hub) { hub.hide = 5 } }
+    late.each do |change, slow|
+      setup_again
+      @hub.on_change = ->(verb, hub) { slow.(hub) if verb == change }
+      publish
+      assert_equal [ CREATE, upload(*NAMES), PUBLISH ], @hub.done, change
+      assert_equal [ 5 ] * (change == "create" ? 3 : 5), @paused, change
+    end
+
+    setup_again
+    @hub.on_change = ->(verb, hub) { hub.hide = 6 if verb == "upload" }
+    assert_match "GitHub does not show the release", assert_raises(PublishRelease::Refused) { publish }.message
+    assert_equal [ CREATE, upload(*NAMES) ], @hub.done
+  end
+
   test "stops before any change when the changelog has no section for the version, or an empty one" do
     changelog ""
     refused "CHANGELOG.md says nothing about #{TAG}"
@@ -96,6 +162,12 @@ class PublishReleaseTest < ActiveSupport::TestCase
     notes = PublishRelease.new(folder: @dist, tag: "v#{Rapport::VERSION}", sha: BUILT, repo: "o/r").send(:notes_from_changelog)
     assert_match "Updating: ", notes
     assert_no_match(/^## /, notes)
+  end
+
+  test "it is time to ask whether anyone still comes from 0.5.0 or earlier" do
+    assert_operator Gem::Version.new(Rapport::VERSION), :<, Gem::Version.new("0.7.0"),
+      "Take the sentence out of .github/release-notes.md and docs/getting-started/updating.md, or set a later version here."
+    assert_match "Coming from 0.5.0 or earlier", EVERY
   end
 
   # What every release says must not grow old unseen: the docs say the same.
@@ -260,7 +332,7 @@ class PublishReleaseTest < ActiveSupport::TestCase
   end
 
   def setup_again
-    @hub, @out = Hub.new, StringIO.new
+    @hub, @out, @paused = Hub.new, StringIO.new, []
   end
 
   def refused(*why)
@@ -295,6 +367,7 @@ class PublishReleaseTest < ActiveSupport::TestCase
   end
 
   def run_with(**options)
-    PublishRelease.new(folder: @dist, tag: TAG, sha: BUILT, repo: "o/r", gh: @hub, changelog: @changelog.path, **options).run
+    PublishRelease.new(folder: @dist, tag: TAG, sha: BUILT, repo: "o/r", gh: @hub, changelog: @changelog.path,
+      versions: @versions, pause: ->(seconds) { @paused << seconds }, **options).run
   end
 end

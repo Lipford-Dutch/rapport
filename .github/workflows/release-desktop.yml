@@ -30,8 +30,17 @@ env:
 jobs:
   preflight:
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: The tag must be the version inside
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ruby scripts/publish-release.rb --check-tag
       - name: Require signing credentials before publishing any installer
         shell: bash
         env:
@@ -44,10 +53,6 @@ jobs:
                 secrets.AZURE_TENANT_ID != '' }}
         run: |
           if [[ -z "$RELEASE_TAG" ]]; then exit 0; fi
-          if [[ ! "$RELEASE_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]*$ ]]; then
-            echo "::error::Invalid release tag."
-            exit 1
-          fi
           if [[ "$APPLE_READY" != true || "$AZURE_READY" != true ]]; then
             echo "::error::Releases require both Apple signing and notarization credentials and Azure signing credentials."
             exit 1

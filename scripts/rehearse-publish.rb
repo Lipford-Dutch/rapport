@@ -25,7 +25,8 @@ puts "Rehearsing with #{tag} at #{sha}"
 
 Dir.mktmpdir do |work|
   play = lambda do |files|
-    PublishRelease.new(folder: files, tag: tag, sha: sha, repo: repo, dry_run: true).run
+    # This tree may have a newer version than that release.
+    PublishRelease.new(folder: files, tag: tag, sha: sha, repo: repo, dry_run: true, versions: {}).run
   end
 
   puts "== Its own files again: all are skipped"
