@@ -154,6 +154,9 @@ def smoke(resources, tmp):
         with mcp_server(ruby, app, env):
             killed_app(server, app, env, pipe)
 
+    for _ in range(3):
+        app_gone_while_opening(server, app, env)
+
     if windows:
         (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
         with running_server(command, app, env):
@@ -249,6 +252,28 @@ def killed_app(command, app, env, pipe, unsure=False):
     print(f"App killed (pipe={pipe}): " + ("left alone, start refused" if held else "server gone"), flush=True)
     if held:
         os.kill(int(Path(env["PIDFILE"]).read_text()), signal.SIGTERM)
+
+
+def app_gone_while_opening(command, app, env):
+    """The app is gone before the server is up: it and its jobs process must end by themselves."""
+    env = dict(env, SOLID_QUEUE_IN_PUMA="1", RAPPORT_STOP_WITH_APP="1")
+    server = subprocess.Popen(command, cwd=app, env=env, stdin=subprocess.DEVNULL)
+    try:
+        server.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        raise SystemExit("The server of an app that went away while opening goes on running") from None
+    finally:
+        server.kill()
+        server.wait(timeout=10)
+    # The jobs process holds the workspace's lock too.
+    held = "exit !Rapport::ServerLock.held?"
+    check = [command[0], "-r./lib/rapport/data_dir", "-r./lib/rapport/server_lock", "-e", held]
+    deadline = time.monotonic() + 15
+    while subprocess.run(check, cwd=app, env=env, timeout=20).returncode:
+        if time.monotonic() > deadline:
+            raise SystemExit("The jobs process of an app that went away while opening goes on running")
+        time.sleep(0.25)
+    print("App gone while opening: server gone", flush=True)
 
 
 if __name__ == "__main__":

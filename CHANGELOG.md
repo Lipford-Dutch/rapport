@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+If the desktop app crashes or is ended by force, its server now ends by itself,
+also while the app is still opening. It first finishes the requests it has, and
+then takes at most about 10 seconds.
+
 ## 0.5.5 (2026-12-31)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every
