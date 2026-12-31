@@ -76,7 +76,7 @@ class TasksController < ApplicationController
 
   def complete
     @task.complete!
-    respond_with_task("Task completed.", undo: reopen_task_path(@task))
+    respond_with_task("Task completed.")
   end
 
   def reopen
@@ -101,14 +101,22 @@ class TasksController < ApplicationController
       @task.owner == Current.user ? "Task added." : "Task added for #{@task.owner.name}."
     end
 
-    def respond_with_task(notice, undo: nil)
+    def respond_with_task(notice)
       respond_to do |format|
         format.turbo_stream do
-          changed = { text: "#{notice.delete_suffix('.')}: #{@task.title}", undo: undo }
-          render :update, locals: { task: @task, today: Date.current, changed: changed }
+          changed = "#{notice.delete_suffix('.')}: #{@task.title}"
+          render :update, locals: { task: @task, today: Date.current, changed: changed, since: opened_at }
         end
         format.html { redirect_back_or_to tasks_path, notice: notice, status: :see_other }
       end
+    end
+
+    # When the Today page that asks was opened. At most a day back, so that a
+    # page left open does not grow without end.
+    def opened_at
+      [ Time.iso8601(params[:since].to_s), 1.day.ago ].max
+    rescue ArgumentError
+      nil
     end
 
     def task_params

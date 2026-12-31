@@ -106,13 +106,42 @@ class TasksControllerTest < ActionDispatch::IntegrationTest
         assert_select "#task_401", 0
         assert_select "#taskless-deals a.table__name", "Northstar renewal"
         assert_select ".today-status", /Task completed: Call Jordan/
-        assert_select "form[action=?]", reopen_task_path(tasks(:call_jordan))
       end
       assert_select "turbo-stream[target='nav_count_attention'] template span", "0"
       assert_select "turbo-stream[target='nav_count_tasks'] template span", "2"
 
       patch reschedule_task_path(tasks(:send_quote), preset: "tomorrow", from: "today", owner: "team"), as: :turbo_stream
       assert_select "turbo-stream[target='today_work'] [data-metric='due-tasks']", "0"
+    end
+  end
+
+  test "a task finished since Today was opened keeps its place there, and no other finished one" do
+    travel_to Time.utc(2026, 2, 10, 12) do
+      sign_in_as(users(:owner))
+      tasks(:send_quote).update!(completed_at: 1.hour.ago)
+      get today_path(owner: "team")
+      assert_select "#task_402", 0
+      since = css_select("#task_401 input[name='since']").first["value"]
+
+      patch complete_task_path(tasks(:call_jordan), from: "today", owner: "team", since: since), as: :turbo_stream
+      assert_select "turbo-stream[target='today_work'] template" do
+        assert_select "#task_401.task--done .task__check[aria-checked='true']"
+        assert_select "#task_402", 0
+        assert_select "[data-metric='due-tasks']", "0"
+        assert_select ".today-caught-up", 0
+      end
+      travel 1.minute
+      get today_path(owner: "team")
+      assert_select "#task_401", 0
+    end
+  end
+
+  test "a wrong or old time in the form shows no finished task" do
+    tasks(:call_jordan).update!(completed_at: 2.days.ago)
+    [ "yesterday", 1.year.ago.iso8601, "" ].each do |since|
+      patch complete_task_path(tasks(:send_quote), from: "today", owner: "team", since: since), as: :turbo_stream
+      assert_response :success
+      assert_select "#task_401", 0
     end
   end
 

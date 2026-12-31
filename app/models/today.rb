@@ -8,28 +8,31 @@ class Today
 
   GettingStartedStep = Data.define(:key, :label, :done, :owner_only)
 
-  attr_reader :member, :scope, :date
+  attr_reader :member, :scope, :date, :since
 
-  def initialize(member:, scope: nil, date: Date.current)
+  # since: when the page was opened. A task finished after that keeps its place
+  # in the lists the page shows, so that nothing in them moves. Only the open
+  # ones count as work.
+  def initialize(member:, scope: nil, date: Date.current, since: nil)
     @member = member
     @scope = SCOPES.include?(scope) ? scope : SCOPES.first
     @date = date
+    @since = since
   end
 
   def mine?
     scope == "mine"
   end
 
-  def tasks
-    @tasks ||= owned(Task.needs_attention(date)).ordered.includes(:owner, :subject).to_a
+  def tasks = listed_tasks.reject(&:done?)
+  def coming_up_tasks = listed_coming_up_tasks.reject(&:done?)
+
+  def listed_tasks
+    @listed_tasks ||= listed(Task.where(due_on: ..date))
   end
 
-  def coming_up_tasks
-    @coming_up_tasks ||= owned(Task.coming_up(date, days: COMING_UP_DAYS)).ordered.includes(:owner, :subject).to_a
-  end
-
-  def coming_up_by_day
-    @coming_up_by_day ||= coming_up_tasks.group_by(&:due_on)
+  def listed_coming_up_tasks
+    @listed_coming_up_tasks ||= listed(Task.where(due_on: (date + 1)..(date + COMING_UP_DAYS)))
   end
 
   def has_crm_data?
@@ -107,6 +110,12 @@ class Today
   def open_task_count = task_counts.first
 
   private
+    def listed(tasks)
+      shown = tasks.open
+      shown = shown.or(tasks.done.where(completed_at: since..)) if since
+      owned(shown).ordered.includes(:owner, :subject).to_a
+    end
+
     def owned(relation)
       mine? ? relation.where(owner: member) : relation
     end

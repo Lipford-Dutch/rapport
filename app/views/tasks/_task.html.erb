@@ -1,7 +1,7 @@
 <%# from: where the row is drawn ("today", or "record" on the page of the
     record it is about), sent with its buttons so the answer redraws that page. %>
 <% from = local_assigns[:from] || ("record" if task.subject && task.subject == local_assigns[:context]) %>
-<% origin = { from: from, owner: local_assigns[:owner] }.compact %>
+<% origin = { from: from, owner: local_assigns[:owner], since: local_assigns[:since]&.iso8601(6) }.compact %>
 <% chip = task_due_chip(task, today) %>
 <li id="<%= dom_id(task) %>" class="task<%= " task--done" if task.done? %>">
   <%= button_to (task.done? ? reopen_task_path(task) : complete_task_path(task)),

@@ -12,6 +12,9 @@ A double click on a button on a slow page no longer does it twice (#264).
 **Next** and **Previous** under a list can still be pressed quickly to turn
 several pages.
 
+A task ticked on Today stays in its place, crossed out, until you leave or
+reload the page, as on the Tasks page. To undo a tick, press the box again.
+
 ## 0.5.3 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every
