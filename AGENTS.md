@@ -131,8 +131,15 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
   there, and then what every release says, `.github/release-notes.md`. A draft that
   a person made before keeps its own notes. If a build fails nothing is public, and
   a tag that is not the version inside stops before any build. Run by hand it is
-  always a dry run.
-- Then a person downloads and opens the four files, reads the version inside, and
+  always a dry run. If the version has been raised without a matching section
+  in `CHANGELOG.md`, even a dry run stops in preflight.
+- In release notes use triple backticks for code blocks. The notes joiner treats
+  tilde fences as prose and a line starting with `## ` as the next section even
+  inside a code block. Indent such lines or leave them out.
+- GitHub can take time to show Latest. Before opening the files, check that
+  `gh api repos/Lipford-Dutch/rapport/releases/latest --jq .tag_name` still gives
+  the previous version. A person downloads the four files from the new release,
+  opens them, reads the version inside, and
   only after that runs `gh release edit vX.Y.Z --latest`. Until then
   `releases/latest`, which the install and update commands use, leads to the older
   version on purpose. Make no other edit of the release before that, since one may

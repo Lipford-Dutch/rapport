@@ -98,6 +98,20 @@ class PublishReleaseTest < ActiveSupport::TestCase
     assert_equal %w[lib/rapport/version.rb desktop/src-tauri/tauri.conf.json desktop/src-tauri/Cargo.toml], PublishRelease.versions_inside.keys
   end
 
+  test "each desktop version comes from its own file" do
+    # Read the real script against a small checkout whose version numbers differ.
+    %w[scripts lib/rapport desktop/src-tauri].each { |dir| FileUtils.mkdir_p(File.join(@dist, dir)) }
+    %w[scripts/publish-release.rb lib/rapport/version.rb].each { |file| FileUtils.cp(Rails.root.join(file), File.join(@dist, file)) }
+    File.write(File.join(@dist, "desktop/src-tauri/tauri.conf.json"), JSON.generate(version: "1.2.3"))
+    File.write(File.join(@dist, "desktop/src-tauri/Cargo.toml"), %([package]\nversion = "4.5.6"\n))
+
+    output, status = Open3.capture2e(RbConfig.ruby, "-r./scripts/publish-release", "-e",
+      "puts JSON.generate(PublishRelease.versions_inside)", chdir: @dist)
+    assert status.success?, output
+    assert_equal({ "lib/rapport/version.rb" => Rapport::VERSION, "desktop/src-tauri/tauri.conf.json" => "1.2.3",
+      "desktop/src-tauri/Cargo.toml" => "4.5.6" }, JSON.parse(output))
+  end
+
   test "a version without notes is seen before anything is built" do
     changelog ""
     release = PublishRelease.new(tag: TAG, versions: @versions, changelog: @changelog.path)
@@ -106,7 +120,12 @@ class PublishReleaseTest < ActiveSupport::TestCase
 
   # As preflight of release-desktop.yml asks, with nothing but the tag, or without one by hand.
   test "a tag is checked before anything is built" do
-    steps = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))["jobs"]["preflight"]["steps"]
+    workflow = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))
+    # Only a manual run may use the fallback version in the shell step.
+    assert_equal "${{ github.event_name == 'push' && github.ref_name || '' }}", workflow.dig("env", "RELEASE_TAG")
+    preflight = workflow.fetch("jobs").fetch("preflight")
+    assert_not preflight.fetch("env", {}).key?("RELEASE_TAG")
+    steps = preflight.fetch("steps")
     step = steps.find { |step| step["name"] == "The tag must be the version inside" }
     assert_equal %w[name run], step.keys
     check = ->(tag) { Open3.capture2e({ "RELEASE_TAG" => tag }, "bash", "-e", "-c", step["run"], chdir: Rails.root.to_s) }
