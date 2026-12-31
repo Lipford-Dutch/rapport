@@ -152,13 +152,22 @@ class Window:
         self.wait(f"!{OPEN}")
         self.wait("!document.documentElement.classList.contains('just-answered')")
 
+    def press_time(self, later):
+        """The time a made-up press says it was made, so many milliseconds after the last.
+
+        A page's first is about ten seconds ago, so that none is ahead of the clock.
+        The next page is told when the last press was (double_press.js), and would
+        take one ahead of the clock for one just made, if it opened at that moment.
+        """
+        return f"(window.pressedAt = (window.pressedAt ?? performance.now() - 10000) + {later})"
+
     def press(self, spot, later):
         """A press as a pointer makes it, so many milliseconds after the last: did the page take it?
 
         A script's click goes through anything, so it is made only if the press may begin.
         """
         return self.js(
-            f"(() => {{ const [x, y] = {json.dumps(spot)}; const at = window.pressedAt = (window.pressedAt || performance.now()) + {later}; "
+            f"(() => {{ const [x, y] = {json.dumps(spot)}; const at = {self.press_time(later)}; "
             "Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at }); "
             "const under = document.elementFromPoint(x, y); "
             "const began = under.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, "
@@ -182,7 +191,7 @@ class Window:
     def press_enter(self, later):
         """Enter on what has the focus, so many milliseconds after the last: did the page take it?"""
         return self.js(
-            f"(() => {{ const at = window.pressedAt = (window.pressedAt || performance.now()) + {later}; "
+            f"(() => {{ const at = {self.press_time(later)}; "
             "Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at }); "
             "const control = document.activeElement; const key = { key: 'Enter', bubbles: true, cancelable: true }; "
             "const began = control.dispatchEvent(new KeyboardEvent('keydown', key)); "
