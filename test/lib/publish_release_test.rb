@@ -104,12 +104,17 @@ class PublishReleaseTest < ActiveSupport::TestCase
     assert_match "says nothing about #{TAG}", assert_raises(PublishRelease::Refused) { release.check_version }.message
   end
 
-  # As preflight of release-desktop.yml asks, with nothing but the tag.
+  # As preflight of release-desktop.yml asks, with nothing but the tag, or without one by hand.
   test "a tag is checked before anything is built" do
-    check = ->(tag) { Open3.capture2e({ "TAG" => tag }, RbConfig.ruby, Rails.root.join("scripts/publish-release.rb").to_s, "--check-tag") }
-    said, status = check.("v#{Rapport::VERSION}")
-    assert status.success?, said
-    assert_equal "v#{Rapport::VERSION} is the version inside, and CHANGELOG.md has its notes.\n", said
+    steps = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))["jobs"]["preflight"]["steps"]
+    step = steps.find { |step| step["name"] == "The tag must be the version inside" }
+    assert_equal %w[name run], step.keys
+    check = ->(tag) { Open3.capture2e({ "RELEASE_TAG" => tag }, "bash", "-e", "-c", step["run"], chdir: Rails.root.to_s) }
+    [ "v#{Rapport::VERSION}", "" ].each do |tag|
+      said, status = check.(tag)
+      assert status.success?, said
+      assert_equal "v#{Rapport::VERSION} is the version inside, and CHANGELOG.md has its notes.\n", said
+    end
 
     { "v#{Rapport::VERSION}-rc1" => "is not a version", "v#{Rapport::VERSION}\nv1" => "is not a version", Rapport::VERSION => "is not a version",
       "v99.0.0" => "but lib/rapport/version.rb says #{Rapport::VERSION}, desktop" }.each do |tag, why|
@@ -118,10 +123,6 @@ class PublishReleaseTest < ActiveSupport::TestCase
       assert_match(/\A::error::/, said)
       assert_match why, said
     end
-
-    jobs = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))["jobs"]
-    step = jobs["preflight"]["steps"].find { |step| step["run"] == "ruby scripts/publish-release.rb --check-tag" }
-    assert_equal [ "github.event_name == 'push'", { "TAG" => "${{ github.ref_name }}" } ], step.values_at("if", "env")
   end
 
   test "leaves the lines of a fenced block alone" do
