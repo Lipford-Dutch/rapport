@@ -150,7 +150,8 @@ class LeftoverServerTest < ActiveSupport::TestCase
     assert_not alive?(server)
     assert_operator checker.saw.lines.size, :<, 30, checker.saw
     # The last look begins after 1 s of patience, the 5 s a stopped server gets,
-    # and time for one system command that is slow to answer. Later is a hang.
+    # and time for one system command that is slow, or hangs until it is stopped.
+    # Two that hang are too late; one alone is not noticed here.
     last = checker.saw[/^Look 1, .*^Look \d+, after ([\d.]+) s:/m, 1].to_f
     assert_includes 5...(1 + 5 + Rapport::LeftoverServer::ANSWER_TIME), last, checker.saw
   end
