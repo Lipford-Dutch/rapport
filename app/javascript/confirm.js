@@ -1,4 +1,5 @@
 import { Turbo } from "@hotwired/turbo-rails"
+import { isStrayPress } from "double_press"
 
 // Asks a yes or no question inside the page, for every data-turbo-confirm. Not
 // window.confirm: the desktop app's web view on a Mac answers that "no" without
@@ -65,6 +66,9 @@ const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
 // the text fields listed in shell.css: a press there places the cursor, and
 // Space types a space. Enter could send their form.
 //
+// At any other time only the second press of a double click may be ignored
+// (double_press.js).
+//
 // Whether a press is ignored is decided once, as it begins, for all of it.
 //
 // A pointer's press belongs to the question that was open as it began, or to the
@@ -94,6 +98,7 @@ function shieldPage() {
 }
 
 function waitAgain() {
+  window.clearTimeout(window.pressTimer) // Of shared/_press_script.
   window.clearTimeout(shieldTimer)
   shieldTimer = window.setTimeout(() => root.classList.remove("just-answered"), DOUBLE_CLICK)
 }
@@ -106,7 +111,8 @@ function pressOf(event) {
 }
 
 function mayBegin(event) {
-  if (!root.classList.contains("just-answered")) return true
+  const stray = event.type === "pointerdown" && isStrayPress(event)
+  if (!root.classList.contains("just-answered")) return !stray
   if (event.key === "Enter") return false
   // One list for both: shell.css takes the pointer from everything else.
   return window.getComputedStyle(event.target).pointerEvents !== "none"

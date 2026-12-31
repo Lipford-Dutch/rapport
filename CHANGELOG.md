@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+A quick second press at the same spot, as in a double click or a double tap,
+now does something only if the same button, link or field is still there. If the
+page has changed under it by then, the second press is ignored. Half a second
+later the spot can be pressed as usual (#264).
+
 ## 0.5.3 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every

@@ -1,0 +1,363 @@
+require "application_system_test_case"
+
+# The second press of a double click or double tap acts only on what the first
+# one acted on (app/javascript/double_press.js).
+class DoublePressTest < ApplicationSystemTestCase
+  # Where, and what is pressed there.
+  PLACES = {
+    "Done on Today" => [ "/today?owner=team", ".tasks li:nth-child(2) .task__check" ],
+    "Tomorrow on Today" => [ "/today?owner=team", ".tasks li:nth-child(2) [aria-label$='to tomorrow']" ],
+    "Next week on Today" => [ "/today?owner=team", ".tasks li:nth-child(2) [aria-label$='to next week']" ],
+    "Done on Tasks" => [ "/tasks?owner=team", ".tasks li:nth-child(2) .task__check" ],
+    "Tomorrow on Tasks" => [ "/tasks?owner=team", ".tasks li:nth-child(2) [aria-label$='to tomorrow']" ],
+    "Done on a record" => [ "/deals/301", ".tasks .task__check" ],
+    "a deal in Deals" => [ "/deals", "tr[data-row-link-url='/deals/301']" ],
+    "a deal in the attention list" => [ "/attention/deals?owner=team", "tr[data-row-link-url]" ],
+    "a deal on the board" => [ "/deals/board", ".deal[data-row-link-url='/deals/301']" ],
+    "a stage's Move down" => [ "/pipelines", "[aria-label='Move Lead down']" ],
+    "Archive on a deal" => [ "/deals/301", "form[action$='/archive'] button" ],
+    "Restore on a deal" => [ "/deals/304", "form[action$='/restore'] button" ],
+    "Advance on a deal" => [ "/deals/301", "form[action$='/advance'] button" ],
+    "Preview merge" => [ "/contacts/201/merge", "#main form[method=get] .actions button" ],
+    "a button that asks first" => [ "/saved_views/1/edit", "#main form[data-turbo-confirm] button" ]
+  }.freeze
+  WIDTHS = { "wide" => [ 1400, 900 ], "390" => [ 390, 844 ] }.freeze
+
+  setup { sign_in users(:owner) }
+
+  teardown do
+    touch_screen false
+    page.driver.browser.manage.window.resize_to(1400, 900)
+  end
+
+  WIDTHS.each_key do |width|
+    %i[ mouse touch ].each do |kind|
+      PLACES.each do |name, (path, selector)|
+        test "a double press acts once: #{name}, #{width}, #{kind}" do
+          open_at width, kind, path
+          assert_acts_once selector, kind
+        end
+      end
+    end
+  end
+
+  %i[ mouse touch ].each do |kind|
+    test "a double press acts once: Open navigation, 390, #{kind}" do
+      open_at "390", kind, "/contacts"
+      assert_acts_once "[aria-label='Open navigation']", kind
+      assert_selector ".sidebar.is-open"
+      assert_current_path "/contacts"
+    end
+  end
+
+  test "Undo opens again what a double press on Done completed" do
+    open_at "wide", :mouse, "/today?owner=team"
+    open_tasks = Task.open.ids
+    assert_acts_once ".tasks li:nth-child(2) .task__check", :mouse
+    done = Task.find((open_tasks - Task.open.ids).sole)
+    assert_selector ".today-status", text: "Task completed: #{done.title}"
+
+    a_moment_later
+    click_button "Undo"
+    assert_selector ".today-status", text: "Task reopened: #{done.title}"
+    assert_equal open_tasks.sort, Task.open.ids.sort
+  end
+
+  test "a double press on an answer in the board's lost dialog presses nothing behind it" do
+    visit_loaded deal_board_path
+    drag_card ".deal[data-deal-id='301']", "[data-outcome='lost']"
+    assert_selector "dialog.board-dialog[open]"
+    assert_acts_once "dialog.board-dialog button[type=button]", :mouse
+    assert_current_path deal_board_path
+  end
+
+  # Pages that are loaded in full after a press.
+  LOADS = {
+    "a merge" => ->(test) {
+      test.visit_loaded "/contacts/202/merge?into=201"
+      test.check "confirm"
+      ".form-section--danger button"
+    },
+    "an erasure" => ->(test) {
+      test.visit_loaded "/contacts/202/erase"
+      test.fill_in "confirmation", with: test.find_field("confirmation")[:placeholder]
+      test.assert_selector ".button--danger-solid:not([disabled])"
+      ".button--danger-solid"
+    },
+    "an import" => ->(test) {
+      test.visit_loaded "/import/new?record_type=Contact"
+      test.attach_file "CSV file", test.file_fixture("contacts.csv")
+      test.click_button "Upload and map columns"
+      test.click_button "Check rows"
+      test.assert_selector "#import-run-form button"
+      "#import-run-form button"
+    }
+  }.freeze
+
+  WIDTHS.each_key do |width|
+    %i[ mouse touch ].each do |kind|
+      LOADS.each do |name, prepare|
+        test "a double press acts once over a full page load: #{name}, #{width}, #{kind}" do
+          open_at width, kind, "/account"
+          selector = prepare.call(self)
+          a_moment_later
+          stop_the_clock_after_a_load do
+            spot = page.evaluate_script(<<~JS, selector)
+              (() => {
+                const button = document.querySelector(arguments[0])
+                button.scrollIntoView({ block: "center", behavior: "instant" })
+                const box = button.getBoundingClientRect()
+                return [Math.round(box.x + 30), Math.round(box.y + box.height / 2)]
+              })()
+            JS
+            expecting_new_page { press spot, kind }
+            page.execute_script(<<~JS)
+              window.reached = []
+              document.addEventListener("click", (event) => window.reached.push(event.target.outerHTML.slice(0, 120)), true)
+            JS
+            press spot, kind
+            page.execute_script("window.endTheFirstWait()") # The ignored press has started another.
+            press spot, kind
+            assert_empty page.evaluate_script("window.reached")
+
+            page.execute_script("window.endTheHalfSecond()")
+            a_moment_later
+            press spot, kind
+            assert_not_empty page.evaluate_script("window.reached")
+          end
+        end
+      end
+    end
+  end
+
+  test "a third press is ignored too on a page whose scripts have not run yet" do
+    open_at "wide", :mouse, "/account"
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [ "*/assets/*.js" ])
+    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
+    stop_the_clock_after_a_load do
+      page.visit "/account"
+      press [ 700, 300 ], :mouse
+      page.execute_script("window.endTheFirstWait()")
+      assert_selector "html.just-answered"
+      page.execute_script("window.endTheHalfSecond()")
+      assert_no_selector "html.just-answered"
+    end
+  ensure
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
+    page.driver.browser.execute_cdp("Network.disable")
+  end
+
+  test "a page loaded in full takes no press for exactly half a second after the last one" do
+    visit_loaded "/account"
+    now = 1_800_000_000_000
+    in_new_pages(<<~JS) do
+      Date.now = () => #{now}
+      const add = DOMTokenList.prototype.add
+      window.added = []
+      DOMTokenList.prototype.add = function(...names) { window.added.push(...names); return add.apply(this, names) }
+    JS
+      { 499 => true, 500 => false, 86_400_000 => false, -1 => false }.each do |ago, blocked|
+        page.execute_script("sessionStorage.setItem('rapport:pressed', arguments[0])", now - ago)
+        page.visit "/account"
+        assert_equal blocked, page.evaluate_script("window.added.includes('just-answered')"), "#{ago} ms after the press"
+        assert_nil page.evaluate_script("sessionStorage.getItem('rapport:pressed')")
+      end
+    end
+  end
+
+  test "the time of the last press is right in a page that was open while the computer slept" do
+    in_new_pages(<<~JS) do
+      // An hour's sleep: the page's clock did not move on, the computer's did.
+      const now = Date.now
+      Date.now = () => now() + 3600000
+      window.mark = Number(sessionStorage.getItem("rapport:pressed"))
+      window.addEventListener("pointerdown", () => sessionStorage.setItem("test:pressed", Date.now()), true)
+    JS
+      visit_loaded "/account"
+      put "<button type='button'>One</button>"
+      a_moment_later
+      press [ 60, 60 ], :mouse
+      page.visit "/account"
+      wrong_by = page.evaluate_script("window.mark - Number(sessionStorage.getItem('test:pressed'))")
+      assert_operator wrong_by.abs, :<, 60_000
+    end
+  end
+
+  { mouse: 10, touch: 30 }.each do |kind, near|
+    test "what appears where the last press was takes no press until later: #{kind}" do
+      put "<button type='button'>One</button>"
+      press_in_time { press [ 60, 60 ], kind; put("<button type='button'>Two</button>"); press [ 60, 60 ], kind }
+      assert_equal 1, pressed
+      a_moment_later
+      press [ 60, 60 ], kind
+      assert_equal 2, pressed
+    end
+
+    test "a control that appears after a press on nothing takes no press either: #{kind}" do
+      put "<p>Words</p>"
+      press_in_time { press [ 60, 60 ], kind; put("<button type='button'>One</button>"); press [ 60, 60 ], kind }
+      assert_equal 0, pressed
+    end
+
+    test "a button pressed twice is pressed twice: #{kind}" do
+      put "<button type='button'>One</button>"
+      press_in_time { 2.times { press [ 60, 60 ], kind } }
+      assert_equal 2, pressed
+    end
+
+    test "a button that now does something else is not pressed again: #{kind}" do
+      put "<form action='/one'><button type='button'>One</button></form>"
+      press_in_time do
+        press [ 60, 60 ], kind
+        page.execute_script("window.thing.setAttribute('action', '/two')")
+        press [ 60, 60 ], kind
+      end
+      assert_equal 1, pressed
+    end
+
+    test "a press beside a button and then on it is a press: #{kind}" do
+      put "<button type='button'>One</button>"
+      press_in_time { press [ 60, 98 + near / 2 ], kind; press [ 60, 98 ], kind }
+      assert_equal 1, pressed
+    end
+
+    test "two buttons pressed one after the other are both pressed: #{kind}" do
+      put "<div><button type='button'>One</button><button type='button'>Two</button></div>"
+      press_in_time { press [ 40, 60 ], kind; press [ 80, 60 ], kind }
+      assert_equal 2, pressed
+    end
+  end
+
+  test "a double click selects a word, and a drag after a click selects text" do
+    put "<textarea>Wordsworth</textarea>"
+    press_in_time do
+      page.driver.browser.action(duration: 0).move_to_location(40, 30).double_click.perform
+      assert_equal "Wordsworth", selected
+
+      page.driver.browser.action(duration: 0).move_to_location(40, 30).click
+        .click_and_hold.move_to_location(70, 30).release.perform
+      assert_not_empty selected
+    end
+  end
+
+  private
+    def open_at(width, kind, path)
+      page.driver.browser.manage.window.resize_to(*WIDTHS.fetch(width))
+      touch_screen(kind == :touch)
+      visit_loaded path
+    end
+
+    # Presses it, waits until something else lies there, and presses the same
+    # spot again in time for a double click: that second press reaches nothing.
+    def assert_acts_once(selector, kind)
+      assert_selector selector, visible: :all
+      spot = page.evaluate_script(<<~JS, selector)
+        (() => {
+          const control = window.firstPressed = document.querySelector(arguments[0])
+          const menu = control.closest("details")
+          if (menu) menu.open = true
+          control.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })
+          const box = control.getBoundingClientRect()
+          return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)]
+        })()
+      JS
+      assert page.evaluate_script("window.firstPressed.contains(document.elementFromPoint(...arguments[0]))", spot), "#{selector} is covered"
+
+      press_in_time do
+        press spot, kind
+        page.document.synchronize do
+          changed = page.evaluate_script(<<~JS, spot)
+            !document.documentElement.ariaBusy && !document.querySelector("form[aria-busy]") &&
+              !window.firstPressed.contains(document.elementFromPoint(...arguments[0]))
+          JS
+          raise Capybara::ExpectationNotMet, "the same still lies there" unless changed
+        end
+        page.execute_script(<<~JS)
+          window.reached = []
+          document.addEventListener("click", (event) => window.reached.push(event.target.outerHTML.slice(0, 120)), true)
+        JS
+        press spot, kind
+      end
+      assert_empty page.evaluate_script("window.reached")
+    end
+
+    # However slow the computer is, a page loaded in the block opens a quarter of
+    # a second after the press before it, and stays there until endTheHalfSecond.
+    # endTheFirstWait runs the first timer that would end it, if that still counts.
+    def stop_the_clock_after_a_load(&)
+      in_new_pages(<<~JS, &)
+        const at = sessionStorage.getItem("rapport:pressed")
+        if (at) {
+          const { setTimeout: set, clearTimeout: clear } = window
+          const now = Date.now
+          const waits = []
+          Date.now = () => Number(at) + 250
+          window.setTimeout = (run, wait, ...rest) => {
+            if (!String(run).includes("just-answered")) return set(run, wait, ...rest)
+            waits.push(run)
+            return -waits.length
+          }
+          window.clearTimeout = (id) => { id < 0 ? waits[-id - 1] = null : clear(id) }
+          window.endTheFirstWait = () => waits[0]?.()
+          window.endTheHalfSecond = () => {
+            Object.assign(window, { setTimeout: set, clearTimeout: clear })
+            Date.now = now
+            waits.forEach((run) => run?.())
+          }
+        }
+      JS
+    end
+
+    def in_new_pages(source)
+      script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source:)
+      yield
+    ensure
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: script["identifier"])
+    end
+
+    # However slow the computer is, the presses in the block come a quarter of a
+    # second after one another by the page's own clock.
+    def press_in_time
+      a_moment_later
+      page.execute_script(<<~JS)
+        let at = performance.now() + window.eventsAhead
+        window.addEventListener("pointerdown", () => { at += 250 }, true)
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return at } })
+      JS
+      yield
+    end
+
+    def press((x, y), kind)
+      if kind == :touch
+        touch_screen true
+        touch "touchStart", [ { x: x, y: y } ]
+        touch "touchEnd", []
+      else
+        page.driver.browser.action(duration: 0).move_to_location(x, y).click.perform
+      end
+    end
+
+    def touch(type, points) = page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: type, touchPoints: points)
+    def touch_screen(on) = page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: on)
+
+    # Covers the page with a blank sheet that has one thing on it, from 20 to 100
+    # pixels each way, and counts the clicks that reach a button there.
+    def put(html)
+      page.execute_script(<<~JS, html)
+        window.thing?.parentElement.remove()
+        window.pressed ||= 0
+        const holder = document.createElement("div")
+        holder.style.cssText = "position: fixed; z-index: 9999; inset: 0; background: white"
+        holder.innerHTML = arguments[0]
+        window.thing = holder.firstElementChild
+        window.thing.style.cssText = "position: absolute; display: flex; left: 20px; top: 20px; width: 80px; height: 80px; margin: 0"
+        for (const button of window.thing.querySelectorAll("button")) button.style.cssText = "flex: 1; min-width: 0"
+        window.thing.addEventListener("click", (event) => { if (event.target.closest("button")) window.pressed += 1 })
+        document.body.append(holder)
+      JS
+    end
+
+    def pressed = page.evaluate_script("window.pressed")
+    def selected = page.evaluate_script("window.thing.value.slice(window.thing.selectionStart, window.thing.selectionEnd)")
+end

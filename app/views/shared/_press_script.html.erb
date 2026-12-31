@@ -1,0 +1,25 @@
+<%# The second press of a double click may come just after a page was loaded in
+    full, even before the app's scripts run. double_press.js left the time of the
+    first one, and until half a second after it this page takes no press either
+    (.just-answered in shell.css). An ignored press starts the half second again
+    here too; once the app's scripts run, confirm.js does that and ends this
+    timer. In every layout, as theme_script is: a Turbo
+    visit would bring in a script the page before did not have, and be refused. %>
+<%= javascript_tag nonce: true do %>
+  try {
+    const ago = Date.now() - Number(window.sessionStorage.getItem("rapport:pressed"))
+    window.sessionStorage.removeItem("rapport:pressed")
+    if (ago >= 0 && ago < 500) {
+      const root = document.documentElement
+      const wait = (time) => {
+        window.clearTimeout(window.pressTimer)
+        window.pressTimer = window.setTimeout(() => root.classList.remove("just-answered"), time)
+      }
+      root.classList.add("just-answered")
+      wait(500 - ago)
+      window.addEventListener("pointerdown", ({ target }) => {
+        if (target === root && root.classList.contains("just-answered")) wait(500)
+      }, true)
+    }
+  } catch {}
+<% end %>

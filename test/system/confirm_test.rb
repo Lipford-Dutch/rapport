@@ -7,6 +7,10 @@ class ConfirmTest < ApplicationSystemTestCase
   ENTER = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }
   SPACE = { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " }
 
+  # At the same spot double_press.js would ignore the second press too. Beside it
+  # only the guard after an answer does.
+  BESIDE = { "behind it" => 0, "beside it" => 60 }.freeze
+
   setup do
     sign_in users(:owner)
     visit_loaded companies_path
@@ -127,23 +131,27 @@ class ConfirmTest < ApplicationSystemTestCase
   end
 
   { mouse: 100, touch: 200, pen: 300 }.each do |kind, gap|
-    test "the second press of a double click on Cancel presses nothing behind it: #{kind}" do
-      ask
-      put_a_button_behind "Cancel"
-      press_twice "Cancel", kind, gap
-      assert_refused
-      assert_equal 0, page.evaluate_script("window.pressed")
-      assert_equal "Apply", focused.text
+    BESIDE.each do |where, away|
+      test "the second press of a double click on Cancel presses nothing #{where}: #{kind}" do
+        ask
+        put_a_button_behind "Cancel"
+        press_twice "Cancel", kind, gap, away
+        assert_refused
+        assert_equal 0, page.evaluate_script("window.pressed")
+        assert_equal "Apply", focused.text
+      end
     end
   end
 
-  test "the second press of a double click on OK presses nothing on the next page" do
-    ask
-    answer_and_keep_pressing do
-      pointer = Selenium::WebDriver::Interactions.pointer(:mouse, name: "mouse")
-      action = page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button("OK").native).click
-      25.times { action.pause(device: pointer, duration: 0.1).click }
-      action.perform
+  BESIDE.each do |where, away|
+    test "the presses just after OK press nothing #{where} on the next page" do
+      ask
+      answer_and_keep_pressing do
+        pointer = Selenium::WebDriver::Interactions.pointer(:mouse, name: "mouse")
+        action = page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button("OK").native).click.move_by(away, 0)
+        25.times { action.pause(device: pointer, duration: 0.1).click }
+        action.perform
+      end
     end
   end
 
@@ -234,6 +242,7 @@ class ConfirmTest < ApplicationSystemTestCase
       hold_the_half_second
       answer_and_press_again "Cancel", kind
       assert_equal 0, page.evaluate_script("window.pressed")
+      a_moment_later
       click_button "Behind"
       assert_equal 1, page.evaluate_script("window.pressed")
     end
@@ -308,6 +317,7 @@ class ConfirmTest < ApplicationSystemTestCase
 
         end_the_half_second if lifted == "soon" && page.evaluate_script("!!window.endTheHalfSecond")
         forget_arrived
+        a_moment_later
         finger_down
         finger_up
         assert_includes arrived, "click" # A new press is one again.
@@ -325,6 +335,7 @@ class ConfirmTest < ApplicationSystemTestCase
     finger_up
     assert_selector "dialog.confirm-dialog"
     assert_not archived?
+    a_moment_later
     finger_down middle_of(find_button("OK"))
     finger_up
     assert_text "1 company archived."
@@ -339,6 +350,7 @@ class ConfirmTest < ApplicationSystemTestCase
     assert_no_selector "dialog.confirm-dialog", visible: :all
     mouse_up spot
     assert_not_includes arrived, "click"
+    a_moment_later
     mouse_down spot
     mouse_up spot
     assert_includes arrived, "click"
@@ -363,6 +375,7 @@ class ConfirmTest < ApplicationSystemTestCase
         assert_not archived?
 
         assert_button "OK", disabled: false if answer == "OK"
+        a_moment_later
         held == :finger ? finger_down(spot) : mouse_down(spot)
         held == :finger ? finger_up : mouse_up(spot)
         answer == "OK" ? assert_text("1 company archived.") : assert_refused
@@ -496,24 +509,24 @@ class ConfirmTest < ApplicationSystemTestCase
       assert_selector ".confirm-dialog__question", text: QUESTION
     end
 
-    # A button in the page at the very spot of the answer, counting its presses.
+    # A button in the page at the very spot of the answer and 60 pixels on, counting its presses.
     def put_a_button_behind(answer)
       page.execute_script(<<~JS, find_button(answer))
         const box = arguments[0].getBoundingClientRect()
         const button = document.createElement("button")
         button.textContent = "Behind"
         button.type = "button"
-        button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px`
+        button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width + 60}px; height: ${box.height}px`
         window.pressed = 0
         button.addEventListener("click", () => { window.pressed += 1 })
         document.body.append(button)
       JS
     end
 
-    def press_twice(answer, kind, gap)
+    def press_twice(answer, kind, gap, away = 0)
       pointer = Selenium::WebDriver::Interactions.pointer(kind, name: kind.to_s)
       page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button(answer).native)
-        .click.pause(device: pointer, duration: gap / 1000.0).click.perform
+        .click.move_by(away, 0).pause(device: pointer, duration: gap / 1000.0).click.perform
     end
 
     # Holds the request back 250 ms, and puts a focused button on the page that
@@ -532,7 +545,7 @@ class ConfirmTest < ApplicationSystemTestCase
         document.addEventListener("turbo:render", () => {
           const button = document.createElement("button")
           button.type = "button"
-          button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px`
+          button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width + 60}px; height: ${box.height}px`
           button.addEventListener("click", () => { window.pressed += 1 })
           document.body.append(button)
           button.focus()
