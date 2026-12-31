@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.5.5 (2026-12-31)
+
+Updating: no steps beyond the usual update. Nobody is signed out. Update every
+copy on a computer; do not open an older Rapport while a newer one is open.
+
+The Linux files for the desktop app are back; 0.5.4 had none.
+
 ## 0.5.4 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every
