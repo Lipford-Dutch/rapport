@@ -521,6 +521,28 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     end
   end
 
+  # Chrome makes one request of two loads this close, Firefox two. So the loads asked
+  # for are counted, and none is made.
+  { "clicks" => %i[ mouse mouse ], "keys" => %i[ enter space ], "a click and a key" => %i[ mouse enter ] }.each do |what, presses|
+    test "two quick #{what} on the note load the page once, and a later press again" do
+      sign_in @owner
+      load_in_full contact_path(@contact)
+      nobody_can_say
+      assert_on_button
+      page.execute_script(<<~JS)
+        window.loads = 0
+        navigation.addEventListener("navigate", (event) => { event.preventDefault(); window.loads += 1 })
+        window.at = performance.now() + 1000
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get: () => window.at })
+      JS
+      [ [ 0, 1 ], [ 60, 1 ], [ 499, 1 ], [ 500, 2 ] ].zip(presses.cycle) do |(after, loads), press|
+        page.execute_script("window.first ??= window.at; window.at = window.first + arguments[0]", after)
+        press == :mouse ? press_note(:mouse) : key(press.to_s.capitalize)
+        assert_equal loads, page.evaluate_script("window.loads"), "#{after} ms after the first"
+      end
+    end
+  end
+
   # So the second press of a double one acts on nothing there (shared/_press_script).
   test "the page the note loads is told of the press" do
     sign_in @owner

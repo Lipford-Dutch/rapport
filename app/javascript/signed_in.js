@@ -238,7 +238,13 @@ function saySignedOut() {
 function sayUnknown() {
   if (document.querySelector(".put-away-note")) return
   const button = Object.assign(document.createElement("button"), { type: "button", className: "button button--primary", textContent: "Load the page again" })
-  button.addEventListener("click", leave)
+  // One press, one load, also of a double click. But if that load hangs, press again.
+  let last = -Infinity
+  button.addEventListener("click", ({ timeStamp }) => {
+    if (timeStamp - last < 500) return
+    last = timeStamp
+    leave()
+  })
   const note = build("dialog", "put-away-note", "Could not check that you are still signed in. The page is hidden until that is known.", button)
   note.setAttribute("role", "alertdialog")
   note.setAttribute("aria-label", note.querySelector("p").textContent)
