@@ -404,6 +404,49 @@ class DoublePressTest < ApplicationSystemTestCase
     assert_answered 2
   end
 
+  # A form sent long ago no longer holds back a button that sends nothing now.
+  { "a click" => ->(test) { test.send(:pressing, "form[action$='/advance'] button", :mouse) },
+    "Enter in a text field" => ->(test) {
+      test.fill_in "Task", with: "Call back"
+      -> { test.send(:key, "keyDown"); test.send(:key, "keyUp") }
+    }
+  }.each do |name, prepare|
+    test "what was sent is forgotten at the next press that counts: #{name}" do
+      open_at "wide", :mouse, "/deals/301"
+      hold_the_drawing
+      press_it = prepare.call(self)
+      press_in_time { press_it.call }
+      assert_answered 1
+      page.execute_script(<<~JS)
+        window.asked = 0
+        window.addEventListener("submit", (event) => { window.asked += 1; event.preventDefault(); event.stopImmediatePropagation() }, true)
+      JS
+      a_moment_later
+      2.times { press_it.call }
+      assert_equal 2, page.evaluate_script("window.asked")
+    end
+  end
+
+  test "a form refused late does not let another one be sent twice" do
+    open_at "wide", :mouse, "/deals/301"
+    hold_the_drawing
+    press_it = pressing("form[action$='/advance'] button", :mouse)
+    press_in_time do
+      press_it.call
+      assert_answered 1
+      page.execute_script(<<~JS)
+        const formElement = document.querySelector(".task-form")
+        formElement.dispatchEvent(new CustomEvent("turbo:submit-end", { bubbles: true, detail: { formSubmission: { formElement }, success: false } }))
+      JS
+      press_it.call
+      a_moment_later
+      draw
+    end
+    assert_text "Advance to Negotiation"
+    assert_equal 1, page.evaluate_script("window.sent.length")
+    assert_equal "Proposal", deals(:renewal).reload.stage.name
+  end
+
   %i[ mouse touch ].each do |kind|
     test "what could not be sent can be sent again at once: offline, #{kind}" do
       open_at "wide", kind, "/deals/301"

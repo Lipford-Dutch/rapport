@@ -55,7 +55,9 @@ window.addEventListener("keyup", ({ key, timeStamp }) => { if (firstKey?.key ===
 document.addEventListener("turbo:submit-start", ({ detail: { formSubmission } }) => {
   sent = { form: formSubmission.formElement, submitter: formSubmission.submitter }
 })
-document.addEventListener("turbo:submit-end", ({ detail }) => { if (!detail.success) sent = null })
+document.addEventListener("turbo:submit-end", ({ detail: { success, formSubmission } }) => {
+  if (!success && formSubmission.formElement === sent?.form) sent = null
+})
 
 // A page loaded in full starts without this memory: shared/_press_script reads it.
 // The time is one by the computer's clock, reckoned now: the page's own clock,
