@@ -389,7 +389,8 @@ def main():
 
         window.sign_in()
         window.visit("/contacts/1")
-        window.visit("/session/check")
+        window.js("void (location.href = '/session/check')") # One word, without the app's scripts.
+        window.wait("location.pathname === '/session/check' && document.readyState === 'complete' && document.body.innerText.trim() === 'no'")
         runner("Session.delete_all; puts 'ended'")
         check("and so it does once the session has ended", window.back_shows_sign_in("Ada Example", 1))
         window.sign_in()
