@@ -20,7 +20,13 @@ Docker](DEPLOY.md). To update, download the new release and install it over
 the old one: your data stays where it is. Back up first, with **Workspace →
 Back up now…**.
 
+The Linux AppImage needs Ubuntu 26.04 or newer. On Ubuntu 24.04, use the `.deb`;
+on a minimal system, install `tzdata` first.
+
 ## The first time you open it
+
+On Windows, the first start can take up to a minute, and the window may take
+about 15 seconds to appear. Please wait; do not open the app again.
 
 Rapport starts in the **Local Workspace**: everything stays on this computer.
 There is no account yet, so it asks you to create the owner and pick a pack, as

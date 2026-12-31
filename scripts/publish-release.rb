@@ -5,7 +5,8 @@
 #   ruby scripts/publish-release.rb [--dry-run] <folder>
 #
 # with TAG, SHA (the commit that was built), GITHUB_REPOSITORY and GH_TOKEN set.
-# The release's notes are the version's section in CHANGELOG.md.
+# The release's notes are the version's section in CHANGELOG.md, and under it what
+# every release says, .github/release-notes.md.
 #
 # The release is a draft, which only people with write access see, until its
 # files are read back. A file that is there already is never replaced: the same
@@ -27,6 +28,7 @@ class PublishRelease
   end
 
   CHANGELOG = File.expand_path("../CHANGELOG.md", __dir__)
+  EVERY_RELEASE = File.expand_path("../.github/release-notes.md", __dir__)
 
   def self.names(tag) = KINDS.map { |kind| "Rapport-#{tag}-#{kind}" }
 
@@ -92,7 +94,9 @@ class PublishRelease
     heading = /^## #{Regexp.escape(@tag.delete_prefix("v"))} .*\n/
     notes = File.read(@changelog, encoding: "UTF-8")[/#{heading}(.*?)(?=^## |\z)/m, 1].to_s.strip
     raise Refused, "CHANGELOG.md says nothing about #{@tag}" if notes.empty?
-    notes.gsub(/(?<=\S)\n(?! *(?:[-*+>|#]|\d+\. |```)|\n) */, " ")
+    every = File.read(EVERY_RELEASE, encoding: "UTF-8").gsub("THIS_TAG", @tag).strip
+    notes = notes.gsub(/(?<=\S)\n(?! *(?:[-*+>|#]|\d+\. |```)|\n) */, " ")
+    "#{notes}\n\n#{every}"
   end
 
   def check_tag

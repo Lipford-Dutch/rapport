@@ -82,6 +82,9 @@ bin/dev
 
 `bin/setup --skip-server` installs any new gems and runs the migrations.
 
+Coming from 0.5.0 or earlier, read the [0.5.2
+notes](https://github.com/Lipford-Dutch/rapport/releases/tag/v0.5.2) first.
+
 ## The desktop app
 
 Choose **Workspace → Back up now…** first, then download the new release and

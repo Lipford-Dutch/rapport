@@ -128,7 +128,7 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
   job, the only one that may write. It makes the release a draft, puts the four
   desktop files on it, reads them back and publishes it, not marked Latest. Its
   notes are the version's section in `CHANGELOG.md`, so write that to be read
-  there. If a build fails nothing is public. Run by hand it is always a dry run.
+  there, and then what every release says, `.github/release-notes.md`. If a build fails nothing is public. Run by hand it is always a dry run.
 - Then a person downloads and opens the four files, reads the version inside, and
   only after that runs `gh release edit vX.Y.Z --latest`. Until then
   `releases/latest`, which the install and update commands use, leads to the older
