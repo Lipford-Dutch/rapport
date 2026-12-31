@@ -54,6 +54,52 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     end
   end
 
+  # Nothing was asked of the server since the session ended, and the tab was in use
+  # all along.
+  { "in another tab" => :sign_out_elsewhere, "by time" => :expire, "by an owner" => :deactivate }.each do |how, way|
+    test "Back within the app after the session ended #{how} shows the sign-in page" do
+      sign_in users(:member)
+      watch_for PRIVATE
+      load_in_full contact_path(@contact)
+      follow "Companies"
+      send way
+      start_watching
+      go(-1)
+      assert_equal 0, times_seen
+    end
+  end
+
+  test "Back and Forward within the app show the kept pages to the person still signed in" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    page.execute_script("document.body.dataset.first = true; window.sameDocument = true; window.scrollTo(0, 120)")
+    follow "Companies"
+    follow "Tasks"
+    page.execute_script("window.history.back(); window.history.back()")
+    assert_selector "h1", text: PRIVATE
+    assert_selector "body[data-first]"
+    assert_no_selector "html.put-away"
+    assert_equal 120, page.evaluate_script("window.scrollY")
+    page.go_forward
+    assert_selector "h1", text: "Companies"
+    assert page.evaluate_script("window.sameDocument")
+  end
+
+  test "Back within the app offers to load again when nobody can say who is signed in" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    follow "Companies"
+    answer_the_check_with "Promise.reject(new TypeError())"
+    page.go_back
+    assert_text UNKNOWN
+    come_back # asks again
+    assert_selector ".put-away-note", count: 1
+    assert_no_text PRIVATE
+    assert_no_selector "h1"
+    click_button "Load the page again"
+    assert_selector "h1", text: PRIVATE
+  end
+
   test "Back shows the page again at once to the person still signed in" do
     do_without :no_store
     sign_in @owner
@@ -62,6 +108,31 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     assert_selector "h1", text: PRIVATE
     assert_no_selector "html.put-away"
     assert_match PRIVATE, page.title
+  end
+
+  test "a page shown again asks once, also when it gets the focus with that" do
+    do_without :no_store
+    on_every_page 'window.addEventListener("pageshow", ({ persisted }) => { if (persisted) window.dispatchEvent(new Event("focus")) }, true)'
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    title = page.title
+    load_in_full companies_path
+    page.go_back
+    assert_selector "h1", text: PRIVATE
+    assert_no_selector "html.put-away"
+    assert_equal title, page.title
+  end
+
+  # An answer that was late, say, had another tab tell of somebody else.
+  test "a page hidden while it asks is asked about again and comes back" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    answer_the_check_with "new Promise((done) => setTimeout(done, 300)).then(() => send(input, options))"
+    come_back
+    page.execute_script('window.dispatchEvent(new StorageEvent("storage", { key: "rapport:signed-in", newValue: "0" }))')
+    assert_selector "html.put-away"
+    assert_no_selector "html.put-away"
+    assert_selector "h1", text: PRIVATE
   end
 
   test "another person who signs in is not shown the first one's page" do
@@ -128,6 +199,30 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     start_watching
     [ -1, -1 ].each { |step| go step }
     assert_equal 0, times_seen
+  end
+
+  # The tab is out of sight meanwhile. The answer to the check comes late.
+  { "another person signed in" => [ :sign_in_another, false ], "another person signed in, unheard" => [ :sign_in_another, true ],
+    "another person signed in by a page loaded in full" => [ :sign_in_another_in_full, false ],
+    "Sign out" => [ :press_sign_out, false ], "Sign out, unheard" => [ :press_sign_out, true ] }.each do |what, (way, unheard)|
+    test "a tab come back to after #{what} never shows what was typed there" do
+      on_every_page 'window.addEventListener("storage", (event) => event.stopImmediatePropagation())' if unheard
+      watch_drafts
+      draft_in_a_tab_left_for_another(hides: way != :press_sign_out && !unheard) { send way }
+      assert_selector "h1", text: way == :press_sign_out ? "Sign in" : PRIVATE
+      assert_no_selector "html.put-away"
+      assert_field "activity[body]", with: "" unless way == :press_sign_out
+      assert_equal 0, page.evaluate_script("Number(sessionStorage.drafts || 0)")
+    end
+  end
+
+  test "a tab come back to by the same person stays in sight and asks once" do
+    watch_drafts
+    draft_in_a_tab_left_for_another { visit companies_path }
+    assert_selector "body[data-answered]"
+    assert_field "activity[body]", with: TYPED
+    assert_operator page.evaluate_script("Number(sessionStorage.drafts || 0)"), :>, 0
+    assert_equal [ 1, 0 ], page.evaluate_script("[ window.asked, Number(sessionStorage.hidden || 0) ]")
   end
 
   test "Sign out takes the browser's other tabs to the sign-in page" do
@@ -271,6 +366,13 @@ class SignedOutPagesTest < ApplicationSystemTestCase
       end
     end
 
+    # A link of the app, which Turbo follows.
+    def follow(name)
+      a_moment_later
+      click_link name, match: :first
+      assert_selector "h1", text: name
+    end
+
     def go(step)
       before = page.evaluate_script("sessionStorage.arrivals")
       page.execute_script("window.history.go(arguments[0])", step)
@@ -308,6 +410,76 @@ class SignedOutPagesTest < ApplicationSystemTestCase
           }
           look() }
       JS
+    end
+
+    # Counts the frames that show a draft, and those that show a hidden page.
+    def watch_drafts
+      on_every_page(<<~JS)
+        { const draw = window.requestAnimationFrame.bind(window)
+          const look = () => {
+            const field = document.querySelector("[name='activity[body]']")
+            const count = (name) => sessionStorage[name] = Number(sessionStorage[name] || 0) + 1
+            if (sessionStorage.watching && field?.value === #{TYPED.to_json} && getComputedStyle(field).visibility === "visible") count("drafts")
+            if (sessionStorage.watching && document.documentElement.classList.contains("put-away")) count("hidden")
+            draw(look)
+          }
+          look() }
+      JS
+    end
+
+    # The owner types, another tab is used, and the first one is come back to.
+    def draft_in_a_tab_left_for_another(hides: false)
+      sign_in @owner
+      load_in_full contact_path(@contact)
+      find("[name='activity[body]']").set(TYPED)
+      page.execute_script(<<~JS)
+        const send = window.fetch
+        window.asked = 0
+        window.fetch = async (input, options) => {
+          if (!String(input.url || input).includes("/session/check")) return send(input, options)
+          window.asked += 1
+          await new Promise((done) => setTimeout(done, 450))
+          return send(input, options).finally(() => document.body.dataset.answered = true)
+        }
+      JS
+      out_of_sight true
+      other = open_new_window
+      within_window(other) { yield }
+      assert_selector "html.put-away" if hides # before anybody looks
+      out_of_sight false
+    end
+
+    # Headless Chrome calls every tab visible, so the page is told. From its return
+    # on, what it shows is counted.
+    def out_of_sight(away)
+      page.execute_script(<<~JS, away)
+        [ window.away ] = arguments
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => window.away })
+        if (!window.away) sessionStorage.watching = 1
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+        if (!window.away) window.dispatchEvent(new Event("focus"))
+      JS
+    end
+
+    def sign_in_another
+      Session.delete_all
+      visit new_session_path
+      sign_in_here users(:member)
+    end
+
+    def sign_in_another_in_full
+      Session.delete_all
+      visit new_session_path
+      fill_in "Email address", with: users(:member).email_address
+      fill_in "Password", with: "password123"
+      page.execute_script("document.querySelector('form').submit()")
+      assert_selector ".sidebar__member", text: users(:member).name
+    end
+
+    def press_sign_out
+      visit companies_path
+      click_button "Sign out"
+      assert_selector "h1", text: "Sign in"
     end
 
     def start_watching = page.execute_script("sessionStorage.watching = 1")

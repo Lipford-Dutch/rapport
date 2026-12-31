@@ -4,12 +4,24 @@ import { Turbo } from "@hotwired/turbo-rails"
 //
 // Each signed-in page carries the id of its person, and each answer says whom it
 // is for (authentication.rb): that person, another one, or "nobody".
-const SIGNED_OUT = "rapport:signed-out" // Tells the browser's other tabs.
+
+// The tabs of a browser share who is signed in: the id of the person, or "nobody"
+// after Sign out, and nothing else.
+const SHARED = "rapport:signed-in"
 const LIMIT = 5000 // ms the server has to say whether a page may be shown again
 const root = document.documentElement
+let asking = false
 
 const meta = (name) => document.head.querySelector(`meta[name="${name}"]`)
 const person = () => meta("signed-in-as")?.content
+
+function tell(whom) {
+  try { window.localStorage.setItem(SHARED, whom) } catch {}
+}
+
+function heard() {
+  try { return window.localStorage.getItem(SHARED) } catch { return null }
+}
 
 // An answer without the header, such as a proxy's error page, says nothing.
 export function isForThisPage(response) {
@@ -31,21 +43,37 @@ document.addEventListener("turbo:before-fetch-request", ({ target, detail }) => 
 })
 document.addEventListener("turbo:before-fetch-response", (event) => {
   const { response } = event.detail.fetchResponse
+  const whom = response.headers.get("X-Signed-In-As")
+  if (whom && whom !== "nobody") tell(whom)
   if (forPart.has(event.target)) {
     if (!isForThisPage(response)) event.preventDefault()
-  } else if (person() && ![ person(), null ].includes(response.headers.get("X-Signed-In-As"))) {
+  } else if (person() && ![ person(), null ].includes(whom)) {
     meta("turbo-cache-control").content = "no-cache"
     Turbo.cache.clear()
   }
 })
 
-// Pressing Sign out signs out every tab of this browser.
-document.addEventListener("turbo:submit-end", ({ target, detail: { success } }) => {
-  if (!success || !target.matches("[data-signs-out]")) return
-  try { window.localStorage.setItem(SIGNED_OUT, Date.now()) } catch {}
+// On Back and Forward Turbo draws a page it kept without a request. So that page
+// waits here for the server's word, each time. It is a copy made in this document;
+// a page just fetched comes in one of its own, and has the server's word already.
+document.addEventListener("turbo:before-render", async (event) => {
+  if (!person() || event.detail.newBody.ownerDocument !== document) return
+
+  event.preventDefault()
+  if (await stillSignedIn()) event.detail.resume()
 })
-window.addEventListener("storage", ({ key }) => {
-  if (key === SIGNED_OUT && person()) window.location.replace(meta("signed-in-as").dataset.signIn)
+
+// Sign out takes the browser's other tabs to the sign-in page. A tab that hears of
+// another person hides its page there and then, in the background, so that it is
+// not seen when somebody comes back to the tab.
+document.addEventListener("turbo:submit-end", ({ target, detail: { success } }) => {
+  if (success && target.matches("[data-signs-out]")) tell("nobody")
+})
+window.addEventListener("storage", ({ key, newValue }) => {
+  if (key !== SHARED || !newValue || !person() || newValue === person()) return
+  if (newValue === "nobody") return window.location.replace(meta("signed-in-as").dataset.signIn)
+  window.putAway()
+  cameBack()
 })
 
 // The browser may show a page again on Back without asking the server: as it was
@@ -56,27 +84,42 @@ window.addEventListener("pagehide", ({ persisted }) => {
   if (persisted) window.putAway()
 })
 window.addEventListener("pageshow", async ({ persisted }) => {
-  if (persisted && await showAgain()) renewToken()
+  if (persisted && root.classList.contains("put-away") && await showAgain()) renewToken()
 })
 // Nor does Back put an address or a password that was typed back into the sign-in page.
 window.addEventListener("pageshow", ({ persisted }) => {
   if (person() || !(persisted || performance.getEntriesByType("navigation")[0]?.type === "back_forward")) return
   for (const form of document.forms) form.reset()
 })
-showAgain()
+if (root.classList.contains("put-away")) showAgain()
+else if (person()) tell(person())
 
+// One question at a time: a page shown again also gets the focus.
 async function showAgain() {
-  if (!root.classList.contains("put-away")) return false
+  if (asking) return false
 
-  const answer = await askServer()
-  if (answer === null) sayUnknown()
-  else if (answer !== "yes") window.location.reload()
-  if (answer !== "yes") return false
+  asking = true
+  const yes = await stillSignedIn()
+  asking = false
+  if (!yes) return false
 
+  tell(person())
+  document.querySelector(".put-away-note")?.remove()
   document.title = root.dataset.title
   delete root.dataset.title
   root.classList.remove("put-away")
   return true
+}
+
+// If not, the page in sight goes: to sign-in, or behind a note if nobody can say.
+async function stillSignedIn() {
+  const answer = await askServer()
+  if (answer === "yes") return true
+
+  window.putAway()
+  if (answer === null) sayUnknown()
+  else window.location.reload()
+  return false
 }
 
 // "yes", "no", or null when the server does not say.
@@ -109,15 +152,21 @@ async function renewToken() {
 }
 
 // Whoever comes back to a tab asks too: the session may have ended meanwhile.
-// Without an answer the page stays, as it was in sight all along.
-let asking = false
+// Without an answer the page stays, as it was in sight all along. But if the tabs
+// know of another person, it is hidden first, also when this tab was not told.
 async function cameBack() {
-  if (document.hidden || asking || !person() || root.classList.contains("put-away")) return
+  if (document.hidden || asking || !person()) return
+  if (![ person(), null ].includes(heard())) window.putAway()
+  if (root.classList.contains("put-away")) {
+    if (await showAgain()) renewToken()
+    return
+  }
   if (document.querySelector(".signed-out-note")) return renewToken()
 
   asking = true
   const answer = await askServer()
   asking = false
+  if (root.classList.contains("put-away")) return cameBack() // Hidden meanwhile.
   if (answer !== "no" || document.querySelector(".signed-out-note")) return
   window.putAway()
   window.location.reload()
@@ -132,6 +181,7 @@ function saySignedOut() {
 }
 
 function sayUnknown() {
+  if (document.querySelector(".put-away-note")) return
   const button = Object.assign(document.createElement("button"), { type: "button", className: "button button--primary", textContent: "Load the page again" })
   button.addEventListener("click", () => window.location.reload())
   say("put-away-note", "Could not check that you are still signed in. The page is hidden until that is known.", button)

@@ -14,7 +14,7 @@ Once you are signed out, the sign-in page is all that shows, also on Back and
 Forward and when the browser opens its last pages again. Sign out takes the
 browser's other tabs to the sign-in page too, with what was typed there and not
 saved. A page asks the server when you come back to it whether you are still
-signed in.
+signed in, and is not seen at all if somebody else has signed in meanwhile.
 
 If the session ends while you type in one field of a record, what you typed stays.
 A note says that you are signed out; sign in again in the new tab it opens, come
