@@ -9,16 +9,16 @@ every row marked v1 in `docs/PLAN.md` §3 passing `scripts/accept.sh` on Linux
 and macOS.
 
 ## Status
-v0.5.3 released 2026-12-30 (tag `v0.5.3`): just after a question is answered, a text
-field takes clicks and typing (#242), menus take no press before they are in
-place (#256, #260), the desktop app says what "Back up now…" saves and when it is
-not sure what uses the workspace (#248, #253, #254), and the guide installs and
-updates from the latest release (#236). No migration, nobody is signed out.
+v0.5.4 released 2026-12-30 (tag `v0.5.4`): the second press of a double click, a double
+tap or Enter acts only on what the first one pressed, and a slow page does not send a
+form twice (#265, #266), the record types on the import page are full touch targets on
+a phone (#268), and the desktop app looks once more before it says the workspace is in
+use (#261). No migration, nobody is signed out.
 
-Before it: v0.5.2 released 2026-12-30 (tag `v0.5.2`; 0.5.1 was tagged but never
-released): the desktop app downloads files without freezing (#226) and stops its
-server when it is force quit, and "are you sure?" is asked in the page and starts
-on Cancel (#227, #232).
+Before it: v0.5.3 released 2026-12-30 (tag `v0.5.3`): just after a question is
+answered, a text field takes clicks and typing (#242), menus take no press before they
+are in place (#256, #260), and the desktop app says what "Back up now…" saves and when
+it is not sure what uses the workspace (#248, #253, #254).
 
 `CHANGELOG.md` has every earlier release; replace this section at a release,
 do not add to it. `docs/PLAN.md` is the plan and issues #1 to #9 are M0 to M8.
