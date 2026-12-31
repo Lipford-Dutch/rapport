@@ -6,6 +6,10 @@ If the desktop app crashes or is ended by force, its server now ends by itself,
 also while the app is still opening. It first finishes the requests it has, and
 then takes at most about 10 seconds.
 
+The quick search shows results for what is in the box, also when the answer to an
+earlier search comes late. In the same way the template preview stays with the
+template chosen last, and a field that was saved does not open again.
+
 ## 0.5.5 (2026-12-31)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every
