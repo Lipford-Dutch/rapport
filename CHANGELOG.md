@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+The desktop app less often says by mistake that the workspace is in use: it
+looks once more before it refuses.
+
 ## 0.5.3 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every

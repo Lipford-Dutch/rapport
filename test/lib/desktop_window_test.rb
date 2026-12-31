@@ -9,6 +9,7 @@ class DesktopWindowTest < ActiveSupport::TestCase
 
     assert_equal rules, [ list ], "TEXT_FIELD in scripts/desktop-window.py is not the list in shell.css"
     all = Rails.root.glob("app/assets/stylesheets/*.css").map(&:read).join
-    assert_equal 1, all.scan(/\.just-answered[^{}]*\{[^{}]*pointer-events:\s*auto/).size, "another rule lets presses through"
+    # Every value but none lets presses through: auto, all, initial and so on.
+    assert_equal 1, all.scan(/\.just-answered[^{}]*\{[^{}]*pointer-events:\s*(?!none\b)\w/).size, "another rule lets presses through"
   end
 end
