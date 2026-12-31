@@ -124,6 +124,22 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 - CI runs `scripts/accept.sh` on Linux for every pull request and push to main.
   macOS runs by hand only (Actions > CI > Run workflow) and does not gate a
   merge; run it before a release tag.
+- A pushed `v*` tag runs `release-desktop.yml`: tests, builds, then the `publish`
+  job, the only one that may write. It makes the release a draft, puts the four
+  desktop files on it, reads them back and publishes it, not marked Latest. If a
+  build fails nothing is public. Run by hand it is always a dry run.
+- Then a person downloads and opens the four files, reads the version inside, and
+  only after that runs `gh release edit vX.Y.Z --latest`. Until then
+  `releases/latest`, which the install and update commands use, leads to the older
+  version on purpose. Make no other edit of the release before that, since one may
+  move Latest; write the notes afterwards. The docs site follows the newest public
+  release, so it changes a little earlier.
+- If a job of a release fails, use "Re-run failed jobs" on the tag's own run: it
+  publishes the files that were built first. A complete re-run signs new files, and
+  is refused once others are there: delete a draft by hand and run it again; if the
+  release is public, make a new version. A file on a release is never replaced.
+- Never re-run that workflow for v0.5.5 or older: a re-run uses the workflow of its
+  own tag, and those replace published files.
 - Commits: `<type>: <description>`. The author is the person who ran the
   session; no tool credits and no co-author trailers.
 

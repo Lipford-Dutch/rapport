@@ -1,0 +1,240 @@
+require "test_helper"
+require Rails.root.join("scripts/publish-release")
+
+# scripts/publish-release.rb: nothing incomplete is ever public, a file that is
+# there is never replaced, and Latest never moves by itself.
+class PublishReleaseTest < ActiveSupport::TestCase
+  BUILT = "1" * 40
+  TAG = "v1.2.3"
+  NAMES = PublishRelease.names(TAG)
+  CREATE = "release create #{TAG} --draft --verify-tag --generate-notes --title Rapport #{TAG}"
+  PUBLISH = "release edit #{TAG} --draft=false --latest=false"
+
+  # Stands in for GitHub: it answers from what it holds, and does what it is told
+  # so that reading back is real. on_change may spoil what a command did.
+  class Hub
+    attr_accessor :releases, :latest, :tag_names, :on_change, :silent
+    attr_reader :done
+
+    def initialize
+      @releases, @latest, @tag_names, @done = [ { "id" => 1, "tag_name" => "v1.2.2", "draft" => false, "assets" => [] } ], "v1.2.2", BUILT, []
+    end
+
+    def release = releases.find { |release| release["tag_name"] == TAG }
+
+    def call(*command)
+      case command
+      in [ "api", *, "repos/o/r/commits/refs/tags/#{TAG}" ] then answer("sha" => tag_names)
+      in [ "api", "repos/o/r/releases/latest" ] then answer("tag_name" => latest)
+      # Two pages.
+      in [ "api", "--paginate", "--slurp", "repos/o/r/releases?per_page=100" ] then answer([ releases.first(1), releases.drop(1) ])
+      in [ "release", verb, TAG, *rest, "--repo", "o/r" ]
+        done << [ "release", verb, TAG, *rest.map { |word| word.start_with?("/") ? File.basename(word) : word } ].join(" ")
+        case verb
+        when "create" then releases << { "id" => 2, "tag_name" => TAG, "draft" => true, "assets" => [] }
+        when "upload" then rest.each { |path| release["assets"] << PublishReleaseTest.asset(path) }
+        when "edit" then release["draft"] = false
+        end
+        on_change&.call(verb, self)
+        ""
+      end
+    end
+
+    def answer(value)
+      raise PublishRelease::Refused, "gh api failed: HTTP 502" if silent
+      JSON.generate(value)
+    end
+  end
+
+  def self.asset(path)
+    { "id" => 70 + NAMES.index(File.basename(path)), "name" => File.basename(path), "state" => "uploaded",
+      "size" => File.size(path), "digest" => "sha256:#{Digest::SHA256.file(path).hexdigest}" }
+  end
+
+  setup do
+    @dist, @hub, @out = Dir.mktmpdir, Hub.new, StringIO.new
+    NAMES.each { |name| File.write(File.join(@dist, name), "the file #{name}") }
+  end
+
+  teardown { FileUtils.remove_entry @dist }
+
+  test "makes a draft, uploads, reads back and publishes, not as Latest" do
+    said = publish
+
+    assert_equal [ CREATE, upload(*NAMES), PUBLISH ], @hub.done
+    assert_match "is public with its four files, and NOT marked Latest: that is still v1.2.2", said
+    assert_match "only then: gh release edit #{TAG} --latest --repo o/r. No other edit", said
+  end
+
+  test "goes on with a draft: uploads what is missing and publishes" do
+    there draft: true, files: NAMES.first(1)
+    publish
+    assert_equal [ upload(*NAMES.drop(1)), PUBLISH ], @hub.done
+  end
+
+  test "publishes a draft that has all four files" do
+    there draft: true
+    publish
+    assert_equal [ PUBLISH ], @hub.done
+  end
+
+  test "a second run changes nothing, before and after a person marked it Latest" do
+    there draft: false
+    assert_match(/NOT marked Latest: that is v1\.2\.2\. Nothing was changed\. Next, a person/, publish)
+    @hub.latest = TAG
+    assert_equal "#{TAG} is public with its four files, and Latest. Nothing was changed.", publish
+    assert_empty @hub.done
+  end
+
+  test "adds what is missing to a release that a person published early, and leaves Latest alone" do
+    there draft: false, files: NAMES.first(2)
+    said = publish
+    assert_equal [ upload(*NAMES.drop(2)) ], @hub.done
+    assert_match "NOT marked Latest: that is v1.2.2. It was public before all its files were there; 2 were added now.", said
+
+    setup_again
+    there draft: false, files: NAMES.first(2)
+    @hub.latest = TAG
+    assert_match "and Latest. It was public before all its files were there; 2 were added now.", publish
+  end
+
+  test "does not send a person to mark it Latest when a newer version is" do
+    @hub.latest = "v1.10.0"
+    said = publish
+    assert_match "that is still v1.10.0. v1.10.0 is newer, so leave it there.", said
+    assert_no_match "--latest", said
+  end
+
+  test "never replaces a file: one that differs stops it before any change" do
+    [ true, false ].each do |draft|
+      setup_again
+      there draft: draft, files: NAMES.last(1)
+      @hub.release["assets"].first["digest"] = "sha256:#{"0" * 64}"
+      refused "never replaced", draft ? "is a draft: only people with write access see it" : "is PUBLIC"
+      assert_match "NOT the same", @out.string
+      assert_no_match "DELETE", @out.string
+    end
+  end
+
+  test "a file without a digest is not taken for the same" do
+    there draft: true
+    @hub.release["assets"].first["digest"] = nil
+    refused "never replaced"
+  end
+
+  test "names the command to delete only a file whose upload broke off" do
+    there draft: true
+    @hub.release["assets"][1]["state"] = "starter"
+    refused "never replaced"
+    assert_match "gh api --method DELETE repos/o/r/releases/assets/71\n", @out.string
+  end
+
+  test "stops before any change when a question has no answer" do
+    @hub.silent = true
+    refused "HTTP 502", "GitHub does not say what state"
+  end
+
+  test "stops before any change when the tag names another commit, there are two releases, or the files are not the four" do
+    @hub.tag_names = "2" * 40
+    refused "but #{BUILT} was built", "There is no release"
+
+    setup_again
+    2.times { there draft: true }
+    refused "there are 2 releases"
+
+    setup_again
+    File.write(File.join(@dist, NAMES.first), "")
+    refused "empty: #{NAMES.first}"
+    File.delete(File.join(@dist, NAMES.first))
+    refused "does not hold the files"
+  end
+
+  test "stays a draft when an upload fails, or what is read back is not what was built" do
+    broken = ->(verb, _) { raise PublishRelease::Refused, "gh release upload failed: HTTP 500" if verb == "upload" }
+    changed = ->(verb, hub) { hub.release["assets"].last["digest"] = "sha256:0" if verb == "upload" }
+    lost = ->(verb, hub) { hub.release["assets"].pop if verb == "upload" }
+    { broken => "HTTP 500", changed => "read back", lost => "read back" }.each do |spoil, why|
+      setup_again
+      @hub.on_change = spoil
+      error = assert_raises(PublishRelease::Refused) { publish }
+      assert_match why, error.message
+      assert_match "is a draft: only people with write access see it.", error.message
+      assert_equal [ CREATE, upload(*NAMES) ], @hub.done
+    end
+  end
+
+  test "does not publish a draft with other files on it, or when the tag moved meanwhile" do
+    there draft: true
+    @hub.release["assets"] << { "name" => "notes.txt", "state" => "uploaded" }
+    refused "other files are on it: notes.txt"
+
+    setup_again
+    @hub.on_change = ->(verb, hub) { hub.tag_names = "2" * 40 if verb == "upload" }
+    assert_match "but #{BUILT} was built", assert_raises(PublishRelease::Refused) { publish }.message
+    assert_equal [ CREATE, upload(*NAMES) ], @hub.done
+  end
+
+  test "is not green when it is still a draft after publishing, or when Latest moved" do
+    @hub.on_change = ->(verb, hub) { hub.release["draft"] = true if verb == "edit" }
+    assert_match(/still a draft after publishing.*is a draft/, assert_raises(PublishRelease::Refused) { publish }.message)
+
+    setup_again
+    @hub.on_change = ->(verb, hub) { hub.latest = TAG if verb == "edit" }
+    message = assert_raises(PublishRelease::Refused) { publish }.message
+    assert_match "Put it back: gh release edit v1.2.2 --latest", message
+    assert_match "is PUBLIC", message
+  end
+
+  test "a failing gh is an error, with what it said" do
+    skip "no gh" unless system("which", "gh", out: File::NULL, err: File::NULL)
+    error = assert_raises(PublishRelease::Refused) { PublishRelease::GH.call("release", "view", "--no-such-flag") }
+    assert_match "gh release view failed: unknown flag", error.message
+  end
+
+  private
+
+  def upload(*names) = [ "release upload", TAG, *names ].join(" ")
+
+  def there(draft:, files: NAMES)
+    @hub.releases << { "id" => 2, "tag_name" => TAG, "draft" => draft, "assets" => files.map { |name| self.class.asset(File.join(@dist, name)) } }
+  end
+
+  def setup_again
+    @hub, @out = Hub.new, StringIO.new
+  end
+
+  def refused(*why)
+    error = assert_raises(PublishRelease::Refused) { publish }
+    why.each { |words| assert_match words, error.message }
+    assert_empty @hub.done
+  end
+
+  # Each case is played as a dry run first, which must change nothing. It stops
+  # where the real run stops before its first change.
+  def publish
+    before, done = Marshal.dump(@hub.releases), @hub.done.dup
+    dry = begin
+      run_with(dry_run: true, out: StringIO.new)
+    rescue PublishRelease::Refused => error
+      error
+    end
+    assert_equal [ before, done ], [ Marshal.dump(@hub.releases), @hub.done ], "a dry run changed something"
+    result = begin
+      run_with(out: @out)
+    rescue PublishRelease::Refused => error
+      error
+    end
+    if dry.is_a?(PublishRelease::Refused)
+      assert_kind_of PublishRelease::Refused, result, "only the dry run stopped: #{dry.message}"
+      assert_match "Nothing was changed.", dry.message
+    else
+      assert_match(/\AWould upload \d of 4 files.*Nothing was changed\.\z/, dry)
+    end
+    raise result if result.is_a?(Exception)
+    result
+  end
+
+  def run_with(**options)
+    PublishRelease.new(folder: @dist, tag: TAG, sha: BUILT, repo: "o/r", gh: @hub, **options).run
+  end
+end
