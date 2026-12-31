@@ -31,18 +31,21 @@ class AcceptScriptTest < ActiveSupport::TestCase
   # The bash of macOS (3.2) ends with 0 when a script stops on a variable that
   # is not set and has a trap on EXIT, so the acceptance could stop part way
   # and pass.
-  test "only a run that gets to the last line passes" do
-    assert_equal "finished=yes\n", SCRIPT.lines.last
+  %w[accept.sh docker-check.sh].each do |name|
+    test "#{name} only passes when it gets to the last line" do
+      script = Rails.root.join("scripts", name).read
+      assert_equal "finished=yes\n", script.lines.last
 
-    output, status = run_up_to_trap_then(': "$never_set"')
-    assert_match(/never_set: unbound variable/, output)
-    assert_not status.success?, "stopped on a variable that is not set, and passed"
+      output, status = run_up_to_trap_then(script, ': "$never_set"')
+      assert_match(/never_set: unbound variable/, output)
+      assert_not status.success?, "stopped on a variable that is not set, and passed"
 
-    output, status = run_up_to_trap_then("exit 3")
-    assert_equal 3, status.exitstatus, output
+      output, status = run_up_to_trap_then(script, "exit 3")
+      assert_equal 3, status.exitstatus, output
 
-    output, status = run_up_to_trap_then("finished=yes")
-    assert status.success?, output
+      output, status = run_up_to_trap_then(script, "finished=yes")
+      assert status.success?, output
+    end
   end
 
   test "CI requires every browser job before accepting Linux" do
@@ -73,11 +76,11 @@ class AcceptScriptTest < ActiveSupport::TestCase
 
   private
     # Runs a copy of the script as it stands up to its trap, and then the line.
-    def run_up_to_trap_then(line)
+    def run_up_to_trap_then(script, line)
       Dir.mktmpdir do |dir|
         copy = Pathname(dir).join("scripts/accept.sh")
         copy.dirname.mkpath
-        copy.write("#{SCRIPT[/\A.*?^trap [^\n]*EXIT\n/m]}#{line}\n")
+        copy.write("#{script[/\A.*?^trap [^\n]*EXIT\n/m]}#{line}\n")
         Open3.capture2e({ "TMPDIR" => dir }, "/bin/bash", copy.to_s)
       end
     end

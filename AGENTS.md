@@ -124,6 +124,7 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
 - CI runs `scripts/accept.sh` on Linux for every pull request and push to main.
   macOS runs by hand only (Actions > CI > Run workflow) and does not gate a
   merge; run it before a release tag.
+- Before tagging, run CI by hand on that commit and check that the `docker` job passed.
 - A pushed `v*` tag runs `release-desktop.yml`: tests, builds, then the `publish`
   job, the only one that may write. It makes the release a draft, puts the four
   desktop files on it, reads them back and publishes it, not marked Latest. Its
