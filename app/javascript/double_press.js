@@ -80,6 +80,13 @@ export function isStrayPress(event) {
   return event.type === "keydown" ? isStrayKey(event) : isStrayPointer(event)
 }
 
+// A box that saves itself sends its form without a submit button.
+function sentBy(control) {
+  if (!control || !sent) return false
+  return sent.submitter === control ||
+    (control.matches("[data-saves-itself]") && !sent.submitter && sent.form === control.form)
+}
+
 function isStrayKey({ key, repeat, timeStamp: time, target }) {
   if (key !== "Enter" && key !== " ") {
     if (!MODIFIERS.includes(key)) firstKey = null // Whoever pressed Tab chose what has the focus.
@@ -94,7 +101,7 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
   if (first?.things[0].control && !first.dragged && time - first.time < TIME &&
       (BUTTONS.includes(thing.control?.type) || thing.control?.matches("a, summary, [role=button]")) &&
       first.spots.some(({ x, y }) => inside(thing.control?.getBoundingClientRect(), x, y)) &&
-      (sent?.submitter === thing.control || !first.things.some(same(thing)))) {
+      (sentBy(thing.control) || !first.things.some(same(thing)))) {
     first.time = time
     return true
   }
@@ -121,9 +128,7 @@ function isStrayPointer(event) {
   const near = nearFor(event.pointerType)
   const thing = thingAt(event.target)
   down = { id: event.pointerId, x, y, control: thing.control }
-  // Such a box sends its form without a button.
-  const savesItself = thing.control?.matches("[data-saves-itself]") && !sent?.submitter && sent?.form === thing.control.form
-  const hasSent = sent && thing.control && (sent.submitter === thing.control || savesItself)
+  const hasSent = sentBy(thing.control)
   if (firstKey && time - firstKey.time < TIME && (hasSent || !same(thing)(firstKey.thing))) {
     const control = firstKey.thing.control
     // A redraw can remove the button altogether. Only then use its last position.

@@ -153,11 +153,14 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
-  test "an early tap delivered after the timer still waits for the page" do
+  test "an early tap delivered after the timer waits even before the scripts load" do
     visit_loaded "/account"
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [ "*/assets/*.js" ])
     page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
     stop_the_clock_after_a_load do
       page.visit "/account"
+      assert page.evaluate_script("window.earlyPresses && !window.earlyPresses.signal.aborted")
       put "<button type=button>One</button>"
       page.execute_script(<<~JS)
         window.endTheHalfSecond()
@@ -165,6 +168,34 @@ class DoublePressTest < ApplicationSystemTestCase
       JS
       press [ 60, 60 ], :touch
       assert_equal 0, pressed
+    end
+  ensure
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
+    page.driver.browser.execute_cdp("Network.disable")
+  end
+
+  test "the scripts take over both halves of a key press from the early guard" do
+    visit_loaded "/account"
+    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
+    stop_the_clock_after_a_load do
+      page.visit "/account"
+      page.document.synchronize do
+        raise Capybara::ExpectationNotMet, "no scripts yet" unless page.evaluate_script("!!window.Turbo?.config.forms.confirm")
+      end
+      put "<button type=button>One</button>"
+      page.execute_script(<<~JS)
+        window.thing.focus()
+        window.released = 0
+        window.thing.addEventListener("keyup", () => window.released++)
+      JS
+      key "keyDown"
+      page.execute_script("window.endTheHalfSecond()")
+      key "keyUp"
+      assert_equal 0, page.evaluate_script("window.released")
+      a_moment_later
+      key "keyDown"
+      key "keyUp"
+      assert_equal 1, page.evaluate_script("window.released")
     end
   end
 
@@ -813,8 +844,20 @@ class DoublePressTest < ApplicationSystemTestCase
       // Observe the native submit before the test cancels navigation.
       window.addEventListener("submit", event => event.preventDefault())
     JS
-    press_in_time { 2.times { press [ 60, 60 ], :mouse } }
-    assert_equal 1, pressed
+    %w[ click Enter Space ].repeated_permutation(2) do |pair|
+      page.execute_script("window.pressed = 0; window.thing.querySelector('button').focus()")
+      press_in_time do
+        pair.each do |how|
+          if how == "click"
+            press [ 60, 60 ], :mouse
+          else
+            key "keyDown", code: how
+            key "keyUp", code: how
+          end
+        end
+      end
+      assert_equal 1, pressed, pair.inspect
+    end
   end
 
   test "a drag leaves no press for the next page" do
@@ -865,7 +908,7 @@ class DoublePressTest < ApplicationSystemTestCase
   end
 
   test "a box that saves itself counts once and a row picker counts twice" do
-    [ "box", "label", "Space" ].each do |how|
+    [ %w[box Space], %w[Space box], %w[Space Space], %w[box box], %w[label label] ].each do |first, second|
       [ [ true, 300, 1 ], [ true, 600, 2 ], [ false, 300, 2 ], [ true, 300, 2, true ] ].each do |save, gap, count, refused|
         put "<form><label><input type=checkbox #{"data-saves-itself" if save}>Pick</label></form>"
         page.execute_script(<<~JS)
@@ -881,16 +924,16 @@ class DoublePressTest < ApplicationSystemTestCase
             }
           })
         JS
-        press_box = if how == "Space"
-          -> { key "keyDown", code: "Space"; key "keyUp", code: "Space" }
-        else
-          pressing(how == "box" ? "#pick input" : "#pick label", :mouse)
-        end
+        press_box = {
+          "Space" => -> { key "keyDown", code: "Space"; key "keyUp", code: "Space" },
+          "box" => pressing("#pick input", :mouse),
+          "label" => pressing("#pick label", :mouse)
+        }
         page.execute_script(<<~JS)
           window.at = (window.at || performance.now()) + 1000
           Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return window.at } })
         JS
-        press_box.call
+        press_box.fetch(first).call
         if refused
           page.execute_script(<<~JS)
             const formElement = window.thing
@@ -899,8 +942,8 @@ class DoublePressTest < ApplicationSystemTestCase
           JS
         end
         page.execute_script("window.at += arguments[0]", gap)
-        press_box.call
-        assert_equal count, page.evaluate_script("window.changes"), [ how, save, gap ].inspect
+        press_box.fetch(second).call
+        assert_equal count, page.evaluate_script("window.changes"), [ first, second, save, gap, refused ].inspect
       end
     end
   end
