@@ -8,7 +8,8 @@ class PublishReleaseTest < ActiveSupport::TestCase
   TAG = "v1.2.3"
   NAMES = PublishRelease.names(TAG)
   NOTES = "Updating: no steps. Update every copy.\n\nOne change (#1).\n\n- A list that goes on\n- **Bold** second"
-  CREATE = "release create #{TAG} --draft --verify-tag --title Rapport #{TAG} --notes #{NOTES}"
+  EVERY = Rails.root.join(".github/release-notes.md").read.strip
+  CREATE = "release create #{TAG} --draft --verify-tag --title Rapport #{TAG} --notes #{NOTES}\n\n#{EVERY.gsub("THIS_TAG", TAG)}"
   PUBLISH = "release edit #{TAG} --draft=false --latest=false"
 
   # Stands in for GitHub: it answers from what it holds, and does what it is told
@@ -95,6 +96,27 @@ class PublishReleaseTest < ActiveSupport::TestCase
     notes = PublishRelease.new(folder: @dist, tag: "v#{Rapport::VERSION}", sha: BUILT, repo: "o/r").send(:notes_from_changelog)
     assert_match "Updating: ", notes
     assert_no_match(/^## /, notes)
+  end
+
+  # What every release says must not grow old unseen: the docs say the same.
+  test "what every release says about a system or an old version stands in the docs too" do
+    said = { "On Windows," => "docs/DESKTOP.md", "The Linux AppImage" => "docs/DESKTOP.md", "Coming from" => "docs/getting-started/updating.md" }
+    plain = ->(text) { text.gsub(/\[([^\]]+)\]\([^)]+\)/, '\1').squish }
+    said.each do |start, page|
+      sentence = EVERY[/^(?:- )?(#{start} .*)$/, 1].sub(/ The full list .*/, "")
+      assert_includes plain.(Rails.root.join(page).read), plain.(sentence), page
+    end
+  end
+
+  test "what every release links to is there" do
+    updating = Rails.root.join("docs/getting-started/updating.md").read
+    site = Rails.root.join("mkdocs.yml").read[/^site_url: (\S+)/, 1]
+    links = EVERY.scan(/\]\(([^)]+)\)/).flatten
+    assert_equal [ "#{site}getting-started/updating/", "#{site}getting-started/updating/#going-back" ], links.first(2)
+    assert_match(/^## Going back$/, updating)
+    assert_match(/^## #{links[2][/v([\d.]+)\z/, 1]} /, Rails.root.join("CHANGELOG.md").read)
+    assert_equal "https://github.com/Lipford-Dutch/rapport/blob/THIS_TAG/CHANGELOG.md", links[3]
+    assert_equal 4, links.size
   end
 
   test "goes on with a draft: uploads what is missing and publishes" do
