@@ -62,8 +62,7 @@ class ListWidthsTest < ApplicationSystemTestCase
     assert_selector ".table thead th", text: "Last activity"
     shade = ->(side) { page.evaluate_script("+getComputedStyle(document.querySelector('.table-wrap'), '::#{side}').opacity") }
     assert page.evaluate_script("(w => w.scrollWidth > w.clientWidth)(document.querySelector('.table-wrap'))")
-    assert_operator shade.call("after"), :>, 0.5
-    assert_operator shade.call("before"), :<, 0.1
+    assert eventually { shade.call("after") > 0.5 && shade.call("before") < 0.1 }, "the shadow starts on the end edge"
     page.execute_script("(w => w.scrollLeft = w.scrollWidth)(document.querySelector('.table-wrap'))")
     assert eventually { shade.call("before") > 0.5 && shade.call("after") < 0.1 }, "the shadow moves to the start edge"
 

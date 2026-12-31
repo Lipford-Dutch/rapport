@@ -24,6 +24,7 @@ env:
 jobs:
   browser:
     name: Browser tests (part ${{ matrix.part }})
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -57,7 +58,7 @@ jobs:
     name: accept (ubuntu-latest)
     needs: browser
     # A skipped required job can count as passing. Fail it explicitly instead.
-    if: always()
+    if: always() && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -99,7 +100,7 @@ jobs:
         run: bash scripts/accept.sh --browsers-passed
 
   docker:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,6 +121,7 @@ jobs:
 
   desktop:
     name: desktop (cargo check & test)
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -168,10 +170,14 @@ jobs:
           cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
 
   macos:
-    name: accept (macos-latest)
+    name: measure list_widths (${{ matrix.delay }}ms)
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        delay: [0, 15, 30, 60, 150]
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -184,13 +190,63 @@ jobs:
       - name: Install vips
         run: brew install vips
 
-      - name: Run the acceptance
-        run: bash scripts/accept.sh
+      - name: Prepare test database
+        run: bin/rails db:test:prepare
+        env:
+          RAILS_ENV: test
+          RAPPORT_TIME_ZONE: UTC
+          RAPPORT_DATA: ${{ github.workspace }}/tmp/measure-${{ matrix.delay }}
+
+      - name: Measure ListWidthsTest 30x at ${{ matrix.delay }}ms repaint delay
+        env:
+          RAILS_ENV: test
+          RAPPORT_TIME_ZONE: UTC
+          RAPPORT_DATA: ${{ github.workspace }}/tmp/measure-${{ matrix.delay }}
+          DRAW_DELAY: ${{ matrix.delay }}
+        run: |
+          set -euo pipefail
+          cat > tmp/slow_draw.rb <<'RUBY'
+          require "active_support/all"
+          ActiveSupport.on_load(:action_dispatch_system_test_case) do
+            setup do
+              res = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
+                if (!window.slowDraw) {
+                  const draw = window.requestAnimationFrame.bind(window)
+                  window.slowDrawOrigRaf = draw
+                  window.requestAnimationFrame = (done) => draw(() => setTimeout(() => done(performance.now()), #{Integer(ENV.fetch("DRAW_DELAY"))}))
+                  window.slowDraw = true
+                }
+              JS
+              @_slow_draw_id = res["identifier"] if res.is_a?(Hash)
+            end
+            teardown do
+              slowed = page.evaluate_script("window.slowDraw === true")
+              if @_slow_draw_id
+                page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @_slow_draw_id)
+                @_slow_draw_id = nil
+              end
+              page.execute_script("if (window.slowDrawOrigRaf) { window.requestAnimationFrame = window.slowDrawOrigRaf; delete window.slowDraw; delete window.slowDrawOrigRaf; }")
+              raise "not slowed" unless slowed
+            end
+          end
+          RUBY
+          pass=0
+          fail=0
+          for i in $(seq 1 30); do
+            echo "--- delay=${DRAW_DELAY}ms run=${i}/30 ---"
+            if RUBYOPT="-r${GITHUB_WORKSPACE}/tmp/slow_draw.rb" bin/rails test test/system/list_widths_test.rb; then
+              pass=$((pass + 1))
+            else
+              fail=$((fail + 1))
+            fi
+          done
+          echo "SUMMARY delay=${DRAW_DELAY}ms pass=${pass}/30 fail=${fail}/30"
+          test "$fail" -eq 0
 
       - name: Keep screenshots from failed system tests
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screenshots-macos
+          name: screenshots-macos-${{ matrix.delay }}ms
           path: tmp/screenshots
           if-no-files-found: ignore
