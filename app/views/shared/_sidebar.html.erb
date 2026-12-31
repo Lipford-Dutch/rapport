@@ -128,7 +128,7 @@
           <%= avatar(current_user.name) %>
           <span class="sidebar__member-name"><%= current_user.name %></span>
         <% end %>
-        <%= button_to session_path, method: :delete, class: "button button--quiet button--icon sidebar__signout", aria: { label: "Sign out" }, title: "Sign out" do %>
+        <%= button_to session_path, method: :delete, form: { data: { signs_out: true } }, class: "button button--quiet button--icon sidebar__signout", aria: { label: "Sign out" }, title: "Sign out" do %>
           <%= icon("log-out") %>
         <% end %>
       </div>

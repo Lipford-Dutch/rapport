@@ -1,5 +1,5 @@
 class SessionsController < ApplicationController
-  allow_unauthenticated_access only: %i[ new create ]
+  allow_unauthenticated_access only: %i[ new create check ]
   # Two limits: by address, and by the account being tried, so changing the
   # address (a forged X-Forwarded-For from inside the network, say) does not
   # buy more guesses at one account.
@@ -20,6 +20,14 @@ class SessionsController < ApplicationController
     else
       redirect_to new_session_path, alert: "Try another email address or password."
     end
+  end
+
+  # A page that comes back from the browser's own store asks whether its person is
+  # still signed in. Says no more than that, and does not count as using the session.
+  def check
+    person = Session.resume(cookies.signed[Session::COOKIE])&.user_id
+    response.headers["Cache-Control"] = "no-store"
+    render plain: person && person.to_s == params[:person] ? "yes" : "no"
   end
 
   def destroy

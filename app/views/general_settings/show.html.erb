@@ -27,11 +27,11 @@
     <p class="hint">Message templates write these as <code>{{business.name}}</code> and <code>{{business.phone}}</code>. Nothing else in the app uses them.</p>
     <div class="field">
       <%= form.label :business_name, "Business name" %>
-      <%= form.text_field :business_name, value: @business_name, class: "input", maxlength: Rapport::Templates::Business::NAME_MAX, autocomplete: "organization" %>
+      <%= form.text_field :business_name, value: @business_name, class: "input", maxlength: Rapport::Templates::Business::NAME_MAX %>
     </div>
     <div class="field">
       <%= form.label :business_phone, "Business phone" %>
-      <%= form.telephone_field :business_phone, value: @business_phone, class: "input", maxlength: Rapport::Templates::Business::PHONE_MAX, autocomplete: "tel" %>
+      <%= form.telephone_field :business_phone, value: @business_phone, class: "input", maxlength: Rapport::Templates::Business::PHONE_MAX %>
     </div>
     <div class="actions">
       <%= form.submit "Save business", class: "button button--primary" %>

@@ -10,9 +10,11 @@
     <%# No cached previews: a record page must never flash its earlier state (and tests must never act on a page about to be swapped). %>
     <meta name="turbo-cache-control" content="no-preview">
     <%= csrf_meta_tags %>
+    <% if current_user %><%= tag.meta name: "signed-in-as", content: current_user.id, data: { check: check_session_path, sign_in: new_session_path } %><% end %>
     <%= csp_meta_tag %>
     <%= render "shared/theme_script" %>
     <%= render "shared/press_script" %>
+    <%= render "shared/signed_in_script" %>
 
     <%= yield :head %>
 

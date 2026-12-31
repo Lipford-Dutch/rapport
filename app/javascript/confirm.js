@@ -126,8 +126,11 @@ function mayBegin(event, stray) {
   return window.getComputedStyle(event.target).pointerEvents !== "none"
 }
 
+// The note over a hidden page (signed_in.js) takes a first press at once: it only
+// loads the page. The press still counts for the page that comes.
 function guard(event) {
   const stray = (event.type === "pointerdown" || event.type === "keydown") && isStrayPress(event)
+  if (root.classList.contains("put-away")) return
   if (event.type === "pointerdown" || event.type === "pointerup") pointer = event.pointerId
   const id = pressOf(event)
   if (id === null) return

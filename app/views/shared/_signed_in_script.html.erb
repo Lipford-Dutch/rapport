@@ -1,0 +1,15 @@
+<%# A page the browser takes from its own store on Back must not be read before the
+    server has said that its person is still signed in (app/javascript/signed_in.js,
+    .put-away in shell.css), so it is hidden before it is drawn. In every layout,
+    as press_script is. %>
+<%= javascript_tag nonce: true do %>
+  window.putAway = () => {
+    const root = document.documentElement
+    if (!document.head.querySelector("meta[name=signed-in-as]") || root.classList.contains("put-away")) return
+    root.dataset.title = document.title
+    window.focusLeft = document.activeElement
+    document.title = "rapport"
+    root.classList.add("put-away")
+  }
+  if (performance.getEntriesByType("navigation")[0]?.type === "back_forward") window.putAway()
+<% end %>

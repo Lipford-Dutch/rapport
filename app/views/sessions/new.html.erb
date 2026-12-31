@@ -2,7 +2,7 @@
 
 <h1 class="auth-card__title">Sign in</h1>
 
-<%= form_with url: session_path, class: "form form--narrow" do |form| %>
+<%= form_with url: session_path, autocomplete: "on", class: "form form--narrow" do |form| %>
   <div class="field">
     <%= form.label :email_address, "Email address" %>
     <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", value: params[:email_address], class: "input" %>

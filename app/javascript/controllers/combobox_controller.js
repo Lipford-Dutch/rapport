@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { isForThisPage } from "signed_in"
 
 // Searchable ARIA combobox for picking a contact or company without loading
 // every record into a <select>. Queries the JSON picker endpoint on focus/input
@@ -110,7 +111,7 @@ export default class extends Controller {
         headers: { Accept: "application/json" },
         signal: controller.signal
       })
-      if (!response.ok) return
+      if (!response.ok || !isForThisPage(response)) return
 
       const data = await response.json()
       if (controller.signal.aborted || this.abortController !== controller) return

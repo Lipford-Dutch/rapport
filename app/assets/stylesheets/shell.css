@@ -139,3 +139,16 @@
 .shortcuts-list dt { white-space: nowrap; color: var(--ink-muted); font: var(--type-meta); }
 .shortcuts-list dd { margin: 0; }
 .search-dialog__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); color: var(--ink-muted); font: var(--type-meta); }
+
+/* A page the browser kept, until the server says its person is still signed in
+   (signed_in.js). Hidden in place, so that it keeps its scroll. */
+.put-away > body :not(.put-away-note, .put-away-note *) {
+  visibility: hidden !important;
+}
+
+.put-away-note, .signed-out-note { position: fixed; inset-inline: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); width: min(520px, calc(100vw - 2 * var(--space-4))); margin-inline: auto; padding: var(--space-4); border: 1px solid var(--line); border-radius: 12px; background: var(--surface-100); color: var(--ink); box-shadow: var(--shadow-lg); }
+.put-away-note { inset-block: 15vh auto; visibility: visible; }
+.put-away-note::backdrop { background: none; }
+.put-away .put-away-note, .put-away .put-away-note * { pointer-events: auto !important; } /* Also when .just-answered. */
+.signed-out-note { bottom: var(--space-4); }
+.put-away-note p, .signed-out-note p { flex: 1 1 16rem; margin: 0; }
