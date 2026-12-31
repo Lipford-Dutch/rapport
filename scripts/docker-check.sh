@@ -33,20 +33,24 @@ server="$(cat "$scratch/server")"
 
 # Allow time for the entrypoint to prepare a fresh database and start Rails.
 deadline=$((SECONDS + 60))
+code=000
 while true; do
-  # Thruster can listen before Rails is ready to answer it.
-  if code="$(docker exec "$server" curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://localhost/up)"; then
-    [ "$code" = 502 ] || break
-  elif [ "$?" -ne 7 ]; then
-    echo "Could not query /up" >&2
-    exit 1
-  fi
-  if [ "$SECONDS" -ge "$deadline" ]; then
+  remaining=$((deadline - SECONDS))
+  if [ "$remaining" -le 0 ]; then
     echo "Timed out waiting for /up (last status $code)" >&2
     docker logs --tail 30 "$server" >&2
     exit 1
   fi
-  sleep 1
+  # Thruster can listen before Rails is ready to answer it.
+  if code="$(docker exec "$server" curl -s --max-time "$((remaining < 5 ? remaining : 5))" -o /dev/null -w '%{http_code}' http://localhost/up)"; then
+    [ "$code" = 502 ] || break
+  else
+    case $? in
+      7|28) ;; # Connection refused or request timed out during startup.
+      *) echo "Could not query /up" >&2; exit 1 ;;
+    esac
+  fi
+  if [ "$SECONDS" -lt "$deadline" ]; then sleep 1; fi
 done
 echo "GET /up returned $code"
 [ "$code" = 200 ] || exit 1

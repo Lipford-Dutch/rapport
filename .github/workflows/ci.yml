@@ -110,7 +110,7 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             git fetch --no-tags --depth=1 origin "$BASE"
-            changed="$(git diff --name-only "$BASE" HEAD -- Dockerfile .dockerignore Gemfile Gemfile.lock compose.yml bin/ .ruby-version vendor/ scripts/docker-check.sh .github/workflows/ci.yml)"
+            changed="$(git diff --name-only "$BASE" HEAD -- Dockerfile .dockerignore Gemfile Gemfile.lock compose.yml bin/ config/ db/ 'Procfile*' .ruby-version vendor/ scripts/docker-check.sh .github/workflows/ci.yml)"
             if [ -z "$changed" ]; then
               echo "No Docker inputs changed."
               exit 0
