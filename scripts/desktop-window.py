@@ -26,6 +26,9 @@ TEXT_FIELD = (
 )
 OPEN = "document.querySelector('dialog.confirm-dialog[open]')"
 
+# How long ago a page's first made-up press says it was, in milliseconds.
+EARLIER = 10_000
+
 
 def wait_for(what, check, seconds=30):
     deadline = time.monotonic() + seconds
@@ -115,9 +118,23 @@ class Window:
         raise SystemExit(f"Waited {seconds} s for the workspace to open")
 
     def visit(self, path):
+        """Opens a page, after a made-up press at the worst moment for it.
+
+        That is just after the time the press would say if a page's first said now
+        and not EARLIER: for half a second from then the next page would ignore the
+        test's own presses, as it did in the release of 0.5.4.
+        """
+        worst = self.js(f"window.pressedAt === undefined ? null : Date.now() - performance.now() + window.pressedAt + {EARLIER}")
+        if worst:
+            time.sleep(max(0, worst / 1000 + 0.02 - time.time()))
         self.js("window.left = true")
         self.js(f"void (location.href = {json.dumps(path)})")
         self.wait("!window.left && document.readyState === 'complete' && !!window.Turbo")
+        if worst:
+            late = self.js("Date.now()") - worst
+            print(f"{path} opened {late:.0f} ms into the worst half second", flush=True)
+            if late >= 500:
+                note(f"{path} opened too late to try a press in the worst half second")
 
     def click(self, selector):
         if not self.js(f"(document.querySelector({json.dumps(selector)}).click(), true)"):
@@ -155,11 +172,11 @@ class Window:
     def press_time(self, later):
         """The time a made-up press says it was made, so many milliseconds after the last.
 
-        A page's first is about ten seconds ago, so that none is ahead of the clock.
-        The next page is told when the last press was (double_press.js), and would
-        take one ahead of the clock for one just made, if it opened at that moment.
+        A page's first is EARLIER, so that none is ahead of the clock: the next page
+        is told when the last press was (double_press.js), and ignores presses for
+        half a second from then.
         """
-        return f"(window.pressedAt = (window.pressedAt ?? performance.now() - 10000) + {later})"
+        return f"(window.pressedAt = (window.pressedAt ?? performance.now() - {EARLIER}) + {later})"
 
     def press(self, spot, later):
         """A press as a pointer makes it, so many milliseconds after the last: did the page take it?
@@ -310,7 +327,6 @@ def main():
 
         window.visit("/today")
         check("a double click on Done acts once", window.acts_once(".tasks li:nth-child(2) .task__check"))
-        check("and Done is counted once", runner("puts Task.done.count") == "1")
         window.visit("/deals")
         check("a double click on a deal acts once", window.acts_once("tr[data-row-link-url]"))
         window.visit("/pipelines")
@@ -322,6 +338,8 @@ def main():
         check("and on a link to another page", window.enter_acts_once(".task__edit"))
 
         window.visit("/companies")
+        # Not sooner: it takes a second, and the pages above open at the worst moment.
+        check("Done was counted once", runner("puts Task.done.count") == "1")
         window.click("tbody input[type=checkbox]")
         window.js("void (document.querySelector('[name=bulk_action]').value = 'archive')")
         window.click(".bulk-bar [type=submit]")
