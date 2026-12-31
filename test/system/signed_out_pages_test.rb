@@ -440,7 +440,7 @@ class SignedOutPagesTest < ApplicationSystemTestCase
   { "the quick search" => :open_search, "the list of shortcuts" => :open_shortcuts, "the board's question" => :open_lost,
     "a question of the page" => :open_question, "a popover" => :open_popover, "a question in a popover" => :open_question_in_popover,
     "the template menu" => :open_templates, "the drawer" => :open_drawer }.each do |what, way|
-    { "a click" => -> { find(".put-away-note button").click }, "Enter" => -> { active_element.send_keys(:enter) } }.each do |how, press|
+    { "a click" => -> { find(".put-away-note button").click }, "Enter, after Tab and a click beside it" => -> { active_element.send_keys(:enter) } }.each do |how, press|
       test "the note can be used over #{what}, by #{how}" do
         sign_in @owner
         send way
@@ -456,7 +456,8 @@ class SignedOutPagesTest < ApplicationSystemTestCase
         JS
         assert_equal 0, in_sight
 
-        Session.last.update!(user: users(:member))
+        move_about if how.start_with?("Enter")
+        Session.last.update!(user: users(:member)) # Another request's answer would now load the page anew.
         page.execute_script("document.documentElement.dataset.before = true")
         assert_no_selector "html.just-answered"
         a_moment_later
@@ -484,12 +485,28 @@ class SignedOutPagesTest < ApplicationSystemTestCase
       nobody_can_say
       assert_text UNKNOWN
       active_element.send_keys(:escape)
+      move_about
       page.execute_script("window.fetch = window.sent")
       come_back
       assert_no_selector ".put-away-note"
       assert_no_selector "html.put-away"
       assert_equal before, page.evaluate_script(state)
     end
+  end
+
+  # The browser's window was left meanwhile, say.
+  test "the next key gives the note the focus it lost" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    nobody_can_say
+    assert_on_button
+    [ :tab, "x", :enter ].each do |key|
+      page.execute_script("document.activeElement.blur()")
+      assert_equal "BODY", page.evaluate_script("document.activeElement.tagName")
+      page.driver.browser.action.send_keys(key).perform
+      assert_on_button
+    end
+    assert_text UNKNOWN
   end
 
   # Android's Back, for one, closes a dialog without a key.
@@ -803,8 +820,26 @@ class SignedOutPagesTest < ApplicationSystemTestCase
 
     def active_element = browser.switch_to.active_element
 
+    def assert_on_button
+      page.document.synchronize { raise Capybara::ElementNotFound, "The note's button has no focus" unless page.evaluate_script("!!document.activeElement.closest('.put-away-note button')") }
+    end
+
+    # As somebody who uses the keyboard does, and then the mouse, at the window's edge.
+    def move_about
+      keys = page.driver.browser.action
+      keys.send_keys(:tab).perform
+      assert_on_button
+      keys.key_down(:shift).send_keys(:tab).key_up(:shift).perform
+      assert_on_button
+      5.times { keys.send_keys(:tab).perform }
+      assert_on_button
+      keys.move_to_location(5, 5).click.perform
+      assert_on_button
+    end
+
     def nobody_can_say
       answer_the_check_with "Promise.reject(new TypeError())"
+      assert_no_selector "html.just-answered"
       hide_and_come_back
     end
 

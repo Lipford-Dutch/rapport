@@ -244,6 +244,9 @@ function sayUnknown() {
   note.setAttribute("aria-label", note.querySelector("p").textContent)
   // It stays until there is an answer, whatever closes it.
   note.addEventListener("close", () => { if (note.isConnected) note.showModal() })
+  // A press beside the button would leave the focus on nothing.
+  note.addEventListener("mousedown", (event) => { if (event.target !== button) event.preventDefault() })
+  note.addEventListener("click", (event) => event.stopPropagation()) // Menus close on a click elsewhere in the page.
   // Above whatever dialog is open, which stays as it is, with what was typed there:
   // the last one to open takes every press. It would close a popover it is not in.
   const home = [ ...document.querySelectorAll(":popover-open") ].pop() || document.body
@@ -251,14 +254,17 @@ function sayUnknown() {
   note.showModal()
 }
 
-// Keys would still reach what is hidden, and the app's shortcuts. The note has the
-// browser's own keys for its button; the browser keeps its shortcuts.
+// Keys would still reach what is hidden, and the app's shortcuts. What a key does
+// itself goes only to the note's button, Enter and Space, and every key gives that
+// the focus, also if it was lost. So Tab stays there. The browser keeps its shortcuts.
 window.addEventListener("keydown", (event) => {
   if (!root.classList.contains("put-away")) return
 
   event.stopImmediatePropagation()
-  const inNote = event.target instanceof Element && event.target.closest(".put-away-note")
-  if (event.key === "Escape" || !(inNote || event.ctrlKey || event.metaKey || /^F\d/.test(event.key))) event.preventDefault()
+  if (event.ctrlKey || event.metaKey || event.altKey || /^F\d/.test(event.key)) return
+  const button = document.querySelector(".put-away-note button")
+  if (event.target !== button || ![ "Enter", " " ].includes(event.key)) event.preventDefault()
+  button?.focus()
 }, true)
 
 function build(tag, className, sentence, control) {
