@@ -38,7 +38,7 @@ export function ask(question, opener) {
       else if (event.target === no) finish(false)
       // The second press of a double click may land outside.
       else if (event.detail < 2 && outside(dialog, event)) finish(false)
-      if (current !== dialog) shieldPage()
+      if (current !== dialog) shieldPage(event.timeStamp)
     })
     dialog.addEventListener("keydown", (event) => {
       event.stopPropagation() // Page shortcuts and menus listen for keys too.
@@ -90,14 +90,17 @@ function openQuestion() {
   return current?.isConnected && current.open ? current : null
 }
 
-function shieldPage() {
+function shieldPage(time) {
   // A key still down was meant for the question.
   for (const [id, press] of presses) if (typeof id === "string") press.letThrough = false
   root.classList.add("just-answered")
-  waitAgain()
+  waitAgain(time)
 }
 
-function waitAgain() {
+window.earlyPresses?.abort() // Take over from shared/_press_script, including its deadline.
+
+function waitAgain(time) {
+  if (root.classList.contains("just-answered")) window.pressUntil = time + DOUBLE_CLICK
   window.clearTimeout(window.pressTimer) // Of shared/_press_script.
   window.clearTimeout(shieldTimer)
   shieldTimer = window.setTimeout(() => root.classList.remove("just-answered"), DOUBLE_CLICK)
@@ -111,6 +114,12 @@ function pressOf(event) {
 }
 
 function mayBegin(event, stray) {
+  // A tap can wait in the browser's queue until after the timer has run.
+  if (event.type === "pointerdown" && event.pointerType === "touch" && event.timeStamp < window.pressUntil &&
+      !root.classList.contains("just-answered")) {
+    root.classList.add("just-answered")
+    return false
+  }
   if (!root.classList.contains("just-answered")) return !stray
   if (event.key === "Enter") return false
   // One list for both: shell.css takes the pointer from everything else.
@@ -127,7 +136,7 @@ function guard(event) {
   if (begins || !presses.has(id)) {
     const letThrough = mayBegin(event, stray)
     presses.set(id, { letThrough, question: openQuestion() })
-    if (!letThrough) waitAgain()
+    if (!letThrough) waitAgain(event.timeStamp)
   }
   if (stray && event.repeat) presses.get(id).letThrough = false
   const { letThrough, question } = presses.get(id)
