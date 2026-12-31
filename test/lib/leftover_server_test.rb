@@ -24,8 +24,21 @@ class LeftoverServerTest < ActiveSupport::TestCase
   RUBY
   # config/puma.rb with a queue that never ends, and 1 second for it in place of 10.
   DEAF_QUEUE = <<~RUBY
-    Puma::Plugins.register "solid_queue", Class.new(Puma::Plugin) { def start(launcher) = launcher.events.after_stopped { sleep } }
-    Puma::Plugin.class_eval { def sleep(*time) = time == [ 10 ] ? super(1) : super }
+    Puma::Plugins.register "solid_queue", Class.new(Puma::Plugin) {
+      def start(launcher)
+        launcher.events.after_stopped do
+          $queue_told_to_stop = true
+          sleep
+        end
+      end
+    }
+    Puma::Plugin.class_eval do
+      def sleep(*time)
+        return super unless time == [ 10 ]
+        File.write(ENV.fetch("QUEUE_STATE"), $queue_told_to_stop ? "stopping" : "running")
+        super(1)
+      end
+    end
     def self.solid_queue_mode(*) = nil
     instance_eval File.read("config/puma.rb"), File.expand_path("config/puma.rb")
   RUBY
@@ -38,17 +51,15 @@ class LeftoverServerTest < ActiveSupport::TestCase
   end
 
   teardown do
-    @started.each do |pid|
-      Process.kill(:KILL, pid)
-    rescue Errno::ESRCH
-      nil
-    end
+    @started.each { |pid| stop(pid) }
+    # A startup failure can happen after either child starts, before Puma answers.
+    %w[server worker].each { |name| stop_child(name) }
     FileUtils.remove_entry(@dir)
   end
 
   test "a server stops by itself when its app is killed" do
     app, server = start_server(pipe: true)
-    Process.kill(:KILL, read_pid("worker"))
+    stop_child("worker")
     kill_app(app)
     wait_until("the server to stop") { !alive?(server) }
     assert_not Rapport::ServerLock.held?(@data)
@@ -67,6 +78,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
     download.close
     assert_equal "up", answer.value
     wait_until("the server to stop") { !alive?(server) }
+    assert_equal "stopping", File.read(File.join(@dir, "queue-state"))
     assert_equal "", live.read
   end
 
@@ -236,8 +248,8 @@ class LeftoverServerTest < ActiveSupport::TestCase
         input, keep = IO.pipe
         log = File.join(@dir, "log#{keep.fileno}")
         pid = spawn(env, RbConfig.ruby, "-e", both, *command, in: input, %i[out err] => log)
-        input.close
         @started << pid
+        input.close
         { pid: pid, keep: keep, log: log }
       end
       wait_until("one server and one refusal") do
@@ -248,7 +260,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
       assert_equal Rapport::ServerLock::IN_USE_STATUS, refused[:status].exitstatus, "round #{round}"
       assert_equal [ winner[:pid] ], File.readlines(lock).map(&:to_i) & outcomes.map { |o| o[:pid] }
       outcomes.each { |o| o[:keep].close }
-      Process.kill(:KILL, read_pid("worker"))
+      stop_child("worker")
       Process.wait(winner[:pid])
     end
   end
@@ -360,7 +372,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
       File.write(config = File.join(@dir, "puma.rb"), DEAF_QUEUE) if deaf_queue
       env = {
         "RAPPORT_DATA" => @data, "RAPPORT_STOP_WITH_APP" => pipe ? "1" : nil, "SOLID_QUEUE_IN_PUMA" => deaf_queue ? "1" : nil,
-        "PIDFILE" => nil, "PORT" => nil, "LOG" => File.join(@dir, "log"),
+        "QUEUE_STATE" => File.join(@dir, "queue-state"), "PIDFILE" => nil, "PORT" => nil, "LOG" => File.join(@dir, "log"),
         "PID" => File.join(@dir, "server"), "WORKER" => File.join(@dir, "worker")
       }
       [ env, [ RbConfig.ruby, "-rbundler/setup", "-e",
@@ -372,7 +384,6 @@ class LeftoverServerTest < ActiveSupport::TestCase
       env, command = server_command(pipe: pipe, **options)
       app = start(env, RbConfig.ruby, "-e", APP, *command)
       wait_until("the server to start") { File.size?(lock) && answers? }
-      @started << read_pid("server") << read_pid("worker")
       [ app, read_pid("server") ]
     end
 
@@ -407,7 +418,20 @@ class LeftoverServerTest < ActiveSupport::TestCase
       start(RbConfig.ruby, "-e", code, lock, ready).tap { wait_until("the lock") { File.exist?(ready) } }
     end
 
-    def read_pid(name) = File.read(File.join(@dir, name)).to_i
+    def read_pid(name) = Integer(File.read(File.join(@dir, name)))
+
+    def stop(pid)
+      Process.kill(:KILL, pid)
+    rescue Errno::ESRCH
+      nil
+    end
+
+    def stop_child(name)
+      path = File.join(@dir, name)
+      return unless File.size?(path)
+      stop(read_pid(name))
+      File.delete(path)
+    end
 
     # The server chooses its port and says it. One picked here could be another
     # program's by the time the server binds it, and then that one would be asked.
