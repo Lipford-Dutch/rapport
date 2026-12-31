@@ -12,7 +12,7 @@ on:
 
 # A newer push to the same branch cancels the run still going for the old one.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'workflow_dispatch' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -207,6 +207,7 @@ jobs:
           set -euo pipefail
           cat > tmp/slow_draw.rb <<'RUBY'
           require "active_support/all"
+          $slow_draw_tests_run = 0
           ActiveSupport.on_load(:action_dispatch_system_test_case) do
             setup do
               res = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
@@ -217,7 +218,8 @@ jobs:
                   window.slowDraw = true
                 }
               JS
-              @_slow_draw_id = res["identifier"] if res.is_a?(Hash)
+              @_slow_draw_id = res.is_a?(Hash) ? res["identifier"] : nil
+              raise "slow_draw CDP script not registered" if @_slow_draw_id.to_s.empty?
             end
             teardown do
               slowed = page.evaluate_script("window.slowDraw === true")
@@ -226,15 +228,36 @@ jobs:
                 @_slow_draw_id = nil
               end
               page.execute_script("if (window.slowDrawOrigRaf) { window.requestAnimationFrame = window.slowDrawOrigRaf; delete window.slowDraw; delete window.slowDrawOrigRaf; }")
+              cleaned = page.evaluate_script("window.slowDraw === undefined")
               raise "not slowed" unless slowed
+              raise "not cleaned" unless cleaned
+              $slow_draw_tests_run += 1
+            end
+            Minitest.after_run do
+              puts "[slow_draw] delay=#{ENV.fetch("DRAW_DELAY")}ms tests_hooked=#{$slow_draw_tests_run}"
+              abort("slow_draw hook ran on #{$slow_draw_tests_run} tests, expected 9") unless $slow_draw_tests_run == 9
             end
           end
           RUBY
+          ruby -c tmp/slow_draw.rb
           pass=0
           fail=0
           for i in $(seq 1 30); do
             echo "--- delay=${DRAW_DELAY}ms run=${i}/30 ---"
-            if RUBYOPT="-r${GITHUB_WORKSPACE}/tmp/slow_draw.rb" bin/rails test test/system/list_widths_test.rb; then
+            log="tmp/measure-${DRAW_DELAY}-${i}.log"
+            set +e
+            bundle exec ruby -r./tmp/slow_draw.rb bin/rails test test/system/list_widths_test.rb 2>&1 | tee "$log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            if ! grep -q "9 runs," "$log"; then
+              echo "::error::Aborting early: full file (9 runs) did not complete on run ${i}"
+              exit 1
+            fi
+            if ! grep -q "\[slow_draw\] delay=${DRAW_DELAY}ms tests_hooked=9" "$log"; then
+              echo "::error::Aborting early: slow_draw hook did not run/clean on all 9 tests on run ${i}"
+              exit 1
+            fi
+            if [ "$rc" -eq 0 ]; then
               pass=$((pass + 1))
             else
               fail=$((fail + 1))
