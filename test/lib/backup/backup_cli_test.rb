@@ -1,6 +1,5 @@
 require "test_helper"
 require "json"
-require "socket"
 require "tmpdir"
 require_relative "cli_child_helper"
 
@@ -96,10 +95,9 @@ class BackupCliTest < ActiveSupport::TestCase
     _out, err, code = run_child("bin/rapport", "backup", archive)
     assert_equal 0, code, err
 
-    port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
     pid = Process.spawn(
       @env,
-      "bin/rails", "server", "-b", "127.0.0.1", "-p", port.to_s, "-P", File.join(@dir, "custom.pid"),
+      "bin/rails", "server", "-b", "127.0.0.1", "-p", "0", "-P", File.join(@dir, "custom.pid"),
       chdir: Rails.root.to_s,
       out: File.join(@dir, "srv.out"),
       err: File.join(@dir, "srv.err"),
