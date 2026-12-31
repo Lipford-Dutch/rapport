@@ -1,6 +1,15 @@
 module ApplicationHelper
   MARK_PATH = Rails.root.join("app/assets/images/logo/rapport-mark.svg")
 
+  # Chrome puts what a form held back into it on Back and on a refresh, also over
+  # what somebody else has saved since, and whoever typed it: the next person signed
+  # in would find it (test/system/signed_out_pages_test.rb). Not in our forms, unless
+  # one asks for it, so the browser's history needs no mark of whose an entry is.
+  # Rails drops autocomplete: here without a word; it belongs in html:.
+  def form_with(autocomplete: "off", html: {}, **options, &)
+    super(html: { autocomplete: autocomplete }.merge(html), **options, &)
+  end
+
   def rapport_mark
     @rapport_mark ||= MARK_PATH.read.strip
       .sub("<svg ", '<svg aria-hidden="true" focusable="false" ')

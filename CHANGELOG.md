@@ -10,6 +10,25 @@ The quick search shows results for what is in the box, also when the answer to a
 earlier search comes late. In the same way the template preview stays with the
 template chosen last, and a field that was saved does not open again.
 
+Once you are signed out, the sign-in page is all that shows, also on Back and
+Forward and when the browser opens its last pages again. Sign out takes the
+browser's other tabs to the sign-in page too, with what was typed there and not
+saved. A page asks the server when you come back to it whether you are still
+signed in.
+
+If the session ends while you type in one field of a record, what you typed stays.
+A note says that you are signed out; sign in again in the new tab it opens, come
+back and save.
+
+What you will notice: after a page was loaded in full, Back loads it again instead
+of showing the browser's copy, which takes a moment longer. It shows what is saved
+now: Chrome no longer puts back what a form held before, in Back or on a refresh,
+so text that was not saved is gone then. In the settings the browser no longer
+offers its own saved name and phone for the business.
+
+A member who signs in for a page only owners may use sees the page that says so,
+instead of staying on the sign-in page.
+
 ## 0.5.5 (2026-12-31)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every

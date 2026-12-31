@@ -9,6 +9,7 @@ class RouteAuthenticationTest < ActionDispatch::IntegrationTest
     "setup#create",
     "sessions#new",
     "sessions#create",
+    "sessions#check", # says yes or no about the caller's own session
     "calendar_feeds#show", # authenticated by the private token in its path
     "inbound_hooks#create", # authenticated by the private token in its path + optional HMAC
     "discovery#llms_txt",  # public zero-PII agent discovery

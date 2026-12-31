@@ -5,7 +5,9 @@ Rails.application.routes.draw do
   get "setup" => "setup#new", as: :setup
   post "setup" => "setup#create"
 
-  resource :session, only: %i[ new create destroy ]
+  resource :session, only: %i[ new create destroy ] do
+    get :check
+  end
 
   resources :users, only: %i[ index create ] do
     member do

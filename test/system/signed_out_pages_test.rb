@@ -1,0 +1,363 @@
+require "application_system_test_case"
+
+# Once a person is signed out, the sign-in page is all that shows
+# (app/javascript/signed_in.js and authentication.rb).
+class SignedOutPagesTest < ApplicationSystemTestCase
+  NOTE = "You are signed out. Sign in again to go on; what you typed is still here."
+  UNKNOWN = "Could not check that you are still signed in. The page is hidden until that is known."
+  PRIVATE = "Jordan Ellis"
+  TYPED = "Typed by the owner"
+
+  setup do
+    @owner = users(:owner)
+    @contact = contacts(:jordan)
+    @scripts = []
+    @undo = []
+  end
+
+  teardown do
+    @undo.each(&:call)
+    @scripts.each { |id| browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: id) }
+    (page.windows - [ page.windows.first ]).each(&:close)
+  end
+
+  # The browser may show a page again as it was left, or from its file store. The
+  # pages are kept out of the store, and they ask before they show. Each is enough.
+  { "as it was left" => false, "from the file store" => true }.each do |how, unkept|
+    { "both" => [], "only no-store" => [ :asking ], "only asking" => [ :no_store ] }.each do |halves, without|
+      test "Back and Forward after Sign out show the sign-in page (#{how}, #{halves})" do
+        do_without(*without)
+        unkept_pages if unkept
+        sign_in @owner
+        watch_for PRIVATE
+        load_in_full contact_path(@contact), companies_path, contact_path(@contact)
+        click_button "Sign out"
+        assert_selector "h1", text: "Sign in"
+
+        start_watching
+        [ -1, -1, -1, 1, 1, -1, -1, -1 ].each { |step| go step }
+        assert_equal 0, times_seen
+        assert_equal !unkept, page.evaluate_script("!!sessionStorage.kept") if without == [ :no_store ]
+      end
+    end
+  end
+
+  { "in another tab" => :sign_out_elsewhere, "by time" => :expire, "by an owner" => :deactivate }.each do |how, way|
+    test "Back after the session ended #{how} shows the sign-in page" do
+      sign_in users(:member)
+      watch_for PRIVATE
+      load_in_full contact_path(@contact), companies_path, tasks_path
+      send way
+      start_watching
+      [ -1, -1, 1 ].each { |step| go step }
+      assert_equal 0, times_seen
+    end
+  end
+
+  test "Back shows the page again at once to the person still signed in" do
+    do_without :no_store
+    sign_in @owner
+    load_in_full contact_path(@contact), companies_path
+    page.go_back
+    assert_selector "h1", text: PRIVATE
+    assert_no_selector "html.put-away"
+    assert_match PRIVATE, page.title
+  end
+
+  test "another person who signs in is not shown the first one's page" do
+    do_without :no_store
+    sign_in @owner
+    load_in_full users_path
+    assert_link "Add a member"
+    Session.last.update!(user: users(:member))
+    come_back
+    assert_selector ".sidebar__member", text: users(:member).name
+    assert_no_link "Add a member"
+  end
+
+  # Chrome keeps what was typed with the entry in its history, whoever typed it.
+  { "as they were left" => [ false, :no_store ], "from the file store" => [ true, :no_store ], "loaded anew" => [ true ] }.each do |how, (unkept, *without)|
+    test "another person who goes Back finds nothing the first one typed (pages #{how})" do
+      do_without(*without)
+      unkept_pages if unkept
+      sign_in @owner
+      watch_for PRIVATE
+      load_in_full contact_path(@contact)
+      find("[name='activity[body]']").set(TYPED)
+      load_in_full edit_contact_path(@contact)
+      fill_in "Title", with: TYPED
+      load_in_full companies_path
+      click_button "Sign out"
+      sign_in_here users(:member)
+
+      [ companies_path, edit_contact_path(@contact), contact_path(@contact) ].each do |path|
+        go_back_to path
+        assert_selector ".sidebar__member", text: users(:member).name
+        assert_no_selector "html.put-away"
+        held = page.evaluate_script("[ ...document.querySelectorAll('input, textarea') ].map(({ value }) => value)")
+        assert_not_includes held, TYPED, path
+      end
+    end
+  end
+
+  { "as it was left" => false, "from the file store" => true }.each do |how, unkept|
+    test "Back to the sign-in page finds nothing typed there (page #{how})" do
+      unkept_pages if unkept
+      visit new_session_path
+      fill_in "Email address", with: @owner.email_address
+      fill_in "Password", with: "password123"
+      load_in_full new_session_path(next: 1)
+      page.go_back
+      assert_current_path new_session_path
+      assert_field "Email address", with: ""
+      assert_field "Password", with: ""
+    end
+  end
+
+  # Turbo keeps the pages it has shown, too.
+  test "Back after a link led to the sign-in page shows the sign-in page" do
+    sign_in @owner
+    watch_for PRIVATE
+    load_in_full contact_path(@contact)
+    click_link "Companies", match: :first
+    assert_selector "h1", text: "Companies"
+    Session.delete_all
+    a_moment_later
+    click_link "Tasks", match: :first
+    assert_selector "h1", text: "Sign in"
+    start_watching
+    [ -1, -1 ].each { |step| go step }
+    assert_equal 0, times_seen
+  end
+
+  test "Sign out takes the browser's other tabs to the sign-in page" do
+    do_without :asking # which would do it once the tab is looked at
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    in_another_tab { click_button "Sign out"; assert_selector "h1", text: "Sign in" }
+    assert_selector "h1", text: "Sign in"
+  end
+
+  test "a page asks when the person comes back to it" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    Session.delete_all
+    come_back
+    assert_selector "h1", text: "Sign in"
+  end
+
+  test "a page in sight stays when coming back to it gets no answer" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    answer_the_check_with "Promise.reject(new TypeError())"
+    come_back
+    assert_selector "body[data-checked]"
+    assert_selector "h1", text: PRIVATE
+    assert_no_selector "html.put-away"
+  end
+
+  # What is typed there stays, and is saved once the person is signed in again.
+  test "a field's form keeps what was typed while the session ended" do
+    with_forgery_protection
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    find("a[aria-label='Edit Title']").click
+    fill_in "Title", with: "Director of everything"
+    Session.delete_all
+    a_moment_later
+    click_button "Save"
+    assert_text NOTE
+    assert_field "Title", with: "Director of everything"
+    assert_no_text "Content missing"
+
+    window = window_opened_by { click_link "Sign in" }
+    within_window(window) { sign_in_here @owner }
+    come_back
+    assert_no_text NOTE
+    assert_field "Title", with: "Director of everything"
+    a_moment_later
+    click_button "Save"
+    assert_selector "a[aria-label='Edit Title']", text: "Director of everything"
+    assert_equal "Director of everything", @contact.reload.title
+  end
+
+  test "the quick search says that the person is signed out" do
+    sign_in @owner
+    load_in_full contacts_path
+    find("body").send_keys("/")
+    fill_in "global-search", with: "jor"
+    assert_selector "a.search-result", text: PRIVATE
+    Session.delete_all
+    fill_in "global-search", with: "maya"
+    within("dialog[open]") { assert_text NOTE }
+    assert_no_text "Content missing"
+  end
+
+  test "a page nobody can vouch for stays hidden and offers to load again" do
+    do_without :no_store
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    answer_the_check_with "new Promise((_, refuse) => options.signal.addEventListener('abort', () => refuse(new TypeError())))"
+    load_in_full companies_path
+    page.go_back
+    assert_selector "html.put-away"
+    assert_equal "rapport", page.title
+    assert_no_text PRIVATE
+    assert_not_includes spoken, PRIVATE
+    assert_text UNKNOWN
+    assert_includes spoken, UNKNOWN
+    assert_no_text PRIVATE
+
+    click_button "Load the page again"
+    assert_selector "h1", text: PRIVATE
+  end
+
+  # Chrome puts back what a form held, for the lists also where nobody chose.
+  test "Back shows what another person has saved since" do
+    sign_in @owner
+    load_in_full edit_contact_path(@contact)
+    fill_in "Title", with: "Typed and left"
+    load_in_full companies_path
+    @contact.update!(title: "Head of sales", owner: users(:member))
+    page.go_back
+    assert_current_path edit_contact_path(@contact)
+    assert_field "Title", with: "Head of sales"
+    assert_select "Owner", selected: users(:member).name
+
+    deal = deals(:northstar) rescue Deal.where(status: "open").first
+    stage = deal.pipeline.stages.where.not(id: deal.stage_id).first
+    load_in_full deal_path(deal), companies_path
+    deal.update!(stage: stage)
+    page.go_back
+    assert_select "Move to stage", selected: stage.name
+    assert_equal stage, deal.reload.stage
+  end
+
+  private
+    def browser = page.driver.browser
+
+    def on_every_page(source)
+      @scripts << browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: source)["identifier"]
+    end
+
+    # Takes one of the two halves away, to see that the other is enough.
+    def do_without(*halves)
+      if halves.include?(:no_store)
+        ApplicationController.class_eval { alias_method :kept_out_of_store, :keep_out_of_store; define_method(:keep_out_of_store) { } }
+        @undo << -> { ApplicationController.class_eval { remove_method :keep_out_of_store, :kept_out_of_store } }
+      end
+      on_every_page(<<~JS) if halves.include?(:asking)
+        { const listen = EventTarget.prototype.addEventListener
+          EventTarget.prototype.addEventListener = function (type, ...rest) {
+            if (!["pagehide", "pageshow", "focus", "visibilitychange"].includes(type)) listen.call(this, type, ...rest)
+          }
+          performance.getEntriesByType = () => [] }
+      JS
+    end
+
+    # Chrome does not keep a page as it was left while it holds a lock.
+    def unkept_pages
+      on_every_page 'navigator.locks.request("held", () => new Promise(() => {}))'
+    end
+
+    def load_in_full(*paths)
+      paths.each do |path|
+        page.execute_script("window.location.assign(arguments[0])", path)
+        assert_current_path path
+        assert_equal "complete", page.evaluate_async_script(<<~JS)
+          const done = arguments[0], ready = () => done(document.readyState)
+          document.readyState === "complete" ? ready() : window.addEventListener("load", () => setTimeout(ready), { once: true })
+        JS
+      end
+    end
+
+    def go(step)
+      before = page.evaluate_script("sessionStorage.arrivals")
+      page.execute_script("window.history.go(arguments[0])", step)
+      page.document.synchronize { raise Capybara::ElementNotFound unless page.evaluate_script("sessionStorage.arrivals") != before }
+      assert_no_selector "html[aria-busy]"
+      assert_selector "h1", text: "Sign in"
+      assert_no_text PRIVATE
+    end
+
+    def go_back_to(path)
+      page.document.synchronize do
+        next if page.current_path == path
+        page.execute_script("window.history.back()")
+        assert_current_path path, wait: 2
+      end
+    rescue Minitest::Assertion
+      retry
+    end
+
+    # Looks before each repaint whether the text can be read, and counts the pages
+    # gone to: loaded in full, or by Turbo.
+    def watch_for(text)
+      on_every_page(<<~JS)
+        window.onpageshow = window.onpopstate = ({ persisted }) => {
+          if (persisted) sessionStorage.kept = true
+          sessionStorage.arrivals = Number(sessionStorage.arrivals || 0) + 1
+        }
+        { const draw = window.requestAnimationFrame.bind(window)
+          const look = () => {
+            const h1 = document.querySelector("h1")
+            if (sessionStorage.watching && h1?.textContent.includes(#{text.to_json}) && getComputedStyle(h1).visibility === "visible") {
+              sessionStorage.seen = Number(sessionStorage.seen || 0) + 1
+            }
+            draw(look)
+          }
+          look() }
+      JS
+    end
+
+    def start_watching = page.execute_script("sessionStorage.watching = 1")
+
+    def times_seen = page.evaluate_script("Number(sessionStorage.seen || 0)")
+
+    def sign_out_elsewhere = Session.last.destroy
+
+    def expire = Session.update_all(updated_at: (Session::LIFETIME + 1.day).ago)
+
+    def deactivate = users(:member).update_columns(deactivated_at: Time.current)
+
+    def in_another_tab(&)
+      window = open_new_window
+      within_window(window) do
+        visit tasks_path
+        instance_eval(&)
+      end
+      window.close
+    end
+
+    def sign_in_here(user)
+      fill_in "Email address", with: user.email_address
+      fill_in "Password", with: "password123"
+      a_moment_later
+      click_button "Sign in"
+      assert_selector ".sidebar__member", text: user.name
+    end
+
+    def come_back = page.execute_script("window.dispatchEvent(new Event('focus'))")
+
+    def answer_the_check_with(answer)
+      page.execute_script(<<~JS)
+        const send = window.fetch
+        window.fetch = (input, options) => {
+          if (!String(input.url || input).includes("/session/check")) return send(input, options)
+          document.body.dataset.checked = true
+          return #{answer}
+        }
+      JS
+    end
+
+    # What a screen reader is given.
+    def spoken
+      browser.execute_cdp("Accessibility.getFullAXTree")["nodes"].reject { |node| node["ignored"] }
+        .filter_map { |node| node.dig("name", "value") }.join(" ")
+    end
+
+    def with_forgery_protection
+      ActionController::Base.allow_forgery_protection = true
+      @undo << -> { ActionController::Base.allow_forgery_protection = false }
+    end
+end

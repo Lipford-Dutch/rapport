@@ -18,6 +18,19 @@ module Authentication
   end
 
   private
+    # Says whom an answer is for, so that a page never takes in one for somebody
+    # else (app/javascript/signed_in.js).
+    def process_action(*)
+      super
+      response.headers["X-Signed-In-As"] = Current.user&.id&.to_s || "nobody"
+      keep_out_of_store if Current.user && response.media_type == "text/html"
+    end
+
+    # The browser keeps no copy of a signed-in page that it could show later.
+    def keep_out_of_store
+      response.headers["Cache-Control"] = "no-store"
+    end
+
     def authenticated?
       resume_session.present?
     end
@@ -40,13 +53,15 @@ module Authentication
 
     # A member who opens a page only owners may use gets a page in the app that
     # says so, names the owners and offers a way back, still with status 403.
-    # JSON, Turbo Stream and other requests keep a bare 403.
+    # JSON, Turbo Stream and other requests keep a bare 403, but not the page a
+    # form leads to, such as the one signed in for: Turbo asks for that as it
+    # sent the form, a stream or a page.
     def refuse_as_owner_only(reason = nil, title: nil)
-      if request.format.symbol == :html
+      if request.format.symbol == :html || (request.get? && request.format.symbol == :turbo_stream && request.headers["Turbo-Frame"].blank?)
         @refusal_reason = reason
         @refusal_title = title
         @owners = User.owners.active.ordered
-        render "errors/owner_only", status: :forbidden, layout: "application"
+        render "errors/owner_only", formats: :html, status: :forbidden, layout: "application"
       else
         head :forbidden
       end

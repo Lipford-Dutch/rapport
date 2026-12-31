@@ -136,6 +136,26 @@ class Window:
             if late >= 500:
                 note(f"{path} opened too late to try a press in the worst half second")
 
+    def sign_in(self):
+        self.visit("/session/new")
+        self.js(f"void (document.querySelector('[name=email_address]').value = '{LOGIN[0]}')")
+        self.js(f"void (document.querySelector('[name=password]').value = '{LOGIN[1]}')")
+        self.click("form[action='/session'] [type=submit]")
+        self.wait("location.pathname !== '/session/new' && document.readyState === 'complete'")
+
+    def back_shows_sign_in(self, private, times):
+        """Goes back so many times: is the sign-in page all that can be read each time?"""
+        for _ in range(times):
+            self.js("void history.back()")
+            until, page = time.monotonic() + 2, None
+            while time.monotonic() < until or not page:
+                page = self.js("[location.pathname, document.body.innerText]") or page
+                if page and private in page[1]:
+                    return False
+                time.sleep(0.02)
+            self.wait("location.pathname === '/session/new' && document.body.innerText.includes('Password')")
+        return True
+
     def click(self, selector):
         if not self.js(f"(document.querySelector({json.dumps(selector)}).click(), true)"):
             raise SystemExit(f"Nothing to click at {selector}")
@@ -314,11 +334,7 @@ def main():
             puts "ready"
         """)
 
-        window.visit("/session/new")
-        window.js(f"void (document.querySelector('[name=email_address]').value = '{LOGIN[0]}')")
-        window.js(f"void (document.querySelector('[name=password]').value = '{LOGIN[1]}')")
-        window.click("form[action='/session'] [type=submit]")
-        window.wait("location.pathname !== '/session/new' && document.readyState === 'complete'")
+        window.sign_in()
 
         window.visit("/deals/board")
         check("a card's menu sits beside its button", window.menu_fits("[aria-label='Move First deal']"))
@@ -364,6 +380,19 @@ def main():
         window.answer(question, "yes")
         window.wait(f"!document.querySelector({json.dumps(remove)})")
         check("yes removes the file", runner(files) == "0")
+
+        for path in ("/contacts/1", "/companies", "/contacts/1"):
+            window.visit(path)
+        window.click("form[data-signs-out] button")
+        window.wait("location.pathname === '/session/new'")
+        check("after Sign out, Back shows the sign-in page", window.back_shows_sign_in("Ada Example", 3))
+
+        window.sign_in()
+        window.visit("/contacts/1")
+        window.visit("/session/check")
+        runner("Session.delete_all; puts 'ended'")
+        check("and so it does once the session has ended", window.back_shows_sign_in("Ada Example", 1))
+        window.sign_in()
 
         # Not on a Mac: it does not keep cookies in the home folder made above.
         if sys.platform != "darwin":

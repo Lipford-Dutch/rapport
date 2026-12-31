@@ -5,7 +5,7 @@
 
 <%= render "shared/form_errors", record: @user %>
 
-<%= form_with model: @user, url: setup_path, class: "form form--narrow" do |form| %>
+<%= form_with model: @user, url: setup_path, autocomplete: "on", class: "form form--narrow" do |form| %>
   <div class="field">
     <%= form.label :name, "Name" %>
     <%= form.text_field :name, required: true, autofocus: true, autocomplete: "name", class: "input" %>

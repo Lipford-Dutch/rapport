@@ -2,4 +2,5 @@
 import "@hotwired/turbo-rails"
 import "confirm"
 import "frame_loads"
+import "signed_in"
 import "controllers"
