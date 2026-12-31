@@ -57,6 +57,8 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
     return false
   }
   const thing = thingAt(target)
+  // Enter picks what a record picker's open list highlights; once the list is closed it sends the form.
+  if (thing.control?.matches("[role=combobox]")) thing.does += thing.control.getAttribute("aria-expanded")
   if (key === " " && thing.control?.matches("input, textarea") && !BUTTONS.includes(thing.control.type)) return false // Typed.
 
   // One held down since before this page was loaded has no first.
@@ -104,8 +106,10 @@ function thingAt(element) {
 
 function whatItDoes(control) {
   const { form } = control
-  return [ control.getAttribute("href"), control.dataset.rowLinkUrl, control.getAttribute("formaction"),
-    form?.getAttribute("action"), form?.querySelector("input[name=_method]")?.value ].join(" ")
+  const hidden = [ ...form?.elements ?? [] ].filter(({ type, name }) => type === "hidden" && name !== "authenticity_token")
+  return JSON.stringify([ control.getAttribute("href"), control.dataset.rowLinkUrl, control.getAttribute("formaction"),
+    control.getAttribute("aria-label"), BUTTONS.includes(control.type) && control.value,
+    form?.getAttribute("action"), hidden.map(({ name, value }) => [ name, value ]) ])
 }
 
 function around(x, y, near) {

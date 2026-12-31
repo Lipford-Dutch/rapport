@@ -191,6 +191,41 @@ class DoublePressTest < ApplicationSystemTestCase
     assert_equal 1, page.evaluate_script("window.sent.length")
   end
 
+  # Enter picks the record, and the next Enter there would send the form.
+  { "Jordan Ellis" => :twice, "Maya Patel" => :held, "Nothing in particular" => :twice }.each do |record, how|
+    test "Enter pressed #{how} on #{record} in a record picker does not send the form" do
+      visit_loaded "/tasks/new"
+      fill_in "task[title]", with: "Call back"
+      record_sent
+      find_field("About").click
+      assert_selector ".combobox__option", text: record
+      at = all(".combobox__option").index { |option| option.text.include?(record) }
+      until page.evaluate_script("document.querySelectorAll('.combobox__option')[#{at}].matches('.combobox__option--active')")
+        page.driver.browser.action.send_keys(:arrow_down).perform
+      end
+      press_in_time do
+        key "keyDown"
+        key "keyUp" if how == :twice
+        assert_no_selector ".combobox__option"
+        2.times { key "keyDown", autoRepeat: how == :held }
+        key "keyUp"
+        a_moment_later
+      end
+      assert_empty page.evaluate_script("window.sent")
+      key "keyDown"
+      key "keyUp"
+      assert_text "Task added"
+    end
+  end
+
+  test "a double click selects a word in a record picker" do
+    visit_loaded "/tasks/new"
+    find_field("About").set("Wordsworth")
+    a_moment_later
+    page.driver.browser.action(duration: 0).move_to(find_field("About").native).double_click.perform
+    assert_equal "Wordsworth", page.evaluate_script("document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)")
+  end
+
   test "Enter on two buttons with Tab between them presses both, and twice on one presses it twice" do
     put "<div><button type='button'>One</button><button type='button'>Two</button></div>"
     page.execute_script("window.thing.querySelector('button').focus()")
@@ -241,14 +276,31 @@ class DoublePressTest < ApplicationSystemTestCase
       assert_equal 2, pressed
     end
 
-    test "a button that now does something else is not pressed again: #{kind}" do
-      put "<form action='/one'><button type='button'>One</button></form>"
+    {
+      "address" => "window.thing.setAttribute('action', '/two')",
+      "hidden field" => "window.thing.querySelector('[name=outcome]').value = 'lost'",
+      "value" => "window.thing.querySelector('button').value = 'two'",
+      "label" => "window.thing.querySelector('button').setAttribute('aria-label', 'Two')"
+    }.each do |what, change|
+      test "a button that now does something else is not pressed again: another #{what}, #{kind}" do
+        put "<form action='/one'><input type='hidden' name='outcome' value='won'><button type='button' value='one'>One</button></form>"
+        press_in_time do
+          press [ 60, 60 ], kind
+          page.execute_script(change)
+          press [ 60, 60 ], kind
+        end
+        assert_equal 1, pressed
+      end
+    end
+
+    test "a new security token does not make it another button: #{kind}" do
+      put "<form action='/one'><input type='hidden' name='authenticity_token' value='a'><button type='button'>One</button></form>"
       press_in_time do
         press [ 60, 60 ], kind
-        page.execute_script("window.thing.setAttribute('action', '/two')")
+        page.execute_script("window.thing.querySelector('input').value = 'b'")
         press [ 60, 60 ], kind
       end
-      assert_equal 1, pressed
+      assert_equal 2, pressed
     end
 
     test "a press beside a button and then on it is a press: #{kind}" do
