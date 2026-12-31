@@ -14,6 +14,9 @@
 // label changes, as long as it is still the same element. Only for a control
 // that changes the screen and sends nothing.
 //
+// A tick box with data-saves-itself sends its form when it is ticked, so like a
+// button it sends it once. Any other box is ticked by one press and unticked by the next.
+//
 // TIME is the usual double click time of Windows and macOS, counted from when
 // the last press was let go. NEAR is in CSS pixels: a hand on a mouse hardly
 // moves between two clicks, a finger does. Both are less than the way from one
@@ -28,7 +31,7 @@ const BUTTONS = ["button", "submit", "reset", "image", "checkbox", "radio"]
 
 let first = null // Of a pointer: { time, spots, things, dragged }
 let down = null // Where the pointer that is down went down, and on what: { id, x, y, control }
-let firstKey = null // { time, key, thing }
+let firstKey = null // { time, key, thing, box }
 let sent = null // The form that press has sent: { form, submitter }
 
 // Whoever has typed something since is not double clicking.
@@ -52,6 +55,11 @@ window.addEventListener("keyup", ({ key, timeStamp }) => { if (firstKey?.key ===
 // On a slow page a button still lies there after its form was sent and answered.
 // Pressing it again would do the same thing twice. What could not be sent, or was
 // refused, can be sent again at once.
+document.addEventListener("submit", (event) => {
+  if (!event.defaultPrevented && event.target.closest("[data-turbo]")?.dataset.turbo === "false") {
+    sent = { form: event.target, submitter: event.submitter }
+  }
+})
 document.addEventListener("turbo:submit-start", ({ detail: { formSubmission } }) => {
   sent = { form: formSubmission.formElement, submitter: formSubmission.submitter }
 })
@@ -72,6 +80,13 @@ export function isStrayPress(event) {
   return event.type === "keydown" ? isStrayKey(event) : isStrayPointer(event)
 }
 
+// A box that saves itself sends its form without a submit button.
+function sentBy(control) {
+  if (!control || !sent) return false
+  return sent.submitter === control ||
+    (control.matches("[data-saves-itself]") && !sent.submitter && sent.form === control.form)
+}
+
 function isStrayKey({ key, repeat, timeStamp: time, target }) {
   if (key !== "Enter" && key !== " ") {
     if (!MODIFIERS.includes(key)) firstKey = null // Whoever pressed Tab chose what has the focus.
@@ -82,6 +97,14 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
   if (thing.control?.matches("[role=combobox]")) thing.does += thing.control.getAttribute("aria-expanded")
   if (key === " " && thing.control?.matches("input, textarea") && !BUTTONS.includes(thing.control.type)) return false // Typed.
 
+  // After a click, judge the focused control where it lies now.
+  if (first?.things[0].control && !first.dragged && time - first.time < TIME &&
+      (BUTTONS.includes(thing.control?.type) || thing.control?.matches("a, summary, [role=button]")) &&
+      first.spots.some(({ x, y }) => inside(thing.control?.getBoundingClientRect(), x, y)) &&
+      (sentBy(thing.control) || !first.things.some(same(thing)))) {
+    first.time = time
+    return true
+  }
   // One held down since before this page was loaded has no first.
   const again = firstKey ? repeat || time - firstKey.time < TIME : repeat
   // Enter in a text field sends its form too.
@@ -90,13 +113,14 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
     if (firstKey) Object.assign(firstKey, { time, key })
     return true
   }
-  firstKey = { time, key, thing }
+  first = null
+  firstKey = { time, key, thing, box: thing.control?.getBoundingClientRect() }
   sent = null
   return false
 }
 
 function isStrayPointer(event) {
-  firstKey = down = null
+  down = null
   if (first?.dragged) first = null
   if (event.button !== 0 || !event.isPrimary) return false
 
@@ -104,7 +128,16 @@ function isStrayPointer(event) {
   const near = nearFor(event.pointerType)
   const thing = thingAt(event.target)
   down = { id: event.pointerId, x, y, control: thing.control }
-  const hasSent = sent && thing.control && sent.submitter === thing.control
+  const hasSent = sentBy(thing.control)
+  if (firstKey && time - firstKey.time < TIME && (hasSent || !same(thing)(firstKey.thing))) {
+    const control = firstKey.thing.control
+    // A redraw can remove the button altogether. Only then use its last position.
+    if (inside(control?.isConnected ? control.getBoundingClientRect() : firstKey.box, x, y)) {
+      firstKey.time = time
+      return true
+    }
+  }
+  firstKey = null
   const there = first?.spots.some((spot) => Math.hypot(x - spot.x, y - spot.y) <= near)
   if (there && time - first.time < TIME && (hasSent || !first.things.some(same(thing)))) {
     first.time = time // A third press is no more meant than the second.
@@ -117,13 +150,19 @@ function isStrayPointer(event) {
   return false
 }
 
+function inside(box, x, y) {
+  return box && x >= box.left && x < box.right && y >= box.top && y < box.bottom
+}
+
 function nearFor(pointerType) {
   return NEAR[pointerType] ?? NEAR.mouse
 }
 
 // A page redrawn has new elements: a button in it that looks the same is another.
 function same(thing) {
-  return (other) => (other.control === thing.control && (other.does === thing.does || thing.control?.matches("[data-quick-press]"))) || (thing.turns && other.turns === thing.turns)
+  const quick = thing.control?.matches("[data-quick-press]:not([data-turbo-method], [data-sends])") &&
+    !["submit", "image"].includes(thing.control.type)
+  return (other) => (other.control === thing.control && (other.does === thing.does || quick)) || (thing.turns && other.turns === thing.turns)
 }
 
 function thingAt(element) {

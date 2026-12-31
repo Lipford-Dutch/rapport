@@ -130,6 +130,17 @@ class ConfirmTest < ApplicationSystemTestCase
     assert_text "1 company archived."
   end
 
+  test "a tap delivered after the timer goes by when the finger went down" do
+    ask
+    put_a_button_behind "Cancel"
+    stop_the_clock
+    press_on find_button("Cancel"), :touch
+    let_pass 500
+    let_pass(-10) # The tap was waiting for the page when the timer ran.
+    pointer_action(:touch).move_by(60, 0).click.perform
+    assert_equal 0, page.evaluate_script("window.pressed"), gap_seen
+  end
+
   { mouse: 100, touch: 200, pen: 300 }.each do |kind, gap|
     BESIDE.each do |where, away|
       test "the second press of a double click on Cancel presses nothing #{where}: #{kind}" do

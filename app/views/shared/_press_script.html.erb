@@ -12,14 +12,32 @@
     if (ago >= 0 && ago < 500) {
       const root = document.documentElement
       const wait = (time) => {
+        window.pressUntil = performance.now() + time
         window.clearTimeout(window.pressTimer)
         window.pressTimer = window.setTimeout(() => root.classList.remove("just-answered"), time)
       }
       root.classList.add("just-answered")
       wait(500 - ago)
-      window.addEventListener("pointerdown", ({ target }) => {
-        if (target === root && root.classList.contains("just-answered")) wait(500)
-      }, true)
+      const early = window.earlyPresses = new AbortController()
+      const options = { capture: true, signal: early.signal }
+      window.addEventListener("keydown", (event) => {
+        if (!root.classList.contains("just-answered")) return
+        if (event.key !== "Enter" && event.key !== " ") return
+        if (event.key === " " && (event.target.isContentEditable ||
+            event.target.matches("textarea, input:not([type]), input:is([type=text], [type=email], [type=url], [type=tel], [type=password], [type=search])"))) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        wait(500)
+      }, options)
+      window.addEventListener("pointerdown", (event) => {
+        const waiting = root.classList.contains("just-answered")
+        if (waiting ? event.target === root : event.pointerType === "touch" && event.timeStamp < window.pressUntil) {
+          root.classList.add("just-answered")
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          wait(500)
+        }
+      }, options)
     }
   } catch {}
 <% end %>
