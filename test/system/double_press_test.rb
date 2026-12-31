@@ -116,7 +116,9 @@ class DoublePressTest < ApplicationSystemTestCase
               window.reached = []
               document.addEventListener("click", (event) => window.reached.push(event.target.outerHTML.slice(0, 120)), true)
             JS
-            2.times { press spot, kind }
+            press spot, kind
+            page.execute_script("window.endTheFirstWait()") # The ignored press has started another.
+            press spot, kind
             assert_empty page.evaluate_script("window.reached")
 
             page.execute_script("window.endTheHalfSecond()")
@@ -129,12 +131,58 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
-  test "a page loaded long after a press takes one at once" do
+  test "a third press is ignored too on a page whose scripts have not run yet" do
+    open_at "wide", :mouse, "/account"
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [ "*/assets/*.js" ])
+    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
+    stop_the_clock_after_a_load do
+      page.visit "/account"
+      press [ 700, 300 ], :mouse
+      page.execute_script("window.endTheFirstWait()")
+      assert_selector "html.just-answered"
+      page.execute_script("window.endTheHalfSecond()")
+      assert_no_selector "html.just-answered"
+    end
+  ensure
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
+    page.driver.browser.execute_cdp("Network.disable")
+  end
+
+  test "a page loaded in full takes no press for exactly half a second after the last one" do
     visit_loaded "/account"
-    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now() - 501)")
-    visit_loaded "/account"
-    assert_no_selector "html.just-answered"
-    assert_nil page.evaluate_script("sessionStorage.getItem('rapport:pressed')")
+    now = 1_800_000_000_000
+    in_new_pages(<<~JS) do
+      Date.now = () => #{now}
+      const add = DOMTokenList.prototype.add
+      window.added = []
+      DOMTokenList.prototype.add = function(...names) { window.added.push(...names); return add.apply(this, names) }
+    JS
+      { 499 => true, 500 => false, 86_400_000 => false, -1 => false }.each do |ago, blocked|
+        page.execute_script("sessionStorage.setItem('rapport:pressed', arguments[0])", now - ago)
+        page.visit "/account"
+        assert_equal blocked, page.evaluate_script("window.added.includes('just-answered')"), "#{ago} ms after the press"
+        assert_nil page.evaluate_script("sessionStorage.getItem('rapport:pressed')")
+      end
+    end
+  end
+
+  test "the time of the last press is right in a page that was open while the computer slept" do
+    in_new_pages(<<~JS) do
+      // An hour's sleep: the page's clock did not move on, the computer's did.
+      const now = Date.now
+      Date.now = () => now() + 3600000
+      window.mark = Number(sessionStorage.getItem("rapport:pressed"))
+      window.addEventListener("pointerdown", () => sessionStorage.setItem("test:pressed", Date.now()), true)
+    JS
+      visit_loaded "/account"
+      put "<button type='button'>One</button>"
+      a_moment_later
+      press [ 60, 60 ], :mouse
+      page.visit "/account"
+      wrong_by = page.evaluate_script("window.mark - Number(sessionStorage.getItem('test:pressed'))")
+      assert_operator wrong_by.abs, :<, 60_000
+    end
   end
 
   # What puts the focus on something new.
@@ -463,20 +511,33 @@ class DoublePressTest < ApplicationSystemTestCase
 
     # However slow the computer is, a page loaded in the block opens a quarter of
     # a second after the press before it, and stays there until endTheHalfSecond.
-    def stop_the_clock_after_a_load
-      script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
+    # endTheFirstWait runs the first timer that would end it, if that still counts.
+    def stop_the_clock_after_a_load(&)
+      in_new_pages(<<~JS, &)
         const at = sessionStorage.getItem("rapport:pressed")
-        const real = window.setTimeout
         if (at) {
+          const { setTimeout: set, clearTimeout: clear } = window
           const now = Date.now
+          const waits = []
           Date.now = () => Number(at) + 250
-          window.endTheHalfSecond = () => { Date.now = now }
           window.setTimeout = (run, wait, ...rest) => {
-            if (!String(run).includes("just-answered")) return real(run, wait, ...rest)
-            window.endTheHalfSecond = () => { Date.now = now; window.setTimeout = real; run() }
+            if (!String(run).includes("just-answered")) return set(run, wait, ...rest)
+            waits.push(run)
+            return -waits.length
+          }
+          window.clearTimeout = (id) => { id < 0 ? waits[-id - 1] = null : clear(id) }
+          window.endTheFirstWait = () => waits[0]?.()
+          window.endTheHalfSecond = () => {
+            Object.assign(window, { setTimeout: set, clearTimeout: clear })
+            Date.now = now
+            waits.forEach((run) => run?.())
           }
         }
       JS
+    end
+
+    def in_new_pages(source)
+      script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source:)
       yield
     ensure
       page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: script["identifier"])

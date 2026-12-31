@@ -41,10 +41,12 @@ window.addEventListener("pointercancel", ({ pointerId }) => { if (pointerId === 
 window.addEventListener("keyup", ({ key, timeStamp }) => { if (firstKey?.key === key) firstKey.time = timeStamp }, true)
 
 // A page loaded in full starts without this memory: shared/_press_script reads it.
+// The time is one by the computer's clock, reckoned now: the page's own clock,
+// and so performance.timeOrigin, falls behind while the computer sleeps.
 window.addEventListener("pagehide", () => {
   const time = Math.max(first?.things[0].control ? first.time : 0, firstKey?.thing.control ? firstKey.time : 0)
   if (!time) return
-  try { window.sessionStorage.setItem("rapport:pressed", Math.round(performance.timeOrigin + time)) } catch {}
+  try { window.sessionStorage.setItem("rapport:pressed", Math.round(Date.now() - performance.now() + time)) } catch {}
 })
 
 export function isStrayPress(event) {

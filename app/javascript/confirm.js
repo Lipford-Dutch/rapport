@@ -98,6 +98,7 @@ function shieldPage() {
 }
 
 function waitAgain() {
+  window.clearTimeout(window.pressTimer) // Of shared/_press_script.
   window.clearTimeout(shieldTimer)
   shieldTimer = window.setTimeout(() => root.classList.remove("just-answered"), DOUBLE_CLICK)
 }
