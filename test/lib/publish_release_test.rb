@@ -7,7 +7,8 @@ class PublishReleaseTest < ActiveSupport::TestCase
   BUILT = "1" * 40
   TAG = "v1.2.3"
   NAMES = PublishRelease.names(TAG)
-  CREATE = "release create #{TAG} --draft --verify-tag --generate-notes --title Rapport #{TAG}"
+  NOTES = "Updating: no steps. Update every copy.\n\nOne change (#1).\n\n- A list that goes on\n- **Bold** second"
+  CREATE = "release create #{TAG} --draft --verify-tag --title Rapport #{TAG} --notes #{NOTES}"
   PUBLISH = "release edit #{TAG} --draft=false --latest=false"
 
   # Stands in for GitHub: it answers from what it holds, and does what it is told
@@ -54,9 +55,22 @@ class PublishReleaseTest < ActiveSupport::TestCase
   setup do
     @dist, @hub, @out = Dir.mktmpdir, Hub.new, StringIO.new
     NAMES.each { |name| File.write(File.join(@dist, name), "the file #{name}") }
+    changelog <<~TEXT
+      Updating: no steps. Update every
+      copy.
+
+      One change (#1).
+
+      - A list that
+        goes on
+      - **Bold** second
+    TEXT
   end
 
-  teardown { FileUtils.remove_entry @dist }
+  teardown do
+    FileUtils.remove_entry @dist
+    @changelog&.close!
+  end
 
   test "makes a draft, uploads, reads back and publishes, not as Latest" do
     said = publish
@@ -64,6 +78,23 @@ class PublishReleaseTest < ActiveSupport::TestCase
     assert_equal [ CREATE, upload(*NAMES), PUBLISH ], @hub.done
     assert_match "is public with its four files, and NOT marked Latest: that is still v1.2.2", said
     assert_match "only then: gh release edit #{TAG} --latest --repo o/r. No other edit", said
+  end
+
+  test "stops before any change when the changelog has no section for the version, or an empty one" do
+    changelog ""
+    refused "CHANGELOG.md says nothing about #{TAG}"
+
+    changelog "Something.", version: "11.2.3"
+    refused "CHANGELOG.md says nothing about #{TAG}"
+    changelog "Something.", version: "1.2.30"
+    refused "CHANGELOG.md says nothing about #{TAG}"
+  end
+
+  # Seen before the tag, not only once everything is built.
+  test "the changelog has a section for this version" do
+    notes = PublishRelease.new(folder: @dist, tag: "v#{Rapport::VERSION}", sha: BUILT, repo: "o/r").send(:notes_from_changelog)
+    assert_match "Updating: ", notes
+    assert_no_match(/^## /, notes)
   end
 
   test "goes on with a draft: uploads what is missing and publishes" do
@@ -199,6 +230,13 @@ class PublishReleaseTest < ActiveSupport::TestCase
     @hub.releases << { "id" => 2, "tag_name" => TAG, "draft" => draft, "assets" => files.map { |name| self.class.asset(File.join(@dist, name)) } }
   end
 
+  def changelog(text, version: TAG.delete_prefix("v"))
+    @changelog&.close!
+    @changelog = Tempfile.new("changelog")
+    @changelog.write "# Changelog\n\n## Unreleased\n\nNot yet.\n\n## #{version} (2026-12-31)\n\n#{text}\n## 1.2.2 (2026-12-30)\n\nOlder.\n"
+    @changelog.flush
+  end
+
   def setup_again
     @hub, @out = Hub.new, StringIO.new
   end
@@ -235,6 +273,6 @@ class PublishReleaseTest < ActiveSupport::TestCase
   end
 
   def run_with(**options)
-    PublishRelease.new(folder: @dist, tag: TAG, sha: BUILT, repo: "o/r", gh: @hub, **options).run
+    PublishRelease.new(folder: @dist, tag: TAG, sha: BUILT, repo: "o/r", gh: @hub, changelog: @changelog.path, **options).run
   end
 end

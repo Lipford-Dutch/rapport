@@ -126,14 +126,14 @@ required and `RAPPORT_HOSTS`, `RAPPORT_ASSUME_SSL` are read (`.env.example`,
   merge; run it before a release tag.
 - A pushed `v*` tag runs `release-desktop.yml`: tests, builds, then the `publish`
   job, the only one that may write. It makes the release a draft, puts the four
-  desktop files on it, reads them back and publishes it, not marked Latest. If a
-  build fails nothing is public. Run by hand it is always a dry run.
+  desktop files on it, reads them back and publishes it, not marked Latest. Its
+  notes are the version's section in `CHANGELOG.md`, so write that to be read
+  there. If a build fails nothing is public. Run by hand it is always a dry run.
 - Then a person downloads and opens the four files, reads the version inside, and
   only after that runs `gh release edit vX.Y.Z --latest`. Until then
   `releases/latest`, which the install and update commands use, leads to the older
   version on purpose. Make no other edit of the release before that, since one may
-  move Latest; write the notes afterwards. The docs site follows the newest public
-  release, so it changes a little earlier.
+  move Latest.
 - If a job of a release fails, use "Re-run failed jobs" on the tag's own run: it
   publishes the files that were built first. A complete re-run signs new files, and
   is refused once others are there: delete a draft by hand and run it again; if the

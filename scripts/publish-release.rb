@@ -5,6 +5,7 @@
 #   ruby scripts/publish-release.rb [--dry-run] <folder>
 #
 # with TAG, SHA (the commit that was built), GITHUB_REPOSITORY and GH_TOKEN set.
+# The release's notes are the version's section in CHANGELOG.md.
 #
 # The release is a draft, which only people with write access see, until its
 # files are read back. A file that is there already is never replaced: the same
@@ -25,16 +26,19 @@ class PublishRelease
     out.force_encoding(Encoding::UTF_8) # Whatever language the computer is set to.
   end
 
+  CHANGELOG = File.expand_path("../CHANGELOG.md", __dir__)
+
   def self.names(tag) = KINDS.map { |kind| "Rapport-#{tag}-#{kind}" }
 
-  def initialize(folder:, tag:, sha:, repo:, dry_run: false, gh: GH, out: $stdout)
-    @folder, @tag, @sha, @repo, @dry_run, @gh, @out = folder, tag, sha, repo, dry_run, gh, out
+  def initialize(folder:, tag:, sha:, repo:, dry_run: false, gh: GH, out: $stdout, changelog: CHANGELOG)
+    @folder, @tag, @sha, @repo, @dry_run, @gh, @out, @changelog = folder, tag, sha, repo, dry_run, gh, out, changelog
     @names = self.class.names(tag)
   end
 
   # What it left, in one sentence. Raises Refused if it stopped.
   def run
     check_folder
+    notes = notes_from_changelog
     check_tag
     latest = latest_tag
     release = find_release
@@ -45,7 +49,7 @@ class PublishRelease
     end
 
     unless release
-      gh "release", "create", @tag, "--draft", "--verify-tag", "--generate-notes", "--title", "Rapport #{@tag}"
+      gh "release", "create", @tag, "--draft", "--verify-tag", "--title", "Rapport #{@tag}", "--notes", notes
     end
     # Without --clobber: a name taken since the look above is an error.
     gh "release", "upload", @tag, *missing.map { |name| File.join(@folder, name) } if missing.any?
@@ -80,6 +84,15 @@ class PublishRelease
     empty = @names.select { |name| File.zero?(File.join(@folder, name)) }
     raise Refused, "empty: #{empty.join(", ")}" if empty.any?
     @digests = @names.to_h { |name| [ name, "sha256:#{Digest::SHA256.file(File.join(@folder, name)).hexdigest}" ] }
+  end
+
+  # The section's text as it is, but each paragraph on one line: GitHub shows a
+  # line break in a release's notes as a line break.
+  def notes_from_changelog
+    heading = /^## #{Regexp.escape(@tag.delete_prefix("v"))} .*\n/
+    notes = File.read(@changelog, encoding: "UTF-8")[/#{heading}(.*?)(?=^## |\z)/m, 1].to_s.strip
+    raise Refused, "CHANGELOG.md says nothing about #{@tag}" if notes.empty?
+    notes.gsub(/(?<=\S)\n(?! *(?:[-*+>|#]|\d+\. |```)|\n) */, " ")
   end
 
   def check_tag
