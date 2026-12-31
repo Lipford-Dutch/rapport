@@ -20,9 +20,11 @@ let first = null // { time, x, y, things }
 window.addEventListener("beforeinput", () => { first = null }, true)
 
 // A page loaded in full starts without this memory: shared/_press_script reads it.
+// The time is one by the computer's clock, reckoned now: the page's own clock,
+// and so performance.timeOrigin, falls behind while the computer sleeps.
 window.addEventListener("pagehide", () => {
   if (!first?.things[0].control) return
-  try { window.sessionStorage.setItem("rapport:pressed", Math.round(performance.timeOrigin + first.time)) } catch {}
+  try { window.sessionStorage.setItem("rapport:pressed", Math.round(Date.now() - performance.now() + first.time)) } catch {}
 })
 
 export function isStrayPress(event) {
