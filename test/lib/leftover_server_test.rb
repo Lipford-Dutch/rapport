@@ -13,7 +13,14 @@ class LeftoverServerTest < ActiveSupport::TestCase
   # A job worker: forked from Puma, so it inherits the lock, and slow to stop.
   RACKUP = <<~'RUBY'
     File.write(ENV["WORKER"], fork { trap(:TERM, "IGNORE"); trap(:INT, "IGNORE"); sleep })
-    run ->(env) { sleep 3 if env["PATH_INFO"] == "/slow"; [ 200, {}, [ "up" ] ] }
+    run(lambda do |env|
+      case env["PATH_INFO"]
+      when "/slow" then sleep 3
+      when "/live" then LIVE = env["rack.hijack"].call # As Action Cable does.
+      when "/endless" then next [ 200, {}, Enumerator.new { |body| loop { body << "x" * 100_000 } } ]
+      end
+      [ 200, {}, [ "up" ] ]
+    end)
   RUBY
   # config/puma.rb with a queue that never ends, and 1 second for it in place of 10.
   DEAF_QUEUE = <<~RUBY
@@ -49,11 +56,18 @@ class LeftoverServerTest < ActiveSupport::TestCase
 
   test "it does not wait without end for its jobs process, and answers a request first" do
     app, server = start_server(pipe: true, deaf_queue: true)
+    # The app's window had these open: they end with it, or do not count.
+    live, download = %w[live endless].map do |path|
+      TCPSocket.new("127.0.0.1", @port).tap { |socket| socket.write "GET /#{path} HTTP/1.1\r\nHost: x\r\n\r\n" }
+    end
+    assert_equal "HTTP/1.1", download.read(8)
     answer = Thread.new { Net::HTTP.get(URI("http://127.0.0.1:#{@port}/slow")) }
     sleep 0.5 # The request has come in.
     kill_app(app)
+    download.close
     assert_equal "up", answer.value
     wait_until("the server to stop") { !alive?(server) }
+    assert_equal "", live.read
   end
 
   test "a server left by 0.5.0 is stopped with its workers when its app is gone" do
