@@ -494,6 +494,68 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     end
   end
 
+  # A press just before may have been the first of a double one (double_press.js), and
+  # the page may still wait half a second after another (.just-answered).
+  { "just after a press on the page" => false, "in the half second after an answer" => true }.each do |what, waiting|
+    { "Enter" => -> { key "Enter" }, "Space" => -> { key "Space" }, "a mouse" => -> { press_note :mouse }, "a finger" => -> { press_note :touch } }.each do |how, press|
+      test "the note takes the first press, by #{how}, #{what}" do
+        sign_in @owner
+        leave_a_press_before_the_note
+        page.execute_script("document.documentElement.classList.add('just-answered')") if waiting
+        count_note_presses
+        instance_exec(&press)
+        assert_equal 1, page.evaluate_script("window.notePresses")
+      end
+    end
+  end
+
+  %w[ Enter Space ].each do |code|
+    test "#{code} held down presses the note once, and not at all if it began before" do
+      sign_in @owner
+      leave_a_press_before_the_note
+      count_note_presses
+      hold code, began_before: true
+      assert_equal 0, page.evaluate_script("window.notePresses")
+      hold code
+      assert_equal 1, page.evaluate_script("window.notePresses")
+    end
+  end
+
+  # So the second press of a double one acts on nothing there (shared/_press_script).
+  test "the page the note loads is told of the press" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    nobody_can_say
+    assert_on_button
+    on_every_page 'window.toldOf = Date.now() - Number(sessionStorage.getItem("rapport:pressed"))'
+    press_note :mouse
+    assert_no_selector ".put-away-note"
+    assert_selector "h1", text: PRIVATE
+    assert_operator page.evaluate_script("window.toldOf"), :<, 60_000
+  end
+
+  # Of shared/_press_script, which waits until the app's own scripts run.
+  test "the early presses' script does nothing on a hidden page" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    browser.execute_cdp("Network.enable")
+    browser.execute_cdp("Network.setBlockedURLs", urls: [ "*/assets/*.js" ])
+    on_every_page "try { sessionStorage.setItem('rapport:pressed', Date.now()) } catch {}"
+    page.visit contact_path(@contact)
+    assert_equal [ true, false, false ], page.evaluate_script(<<~JS)
+      [ false, true, true ].map((hidden, at) => {
+        document.documentElement.classList.toggle("put-away", hidden)
+        document.documentElement.classList.add("just-answered")
+        const event = at === 2 ? new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch" }) : new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+        document.documentElement.dispatchEvent(event)
+        return event.defaultPrevented
+      })
+    JS
+  ensure
+    browser.execute_cdp("Network.setBlockedURLs", urls: [])
+    browser.execute_cdp("Network.disable")
+  end
+
   # The browser's window was left meanwhile, say.
   test "the next key gives the note the focus it lost" do
     sign_in @owner
@@ -819,6 +881,59 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     end
 
     def active_element = browser.switch_to.active_element
+
+    # Enter on another button, and the note is there at once.
+    def leave_a_press_before_the_note
+      load_in_full contact_path(@contact)
+      assert_no_selector "html.just-answered"
+      answer_the_check_with "Promise.reject(new TypeError())"
+      page.execute_script(<<~JS)
+        const button = Object.assign(document.createElement("button"), { type: "button" })
+        button.style.cssText = "position: fixed; inset: 0; z-index: 99"
+        document.body.append(button)
+        button.focus()
+        // However slow the machine, the presses come a tenth of a second apart.
+        let at = performance.now() + 1000
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get: () => at })
+        for (const type of [ "pointerdown", "keydown" ]) window.addEventListener(type, () => at += 100, true)
+        button.addEventListener("click", () => {
+          localStorage.removeItem("rapport:signed-in")
+          window.dispatchEvent(new Event("focus"))
+        })
+      JS
+      key "Enter"
+      assert_on_button
+    end
+
+    def count_note_presses
+      page.execute_script(<<~JS)
+        window.notePresses = 0
+        window.addEventListener("click", (event) => {
+          event.stopImmediatePropagation()
+          if (event.target.closest(".put-away-note button")) window.notePresses += 1
+        }, true)
+      JS
+    end
+
+    def key(code) = hold(code, times: 0)
+
+    def hold(code, times: 5, began_before: false)
+      name, text, number = code == "Enter" ? [ "Enter", "\r", 13 ] : [ " ", " ", 32 ]
+      send = ->(type, **more) { browser.execute_cdp("Input.dispatchKeyEvent", type: type, code: code, key: name, windowsVirtualKeyCode: number, **more) }
+      send.call("keyDown", text: text) unless began_before
+      times.times { send.call("keyDown", text: text, autoRepeat: true) }
+      send.call("keyUp")
+    end
+
+    def press_note(kind)
+      x, y = page.evaluate_script("(({ x, y, width, height }) => [ x + width / 2, y + height / 2 ])(document.querySelector('.put-away-note button').getBoundingClientRect())")
+      if kind == :touch
+        browser.execute_cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x: x, y: y } ])
+        browser.execute_cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
+      else
+        %w[ mousePressed mouseReleased ].each { |type| browser.execute_cdp("Input.dispatchMouseEvent", type: type, x: x, y: y, button: "left", clickCount: 1) }
+      end
+    end
 
     def assert_on_button
       page.document.synchronize { raise Capybara::ElementNotFound, "The note's button has no focus" unless page.evaluate_script("!!document.activeElement.closest('.put-away-note button')") }

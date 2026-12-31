@@ -255,15 +255,20 @@ function sayUnknown() {
 }
 
 // Keys would still reach what is hidden, and the app's shortcuts. What a key does
-// itself goes only to the note's button, Enter and Space, and every key gives that
+// itself goes only to the note's button: Enter and Space, once if it is held down, and
+// not at all if that began before the note was there. And every key gives the button
 // the focus, also if it was lost. So Tab stays there. The browser keeps its shortcuts.
+let pressing = null // The key that went down on the button.
 window.addEventListener("keydown", (event) => {
+  const button = document.querySelector(".put-away-note button")
+  if (!event.repeat) pressing = event.target === button ? event.key : null
   if (!root.classList.contains("put-away")) return
 
   event.stopImmediatePropagation()
   if (event.ctrlKey || event.metaKey || event.altKey || /^F\d/.test(event.key)) return
-  const button = document.querySelector(".put-away-note button")
-  if (event.target !== button || ![ "Enter", " " ].includes(event.key)) event.preventDefault()
+  // Enter presses again with each repeat, Space only when it is let go.
+  const takes = event.repeat ? [ " " ] : [ "Enter", " " ]
+  if (event.target !== button || pressing !== event.key || !takes.includes(event.key)) event.preventDefault()
   button?.focus()
 }, true)
 

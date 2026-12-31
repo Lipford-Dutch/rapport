@@ -16,12 +16,13 @@
         window.clearTimeout(window.pressTimer)
         window.pressTimer = window.setTimeout(() => root.classList.remove("just-answered"), time)
       }
+      const hidden = () => root.classList.contains("put-away") // Its note takes presses (_signed_in_script).
       root.classList.add("just-answered")
       wait(500 - ago)
       const early = window.earlyPresses = new AbortController()
       const options = { capture: true, signal: early.signal }
       window.addEventListener("keydown", (event) => {
-        if (!root.classList.contains("just-answered")) return
+        if (hidden() || !root.classList.contains("just-answered")) return
         if (event.key !== "Enter" && event.key !== " ") return
         if (event.key === " " && (event.target.isContentEditable ||
             event.target.matches("textarea, input:not([type]), input:is([type=text], [type=email], [type=url], [type=tel], [type=password], [type=search])"))) return
@@ -30,6 +31,7 @@
         wait(500)
       }, options)
       window.addEventListener("pointerdown", (event) => {
+        if (hidden()) return
         const waiting = root.classList.contains("just-answered")
         if (waiting ? event.target === root : event.pointerType === "touch" && event.timeStamp < window.pressUntil) {
           root.classList.add("just-answered")
