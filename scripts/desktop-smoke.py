@@ -154,6 +154,8 @@ def smoke(resources, tmp):
         with mcp_server(ruby, app, env):
             killed_app(server, app, env, pipe)
 
+    # On Windows the queue runs in server threads. This checks the server exit
+    # there, but only a forked queue can show whether a separate worker outlives it.
     for _ in range(3):
         app_gone_while_opening(server, app, env)
 

@@ -142,6 +142,8 @@ class BackupCliTest < ActiveSupport::TestCase
     # As the desktop app runs it, which shows all of standard error.
     out, err, code = run_child("bin/rapport", "backup", File.join(locked, "b.tar.gz"), "--force", env: { "RAPPORT_LOCAL" => "1" })
     assert_equal 1, code, out + err
+    # libvips reports unavailable optional loaders on some Linux installations.
+    err = err.gsub(/\n?^\(process:\d+\): VIPS-WARNING [^\n]*\n/, "")
     assert_equal "Rapport may not write to #{locked}. Choose another place, or allow it, then try again.\n", err
     assert_match "using the local data folder", out
   ensure
