@@ -238,11 +238,11 @@ class LeftoverServerTest < ActiveSupport::TestCase
         pid = spawn(env, RbConfig.ruby, "-e", both, *command, in: input, %i[out err] => log)
         input.close
         @started << pid
-        { pid: pid, port: @port, keep: keep, log: log }
+        { pid: pid, keep: keep, log: log }
       end
       wait_until("one server and one refusal") do
         outcomes.each { |o| o[:status] ||= Process.wait2(o[:pid], Process::WNOHANG)&.last }
-        outcomes.one? { |o| o[:status] } && outcomes.one? { |o| !o[:status] && answers?(o[:port]) }
+        outcomes.one? { |o| o[:status] } && outcomes.one? { |o| !o[:status] && answers?(o[:log]) }
       end
       refused, winner = outcomes.partition { |o| o[:status] }.map(&:first)
       assert_equal Rapport::ServerLock::IN_USE_STATUS, refused[:status].exitstatus, "round #{round}"
@@ -354,7 +354,6 @@ class LeftoverServerTest < ActiveSupport::TestCase
     end
 
     def server_command(pipe:, deaf_queue: false)
-      @port = Addrinfo.tcp("127.0.0.1", 0).bind { |socket| socket.local_address.ip_port }
       rackup = File.join(@dir, "config.ru")
       File.write(rackup, RACKUP)
       config = "config/puma.rb"
@@ -365,7 +364,7 @@ class LeftoverServerTest < ActiveSupport::TestCase
         "PID" => File.join(@dir, "server"), "WORKER" => File.join(@dir, "worker")
       }
       [ env, [ RbConfig.ruby, "-rbundler/setup", "-e",
-        "load Gem.bin_path('puma', 'puma')", "--", "-C", config, "-b", "tcp://127.0.0.1:#{@port}",
+        "load Gem.bin_path('puma', 'puma')", "--", "-C", config, "-b", "tcp://127.0.0.1:0",
         "-e", "production", rackup ] ]
     end
 
@@ -410,8 +409,11 @@ class LeftoverServerTest < ActiveSupport::TestCase
 
     def read_pid(name) = File.read(File.join(@dir, name)).to_i
 
-    def answers?(port = @port)
-      Net::HTTP.get(URI("http://127.0.0.1:#{port}/")) == "up"
+    # The server chooses its port and says it. One picked here could be another
+    # program's by the time the server binds it, and then that one would be asked.
+    def answers?(log = File.join(@dir, "log"))
+      @port = File.read(log)[%r{Listening on http://127\.0\.0\.1:(\d+)}, 1] or return false
+      Net::HTTP.get(URI("http://127.0.0.1:#{@port}/")) == "up"
     rescue SystemCallError, EOFError
       false
     end
