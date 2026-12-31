@@ -1,4 +1,5 @@
 import { Turbo } from "@hotwired/turbo-rails"
+import { isStrayPress } from "double_press"
 
 // Asks a yes or no question inside the page, for every data-turbo-confirm. Not
 // window.confirm: the desktop app's web view on a Mac answers that "no" without
@@ -65,11 +66,14 @@ const PAGE_LEAVES = ["turbo:before-cache", "turbo:before-render"]
 // the text fields listed in shell.css: a press there places the cursor, and
 // Space types a space. Enter could send their form.
 //
+// At any other time only the second press of a double click may be ignored
+// (double_press.js).
+//
 // Whether a press is ignored is decided once, as it begins, for all of it.
 //
 // A pointer's press belongs to the question that was open as it began, or to the
-// page if none was. If a question opened or closed since, in whatever way, the
-// pointer is still heard going up but makes no click.
+// page if none was. If a different question, or none, is open when the pointer
+// goes up, it is still heard going up but makes no click.
 //
 // Known and accepted: a press without a pointer, such as an access key's or a
 // screen reader's, counts as a new one and goes through; and with a listed text
@@ -94,6 +98,7 @@ function shieldPage() {
 }
 
 function waitAgain() {
+  window.clearTimeout(window.pressTimer) // Of shared/_press_script.
   window.clearTimeout(shieldTimer)
   shieldTimer = window.setTimeout(() => root.classList.remove("just-answered"), DOUBLE_CLICK)
 }
@@ -105,24 +110,26 @@ function pressOf(event) {
   return event.isTrusted && event.detail > 0 ? pointer : null
 }
 
-function mayBegin(event) {
-  if (!root.classList.contains("just-answered")) return true
+function mayBegin(event, stray) {
+  if (!root.classList.contains("just-answered")) return !stray
   if (event.key === "Enter") return false
   // One list for both: shell.css takes the pointer from everything else.
   return window.getComputedStyle(event.target).pointerEvents !== "none"
 }
 
 function guard(event) {
+  const stray = (event.type === "pointerdown" || event.type === "keydown") && isStrayPress(event)
   if (event.type === "pointerdown" || event.type === "pointerup") pointer = event.pointerId
   const id = pressOf(event)
   if (id === null) return
 
   const begins = event.type === "pointerdown" || (event.type === "keydown" && !event.repeat)
   if (begins || !presses.has(id)) {
-    const letThrough = mayBegin(event)
+    const letThrough = mayBegin(event, stray)
     presses.set(id, { letThrough, question: openQuestion() })
     if (!letThrough) waitAgain()
   }
+  if (stray && event.repeat) presses.get(id).letThrough = false
   const { letThrough, question } = presses.get(id)
   const elsewhere = typeof id === "number" && question !== openQuestion() && !RELEASES.includes(event.type)
   if (!letThrough || elsewhere) {

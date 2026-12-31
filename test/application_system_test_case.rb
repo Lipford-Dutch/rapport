@@ -95,6 +95,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "Today"
   end
 
+  # A page opened within half a second of a press takes no press at first
+  # (app/views/shared/_press_script.html.erb), and a select drops it unsaid.
+  def visit(...)
+    super
+    assert_no_selector "html.just-answered"
+  end
+
   # Waits until the page, its stylesheet and fonts have loaded, so a click
   # never lands on a control that is still moving into place.
   def visit_loaded(path)
@@ -103,6 +110,19 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       const done = arguments[0]
       const ready = () => document.fonts.ready.then(() => done(true))
       document.readyState === "complete" ? ready() : window.addEventListener("load", ready, { once: true })
+    JS
+  end
+
+  # Sets the clock the page reads from its events: a press after this is no
+  # second press of a double click (app/javascript/double_press.js), however
+  # soon the test makes it. Lasts until the page is loaded anew.
+  def a_moment_later
+    page.execute_script(<<~JS)
+      window.eventTime ||= Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp").get
+      window.eventsAhead = (window.eventsAhead || 0) + 1000
+      Object.defineProperty(Event.prototype, "timeStamp", {
+        configurable: true, get() { return window.eventTime.call(this) + window.eventsAhead }
+      })
     JS
   end
 

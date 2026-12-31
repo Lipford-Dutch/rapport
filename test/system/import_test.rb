@@ -6,6 +6,16 @@ class ImportTest < ApplicationSystemTestCase
     assert_current_path root_path
   end
 
+  test "the record types are full touch targets on a phone" do
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 1, mobile: true)
+    visit_loaded "/import/new"
+    heights = page.evaluate_script("[...document.querySelectorAll('.import-types label')].map((label) => label.getBoundingClientRect().height)")
+    assert_equal 3, heights.size
+    heights.each { |height| assert_operator height, :>=, 44 }
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
+
   test "imports contacts through the three steps" do
     visit contacts_path
     assert_selector "h1", text: "Contacts"
