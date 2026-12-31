@@ -158,6 +158,7 @@ async function showAgain() {
   document.title = root.dataset.title
   delete root.dataset.title
   root.classList.remove("put-away")
+  if (window.focusLeft?.isConnected) window.focusLeft.focus({ preventScroll: true }) // Hiding took it.
   return true
 }
 
@@ -228,24 +229,43 @@ document.addEventListener("visibilitychange", cameBack)
 function saySignedOut() {
   if (document.querySelector(".signed-out-note")) return
   const link = Object.assign(document.createElement("a"), { href: meta("signed-in-as").dataset.signIn, target: "_blank", className: "button", textContent: "Sign in" })
-  say("signed-out-note", "You are signed out. Sign in again to go on; what you typed is still here.", link)
+  const note = build("div", "signed-out-note", "You are signed out. Sign in again to go on; what you typed is still here.", link)
+  note.setAttribute("role", "alert")
+  // An open dialog takes every press; what is outside it takes none.
+  ;([ ...document.querySelectorAll("dialog[open]") ].pop() || document.body).append(note)
 }
 
 function sayUnknown() {
   if (document.querySelector(".put-away-note")) return
   const button = Object.assign(document.createElement("button"), { type: "button", className: "button button--primary", textContent: "Load the page again" })
   button.addEventListener("click", leave)
-  say("put-away-note", "Could not check that you are still signed in. The page is hidden until that is known.", button)
+  const note = build("dialog", "put-away-note", "Could not check that you are still signed in. The page is hidden until that is known.", button)
+  note.setAttribute("role", "alertdialog")
+  note.setAttribute("aria-label", note.querySelector("p").textContent)
+  // It stays until there is an answer, whatever closes it.
+  note.addEventListener("close", () => { if (note.isConnected) note.showModal() })
+  // Above whatever dialog is open, which stays as it is, with what was typed there:
+  // the last one to open takes every press. It would close a popover it is not in.
+  const home = [ ...document.querySelectorAll(":popover-open") ].pop() || document.body
+  home.append(note)
+  note.showModal()
 }
 
-function say(className, sentence, control) {
-  const note = document.createElement("div")
+// Keys would still reach what is hidden, and the app's shortcuts. The note has the
+// browser's own keys for its button; the browser keeps its shortcuts.
+window.addEventListener("keydown", (event) => {
+  if (!root.classList.contains("put-away")) return
+
+  event.stopImmediatePropagation()
+  const inNote = event.target instanceof Element && event.target.closest(".put-away-note")
+  if (event.key === "Escape" || !(inNote || event.ctrlKey || event.metaKey || /^F\d/.test(event.key))) event.preventDefault()
+}, true)
+
+function build(tag, className, sentence, control) {
+  const note = document.createElement(tag)
   note.className = className
-  note.setAttribute("role", "alert")
   const text = document.createElement("p")
   text.textContent = sentence
   note.append(text, control)
-  // An open dialog takes every press; what is outside it takes none.
-  const dialog = className === "signed-out-note" && [ ...document.querySelectorAll("dialog[open]") ].pop()
-  ;(dialog || document.body).append(note)
+  return note
 }

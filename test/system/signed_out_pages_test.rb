@@ -76,7 +76,7 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     page.execute_script("document.body.dataset.first = true; window.sameDocument = true; window.scrollTo(0, 120)")
     follow "Companies"
     follow "Tasks"
-    page.execute_script("window.history.back(); window.history.back()")
+    page.execute_script("window.history.go(-2)")
     assert_selector "h1", text: PRIVATE
     assert_selector "body[data-first]"
     assert_no_selector "html.put-away"
@@ -435,6 +435,85 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     assert_no_text "Content missing"
   end
 
+  # The page is left with something of its own open, and nobody can say who is signed
+  # in on the return. The note must be the one that takes the presses.
+  { "the quick search" => :open_search, "the list of shortcuts" => :open_shortcuts, "the board's question" => :open_lost,
+    "a question of the page" => :open_question, "a popover" => :open_popover, "a question in a popover" => :open_question_in_popover,
+    "the template menu" => :open_templates, "the drawer" => :open_drawer }.each do |what, way|
+    { "a click" => -> { find(".put-away-note button").click }, "Enter" => -> { active_element.send_keys(:enter) } }.each do |how, press|
+      test "the note can be used over #{what}, by #{how}" do
+        sign_in @owner
+        send way
+        field = page.evaluate_script("document.activeElement.matches('input, textarea')")
+        active_element.send_keys(TYPED) if field
+        nobody_can_say
+        assert_text UNKNOWN
+        assert_equal "Load the page again", page.evaluate_script("document.activeElement.textContent")
+        active_element.send_keys(:escape, "/", "?", :escape, [ :control, "k" ], :escape)
+        assert_text UNKNOWN
+        in_sight = page.evaluate_script(<<~JS)
+          [ ...document.querySelectorAll("body *") ].filter((one) => getComputedStyle(one).visibility === "visible" && !one.closest(".put-away-note")).length
+        JS
+        assert_equal 0, in_sight
+
+        Session.last.update!(user: users(:member))
+        page.execute_script("document.documentElement.dataset.before = true")
+        assert_no_selector "html.just-answered"
+        a_moment_later
+        instance_exec(&press)
+        assert_no_selector "html[data-before]"
+        assert_selector ".sidebar__member", text: users(:member).name, visible: :all
+        assert_no_selector ".put-away-note"
+        assert_no_selector "dialog[open]"
+        held = page.evaluate_script("[ ...document.querySelectorAll('input, textarea') ].map(({ value }) => value)")
+        assert_not_includes held, TYPED
+      end
+    end
+
+    test "#{what} is as it was after the note, once there is an answer" do
+      sign_in @owner
+      send way
+      state = <<~JS
+        [ [ ...document.querySelectorAll("dialog[open], :popover-open, details[open], .sidebar.is-open") ].map(({ className }) => className),
+          [ ...document.querySelectorAll("input, textarea") ].map(({ value }) => value),
+          document.activeElement.outerHTML ]
+      JS
+      active = page.evaluate_script("document.activeElement")
+      active.send_keys(TYPED) if active.tag_name.in?(%w[ input textarea ])
+      before = page.evaluate_script(state)
+      nobody_can_say
+      assert_text UNKNOWN
+      active_element.send_keys(:escape)
+      page.execute_script("window.fetch = window.sent")
+      come_back
+      assert_no_selector ".put-away-note"
+      assert_no_selector "html.put-away"
+      assert_equal before, page.evaluate_script(state)
+    end
+  end
+
+  # Android's Back, for one, closes a dialog without a key.
+  test "the note stays whatever closes it" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    nobody_can_say
+    assert_text UNKNOWN
+    page.execute_script("document.querySelector('.put-away-note').close()")
+    assert_selector ".put-away-note:modal"
+  end
+
+  test "keys pressed before the note do nothing to the hidden page" do
+    sign_in @owner
+    open_search
+    active_element.send_keys(TYPED)
+    answer_the_check_with "new Promise((_, refuse) => setTimeout(() => refuse(new TypeError()), 600))"
+    hide_and_come_back
+    assert_selector "html.put-away"
+    page.driver.browser.action.send_keys("x", :escape).perform
+    assert_text UNKNOWN
+    assert_equal [ TYPED, true ], page.evaluate_script("[ document.querySelector('#global-search').value, document.querySelector('.search-dialog').open ]")
+  end
+
   test "a page nobody can vouch for stays hidden and offers to load again" do
     do_without :no_store
     sign_in @owner
@@ -720,6 +799,82 @@ class SignedOutPagesTest < ApplicationSystemTestCase
           return #{answer}
         }
       JS
+    end
+
+    def active_element = browser.switch_to.active_element
+
+    def nobody_can_say
+      answer_the_check_with "Promise.reject(new TypeError())"
+      hide_and_come_back
+    end
+
+    # The tabs' shared value went meanwhile, so the page is hidden before it asks.
+    def hide_and_come_back
+      page.execute_script("localStorage.removeItem('rapport:signed-in')")
+      come_back
+    end
+
+    def open_search
+      load_in_full contact_path(@contact)
+      assert_no_selector "html.just-answered" # In which Space types nothing in the search.
+      find("body").send_keys("/")
+      assert_selector ".search-dialog[open]"
+    end
+
+    def open_shortcuts
+      load_in_full contact_path(@contact)
+      find("body").send_keys("?")
+      assert_selector ".shortcuts-dialog[open]"
+    end
+
+    def open_lost
+      load_in_full deal_board_path
+      drag_card ".deal[data-deal-id='301']", "[data-outcome='lost']"
+      assert_selector ".board-dialog[open]"
+    end
+
+    def open_question
+      load_in_full contact_path(@contact)
+      page.execute_script(<<~JS)
+        const form = Object.assign(document.createElement("form"), { method: "post" })
+        form.dataset.turboConfirm = "Really?"
+        document.body.append(form)
+        form.requestSubmit()
+      JS
+      assert_selector ".confirm-dialog[open]"
+    end
+
+    def open_popover
+      load_in_full users_path
+      a_moment_later
+      click_button "Reset password", match: :first
+      assert_selector ":popover-open"
+      find(":popover-open input[type=password]", match: :first).click
+    end
+
+    def open_question_in_popover
+      open_popover
+      all(":popover-open input[type=password]").each { |field| field.set(TYPED) }
+      a_moment_later
+      click_button "Save password"
+      assert_selector ":popover-open .confirm-dialog[open]"
+    end
+
+    def open_templates
+      load_in_full contact_path(@contact)
+      a_moment_later
+      find(".composer__templates summary").click
+      assert_selector ".composer__templates[open]"
+    end
+
+    def open_drawer
+      size = page.current_window.size
+      @undo << -> { page.current_window.resize_to(*size) }
+      page.current_window.resize_to 420, 800
+      load_in_full contact_path(@contact)
+      a_moment_later
+      find("[aria-label='Open navigation']").click
+      assert_selector ".sidebar.is-open"
     end
 
     # What a screen reader is given.

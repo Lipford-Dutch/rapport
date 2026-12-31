@@ -7,6 +7,7 @@
     const root = document.documentElement
     if (!document.head.querySelector("meta[name=signed-in-as]") || root.classList.contains("put-away")) return
     root.dataset.title = document.title
+    window.focusLeft = document.activeElement
     document.title = "rapport"
     root.classList.add("put-away")
   }
