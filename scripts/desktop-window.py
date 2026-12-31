@@ -224,12 +224,9 @@ class Window:
                 note(f"No time for the first press on {self.path}")
             else:
                 late = now - self.worst
-                print(f"{self.path} first press {late:.0f} ms into the worst half second", flush=True)
                 if not 0 <= late < 500:
-                    message = f"{self.path} first press missed the worst half second"
-                    if self.path == "/pipelines":
-                        raise SystemExit(message)
-                    note(message)
+                    raise SystemExit(f"{self.path} first press missed the worst half second ({late:.3f} ms from its start)")
+                print(f"{self.path} first press {late:.3f} ms into the worst half second", flush=True)
             self.worst = None
         return began
 
