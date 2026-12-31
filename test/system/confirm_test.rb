@@ -135,10 +135,24 @@ class ConfirmTest < ApplicationSystemTestCase
       test "the second press of a double click on Cancel presses nothing #{where}: #{kind}" do
         ask
         put_a_button_behind "Cancel"
-        press_twice "Cancel", kind, gap, away
+        seen = press_twice("Cancel", kind, gap, away)
         assert_refused
-        assert_equal 0, page.evaluate_script("window.pressed")
+        assert_equal 0, page.evaluate_script("window.pressed"), seen
         assert_equal "Apply", focused.text
+      end
+
+      test "the page takes no press until 500 ms after the last ignored one, #{where}: #{kind}" do
+        ask
+        put_a_button_behind "Cancel"
+        seen = press_twice("Cancel", kind, 499, away)
+        assert_equal 0, page.evaluate_script("window.pressed"), seen
+        # Each at the other spot, where only the guard after an answer ignores it.
+        there = away.zero? ? 60 : -60
+        { 499 => [ there, 0 ], 500 => [ -there, 1 ] }.each do |gap, (way, times)|
+          let_pass gap
+          pointer_action(kind).move_by(way, 0).click.perform
+          assert_equal times, page.evaluate_script("window.pressed"), gap_seen
+        end
       end
     end
   end
@@ -146,12 +160,9 @@ class ConfirmTest < ApplicationSystemTestCase
   BESIDE.each do |where, away|
     test "the presses just after OK press nothing #{where} on the next page" do
       ask
-      answer_and_keep_pressing do
-        pointer = Selenium::WebDriver::Interactions.pointer(:mouse, name: "mouse")
-        action = page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button("OK").native).click.move_by(away, 0)
-        25.times { action.pause(device: pointer, duration: 0.1).click }
-        action.perform
-      end
+      mouse = page.driver.browser.action(duration: 0)
+      mouse.move_to(find_button("OK", disabled: false).native)
+      answer_and_keep_pressing(-> { mouse.click.move_by(away, 0).perform }) { mouse.click.perform }
     end
   end
 
@@ -159,11 +170,8 @@ class ConfirmTest < ApplicationSystemTestCase
     ask
     assert_button "OK", disabled: false
     focused.send_keys :tab
-    answer_and_keep_pressing do
-      key_down ENTER
-      25.times { sleep 0.1; key_down ENTER, repeat: true }
-      key_up ENTER
-    end
+    answer_and_keep_pressing(-> { key_down ENTER }) { key_down ENTER, repeat: true }
+    key_up ENTER
   end
 
   test "the page can be pressed again soon after an answer" do
@@ -193,7 +201,8 @@ class ConfirmTest < ApplicationSystemTestCase
   { "Enter" => :ENTER, "Space" => :SPACE }.each do |name, key|
     test "#{name} pressed twice on Cancel does not ask again" do
       ask
-      2.times { press self.class.const_get(key) }
+      stop_the_clock
+      2.times { press self.class.const_get(key); let_pass 100 }
       assert_refused
       assert_equal "Apply", focused.text
     end
@@ -202,11 +211,11 @@ class ConfirmTest < ApplicationSystemTestCase
   test "words typed in a text field just after an answer keep their spaces" do
     ask
     put_behind "Cancel", "<textarea></textarea>"
+    hold_the_half_second
     click_button "Cancel"
     page.execute_script("window.behind.focus()")
     "a b c d e f".each_char do |letter|
       press letter == " " ? SPACE : { key: letter, text: letter }
-      sleep 0.11
     end
     assert_equal "a b c d e f", page.evaluate_script("window.behind.value")
   end
@@ -214,9 +223,9 @@ class ConfirmTest < ApplicationSystemTestCase
   test "a click into a text field just after an answer places the cursor there" do
     ask
     put_behind "Cancel", "<input type='text'>"
-    press_twice "Cancel", :mouse, 150
+    seen = press_twice("Cancel", :mouse, 150)
     press({ key: "c", text: "c" }) # Opens a form anywhere else.
-    assert_equal "c", page.evaluate_script("window.behind.value")
+    assert_equal "c", page.evaluate_script("window.behind.value"), seen
   end
 
   test "Enter in a text field just after an answer does not send its form" do
@@ -446,13 +455,16 @@ class ConfirmTest < ApplicationSystemTestCase
       assert_no_selector "html.just-answered"
     end
 
-    # In one go, since a finger that is still down is lost between two.
+    # The half second ends while the second press is down. In one go, since a
+    # finger that is still down is lost between two.
     def answer_and_press_again(answer, kind)
       page.execute_script(<<~JS)
-        new MutationObserver((_, observer) => {
-          observer.disconnect()
-          window.realTimeout(() => window.endTheHalfSecond(), 1000)
-        }).observe(document.documentElement, { attributeFilter: ["class"] })
+        const { get } = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp")
+        const downs = new Set()
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() {
+          if (this.type === "pointerdown" && !downs.has(this) && downs.add(this).size === 2) window.realTimeout(() => window.endTheHalfSecond())
+          return get.call(this)
+        } })
       JS
       pointer = Selenium::WebDriver::Interactions.pointer(kind, name: kind.to_s)
       page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button(answer).native).click
@@ -520,20 +532,69 @@ class ConfirmTest < ApplicationSystemTestCase
         button.style.cssText = `position: fixed; z-index: 999; left: ${box.left}px; top: ${box.top}px; width: ${box.width + 60}px; height: ${box.height}px`
         window.pressed = 0
         button.addEventListener("click", () => { window.pressed += 1 })
-        document.body.append(button)
+        document.body.append(window.behind = button)
       JS
     end
 
+    # Stops the clock the app goes by: the time of its events and its half
+    # second. It moves on only by let_pass, however slow the computer is.
+    def stop_the_clock
+      page.execute_script(<<~JS)
+        const { get } = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp")
+        const { setTimeout: set, clearTimeout: clear } = window
+        const timers = []
+        let now = performance.now() + (window.eventsAhead || 0)
+        window.letPass = (ms) => {
+          now += ms
+          timers.filter(({ due }) => due <= now).forEach((timer) => { timer.due = Infinity; timer.run() })
+        }
+        // The app reads the time of every press as it begins and as it ends.
+        window.presses = [] // { event, at, really, up }
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() {
+          const really = get.call(this)
+          const last = window.presses.at(-1)
+          if (["pointerdown", "keydown"].includes(this.type) && last?.event !== this) window.presses.push({ event: this, at: now, really })
+          if (["pointerup", "keyup"].includes(this.type) && last) last.up ??= really
+          return now
+        } })
+        window.setTimeout = (run, wait, ...rest) => {
+          if (!String(run).includes("just-answered")) return set(run, wait, ...rest)
+          return -timers.push({ run, due: now + wait })
+        }
+        window.clearTimeout = (id) => { id < 0 ? timers[-id - 1].due = Infinity : clear(id) }
+      JS
+    end
+
+    def let_pass(ms) = page.execute_script("window.letPass(arguments[0])", ms)
+
+    # Gives what gap_seen says, for a test that fails.
     def press_twice(answer, kind, gap, away = 0)
+      stop_the_clock
+      press_on find_button(answer), kind
+      let_pass gap
+      pointer_action(kind).move_by(away, 0).click.perform
+      gap_seen
+    end
+
+    def press_on(element, kind) = pointer_action(kind).move_to(element.native).click.perform
+
+    def pointer_action(kind)
       pointer = Selenium::WebDriver::Interactions.pointer(kind, name: kind.to_s)
-      page.driver.browser.action(devices: [ pointer ], duration: 0).move_to(find_button(answer).native)
-        .click.move_by(away, 0).pause(device: pointer, duration: gap / 1000.0).click.perform
+      page.driver.browser.action(devices: [ pointer ], duration: 0)
+    end
+
+    def gap_seen
+      before, last = page.evaluate_script("window.presses.slice(-2).map(({ at, really, up }) => ({ at, really, up }))")
+      format("The page saw this press %d ms after the one before it (really %.0f ms after that was let go)",
+        last["at"] - before["at"], last["really"] - before["up"])
     end
 
     # Holds the request back 250 ms, and puts a focused button on the page that
-    # follows at the spot of OK. The block presses OK and goes on pressing.
-    def answer_and_keep_pressing
+    # follows at the spot of OK. The first press is on OK, and the block presses
+    # again, 100 ms later each time, until well after that page is there.
+    def answer_and_keep_pressing(first)
       assert_button "OK", disabled: false
+      stop_the_clock
       page.execute_script(<<~JS, find_button("OK"))
         const box = arguments[0].getBoundingClientRect()
         Object.assign(window, { pressed: 0, sent: 0, nextPageAt: Infinity })
@@ -550,12 +611,15 @@ class ConfirmTest < ApplicationSystemTestCase
           button.addEventListener("click", () => { window.pressed += 1 })
           document.body.append(button)
           button.focus()
-          window.nextPageAt = performance.now()
+          window.nextPageAt = window.presses.length
         })
       JS
-      yield
-      # There was a press every 100 ms.
-      assert page.evaluate_script("performance.now() - window.nextPageAt > 300"), "nothing was pressed after the page changed"
+      first.call
+      page.document.synchronize do
+        let_pass 100
+        yield
+        raise Capybara::ExpectationNotMet, "the next page is not there" unless page.evaluate_script("window.presses.length - window.nextPageAt >= 8")
+      end
       assert_text "1 company archived."
       assert_equal 0, page.evaluate_script("window.pressed")
       assert_equal 1, page.evaluate_script("window.sent")
