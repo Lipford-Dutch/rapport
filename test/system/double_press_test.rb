@@ -153,6 +153,48 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
+  test "an early tap delivered after the timer still waits for the page" do
+    visit_loaded "/account"
+    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
+    stop_the_clock_after_a_load do
+      page.visit "/account"
+      put "<button type=button>One</button>"
+      page.execute_script(<<~JS)
+        window.endTheHalfSecond()
+        Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return 100 } })
+      JS
+      press [ 60, 60 ], :touch
+      assert_equal 0, pressed
+    end
+  end
+
+  test "early keys wait for the page before the scripts load" do
+    visit_loaded "/account"
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [ "*/assets/*.js" ])
+    page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
+    stop_the_clock_after_a_load do
+      page.visit "/account"
+      put "<button type=button>One</button>"
+      page.execute_script("window.thing.focus()")
+      %w[ Enter Space ].each do |code|
+        key "keyDown", code: code
+        key "keyUp", code: code
+        assert_equal 0, pressed
+      end
+      page.execute_script("window.endTheFirstWait()")
+      assert_selector "html.just-answered"
+      put "<textarea></textarea>"
+      page.execute_script("window.thing.focus()")
+      key "keyDown", code: "Space"
+      key "keyUp", code: "Space"
+      assert_equal " ", page.evaluate_script("window.thing.value")
+    end
+  ensure
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
+    page.driver.browser.execute_cdp("Network.disable")
+  end
+
   test "a third press is ignored too on a page whose scripts have not run yet" do
     open_at "wide", :mouse, "/account"
     page.driver.browser.execute_cdp("Network.enable")
@@ -741,6 +783,128 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
+  test "quick presses are for controls that send nothing" do
+    [ "<button>", "<button type=button data-sends>", "<a href='#' data-turbo-method=post>" ].each do |tag|
+      put tag.sub(">", " data-quick-press>") + "One"
+      page.execute_script(<<~JS)
+        window.count = 0
+        window.thing.addEventListener("click", event => {
+          event.preventDefault()
+          event.stopPropagation()
+          window.thing.ariaLabel = String(++window.count)
+        })
+      JS
+      press_in_time { 2.times { press [ 30, 30 ], :mouse } }
+      assert_equal 1, page.evaluate_script("window.count"), tag
+    end
+    page.execute_script("window.pressed = 0")
+    put "<div data-quick-press><button type=button>One</button></div>"
+    press_in_time do
+      press [ 60, 60 ], :mouse
+      page.execute_script("window.thing.firstChild.ariaLabel = 'Two'")
+      press [ 60, 60 ], :mouse
+    end
+    assert_equal 1, pressed
+  end
+
+  test "a native submit counts once" do
+    put "<form data-turbo=false><button>Go</button></form>"
+    page.execute_script(<<~JS)
+      // Observe the native submit before the test cancels navigation.
+      window.addEventListener("submit", event => event.preventDefault())
+    JS
+    press_in_time { 2.times { press [ 60, 60 ], :mouse } }
+    assert_equal 1, pressed
+  end
+
+  test "a drag leaves no press for the next page" do
+    put "<button type=button>One</button>"
+    slide 40, 150
+    page.execute_script("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+    assert_nil page.evaluate_script("sessionStorage.getItem('rapport:pressed')")
+  end
+
+  %i[ mouse enter ].each do |start|
+    test "mixed presses judge the new button at the second press starting with #{start}" do
+      [ 20, 220 ].each do |left|
+        put "<button type=button>One</button>"
+        page.execute_script("window.pressed = 0; window.thing.focus()")
+        enter = -> { key "keyDown"; key "keyUp" }
+        press_in_time do
+          start == :mouse ? press([ 60, 60 ], :mouse) : enter.call
+          put "<button type=button>Two</button>"
+          page.execute_script("window.thing.style.left = arguments[0] + 'px'; window.thing.focus()", left)
+          start == :mouse ? enter.call : press([ left + 40, 60 ], :mouse)
+        end
+        assert_equal left == 20 ? 1 : 2, pressed
+      end
+    end
+  end
+
+  test "mixed presses follow a button that moved before the click" do
+    put "<button type=button>One</button>"
+    page.execute_script("window.thing.focus()")
+    press_in_time do
+      key "keyDown"
+      key "keyUp"
+      page.execute_script(<<~JS)
+        window.thing.style.left = "220px"
+        window.thing.ariaLabel = "Two"
+      JS
+      press [ 260, 60 ], :mouse
+      assert_equal 1, pressed
+      page.execute_script(<<~JS)
+        const next = window.thing.cloneNode(true)
+        next.style.left = "20px"
+        next.addEventListener("click", () => window.pressed++)
+        window.thing.after(next)
+      JS
+      press [ 60, 60 ], :mouse
+      assert_equal 2, pressed
+    end
+  end
+
+  test "a box that saves itself counts once and a row picker counts twice" do
+    [ "box", "label", "Space" ].each do |how|
+      [ [ true, 300, 1 ], [ true, 600, 2 ], [ false, 300, 2 ], [ true, 300, 2, true ] ].each do |save, gap, count, refused|
+        put "<form><label><input type=checkbox #{"data-saves-itself" if save}>Pick</label></form>"
+        page.execute_script(<<~JS)
+          const formElement = window.thing
+          formElement.id = "pick"
+          const box = formElement.querySelector("input")
+          window.changes = 0
+          box.focus()
+          box.addEventListener("change", () => {
+            window.changes++
+            if (box.hasAttribute("data-saves-itself")) {
+              formElement.dispatchEvent(new CustomEvent("turbo:submit-start", { bubbles: true, detail: { formSubmission: { formElement } } }))
+            }
+          })
+        JS
+        press_box = if how == "Space"
+          -> { key "keyDown", code: "Space"; key "keyUp", code: "Space" }
+        else
+          pressing(how == "box" ? "#pick input" : "#pick label", :mouse)
+        end
+        page.execute_script(<<~JS)
+          window.at = (window.at || performance.now()) + 1000
+          Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return window.at } })
+        JS
+        press_box.call
+        if refused
+          page.execute_script(<<~JS)
+            const formElement = window.thing
+            const detail = { formSubmission: { formElement }, success: false }
+            formElement.dispatchEvent(new CustomEvent("turbo:submit-end", { bubbles: true, detail }))
+          JS
+        end
+        page.execute_script("window.at += arguments[0]", gap)
+        press_box.call
+        assert_equal count, page.evaluate_script("window.changes"), [ how, save, gap ].inspect
+      end
+    end
+  end
+
   private
     def open_at(width, kind, path)
       page.driver.browser.manage.window.resize_to(*SIZES.fetch(width))
@@ -822,7 +986,10 @@ class DoublePressTest < ApplicationSystemTestCase
       a_moment_later
       page.execute_script(<<~JS)
         window.at = performance.now() + window.eventsAhead
-        for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => { window.at += 250 }, true)
+        if (!window.tickPress) {
+          window.tickPress = () => { window.at += 250 }
+          for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, window.tickPress, true)
+        }
         Object.defineProperty(Event.prototype, "timeStamp", { configurable: true, get() { return window.at } })
       JS
       yield

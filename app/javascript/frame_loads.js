@@ -26,14 +26,20 @@ export function emptyFrame(frame) {
   frame.replaceChildren()
 }
 
-document.addEventListener("turbo:before-fetch-request", ({ detail: { fetchOptions, fetchRequest } }) => {
+document.addEventListener("turbo:before-fetch-request", ({ target, detail: { fetchOptions, fetchRequest } }) => {
   const { headers, method, signal } = fetchOptions
   const frame = document.getElementById(headers["Turbo-Frame"])
   if (!frame || headers["X-Sec-Purpose"] === "prefetch") return
 
   endLoad(frame)
   emptied.delete(frame)
-  if (method !== "GET") return
+  if (method !== "GET") {
+    // A Cancel requested while saving may still be carrying the old value.
+    target.addEventListener("turbo:submit-end", ({ detail }) => {
+      if (detail.success) endLoad(frame)
+    }, { once: true })
+    return
+  }
 
   const load = new AbortController()
   signal.addEventListener("abort", () => load.abort(signal.reason), { once: true })
@@ -47,4 +53,9 @@ document.addEventListener("turbo:before-fetch-request", ({ detail: { fetchOption
 document.addEventListener("turbo:before-frame-render", ({ target, detail }) => {
   const { render } = detail
   detail.render = (frame, answer) => { if (!emptied.has(target)) render(frame, answer) }
+})
+
+// Several answers can already be waiting on the same draw when the preview closes.
+document.addEventListener("turbo:frame-load", ({ target }) => {
+  if (emptied.has(target)) target.replaceChildren()
 })

@@ -117,6 +117,83 @@ class FrameLoadsTest < ApplicationSystemTestCase
     assert_no_selector "#{field} form", wait: 0
   end
 
+  test "a closed preview stays empty through three answers" do
+    third = MessageTemplate.create!(name: "Thank you", kind: "message", body: "Thanks!")
+    visit contact_path(@contact)
+    page.execute_script(<<~JS, find(preview, visible: :all))
+      arguments[0].addEventListener("turbo:frame-load", () => document.body.dataset.preview = "drawn", { once: true })
+    JS
+    choose_template third.name
+    assert_selector "body[data-preview=drawn]"
+    assert_selector "#{preview} strong", text: third.name
+    page.execute_script(<<~JS, find(preview), template_path(:follow_up))
+      const [ frame, followUp ] = arguments
+      let answers = 0
+      frame.addEventListener("turbo:before-fetch-response", () => document.body.dataset.answers = ++answers)
+      // Both answers wait on the first drawing. Wait for the one Turbo actually puts in the frame.
+      frame.addEventListener("turbo:frame-render", ({ detail }) => {
+        if (detail.fetchResponse.location.pathname === followUp) {
+          frame.addEventListener("turbo:frame-load", () => document.body.dataset.followUp = "drawn", { once: true })
+        }
+      })
+    JS
+    hold_drawing_of(preview, first: -> { choose_template "Introduction email" }) do
+      choose_template "Follow-up check-in"
+      assert_selector "body[data-answers='2']"
+      choose_template third.name
+      assert_selector "body[data-answers='3']"
+      find("#{preview} [aria-label='Close template']").click
+    end
+    assert_selector "body[data-follow-up=drawn]"
+    assert_no_selector "#{preview} .template-preview", visible: :all, wait: 0
+  end
+
+  test "the saved field stands when Cancel answers last" do
+    visit contact_path(@contact)
+    field = "#" + find("a[aria-label='Edit Title']").find(:xpath, "ancestor::turbo-frame")[:id]
+    page.execute_script(<<~JS, find(field))
+      arguments[0].addEventListener("turbo:frame-load", () => document.body.dataset.edit = "drawn", { once: true })
+    JS
+    find("a[aria-label='Edit Title']").click
+    assert_selector "body[data-edit=drawn]"
+    within(field) { fill_in "Title", with: "Director" }
+    page.execute_script(<<~JS, find(field))
+      const [ frame ] = arguments
+      const send = window.fetch
+      window.fetch = async (input, options) => {
+        if (options.method !== "GET") {
+          document.body.dataset.save = "waiting"
+          await new Promise(resolve => window.save = resolve)
+          return send(input, options)
+        }
+        const answer = await send(input, options)
+        window.oldTitle = (await answer.clone().text()).includes("Operations Manager")
+        document.body.dataset.cancel = "waiting"
+        await new Promise(resolve => window.cancelLoad = resolve)
+        if (options.signal.aborted) document.body.dataset.cancel = "aborted"
+        options.signal.throwIfAborted()
+        return answer
+      }
+      frame.addEventListener("turbo:frame-load", () => document.body.dataset.saved = "drawn", { once: true })
+    JS
+    within(field) { click_button "Save" }
+    assert_selector "body[data-save=waiting]"
+    a_moment_later
+    within(field) { click_link "Cancel" }
+    assert_selector "body[data-cancel=waiting]"
+    assert page.evaluate_script("window.oldTitle")
+    page.execute_script("window.save()")
+    assert_selector "body[data-saved=drawn]"
+    assert_selector "#{field} a", text: "Director"
+    page.execute_script(<<~JS, find(field))
+      const [ frame ] = arguments
+      frame.addEventListener("turbo:frame-load", () => document.body.dataset.cancel = "drawn", { once: true })
+      window.cancelLoad()
+    JS
+    assert_selector "body:is([data-cancel=drawn], [data-cancel=aborted])"
+    assert_equal "Director", find("#{field} a").text
+  end
+
   private
     def preview = "#template_preview_contact_#{@contact.id}"
     def template_path(name) = contact_message_template_path(@contact, message_templates(name))
