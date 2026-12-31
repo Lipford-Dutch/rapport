@@ -30,8 +30,19 @@ env:
 jobs:
   preflight:
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Run by hand there is no tag, so it checks the one this version would have:
+      # that shows before a release that the check itself works here.
+      - name: The tag must be the version inside
+        run: |
+          TAG="${RELEASE_TAG:-v$(ruby -r ./lib/rapport/version -e 'print Rapport::VERSION')}"
+          export TAG
+          ruby scripts/publish-release.rb --check-tag
       - name: Require signing credentials before publishing any installer
         shell: bash
         env:
@@ -44,10 +55,6 @@ jobs:
                 secrets.AZURE_TENANT_ID != '' }}
         run: |
           if [[ -z "$RELEASE_TAG" ]]; then exit 0; fi
-          if [[ ! "$RELEASE_TAG" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]*$ ]]; then
-            echo "::error::Invalid release tag."
-            exit 1
-          fi
           if [[ "$APPLE_READY" != true || "$AZURE_READY" != true ]]; then
             echo "::error::Releases require both Apple signing and notarization credentials and Azure signing credentials."
             exit 1
