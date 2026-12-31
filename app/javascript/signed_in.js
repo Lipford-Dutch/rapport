@@ -6,20 +6,33 @@ import { Turbo } from "@hotwired/turbo-rails"
 // is for (authentication.rb): that person, another one, or "nobody".
 
 // The tabs of a browser share who is signed in: the id of the person, or "nobody"
-// after Sign out, and nothing else.
+// after Sign out, and nothing else. A tab that could not write it leaves a cookie
+// that says so, and names nobody, as signing in needs cookies anyway: from then on,
+// until the browser's session ends, no tab believes the shared value.
 const SHARED = "rapport:signed-in"
+const UNSHARED = "rapport_unshared=1"
+const NEUTRAL = "rapport" // the title of a hidden page, as in _signed_in_script
 const LIMIT = 5000 // ms the server has to say whether a page may be shown again
 const root = document.documentElement
 let asking = false
+let held = false // whether a page of Turbo's waits for the server's word
+let visits = 0
+let latest = null // the address of the last visit
+let inSight = null // the title when it began
 
 const meta = (name) => document.head.querySelector(`meta[name="${name}"]`)
 const person = () => meta("signed-in-as")?.content
 
 function tell(whom) {
-  try { window.localStorage.setItem(SHARED, whom) } catch {}
+  try { window.localStorage.setItem(SHARED, whom) } catch {
+    document.cookie = `${UNSHARED}; path=/; samesite=lax${window.location.protocol === "https:" ? "; secure" : ""}`
+    try { window.localStorage.removeItem(SHARED) } catch {} // The other tabs hear of that.
+  }
 }
 
+// Null when nobody can say.
 function heard() {
+  if (document.cookie.split("; ").includes(UNSHARED)) return null
   try { return window.localStorage.getItem(SHARED) } catch { return null }
 }
 
@@ -56,21 +69,54 @@ document.addEventListener("turbo:before-fetch-response", (event) => {
 // On Back and Forward Turbo draws a page it kept without a request. So that page
 // waits here for the server's word, each time. It is a copy made in this document;
 // a page just fetched comes in one of its own, and has the server's word already.
+//
+// Turbo draws nothing else while a page waits. So the page is drawn on a "yes", if
+// it is still the one wanted; in every other case this document is left, by loading
+// a page in full: at once, or from the note if nobody can say. Turbo has set the
+// waiting page's title already, which may be a customer's name, so it waits too.
+document.addEventListener("turbo:visit", ({ detail }) => {
+  visits += 1
+  latest = detail.url
+  inSight = document.title
+})
 document.addEventListener("turbo:before-render", async (event) => {
   if (!person() || event.detail.newBody.ownerDocument !== document) return
 
   event.preventDefault()
-  if (await stillSignedIn()) event.detail.resume()
+  held = true
+  const visit = visits
+  const { title } = document
+  document.title = root.classList.contains("put-away") ? NEUTRAL : inSight
+  if (!await stillSignedIn()) return
+  if (visits !== visit) return leave()
+  held = false
+  document.title = title
+  event.detail.resume()
 })
 
+// A page drawn while the page was hidden is hidden too, and took the note away.
+document.addEventListener("turbo:render", () => {
+  if (!root.classList.contains("put-away")) return
+
+  root.dataset.title = document.title
+  document.title = NEUTRAL
+  showAgain()
+})
+
+// Loads the page last asked for, or the one whose address the browser shows.
+function leave() {
+  if (held && latest !== window.location.href) window.location.assign(latest)
+  else window.location.reload()
+}
+
 // Sign out takes the browser's other tabs to the sign-in page. A tab that hears of
-// another person hides its page there and then, in the background, so that it is
-// not seen when somebody comes back to the tab.
+// another person, or that the value is gone, hides its page there and then, in the
+// background, so that it is not seen when somebody comes back to the tab.
 document.addEventListener("turbo:submit-end", ({ target, detail: { success } }) => {
   if (success && target.matches("[data-signs-out]")) tell("nobody")
 })
 window.addEventListener("storage", ({ key, newValue }) => {
-  if (key !== SHARED || !newValue || !person() || newValue === person()) return
+  if (![ SHARED, null ].includes(key) || !person() || newValue === person()) return // Null: all is gone.
   if (newValue === "nobody") return window.location.replace(meta("signed-in-as").dataset.signIn)
   window.putAway()
   cameBack()
@@ -104,6 +150,10 @@ async function showAgain() {
   if (!yes) return false
 
   tell(person())
+  if (held) { // What is hidden here is not the page of this address.
+    leave()
+    return false
+  }
   document.querySelector(".put-away-note")?.remove()
   document.title = root.dataset.title
   delete root.dataset.title
@@ -152,11 +202,12 @@ async function renewToken() {
 }
 
 // Whoever comes back to a tab asks too: the session may have ended meanwhile.
-// Without an answer the page stays, as it was in sight all along. But if the tabs
-// know of another person, it is hidden first, also when this tab was not told.
+// Without an answer the page stays, as it was in sight all along. But it is hidden
+// first unless the tabs' shared value names its person: not if it names another one,
+// is missing, or cannot be read.
 async function cameBack() {
   if (document.hidden || asking || !person()) return
-  if (![ person(), null ].includes(heard())) window.putAway()
+  if (heard() !== person()) window.putAway()
   if (root.classList.contains("put-away")) {
     if (await showAgain()) renewToken()
     return
@@ -183,7 +234,7 @@ function saySignedOut() {
 function sayUnknown() {
   if (document.querySelector(".put-away-note")) return
   const button = Object.assign(document.createElement("button"), { type: "button", className: "button button--primary", textContent: "Load the page again" })
-  button.addEventListener("click", () => window.location.reload())
+  button.addEventListener("click", leave)
   say("put-away-note", "Could not check that you are still signed in. The page is hidden until that is known.", button)
 }
 

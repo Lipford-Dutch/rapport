@@ -7,6 +7,7 @@ class SignedOutPagesTest < ApplicationSystemTestCase
   UNKNOWN = "Could not check that you are still signed in. The page is hidden until that is known."
   PRIVATE = "Jordan Ellis"
   TYPED = "Typed by the owner"
+  NO_STORE = 'Object.defineProperty(window, "localStorage", { get() { throw new DOMException("", "SecurityError") } })'
 
   setup do
     @owner = users(:owner)
@@ -98,6 +99,106 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     assert_no_selector "h1"
     click_button "Load the page again"
     assert_selector "h1", text: PRIVATE
+  end
+
+  # Turbo draws nothing while a kept page waits, so each way out must let go of it.
+  { "coming back to the tab" => :come_back, "the button" => :load_again }.each do |how, way|
+    test "Back that got no answer leads to its page once there is one, by #{how}" do
+      sign_in @owner
+      load_in_full contact_path(@contact)
+      follow "Companies"
+      answer_the_check_with "Promise.reject(new TypeError())"
+      watch_addresses
+      page.go_back
+      assert_text UNKNOWN
+      page.execute_script("window.fetch = window.sent")
+      send way
+      assert_selector "h1", text: PRIVATE
+      assert_current_path contact_path(@contact)
+      assert_no_selector ".put-away-note"
+      assert_no_selector "html[aria-busy], html.put-away"
+      assert_equal 0, page.evaluate_script("Number(sessionStorage.astray || 0)")
+      follow "Tasks"
+      assert_current_path tasks_path
+    end
+  end
+
+  { "Back" => [ "window.history.back()", :contact ], "Forward" => [ "window.history.forward()", :tasks ],
+    "a link" => [ "document.querySelector('.sidebar a[href=\"/deals\"]').click()", :deals ] }.each do |what, (press, wanted)|
+    test "#{what} while a kept page waits leads where it says" do
+      sign_in @owner
+      load_in_full contact_path(@contact)
+      follow "Companies"
+      follow "Tasks"
+      watch_addresses
+      answer_the_check_with "new Promise((done) => setTimeout(done, 600)).then(() => send(input, options))"
+      page.go_back
+      assert_selector "body[data-checked]"
+      page.execute_script(press)
+      assert_current_path({ contact: contact_path(@contact), tasks: tasks_path, deals: deals_path }[wanted])
+      assert_selector "h1", text: { contact: PRIVATE, tasks: "Tasks", deals: "Deals" }[wanted]
+      assert_no_selector "html[aria-busy], html.put-away"
+      assert_equal 0, page.evaluate_script("Number(sessionStorage.astray || 0)")
+      follow "Contacts"
+      assert_current_path contacts_path
+    end
+  end
+
+  test "a page drawn while nobody can say who is signed in is hidden behind the note too" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    answer_the_check_with "Promise.reject(new TypeError())"
+    page.execute_script(<<~JS)
+      const next = window.fetch
+      window.fetch = async (input, options) => {
+        if (String(input.url || input).endsWith("/tasks")) await new Promise((done) => setTimeout(done, 600))
+        return next(input, options)
+      }
+      document.addEventListener("turbo:render", () => document.documentElement.dataset.drawn = true)
+      document.querySelector('.sidebar a[href="/tasks"]').click()
+      window.dispatchEvent(new StorageEvent("storage", { key: "rapport:signed-in", newValue: null }))
+    JS
+    assert_text UNKNOWN
+    assert_selector "html[data-drawn]"
+    assert_text UNKNOWN
+    assert_equal "rapport", page.title
+    assert_no_selector "h1"
+    page.execute_script("window.fetch = window.sent")
+    come_back
+    assert_selector "h1", text: "Tasks"
+    assert_match "Tasks", page.title
+    assert_current_path tasks_path
+  end
+
+  { "a yes" => true, "no answer" => false }.each do |what, yes|
+    test "a kept page's title waits with it for #{what}" do
+      sign_in @owner
+      load_in_full contact_path(@contact)
+      kept = page.title
+      follow "Companies"
+      in_sight = page.title
+      answer = "new Promise((done) => setTimeout(done, 600)).then(() => #{yes ? "send(input, options)" : "{ throw new TypeError() }"})"
+      answer_the_check_with "(sessionStorage.title = document.title, #{answer})"
+      page.go_back
+      assert_selector "body[data-checked]"
+      assert_equal in_sight, page.evaluate_script("sessionStorage.title")
+      yes ? assert_selector("h1", text: PRIVATE) : assert_text(UNKNOWN)
+      assert_equal yes ? kept : "rapport", page.title
+    end
+  end
+
+  test "the note leads on to the link pressed while a kept page waited" do
+    sign_in @owner
+    load_in_full contact_path(@contact)
+    follow "Companies"
+    answer_the_check_with "new Promise((_, refuse) => setTimeout(() => refuse(new TypeError()), 600))"
+    page.go_back
+    assert_selector "body[data-checked]"
+    page.execute_script("document.querySelector('.sidebar a[href=\"/deals\"]').click()")
+    assert_text UNKNOWN
+    click_button "Load the page again"
+    assert_selector "h1", text: "Deals"
+    assert_current_path deals_path
   end
 
   test "Back shows the page again at once to the person still signed in" do
@@ -214,6 +315,31 @@ class SignedOutPagesTest < ApplicationSystemTestCase
       assert_field "activity[body]", with: "" unless way == :press_sign_out
       assert_equal 0, page.evaluate_script("Number(sessionStorage.drafts || 0)")
     end
+  end
+
+  # The tabs share who is signed in, unless the browser's store refuses.
+  { "the store is full" => :fill_the_store, "the store takes nothing" => :stop_the_store, "the other tab may not use the store" => :refuse_the_store,
+    "the shared value is gone" => :lose_the_value, "this tab may not read the store" => :refuse_to_read }.each do |what, way|
+    test "a tab come back to after another person signed in never shows what was typed there when #{what}" do
+      on_every_page 'window.addEventListener("storage", (event) => event.stopImmediatePropagation())' if way == :lose_the_value
+      watch_drafts
+      draft_in_a_tab_left_for_another(hides: %i[ fill_the_store stop_the_store ].include?(way), before: -> { send way if way == :refuse_to_read }) do
+        send way unless way == :refuse_to_read
+        sign_in_another
+        page.execute_script("localStorage.removeItem('rapport:signed-in')") if way == :lose_the_value
+      end
+      assert_selector "h1", text: PRIVATE
+      assert_no_selector "html.put-away"
+      assert_field "activity[body]", with: ""
+      assert_equal 0, page.evaluate_script("Number(sessionStorage.drafts || 0)")
+    end
+  end
+
+  test "a tab whose shared value goes is hidden there and then, and comes back with what was typed" do
+    watch_drafts
+    draft_in_a_tab_left_for_another(hides: true) { visit companies_path; page.execute_script("localStorage.clear()") }
+    assert_no_selector "html.put-away"
+    assert_field "activity[body]", with: TYPED
   end
 
   test "a tab come back to by the same person stays in sight and asks once" do
@@ -428,7 +554,7 @@ class SignedOutPagesTest < ApplicationSystemTestCase
     end
 
     # The owner types, another tab is used, and the first one is come back to.
-    def draft_in_a_tab_left_for_another(hides: false)
+    def draft_in_a_tab_left_for_another(hides: false, before: nil)
       sign_in @owner
       load_in_full contact_path(@contact)
       find("[name='activity[body]']").set(TYPED)
@@ -442,6 +568,7 @@ class SignedOutPagesTest < ApplicationSystemTestCase
           return send(input, options).finally(() => document.body.dataset.answered = true)
         }
       JS
+      before&.call
       out_of_sight true
       other = open_new_window
       within_window(other) { yield }
@@ -458,6 +585,52 @@ class SignedOutPagesTest < ApplicationSystemTestCase
         if (!window.away) sessionStorage.watching = 1
         document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
         if (!window.away) window.dispatchEvent(new Event("focus"))
+      JS
+    end
+
+    # Full to the last byte, and the value a longer one than there is room for.
+    def fill_the_store
+      visit new_session_path
+      page.execute_script(<<~JS)
+        localStorage.setItem("rapport:signed-in", "")
+        let more = "x".repeat(4 * 1024 * 1024), all = ""
+        while (more) {
+          try { localStorage.setItem("full", all + more); all += more } catch { more = more.slice(0, more.length / 2) }
+        }
+      JS
+      @undo << -> { visit new_session_path; page.execute_script("localStorage.clear()") }
+    end
+
+    # What was written before stays there.
+    def stop_the_store
+      browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: 'Storage.prototype.setItem = () => { throw new DOMException("", "QuotaExceededError") }')
+      visit new_session_path
+    end
+
+    def refuse_the_store
+      browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: NO_STORE) # In this tab only, which is closed.
+      visit new_session_path
+    end
+
+    def refuse_to_read = page.execute_script(NO_STORE)
+
+    def lose_the_value = nil
+
+    def load_again = click_button("Load the page again")
+
+    # Counts how often Turbo draws the companies under a contact's address, say, and
+    # the frames that show them there once nothing is being waited for.
+    def watch_addresses
+      page.execute_script(<<~JS)
+        { const draw = window.requestAnimationFrame.bind(window)
+          const count = () => {
+            const h1 = document.querySelector("h1")
+            const right = { Companies: "/companies", Tasks: "/tasks", Deals: "/deals", #{PRIVATE.to_json}: #{contact_path(@contact).to_json} }[h1?.textContent.trim()]
+            if (right && right !== location.pathname && getComputedStyle(h1).visibility === "visible") sessionStorage.astray = Number(sessionStorage.astray || 0) + 1
+          }
+          const look = () => { if (!document.documentElement.ariaBusy) count(); draw(look) }
+          document.addEventListener("turbo:render", count)
+          look() }
       JS
     end
 
@@ -513,7 +686,7 @@ class SignedOutPagesTest < ApplicationSystemTestCase
 
     def answer_the_check_with(answer)
       page.execute_script(<<~JS)
-        const send = window.fetch
+        const send = window.sent = window.fetch
         window.fetch = (input, options) => {
           if (!String(input.url || input).includes("/session/check")) return send(input, options)
           document.body.dataset.checked = true
