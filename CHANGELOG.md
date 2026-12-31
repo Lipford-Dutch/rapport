@@ -5,7 +5,12 @@
 A quick second press at the same spot, as in a double click or a double tap,
 now does something only if the same button, link or field is still there. If the
 page has changed under it by then, the second press is ignored. Half a second
-later the spot can be pressed as usual (#264).
+later the spot can be pressed as usual (#264). The same goes for Enter pressed
+twice or held down: it no longer also presses what has just got the focus.
+A double click on a button on a slow page no longer does it twice (#264).
+
+**Next** and **Previous** under a list still turn a page at each quick press, as
+long as the button stays in the same place.
 
 ## 0.5.3 (2026-12-30)
 
