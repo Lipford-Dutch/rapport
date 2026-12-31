@@ -152,6 +152,33 @@ class Window:
         self.wait(f"!{OPEN}")
         self.wait("!document.documentElement.classList.contains('just-answered')")
 
+    def press(self, spot, later):
+        """A press as a pointer makes it, so many milliseconds after the last: did the page take it?
+
+        A script's click goes through anything, so it is made only if the press may begin.
+        """
+        return self.js(
+            f"(() => {{ const [x, y] = {json.dumps(spot)}; const at = window.pressedAt = (window.pressedAt || performance.now()) + {later}; "
+            "Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at }); "
+            "const under = document.elementFromPoint(x, y); "
+            "const began = under.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, "
+            "isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })); "
+            "if (began) under.click(); return began })()"
+        )
+
+    def acts_once(self, selector):
+        """Presses twice at one spot: does the second press leave alone what lies there by then?"""
+        spot = self.js(
+            f"(() => {{ const control = window.firstPressed = document.querySelector({json.dumps(selector)}); "
+            "control.scrollIntoView({ block: 'center' }); const box = control.getBoundingClientRect(); "
+            "return [box.x + box.width / 2, box.y + box.height / 2] })()"
+        )
+        if not self.press(spot, 1000):
+            raise SystemExit(f"The first press on {selector} was not taken")
+        self.wait("!document.documentElement.ariaBusy && !document.querySelector('form[aria-busy]') && "
+                  f"!window.firstPressed.contains(document.elementFromPoint(...{json.dumps(spot)}))")
+        return not self.press(spot, 250)
+
     def menu_fits(self, button):
         """Opens a menu: is it as tall as what is in it, and is its button in sight?"""
         self.click(button)
@@ -236,6 +263,7 @@ def main():
             contact = Contact.create!(first_name: "Ada", last_name: "Example")
             stage = Pipeline.current.stages.first
             Deal.create!(name: "First deal", contact: contact, owner: sam, pipeline: stage.pipeline, stage: stage)
+            3.times {{ |n| Task.create!(title: "Task #{{n + 1}}", owner: User.first, due_on: Date.current) }}
             contact.files.attach(io: StringIO.new("a file"), filename: "quote.txt", content_type: "text/plain")
             puts "ready"
         """)
@@ -250,6 +278,14 @@ def main():
         check("a card's menu sits beside its button", window.menu_fits("[aria-label='Move First deal']"))
         window.visit("/users")
         check("Reset password sits beside its button", window.menu_fits("[aria-label='Reset password for Sam']"))
+
+        window.visit("/today")
+        check("a double click on Done acts once", window.acts_once(".tasks li:nth-child(2) .task__check"))
+        check("and Done is counted once", runner("puts Task.done.count") == "1")
+        window.visit("/deals")
+        check("a double click on a deal acts once", window.acts_once("tr[data-row-link-url]"))
+        window.visit("/pipelines")
+        check("a double click on Move down acts once", window.acts_once("[aria-label^='Move'][aria-label$='down']"))
 
         window.visit("/companies")
         window.click("tbody input[type=checkbox]")

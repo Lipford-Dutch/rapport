@@ -41,11 +41,13 @@ class AttachmentsTest < ApplicationSystemTestCase
     assert_text "Photo updated."
     assert_selector ".page-heading img.avatar__image"
 
+    a_moment_later
     find(".avatar-uploader summary").click
     attach_file "Upload photo", file_fixture("logo.svg"), make_visible: true
     assert_text "Photo must be a PNG, JPG, or WebP image"
     assert_selector ".page-heading img.avatar__image"
 
+    a_moment_later
     find(".avatar-uploader summary").click
     say_yes("Remove this photo? The image is deleted for good; only a backup can bring it back.") { click_button "Remove photo" }
     assert_text "Photo removed."

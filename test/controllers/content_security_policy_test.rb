@@ -35,7 +35,12 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
   end
 
   test "no view has an inline script of its own, which a Turbo visit would not run" do
-    views = Rails.root.glob("app/views/**/*.erb").reject { |path| path.basename.to_s == "_theme_script.html.erb" }
+    # In the head of every page, so a visit never brings in a new one.
+    everywhere = %w[ theme_script press_script ]
+    views = Rails.root.glob("app/views/**/*.erb").reject { |path| everywhere.include?(path.basename(".html.erb").to_s.delete_prefix("_")) }
+    Rails.root.glob("app/views/layouts/{application,auth}.html.erb").each do |layout|
+      everywhere.each { |script| assert_includes layout.read, %(render "shared/#{script}"), layout.basename.to_s }
+    end
     offenders = views.select { |path| path.read.match?(/javascript_tag|<script/) }
     assert_empty offenders.map { |path| path.relative_path_from(Rails.root).to_s }
   end

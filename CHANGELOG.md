@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+A quick second press at the same spot, as in a double click or a double tap,
+now does something only if the same button, link or field is still there. If the
+page has changed under it by then, the second press is ignored. Half a second
+later the spot can be pressed as usual (#264).
+
 On a phone, the record types on the import page are tall enough to tap without
 hitting the one beside it.
 

@@ -79,6 +79,7 @@ class AutoDealerPackSystemTest < ApplicationSystemTestCase
     assert_text "Long pipeline still has 1 open deal"
 
     deals(:long_deal).win!(by: users(:owner))
+    a_moment_later
     within("#pipeline_2") { click_button "Archive" }
     assert_text "Archived Long pipeline."
     visit deal_board_path

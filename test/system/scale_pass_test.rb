@@ -66,6 +66,7 @@ class ScalePassTest < ApplicationSystemTestCase
     within ".inline-edit" do
       # Autofocus opens the list. Clearing before that would leave it over Save.
       assert_selector ".combobox__option"
+      a_moment_later
       find(".combobox__clear").click
       click_button "Save"
     end

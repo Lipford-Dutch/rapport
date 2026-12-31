@@ -36,6 +36,7 @@ class ActivitiesAndTasksTest < ApplicationSystemTestCase
       "the task does not show as done; the page is #{page.current_path}, done in the database: #{task.reload.done?}"
     assert task.reload.done?
 
+    a_moment_later
     find("##{ActionView::RecordIdentifier.dom_id(task)} .task__check").click
     assert_no_selector "##{ActionView::RecordIdentifier.dom_id(task)}.task--done"
     assert_not task.reload.done?
