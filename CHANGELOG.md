@@ -12,6 +12,9 @@ A double click on a button on a slow page no longer does it twice (#264).
 **Next** and **Previous** under a list still turn a page at each quick press, as
 long as the button stays in the same place.
 
+On a phone, the record types on the import page are tall enough to tap without
+hitting the one beside it.
+
 ## 0.5.3 (2026-12-30)
 
 Updating: no steps beyond the usual update. Nobody is signed out. Update every
