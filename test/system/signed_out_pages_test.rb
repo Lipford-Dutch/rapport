@@ -721,6 +721,8 @@ class SignedOutPagesTest < ApplicationSystemTestCase
 
     # Looks before each repaint whether the text can be read, and counts the pages
     # gone to: loaded in full, or by Turbo.
+    # Slowing requestAnimationFrame delays these observations too. Native frames
+    # still run, so a clean count cannot rule out a flash between callbacks.
     def watch_for(text)
       on_every_page watching(text)
     end

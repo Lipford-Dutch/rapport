@@ -43,6 +43,7 @@ class Window:
     """The app, and the page in its window."""
 
     def __init__(self, exe, env):
+        self.worst = None
         self.began = time.monotonic()
         self.app = subprocess.Popen([exe], env=env, text=True, encoding="utf-8",
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -84,18 +85,27 @@ class Window:
 
     def quit(self):
         """Quits the app, which stops its server. Says so if it would not."""
-        wrong = sys.exc_info()[1]  # What the test is already failing with.
+        if self.app.stdin.closed:
+            return  # The first quit failed and main's finally called us again.
+        wrong = sys.exc_info()[1]  # Keep the first failure if the app also failed.
+        forced = False
         try:
             self.app.stdin.close()
         except OSError:
             pass  # It has closed already.
         try:
-            self.app.wait(timeout=30)
+            code = self.app.wait(timeout=30)
         except subprocess.TimeoutExpired:
+            forced = True
             self.app.kill()
+            code = self.app.wait()
+        print(f"Desktop app exit code {code}", flush=True)
+        if forced or code != 0:
+            why = "The app did not quit" if forced else "The app failed on quit"
+            message = f"{why} (exit code {code})"
             if not wrong:
-                raise SystemExit("The app did not quit") from None
-            print("The app did not quit either", flush=True)
+                raise SystemExit(message)
+            print(message, flush=True)
 
     def wait(self, expression, seconds=30):
         return wait_for(expression, lambda: self.js(expression), seconds)
@@ -117,24 +127,24 @@ class Window:
             time.sleep(0.1)
         raise SystemExit(f"Waited {seconds} s for the workspace to open")
 
-    def visit(self, path):
-        """Opens a page, after a made-up press at the worst moment for it.
-
-        That is just after the time the press would say if a page's first said now
-        and not EARLIER: for half a second from then the next page would ignore the
-        test's own presses, as it did in the release of 0.5.4.
+    def visit(self, path, *, after_press=False):
+        """Aim the next page at the half second after the previous page's last
+        press, as if the first press there had started at now instead of EARLIER.
         """
-        worst = self.js(f"window.pressedAt === undefined ? null : Date.now() - performance.now() + window.pressedAt + {EARLIER}")
-        if worst:
-            time.sleep(max(0, worst / 1000 + 0.02 - time.time()))
+        self.path = path
+        self.worst = None
+        if after_press:
+            self.worst = self.js(
+                f"window.pressedAt === undefined ? null : Date.now() - performance.now() + window.pressedAt + {EARLIER}"
+            )
+            if self.worst is None:
+                # The driver gives null after five seconds. Opening again would lose the aim.
+                note(f"No time from the previous page for {path}")
+            else:
+                time.sleep(max(0, self.worst / 1000 + 0.02 - time.time()))
         self.js("window.left = true")
         self.js(f"void (location.href = {json.dumps(path)})")
         self.wait("!window.left && document.readyState === 'complete' && !!window.Turbo")
-        if worst:
-            late = self.js("Date.now()") - worst
-            print(f"{path} opened {late:.0f} ms into the worst half second", flush=True)
-            if late >= 500:
-                note(f"{path} opened too late to try a press in the worst half second")
 
     def sign_in(self):
         self.visit("/session/new")
@@ -147,6 +157,7 @@ class Window:
         """Goes back so many times: is the sign-in page all that can be read each time?"""
         for _ in range(times):
             self.js("void history.back()")
+            # Sample the text the window returns. A flash between samples can go unseen.
             until, page = time.monotonic() + 2, None
             while time.monotonic() < until or not page:
                 page = self.js("[location.pathname, document.body.innerText]") or page
@@ -190,26 +201,50 @@ class Window:
         self.wait("!document.documentElement.classList.contains('just-answered')")
 
     def press_time(self, later):
-        """The time a made-up press says it was made, so many milliseconds after the last.
-
-        A page's first is EARLIER, so that none is ahead of the clock: the next page
-        is told when the last press was (double_press.js), and ignores presses for
-        half a second from then.
-        """
+        # Starting at now puts the first press 1,000 ms ahead. Even the longest sequence
+        # here (1,000 + 250 + 1,000) now ends at least 7,750 ms behind the clock.
         return f"(window.pressedAt = (window.pressedAt ?? performance.now() - {EARLIER}) + {later})"
+
+    def timed_press(self, later, action):
+        # Measure in the same script as the press. Finding the control after
+        # the page opens can itself take us past the half second.
+        result = self.js(
+            f"(() => {{ const at = {self.press_time(later)}; const ahead = at - performance.now(); "
+            "if (ahead > 0) return [ahead]; "
+            "Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at }); "
+            f"const now = Date.now(); {action} return [ahead, now, began] }})()"
+        )
+        if result is None:
+            raise SystemExit(f"No answer to the press on {self.path}")
+        if result[0] > 0:
+            raise SystemExit(f"Press on {self.path} is {result[0]:.0f} ms ahead of the clock")
+        _, now, began = result
+        if self.worst is not None:
+            if now is None:
+                note(f"No time for the first press on {self.path}")
+            else:
+                late = now - self.worst
+                print(f"{self.path} first press {late:.0f} ms into the worst half second", flush=True)
+                if not 0 <= late < 500:
+                    message = f"{self.path} first press missed the worst half second"
+                    if self.path == "/pipelines":
+                        raise SystemExit(message)
+                    note(message)
+            self.worst = None
+        return began
 
     def press(self, spot, later):
         """A press as a pointer makes it, so many milliseconds after the last: did the page take it?
 
         A script's click goes through anything, so it is made only if the press may begin.
         """
-        return self.js(
-            f"(() => {{ const [x, y] = {json.dumps(spot)}; const at = {self.press_time(later)}; "
-            "Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at }); "
+        return self.timed_press(
+            later,
+            f"const [x, y] = {json.dumps(spot)}; "
             "const under = document.elementFromPoint(x, y); "
             "const began = under.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, "
             "isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })); "
-            "if (began) under.click(); return began })()"
+            "if (began) under.click();"
         )
 
     def acts_once(self, selector):
@@ -227,13 +262,12 @@ class Window:
 
     def press_enter(self, later):
         """Enter on what has the focus, so many milliseconds after the last: did the page take it?"""
-        return self.js(
-            f"(() => {{ const at = {self.press_time(later)}; "
-            "Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at }); "
+        return self.timed_press(
+            later,
             "const control = document.activeElement; const key = { key: 'Enter', bubbles: true, cancelable: true }; "
             "const began = control.dispatchEvent(new KeyboardEvent('keydown', key)); "
             "if (began) control.matches('a, button') ? control.click() : control.form?.requestSubmit(); "
-            "control.dispatchEvent(new KeyboardEvent('keyup', key)); return began })()"
+            "control.dispatchEvent(new KeyboardEvent('keyup', key));"
         )
 
     def enter_acts_once(self, selector):
@@ -343,14 +377,14 @@ def main():
 
         window.visit("/today")
         check("a double click on Done acts once", window.acts_once(".tasks li:nth-child(2) .task__check"))
-        window.visit("/deals")
+        window.visit("/deals", after_press=True)
         check("a double click on a deal acts once", window.acts_once("tr[data-row-link-url]"))
-        window.visit("/pipelines")
+        window.visit("/pipelines", after_press=True)
         check("a double click on Move down acts once", window.acts_once("[aria-label^='Move'][aria-label$='down']"))
 
-        window.visit("/deals/1")
+        window.visit("/deals/1", after_press=True)
         check("Enter pressed twice acts once", window.enter_acts_once("[aria-label='Edit Owner']"))
-        window.visit("/tasks")
+        window.visit("/tasks", after_press=True)
         check("and on a link to another page", window.enter_acts_once(".task__edit"))
 
         window.visit("/companies")
