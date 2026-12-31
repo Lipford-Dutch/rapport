@@ -51,6 +51,28 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
+  # They only change what is shown, so pressing them quickly may go on.
+  { "the details of a record" => [ "390", "/contacts/201", ".detail-rail__toggle", "aria-expanded" ],
+    "a menu" => [ "wide", "/contacts/201", "summary[aria-label='More actions']", "open" ]
+  }.each do |name, (width, path, selector, state)|
+    %i[ mouse touch ].each do |kind|
+      test "three quick presses open, close and open again: #{name}, #{kind}" do
+        open_at width, kind, path
+        shown = -> { page.evaluate_script(<<~JS, selector, state) }
+          (() => { const button = document.querySelector(arguments[0]); return (button.closest("details") || button).getAttribute(arguments[1]) })()
+        JS
+        before = shown.call
+        press_it = pressing(selector, kind)
+        press_in_time do
+          3.times do |n|
+            press_it.call
+            assert_equal n.odd?, shown.call == before, "after press #{n + 1}"
+          end
+        end
+      end
+    end
+  end
+
   test "Undo opens again what a double press on Done completed" do
     open_at "wide", :mouse, "/today?owner=team"
     open_tasks = Task.open.ids
@@ -147,6 +169,34 @@ class DoublePressTest < ApplicationSystemTestCase
   ensure
     page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
     page.driver.browser.execute_cdp("Network.disable")
+  end
+
+  test "an ignored Enter or Space starts the half second again on a page loaded in full" do
+    open_at "wide", :mouse, "/account"
+    %w[ Enter Space ].each do |code|
+      page.execute_script("sessionStorage.setItem('rapport:pressed', Date.now())")
+      stop_the_clock_after_a_load do
+        page.visit "/account"
+        page.document.synchronize do # confirm.js has run.
+          raise Capybara::ExpectationNotMet, "no scripts yet" unless page.evaluate_script("!!window.Turbo?.config.forms.confirm")
+        end
+        put "<button type='button'>One</button>"
+        page.execute_script("window.thing.focus()")
+        2.times do
+          key "keyDown", code: code
+          key "keyUp", code: code
+          page.execute_script("window.endTheFirstWait()")
+        end
+        assert_selector "html.just-answered"
+        assert_equal 0, pressed
+
+        page.execute_script("window.endTheHalfSecond()")
+        a_moment_later
+        key "keyDown", code: code
+        key "keyUp", code: code
+        assert_equal 1, pressed
+      end
+    end
   end
 
   test "a page loaded in full takes no press for exactly half a second after the last one" do
@@ -266,6 +316,34 @@ class DoublePressTest < ApplicationSystemTestCase
     end
   end
 
+  %i[ twice held ].each do |how|
+    test "Enter pressed #{how} in the record picker of a contact's form does not save it" do
+      visit_loaded "/contacts/201/edit"
+      record_sent
+      picker = find_field("Company")
+      picker.click
+      picker.set("Harbor")
+      assert_selector ".combobox__option", text: "Harbor"
+      until page.evaluate_script("document.querySelector('.combobox__option').matches('.combobox__option--active')")
+        page.driver.browser.action.send_keys(:arrow_down).perform
+      end
+      press_in_time do
+        key "keyDown"
+        key "keyUp" if how == :twice
+        assert_no_selector ".combobox__option"
+        2.times { key "keyDown", autoRepeat: how == :held }
+        key "keyUp"
+        a_moment_later
+      end
+      assert_empty page.evaluate_script("window.sent")
+      assert_current_path "/contacts/201/edit"
+      key "keyDown"
+      key "keyUp"
+      assert_current_path "/contacts/201"
+      assert_equal companies(:harbor), contacts(:jordan).reload.company
+    end
+  end
+
   test "a double click selects a word in a record picker" do
     visit_loaded "/tasks/new"
     find_field("About").set("Wordsworth")
@@ -377,6 +455,28 @@ class DoublePressTest < ApplicationSystemTestCase
       key "keyDown"
       key "keyUp"
       assert_equal 3, pressed
+    end
+  end
+
+  { "Enter and then Space" => %w[ Enter Space ], "Space and then Enter" => %w[ Space Enter ] }.each do |name, codes|
+    test "#{name} press only what had the focus at first" do
+      put "<button type='button'>One</button>"
+      press_in_time do
+        codes.each do |code|
+          page.execute_script("window.thing.focus()")
+          key "keyDown", code: code
+          key "keyUp", code: code
+          put "<button type='button'>One</button>"
+        end
+      end
+      assert_equal 1, pressed
+    end
+
+    test "#{name} on one button press it twice" do
+      put "<button type='button'>One</button>"
+      page.execute_script("window.thing.focus()")
+      press_in_time { codes.each { |code| key "keyDown", code: code; key "keyUp", code: code } }
+      assert_equal 2, pressed
     end
   end
 
@@ -495,6 +595,34 @@ class DoublePressTest < ApplicationSystemTestCase
       key "keyUp"
     end
     assert_equal 1, pressed
+  end
+
+  # A hand can slide on a button and still press it.
+  { "a little" => 54, "far" => 80 }.each do |how, to|
+    test "a press that slid on its button counts as the first one: #{how}" do
+      [ 40, to ].each do |again|
+        put "<button type='button'>One</button>"
+        page.execute_script("window.pressed = 0")
+        press_in_time do
+          slide 40, to
+          assert_equal 1, pressed
+          put "<button type='button'>One</button>"
+          press [ again, 60 ], :mouse
+        end
+        assert_equal 1, pressed, "pressed again at #{again}"
+      end
+    end
+
+    test "an ignored press that slid does not let the third one through: #{how}" do
+      put "<button type='button'>One</button>"
+      press_in_time do
+        press [ 40, 60 ], :mouse
+        put "<button type='button'>One</button>"
+        slide 40, to
+        press [ 40, 60 ], :mouse
+      end
+      assert_equal 1, pressed
+    end
   end
 
   test "a press just after dragging from the same spot is a press" do
@@ -715,9 +843,15 @@ class DoublePressTest < ApplicationSystemTestCase
       end
     end
 
-    def key(type, **options)
-      text = { text: "\r" } if type == "keyDown"
-      page.driver.browser.execute_cdp("Input.dispatchKeyEvent", type: type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, **text.to_h, **options)
+    # The button goes down at one place and up at another.
+    def slide(from, to)
+      page.driver.browser.action(duration: 0).move_to_location(from, 60).click_and_hold.move_to_location(to, 60).release.perform
+    end
+
+    def key(type, code: "Enter", **options)
+      sign, text, number = code == "Enter" ? [ "Enter", "\r", 13 ] : [ " ", " ", 32 ]
+      options[:text] = text if type == "keyDown"
+      page.driver.browser.execute_cdp("Input.dispatchKeyEvent", type: type, key: sign, code: code, windowsVirtualKeyCode: number, **options)
     end
 
     # Every form sent and every page asked for.

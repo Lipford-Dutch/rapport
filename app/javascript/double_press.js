@@ -23,8 +23,8 @@ const CONTROL = "a[href], button, summary, input, select, textarea, label, [role
 const MODIFIERS = ["Shift", "Control", "Alt", "Meta"]
 const BUTTONS = ["button", "submit", "reset", "image", "checkbox", "radio"]
 
-let first = null // Of a pointer: { time, x, y, things }
-let down = null // Where the pointer that is down went down: { id, x, y }
+let first = null // Of a pointer: { time, spots, things, dragged }
+let down = null // Where the pointer that is down went down, and on what: { id, x, y, control }
 let firstKey = null // { time, key, thing }
 let sent = null // The form that press has sent: { form, submitter }
 
@@ -33,8 +33,14 @@ window.addEventListener("beforeinput", () => { first = null }, true)
 
 window.addEventListener("pointerup", ({ pointerId, timeStamp, clientX, clientY, pointerType }) => {
   if (!first || pointerId !== down?.id) return
-  if (Math.hypot(clientX - down.x, clientY - down.y) > nearFor(pointerType)) first = null // Whoever drags is not double clicking.
-  else first.time = timeStamp
+  first.time = timeStamp
+  // Whoever drags is not double clicking, unless it turns out to be a click.
+  first.dragged = Math.hypot(clientX - down.x, clientY - down.y) > nearFor(pointerType)
+  if (first.dragged) first.spots.push({ x: clientX, y: clientY })
+}, true)
+// A hand that slides on a button presses it all the same.
+window.addEventListener("click", ({ target }) => {
+  if (first?.dragged && down?.control && thingAt(target).control === down.control) first.dragged = false
 }, true)
 // The browser took the press for scrolling or for a drag of its own.
 window.addEventListener("pointercancel", ({ pointerId }) => { if (pointerId === down?.id) first = null }, true)
@@ -52,7 +58,7 @@ document.addEventListener("turbo:submit-end", ({ detail }) => { if (!detail.succ
 // The time is one by the computer's clock, reckoned now: the page's own clock,
 // and so performance.timeOrigin, falls behind while the computer sleeps.
 window.addEventListener("pagehide", () => {
-  const time = Math.max(first?.things[0].control ? first.time : 0, firstKey?.thing.control ? firstKey.time : 0)
+  const time = Math.max(first?.things[0].control && !first.dragged ? first.time : 0, firstKey?.thing.control ? firstKey.time : 0)
   if (!time) return
   try { window.sessionStorage.setItem("rapport:pressed", Math.round(Date.now() - performance.now() + time)) } catch {}
 })
@@ -72,11 +78,11 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
   if (key === " " && thing.control?.matches("input, textarea") && !BUTTONS.includes(thing.control.type)) return false // Typed.
 
   // One held down since before this page was loaded has no first.
-  const again = firstKey ? firstKey.key === key && (repeat || time - firstKey.time < TIME) : repeat
+  const again = firstKey ? repeat || time - firstKey.time < TIME : repeat
   // Enter in a text field sends its form too.
   const hasSent = sent && thing.control && (sent.submitter === thing.control || sent.form === thing.control.form)
   if (again && (hasSent || !(firstKey && same(thing)(firstKey.thing)))) {
-    if (firstKey) firstKey.time = time
+    if (firstKey) Object.assign(firstKey, { time, key })
     return true
   }
   firstKey = { time, key, thing }
@@ -86,21 +92,23 @@ function isStrayKey({ key, repeat, timeStamp: time, target }) {
 
 function isStrayPointer(event) {
   firstKey = down = null
+  if (first?.dragged) first = null
   if (event.button !== 0 || !event.isPrimary) return false
 
   const { timeStamp: time, clientX: x, clientY: y } = event
   const near = nearFor(event.pointerType)
-  down = { id: event.pointerId, x, y }
   const thing = thingAt(event.target)
+  down = { id: event.pointerId, x, y, control: thing.control }
   const hasSent = sent && thing.control && sent.submitter === thing.control
-  if (first && time - first.time < TIME && Math.hypot(x - first.x, y - first.y) <= near && (hasSent || !first.things.some(same(thing)))) {
+  const there = first?.spots.some((spot) => Math.hypot(x - spot.x, y - spot.y) <= near)
+  if (there && time - first.time < TIME && (hasSent || !first.things.some(same(thing)))) {
     first.time = time // A third press is no more meant than the second.
     return true
   }
   // A press beside a button did nothing, so the next may well be on the button,
   // if that was there already.
   sent = null
-  first = { time, x, y, things: thing.control ? [ thing ] : [ thing, ...around(x, y, near) ] }
+  first = { time, spots: [ { x, y } ], things: thing.control ? [ thing ] : [ thing, ...around(x, y, near) ] }
   return false
 }
 
