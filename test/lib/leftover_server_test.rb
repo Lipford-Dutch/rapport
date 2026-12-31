@@ -13,7 +13,14 @@ class LeftoverServerTest < ActiveSupport::TestCase
   # A job worker: forked from Puma, so it inherits the lock, and slow to stop.
   RACKUP = <<~'RUBY'
     File.write(ENV["WORKER"], fork { trap(:TERM, "IGNORE"); trap(:INT, "IGNORE"); sleep })
-    run ->(_env) { [ 200, {}, [ "up" ] ] }
+    run ->(env) { sleep 3 if env["PATH_INFO"] == "/slow"; [ 200, {}, [ "up" ] ] }
+  RUBY
+  # config/puma.rb with a queue that never ends, and 1 second for it in place of 10.
+  DEAF_QUEUE = <<~RUBY
+    Puma::Plugins.register "solid_queue", Class.new(Puma::Plugin) { def start(launcher) = launcher.events.after_stopped { sleep } }
+    Puma::Plugin.class_eval { def sleep(*time) = time == [ 10 ] ? super(1) : super }
+    def self.solid_queue_mode(*) = nil
+    instance_eval File.read("config/puma.rb"), File.expand_path("config/puma.rb")
   RUBY
 
   setup do
@@ -38,6 +45,15 @@ class LeftoverServerTest < ActiveSupport::TestCase
     kill_app(app)
     wait_until("the server to stop") { !alive?(server) }
     assert_not Rapport::ServerLock.held?(@data)
+  end
+
+  test "it does not wait without end for its jobs process, and answers a request first" do
+    app, server = start_server(pipe: true, deaf_queue: true)
+    answer = Thread.new { Net::HTTP.get(URI("http://127.0.0.1:#{@port}/slow")) }
+    sleep 0.5 # The request has come in.
+    kill_app(app)
+    assert_equal "up", answer.value
+    wait_until("the server to stop") { !alive?(server) }
   end
 
   test "a server left by 0.5.0 is stopped with its workers when its app is gone" do
@@ -323,22 +339,24 @@ class LeftoverServerTest < ActiveSupport::TestCase
       spawn(*command).tap { |pid| @started << pid; Process.detach(pid) }
     end
 
-    def server_command(pipe:)
+    def server_command(pipe:, deaf_queue: false)
       @port = Addrinfo.tcp("127.0.0.1", 0).bind { |socket| socket.local_address.ip_port }
       rackup = File.join(@dir, "config.ru")
       File.write(rackup, RACKUP)
+      config = "config/puma.rb"
+      File.write(config = File.join(@dir, "puma.rb"), DEAF_QUEUE) if deaf_queue
       env = {
-        "RAPPORT_DATA" => @data, "RAPPORT_STOP_WITH_APP" => pipe ? "1" : nil, "SOLID_QUEUE_IN_PUMA" => nil,
+        "RAPPORT_DATA" => @data, "RAPPORT_STOP_WITH_APP" => pipe ? "1" : nil, "SOLID_QUEUE_IN_PUMA" => deaf_queue ? "1" : nil,
         "PIDFILE" => nil, "PORT" => nil, "LOG" => File.join(@dir, "log"),
         "PID" => File.join(@dir, "server"), "WORKER" => File.join(@dir, "worker")
       }
       [ env, [ RbConfig.ruby, "-rbundler/setup", "-e",
-        "load Gem.bin_path('puma', 'puma')", "--", "-C", "config/puma.rb", "-b", "tcp://127.0.0.1:#{@port}",
+        "load Gem.bin_path('puma', 'puma')", "--", "-C", config, "-b", "tcp://127.0.0.1:#{@port}",
         "-e", "production", rackup ] ]
     end
 
-    def start_server(pipe: false)
-      env, command = server_command(pipe: pipe)
+    def start_server(pipe: false, **options)
+      env, command = server_command(pipe: pipe, **options)
       app = start(env, RbConfig.ruby, "-e", APP, *command)
       wait_until("the server to start") { File.size?(lock) && answers? }
       @started << read_pid("server") << read_pid("worker")

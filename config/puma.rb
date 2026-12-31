@@ -35,16 +35,17 @@ port ENV.fetch("PORT", 3000)
 # app: the plugin writes tmp/restart.txt, and a signed app must not change.
 plugin :tmp_restart unless ENV["RAPPORT_STOP_WITH_APP"]
 
+# The desktop app's server ends with the app (lib/puma/plugin/stop_with_app.rb).
+# Before the queue, which it gives a time to stop.
+if ENV["RAPPORT_STOP_WITH_APP"]
+  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+  plugin :stop_with_app
+end
+
 # Windows Ruby cannot fork a supervisor. Run the queue in threads there.
 if ENV["SOLID_QUEUE_IN_PUMA"]
   plugin :solid_queue
   solid_queue_mode Process.respond_to?(:fork) ? :fork : :async
-end
-
-# The desktop app's server ends with the app (lib/puma/plugin/stop_with_app.rb).
-if ENV["RAPPORT_STOP_WITH_APP"]
-  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
-  plugin :stop_with_app
 end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
