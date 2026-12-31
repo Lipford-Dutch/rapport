@@ -45,6 +45,32 @@ class AcceptScriptTest < ActiveSupport::TestCase
     assert status.success?, output
   end
 
+  test "CI requires every browser job before accepting Linux" do
+    workflow = YAML.load_file(Rails.root.join(".github/workflows/ci.yml"))
+    jobs = workflow.fetch("jobs")
+    linux = jobs.fetch("linux")
+    assert_equal "browser", linux.fetch("needs")
+    assert_equal "always()", linux.fetch("if")
+    assert_includes linux.fetch("steps").first.fetch("run"), 'test "${{ needs.browser.result }}" = success'
+    assert_includes linux.fetch("steps").map { |step| step["run"] }, "bash scripts/accept.sh --browsers-passed"
+
+    browser = jobs.fetch("browser")
+    assert_equal false, browser.dig("strategy", "fail-fast")
+    assert_operator browser.dig("strategy", "matrix", "part").length, :>, 1
+    step = browser.fetch("steps").find { |item| item["run"] == "bin/rails test:system" }
+    assert_equal "${{ strategy.job-index }}/${{ strategy.job-total }}", step.dig("env", "RAPPORT_SYSTEM_SHARD")
+  end
+
+  test "the browser jobs divide every class exactly once regardless of test order" do
+    require_relative "../support/system_test_shard"
+    methods = Array.new(125) { |i| "test_press_#{i}" }
+    parts = 4.times.map { |i| SystemTestShard.select("DoublePressTest", methods.shuffle, "#{i}/4") }
+    assert_equal methods.sort, parts.flatten.sort
+    assert parts.all?(&:any?)
+    assert_raises(ArgumentError) { SystemTestShard.select("DoublePressTest", methods, "4/4") }
+    assert_raises(ArgumentError) { SystemTestShard.select("DoublePressTest", methods, "") }
+  end
+
   private
     # Runs a copy of the script as it stands up to its trap, and then the line.
     def run_up_to_trap_then(line)
