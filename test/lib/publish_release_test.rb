@@ -118,6 +118,50 @@ class PublishReleaseTest < ActiveSupport::TestCase
     assert_match "says nothing about #{TAG}", assert_raises(PublishRelease::Refused) { release.check_version }.message
   end
 
+  test "the same kit builds the app and checks the uploads Rapport publishes" do
+    workflow = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))
+    jobs = workflow.fetch("jobs")
+    desktop = jobs.fetch("desktop")
+    pin = Rails.root.join("desktop/src-tauri/Cargo.toml").read[/^goc-desktop = .*rev = "([0-9a-f]{40})"/, 1]
+    assert pin
+    assert_equal "Lipford-Dutch/goc-desktop-kit/.github/workflows/release-desktop.yml@#{pin}", desktop.fetch("uses")
+    assert_equal false, desktop.dig("with", "publish")
+    assert_equal "app-commit", desktop.dig("with", "server_version")
+    assert_equal true, desktop.dig("with", "macos_lifecycle_check")
+    assert_not desktop.fetch("with").key?("release_tag")
+    assert_includes desktop.fetch("needs"), "preflight"
+
+    assert_equal "github.event_name == 'push'", jobs.dig("publish", "if")
+    assert_equal "github.event_name == 'workflow_dispatch'", jobs.dig("rehearse", "if")
+    %w[publish rehearse].each do |name|
+      job = jobs.fetch(name)
+      assert_equal "desktop", job.fetch("needs")
+      download = job.fetch("steps").find { |step| step["uses"].to_s.start_with?("actions/download-artifact@") }
+      ids = %w[macos windows linux].map { |system| "${{ needs.desktop.outputs.#{system} }}" }
+      assert_equal ids, download.dig("with", "artifact-ids").split(",")
+    end
+  end
+
+  test "only the sandboxed Mac boot defers process checks to the lifecycle script" do
+    resources = "/Volumes/Rapport App/Rapport.app/Contents/Resources"
+    [
+      [ "Darwin", "boot-check.sh", [ "--macos-sandbox" ] ],
+      [ "Darwin", "macos-lifecycle-check.sh", [] ],
+      [ "Linux", "boot-check.sh", [] ],
+      [ "MINGW64_NT", "boot-check.sh", [] ]
+    ].each do |system, script, flags|
+      output, status = Open3.capture2e({ "SYSTEM" => system }, "bash", "-c", <<~BASH, "desktop/#{script}", resources)
+        uname() { echo "$SYSTEM"; }
+        python3() { printf '%s\\n' "$@"; return 23; }
+        source "$0"
+      BASH
+      assert_equal 23, status.exitstatus, output
+      program, *args = output.lines.map(&:chomp)
+      assert_equal Rails.root.join("scripts/desktop-smoke.py").to_s, File.expand_path(program)
+      assert_equal [ "#{resources}/resources", *flags ], args
+    end
+  end
+
   # As preflight of release-desktop.yml asks, with nothing but the tag, or without one by hand.
   test "a tag is checked before anything is built" do
     workflow = YAML.load_file(Rails.root.join(".github/workflows/release-desktop.yml"))
@@ -192,7 +236,8 @@ class PublishReleaseTest < ActiveSupport::TestCase
 
   # What every release says must not grow old unseen: the docs say the same.
   test "what every release says about a system or an old version stands in the docs too" do
-    said = { "On Windows," => "docs/DESKTOP.md", "The Linux AppImage" => "docs/DESKTOP.md", "Coming from" => "docs/getting-started/updating.md" }
+    said = { "On Windows," => "docs/DESKTOP.md", "On a Mac" => "docs/DESKTOP.md",
+             "The Linux AppImage" => "docs/DESKTOP.md", "Coming from" => "docs/getting-started/updating.md" }
     plain = ->(text) { text.gsub(/\[([^\]]+)\]\([^)]+\)/, '\1').squish }
     said.each do |start, page|
       sentence = EVERY[/^(?:- )?(#{start} .*)$/, 1].sub(/ The full list .*/, "")

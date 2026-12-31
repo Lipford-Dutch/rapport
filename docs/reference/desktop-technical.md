@@ -5,7 +5,7 @@ For whoever looks after the computers. Everyday use is in
 
 ## The local server
 
-The app carries its own Ruby and runs Rapport's Rails server on a free port on
+The app carries its own Ruby and runs Rapport's Rails server on the last port it used if free, or a new one on
 `127.0.0.1`, with background jobs in the same process
 (`SOLID_QUEUE_IN_PUMA=1`). Outbound webhooks, connected apps, and daily rotting
 and due-task events run only while this server does.
@@ -29,6 +29,26 @@ and logos, so it shows the originals. The start-up log then says "requires the
 ruby-vips gem. Please add gem…". The gem is there; it is libvips that is
 missing, and nothing needs adding.
 
+## The oldest systems
+
+The release workflow checks the compiled files and starts the finished
+installers on these systems before publishing.
+
+| System | Oldest | Started on |
+|---|---|---|
+| **macOS** | 15, Apple silicon | macOS 15 |
+| **Linux** | Ubuntu 24.04, or another system with glibc 2.39 | a minimal Ubuntu 24.04 |
+| **Windows** | Windows 10 | Windows Server 2022 and 2025 |
+
+The `.deb` brings in every package it needs. The AppImage cannot. It carries GTK
+and WebKit, and takes the rest from the system, where a normal desktop has it.
+On a minimal Ubuntu, install `libgtk-3-0t64`, `libgl1`, `libegl1`, `libgles2`
+and `tzdata` first.
+
+The release workflow asks the installed program for its version and runs
+`bin/rapport version` with the bundled Ruby. The server must report both the
+version and the first seven characters of the commit chosen for the build.
+
 ## Where the data is
 
 The databases, uploaded files and `secret_key_base` are in the app's data
@@ -42,8 +62,8 @@ folder (app identifier `com.lipforddutch.rapport`):
 
 **Workspace → Show data folder** opens it. Saved servers are in
 `server-profiles.json` in the app's config folder (mode `0600` on macOS and
-Linux). If that file cannot be read, Rapport keeps a copy beside it as
-`server-profiles.json.bad` before it starts a new one.
+Linux). Rapport saves a damaged file as `server-profiles.json.bad` before
+starting a new one. If it cannot read the file, it leaves it alone.
 
 **Workspace → Back up now…** writes the same `.tar.gz` as `bin/rapport backup`:
 the database, uploaded files and a manifest with checksums.
@@ -61,7 +81,7 @@ Quit Rapport on both computers. Copy the whole `data/` folder, and the
 Before it opens a saved server, Rapport checks that it answers. For `https://`
 it checks the TCP connection and leaves the certificate to the web view; for
 `http://` it checks for an HTTP response. If the check fails it shows **Retry**,
-**Switch Server…** and **Use Local Workspace**.
+**Switch server…** and **Use local workspace**.
 
 ## Security and storage
 
@@ -78,7 +98,8 @@ it checks the TCP connection and leaves the certificate to the web view; for
   launcher/switcher UI and the active server's exact scheme, host, and port.
   Other `http(s)` links open in your default system browser. Links with
   embedded credentials and non-HTTP schemes are blocked, and new-window popups
-  open externally rather than spawning unguarded webviews.
+  open in the browser only for other sites. The app must be in front and can
+  open at most one link every two seconds and five a minute.
 - **Scoped desktop IPC:** Only the bundled local launcher UI can invoke desktop
   Tauri commands (`capabilities/default.json` has `"local": true` and no
   `"remote"` entries). Server pages — including the local Rails app — never

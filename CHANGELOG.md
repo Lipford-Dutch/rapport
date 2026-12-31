@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+The desktop app now shares its window and servers page with the other
+Lipford-Dutch apps. Your data and saved servers stay in place.
+
+- Opening the app a second time shows the window that is already open.
+- If the local server stops by itself, the app says so, and **Retry** goes back
+  to the page you were on.
+- On macOS and Linux, quitting lets the local server finish what it is doing,
+  for up to 10 seconds.
+- The local workspace keeps its address from one start to the next.
+- A page can open links in your browser only while the app is in front, a few a
+  minute.
+- Setting up the database gives up after 10 minutes and says so. Before, it
+  could wait for ever.
+- Choose **Add a server** to save a new address.
+- The Mac app needs macOS 15 or newer. The AppImage now runs on Ubuntu
+  24.04, and installing the `.deb` with apt installs time zone data too.
+
 If the desktop app crashes or is ended by force, its server now ends by itself,
 also while the app is still opening. It first finishes the requests it has, and
 then takes at most about 10 seconds.

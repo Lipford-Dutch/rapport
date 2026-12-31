@@ -11,7 +11,7 @@ Download it from the
 
 | Computer | File |
 |---|---|
-| Mac with Apple silicon (M1 or later) | `Rapport-<version>-macOS-arm64-signed.dmg`, signed and notarized by Apple |
+| Mac with Apple silicon (M1 or later), macOS 15 or newer | `Rapport-<version>-macOS-arm64-signed.dmg`, signed and notarized by Apple |
 | Windows (64-bit) | `Rapport-<version>-Windows-x64-setup.exe`, a signed installer |
 | Linux (64-bit) | `Rapport-<version>-Linux-amd64.deb`, or `Rapport-<version>-Linux-x86_64.AppImage` for other distributions |
 
@@ -20,8 +20,12 @@ Docker](DEPLOY.md). To update, download the new release and install it over
 the old one: your data stays where it is. Back up first, with **Workspace →
 Back up now…**.
 
-The Linux AppImage needs Ubuntu 26.04 or newer. On Ubuntu 24.04, use the `.deb`;
-on a minimal system, install `tzdata` first.
+On a Mac you need Apple silicon and macOS 15 or newer. For an earlier macOS on
+Apple silicon, stay on 0.5.5.
+
+The Linux AppImage runs on Ubuntu 24.04 or newer and needs `tzdata`.
+Installing the `.deb` with apt brings in `tzdata` for you.
+If Rapport asks for the list of time zones, install `tzdata` and press **Retry**.
 
 ## The first time you open it
 
@@ -37,17 +41,19 @@ instead.
 
 ## Every day
 
-Open Rapport like any other app.
+Open Rapport like any other app. If its local server stops unexpectedly,
+press **Retry** to return to the page you were on.
 
 Webhooks, connected apps and daily reminders from the Local Workspace stop when
 you quit the app, and also while you are [connected to a
 server](#connect-to-a-server). On the Mac, closing the window quits the app, so
 they stop then too.
 
-Only one copy at a time can use the Local Workspace. A second one says **Rapport
+Opening Rapport again brings its window to the front. Only one copy at a time
+can use the Local Workspace. A different copy, such as an earlier version, says **Rapport
 is already open with this workspace. Use that window, or quit it and then try
 again here.** Once the first is closed, press **Retry**. Or press **Switch
-Server…** to use a server in this window.
+server…** to use a server in this window.
 
 If the app is force quit or crashes, just open it again. In rare cases it can't
 be sure that an earlier copy has stopped. It then starts nothing and says what
@@ -99,13 +105,13 @@ To move to the desktop app on another computer, copy the app's data instead:
 
 1. Choose **Workspace → Switch Server / Workspace…**, or press **Cmd+Shift+S**
    on a Mac or **Ctrl+Shift+S** on Windows and Linux.
-2. Press **Add Remote Server**. Type the address in full, such as
-   `https://rapport.example.org`, and a name if you like. Without `https://` it
-   is refused: **Enter a valid URL starting with https://**.
+2. Press **Add a server**. Type the address in full, such as
+   `https://rapport.example.org`, and a name if you like. Without `https://` Rapport
+   asks you to enter the full address.
 3. Press **Save and connect** and sign in on the server's own page.
 
 A server on your home or office network may have an `http://` address. For that
-you must also tick **I understand this connection is not encrypted with HTTPS.**
+you must also tick **I understand this connection is not encrypted.**
 
 Rapport opens on the same server next time. Use the same menu to go back to the
 **Local Workspace**, or to edit or remove a server. Switching does not copy
@@ -115,7 +121,7 @@ Update the server before the desktop apps that connect to it.
 
 ### A saved server is marked and won't open
 
-In red it says **Rapport no longer accepts this address. Edit or remove it.** One
+The message says **Rapport no longer accepts this address. Edit it to use this server again.** One
 reason is an address that is not written out in full, such as `https://127.1`.
 Press **Edit**, correct it, press **Save changes**, then **Connect**. Or press
 **Remove** to forget it. If it was the one you were using, Rapport opens on the list and waits
@@ -123,7 +129,7 @@ until you choose a server.
 
 ### Could not reach the server
 
-Press **Retry**, or choose **Switch Server…** or **Use Local Workspace**. The
+Press **Retry**, or choose **Switch server…** or **Use local workspace**. The
 server may be off, or you may need to be on the same network.
 
 ## More
