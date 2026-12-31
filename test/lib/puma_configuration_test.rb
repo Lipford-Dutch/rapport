@@ -19,6 +19,38 @@ class PumaConfigurationTest < ActiveSupport::TestCase
     assert_equal "false", puma("print $LOADED_FEATURES.any?(/tmp_restart/)", { "RAPPORT_STOP_WITH_APP" => "1" })
   end
 
+  test "the desktop server keeps its live-update database to itself until it exits" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "production_cable.sqlite3")
+      SQLite3::Database.open(path) { |db| db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE messages(id INTEGER)") }
+
+      env = { "RAILS_ENV" => "production", "RAPPORT_STOP_WITH_APP" => "1", "SOLID_QUEUE_IN_PUMA" => nil }
+      code = <<~RUBY
+        require "puma"
+        require "puma/configuration"
+        config = Puma::Configuration.new({}, { config_files: ["config/puma.rb"] }, ENV.to_h)
+        config.clamp
+        launcher = Struct.new(:events) { def stop = nil }.new(config.events)
+        config.plugins.fire_starts(launcher)
+        config.events.fire_after_booted!
+        GC.start
+        puts "ready"
+        STDOUT.flush
+        STDIN.read
+      RUBY
+      Open3.popen3(env.merge("RAPPORT_DATA" => dir), RbConfig.ruby, "-rbundler/setup", "-e", code) do |input, output, errors, child|
+        assert output.wait_readable(20)
+        assert_equal "ready\n", output.gets
+        SQLite3::Database.open(path) do |db|
+          assert_raises(SQLite3::BusyException) { db.execute("SELECT * FROM messages") }
+        end
+        input.close
+        assert child.value.success?, errors.read
+      end
+      SQLite3::Database.open(path) { |db| assert_equal 0, db.get_first_value("SELECT count(*) FROM messages") }
+    end
+  end
+
   private
     def queue_mode(fork:, enabled: true)
       puma("print config.options[:solid_queue_mode] || :off", { "SOLID_QUEUE_IN_PUMA" => enabled ? "1" : nil }, before: <<~RUBY)

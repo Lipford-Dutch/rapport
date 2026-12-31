@@ -48,6 +48,9 @@ if ENV["SOLID_QUEUE_IN_PUMA"]
   solid_queue_mode Process.respond_to?(:fork) ? :fork : :async
 end
 
+# Open SQLite after Solid Queue forks so the child never inherits the connection.
+plugin :live_update_database if ENV["RAPPORT_STOP_WITH_APP"] && ENV["RAILS_ENV"] == "production"
+
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
