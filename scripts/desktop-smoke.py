@@ -1,5 +1,8 @@
-"""Start the bundled Local Workspace as desktop/src-tauri/src/main.rs does."""
+"""Start the bundled Local Workspace as desktop/src-tauri/src/local_server.rs does.
 
+Usage: desktop-smoke.py <resources folder> [--macos-sandbox]."""
+
+import argparse
 import json
 import os
 import re
@@ -70,28 +73,16 @@ def wait_for_health(server, port):
 
 @contextmanager
 def running_server(command, app, env):
+    """The server, stopped as the app stops it: by closing its input."""
     windows = os.name == "nt"
-    if windows:
-        control = free_port()
-        token = secrets.token_hex(24)
-        command = command + ["--control-url", f"tcp://127.0.0.1:{control}", "--control-token", token]
-    server = subprocess.Popen(command, cwd=app, env=dict(env, SOLID_QUEUE_IN_PUMA="1"),
-                              start_new_session=not windows)
+    server = subprocess.Popen(command, cwd=app, env=dict(env, SOLID_QUEUE_IN_PUMA="1", RAPPORT_STOP_WITH_APP="1"),
+                              stdin=subprocess.PIPE, start_new_session=not windows)
     try:
         wait_for_health(server, int(env["PORT"]))
         yield
         if server.poll() is not None:
             raise SystemExit("Server stopped while processing the job")
-        if windows:
-            connection = HTTPConnection("127.0.0.1", control, timeout=2)
-            try:
-                connection.request("GET", f"/stop?token={token}")
-                if connection.getresponse().status != 200:
-                    raise SystemExit("Puma refused to stop")
-            finally:
-                connection.close()
-        else:
-            server.terminate()
+        server.stdin.close()
         server.wait(timeout=10)
     finally:
         if windows:
@@ -105,15 +96,21 @@ def running_server(command, app, env):
         server.wait(timeout=10)
 
 
-def smoke(resources, tmp):
-    # Keep all test writes out of the installer.
+def files(app):
+    return {path.relative_to(app).as_posix(): path.stat().st_mtime_ns
+            for path in app.rglob("*") if path.is_file()}
+
+
+def smoke(resources, tmp, *, macos_sandbox=False):
+    # What the build itself left behind is not to be shipped.
+    left = [str(path) for name in ("tmp", "log", "storage")
+            for path in (resources / "app" / name).rglob("*") if path.is_file()]
+    if left:
+        raise SystemExit(f"Not used by the app: {left}")
+    # A copy, so a write that should not be there stays out of the installer.
     app = shutil.copytree(resources / "app", tmp / "app")
     windows = os.name == "nt"
     ruby = resources / "ruby/bin" / ("ruby.exe" if windows else "ruby")
-    interpreter = [ruby]
-    if sys.platform == "darwin":
-        policy = '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew"))'
-        interpreter = ["/usr/bin/sandbox-exec", "-p", policy, ruby]
     port = str(free_port())
 
     # Only the shipped Ruby and system programs should be on PATH.
@@ -136,31 +133,25 @@ def smoke(resources, tmp):
         env = {name: value for name, value in os.environ.items() if not re.search("RUBY|GEM|BUNDLE", name)} | env
 
     def runner(code):
-        subprocess.run([*interpreter, "bin/rails", "runner", "-"], input=code, text=True,
+        subprocess.run([ruby, "bin/rails", "runner", "-"], input=code, text=True,
                        cwd=app, env=env, check=True, timeout=90)
-
-    subprocess.run([*interpreter, "bin/rails", "db:prepare"], env=env, cwd=app, check=True, timeout=180)
-    command = [
-        *interpreter, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
-        "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
-        "--pidfile", env["PIDFILE"],
-    ]
-    # sandbox-exec becomes the server, so the shipped Ruby is what runs.
-    server = [ruby, *command[len(interpreter):]]
-    for pipe in (True, False):
-        killed_app(server, app, env, pipe, unsure=pipe and sys.platform == "darwin")
-        # With an assistant connected the outcome is the same, on Windows too:
-        # a server left there is never taken for the assistant's.
-        with mcp_server(ruby, app, env):
-            killed_app(server, app, env, pipe)
-
-    # On Windows the queue runs in server threads. This checks the server exit
-    # there, but only a forked queue can show whether a separate worker outlives it.
-    for _ in range(3):
-        app_gone_while_opening(server, app, env)
 
     if windows:
         (app / "app/jobs/desktop_smoke_job.rb").write_text(INTERRUPTED_JOB)
+    before = files(app)
+    prepared = subprocess.run([ruby, "bin/desktop-prepare"], env=env, cwd=app, timeout=180, text=True,
+                              encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(prepared.stdout, flush=True)
+    if prepared.returncode:
+        # Ruby says why on the first line of its error, before the call stack.
+        why = next((line for line in prepared.stdout.splitlines() if re.search(r"\(\S*(Error|Exception)\S*\)$", line)), "")
+        raise SystemExit(f"bin/desktop-prepare failed (exit code {prepared.returncode}). {why}")
+    command = [
+        ruby, "-rbundler/setup", "-e", "load Gem.bin_path('puma', 'puma')", "--",
+        "-C", "config/puma.rb", "-b", f"tcp://127.0.0.1:{port}", "-e", "production",
+        "--pidfile", env["PIDFILE"],
+    ]
+    if windows:
         with running_server(command, app, env):
             runner("""
                 DesktopSmokeJob.perform_later
@@ -180,6 +171,32 @@ def smoke(resources, tmp):
                 end
                 puts "Interrupted job finished after restart"
             """)
+
+    # The Mac sandbox hides Homebrew but also prevents running the setuid
+    # /bin/ps. Only the checks that identify a running server need it.
+    if not macos_sandbox:
+        killed_app(command, app, env, pipe=True, unsure=sys.platform == "darwin")
+    for _ in range(3):
+        app_gone_while_opening(command, app, env)
+
+    # In the installed app a write breaks its signature on macOS.
+    if written := sorted(set(files(app).items()) - set(before.items())):
+        raise SystemExit(f"The server wrote in the app's own folder: {written}")
+    print("Nothing was written in the app's folder")
+
+    if macos_sandbox:
+        # Still check that the assistant starts and answers without Homebrew.
+        with mcp_server(ruby, app, env):
+            return
+
+    # After that check, since both write there: the server as versions before
+    # 0.5.1 start it, and an assistant.
+    killed_app(command, app, env, pipe=False)
+    # With an assistant connected the outcome is the same, on Windows too: a
+    # server left there is never taken for the assistant's.
+    for pipe in (True, False):
+        with mcp_server(ruby, app, env):
+            killed_app(command, app, env, pipe)
 
 
 # Stands in for the desktop app: starts the server, then waits to be killed.
@@ -232,9 +249,9 @@ def killed_app(command, app, env, pipe, unsure=False):
                               cwd=app, env=env)
     try:
         wait_for_health(parent, port)
-        check = [command[0], "lib/rapport/leftover_server.rb"]
+        check = [command[0], "bin/desktop-prepare"]
         if os.name != "nt":
-            code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
+            code = subprocess.run(check, cwd=app, env=env, timeout=120).returncode
             if code != 76 or not answers(port):
                 raise SystemExit(f"A server whose app is open was not left alone (exit {code})")
         if unsure:  # A Mac that does not say who uses the workspace.
@@ -246,7 +263,7 @@ def killed_app(command, app, env, pipe, unsure=False):
     finally:
         parent.kill()
         parent.wait(timeout=10)
-    code = subprocess.run(check, cwd=app, env=env, timeout=60).returncode
+    code = subprocess.run(check, cwd=app, env=env, timeout=120).returncode
     # Windows cannot show that a server without the pipe is safe to stop.
     held = os.name == "nt" and not pipe
     if (code, answers(port)) != ((75, True) if held else (0, False)):
@@ -279,6 +296,13 @@ def app_gone_while_opening(command, app, env):
 
 
 if __name__ == "__main__":
-    resources = Path(sys.argv[1] if len(sys.argv) > 1 else "desktop/src-tauri/resources")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("resources", type=Path)
+    parser.add_argument("--macos-sandbox", action="store_true")
+    args = parser.parse_args()
+    if args.macos_sandbox and sys.platform != "darwin":
+        parser.error("--macos-sandbox is only for the mounted Mac app")
     with tempfile.TemporaryDirectory() as tmp:
-        smoke(resources.resolve(), Path(tmp))
+        # Written out in full: with a short Windows name such as RUNNER~1 in the
+        # path, Rails loads files it is told to leave out.
+        smoke(args.resources.resolve(), Path(tmp).resolve(), macos_sandbox=args.macos_sandbox)

@@ -1,0 +1,35 @@
+/* Values from docs/DESIGN.md; light by default, dark with the system. */
+:root {
+  --surface-canvas: #f5f6f8;
+  --surface-raised: #ffffff;
+  --surface-subtle: #f1f3f6;
+  --line: #e2e6ed;
+  --line-strong: #7c8696;
+  --ink: #14181f;
+  --ink-muted: #5c6678;
+  --brand: #164e7d;
+  --brand-hover: #103c61;
+  --on-brand: #ffffff;
+  --brand-tint: #e7f0f9;
+  --danger: #b8231a;
+  --danger-tint: #fde9e7;
+  --focus: #164e7d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-canvas: #0f1115;
+    --surface-raised: #15181e;
+    --surface-subtle: #1c2028;
+    --line: #282e3a;
+    --line-strong: #6f798c;
+    --ink: #eef1f6;
+    --ink-muted: #929cad;
+    --brand: #73b5f4;
+    --brand-hover: #92c7f8;
+    --on-brand: #0a1929;
+    --brand-tint: #17293d;
+    --danger: #f67870;
+    --danger-tint: #381b1a;
+    --focus: #73b5f4;
+  }
+}

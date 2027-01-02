@@ -2,7 +2,8 @@
 
 - Take a backup first, as before every update. The [update guide](https://lipfordutch.com/rapport/docs/getting-started/updating/) has the steps. In the desktop app: **Workspace → Back up now…**, then quit Rapport and install the new version over it.
 - On Windows, the first start can take up to a minute, and the window may take about 15 seconds to appear. Please wait; do not open the app again.
-- The Linux AppImage needs Ubuntu 26.04 or newer. On Ubuntu 24.04, use the `.deb`; on a minimal system, install `tzdata` first.
+- On a Mac you need Apple silicon and macOS 15 or newer. For an earlier macOS on Apple silicon, stay on 0.5.5.
+- The Linux AppImage runs on Ubuntu 24.04 or newer and needs `tzdata`. Installing the `.deb` with apt brings in `tzdata` for you.
 
 **Going back**
 

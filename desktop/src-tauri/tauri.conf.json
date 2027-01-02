@@ -3,9 +3,7 @@
   "productName": "Rapport",
   "version": "0.5.5",
   "identifier": "com.lipforddutch.rapport",
-  "build": {
-    "frontendDist": "../ui"
-  },
+  "build": {},
   "app": {
     "withGlobalTauri": true,
     "windows": [
@@ -27,6 +25,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "linux": { "deb": { "depends": ["tzdata"] } },
     "resources": [
       "resources/**/*"
     ],

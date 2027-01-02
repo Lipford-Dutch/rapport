@@ -118,9 +118,13 @@ class Window:
         """
         shown = None
         while (left := self.began + seconds - time.monotonic()) > 0:
-            page = self.js("[location.hostname, document.readyState, document.body.innerText]", left)
+            page = self.js(
+                "[location.hostname, document.readyState, document.body.innerText, "
+                "Boolean(document.querySelector('#view-error:not(.hidden)'))]", left)
+            if page and page[0] != "127.0.0.1" and page[3]:
+                raise SystemExit(page[2])
             if page and page != shown:
-                host, ready, text = shown = page
+                host, ready, text, _ = shown = page
                 print(f"{time.monotonic() - self.began:6.1f} s  {host} {ready}: {' '.join(text.split())[:90]}", flush=True)
                 if host == "127.0.0.1" and ready == "complete":
                     return
@@ -333,6 +337,8 @@ def main():
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), PATH=f"{home / 'bin'}:{env['PATH']}")
         support = home / ("Library/Application Support" if sys.platform == "darwin" else ".local/share")
         downloads = home / "Downloads"
+        if sys.platform == "darwin":
+            downloads.mkdir()
     data = support / "com.lipforddutch.rapport"
     if (data / "data").exists():
         raise SystemExit(f"Rapport was already used here: {data}")
@@ -433,6 +439,11 @@ def main():
             window.open()
             window.visit("/contacts/1")
             check("still signed in after quitting and opening again", window.js("location.pathname") == "/contacts/1")
+    except SystemExit:
+        log = data / "logs/desktop.log"
+        print(f"--- {log}", log.read_text(errors="replace")[-8000:] if log.exists() else "none", sep="\n", flush=True)
+        print("--- the page:", window.js("document.body.innerText"), flush=True)
+        raise
     finally:
         window.quit()
 
